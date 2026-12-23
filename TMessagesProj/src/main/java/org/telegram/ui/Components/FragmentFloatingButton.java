@@ -71,7 +71,11 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
         ScaleStateListAnimator.apply(this);
         if (!isSubButton) {
-            setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+            // Pengram: контур для тени должен повторять форму кнопки, иначе
+            // скруглённый квадрат Material 3 отбрасывает овальную тень.
+            setOutlineProvider(org.telegram.messenger.PengramMD3.fab()
+                    ? ViewOutlineProviderImpl.boundsWithPaddingFromViewAndRoundRect(org.telegram.messenger.PengramMD3.fabRadius())
+                    : ViewOutlineProviderImpl.BOUNDS_OVAL);
             setTranslationZ(dpf2(0.5f));
         }
 
@@ -210,7 +214,12 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                // Pengram: в Material 3 кнопка действия — скруглённый квадрат, а не круг
+                if (org.telegram.messenger.PengramMD3.fab()) {
+                    setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(org.telegram.messenger.PengramMD3.fabRadius(), color, pressedColor));
+                } else {
+                    setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                }
             }
         }
     }

@@ -161,6 +161,9 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
+import org.telegram.messenger.PengramConfig;
+import org.telegram.messenger.PengramHistory;
+import org.telegram.messenger.PengramRegDate;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
@@ -604,6 +607,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int report = 24;
 
     private final static int edit_info = 30;
+    private final static int pengram_profile_history = 3030;
     private final static int logout = 31;
     private final static int search_button = 32;
     private final static int set_as_main = 33;
@@ -652,6 +656,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int chatRow;
     private int filtersRow;
     private int liteModeRow;
+    private int pengramRow;
     private int stickersRow;
     private int devicesRow;
     private int devicesSectionRow;
@@ -678,6 +683,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int userInfoRow;
     private int channelInfoRow;
     private int usernameRow;
+    private int idRow;
+    private int regDateRow;
+    private int pengramHistoryRow;
     private int notificationsDividerRow;
     private int notificationsRow;
     private int bizHoursRow;
@@ -952,7 +960,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public AvatarImageView(Context context) {
             super(context);
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            imageReceiver.setPengramAvatar(true);
             foregroundImageReceiver = new ImageReceiver(this);
+            foregroundImageReceiver.setPengramAvatar(true);
             placeholderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             placeholderPaint.setColor(Color.BLACK);
         }
@@ -1097,7 +1107,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (r > 0) {
                 clipPath.rewind();
                 AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
-                clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                if (org.telegram.ui.Components.PengramAvatarShape.isCustomShape()) {
+                    final float minDim = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height());
+                    final float morph = minDim > 0f ? Math.min(1f, r / Math.max(1f, minDim * 0.5f)) : 1f;
+                    org.telegram.ui.Components.PengramAvatarShape.buildPath(clipPath, AndroidUtilities.rectTmp, morph);
+                } else {
+                    clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                }
                 canvas.clipPath(clipPath);
             }
 
@@ -3254,6 +3270,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             BulletinFactory.createSaveToGalleryBulletin(ProfileActivity.this, isVideo, null).show();
                         });
                     }
+                } else if (id == pengram_profile_history) {
+                    boolean tracked = org.telegram.messenger.PengramProfileHistory.isTracked(currentAccount, userId);
+                    if (!tracked) {
+                        org.telegram.messenger.PengramProfileHistory.setTracked(currentAccount, userId, true);
+                        TLRPC.User observed = getMessagesController().getUser(userId);
+                        org.telegram.messenger.PengramProfileHistory.observeUser(currentAccount, observed, false);
+                    }
+                    presentFragment(new PengramProfileHistoryActivity(userId));
                 } else if (id == edit_info) {
                     presentFragment(new UserInfoActivity());
                 } else if (id == edit_color) {
@@ -4329,7 +4353,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     MediaController.getInstance().getPlaylist().clear();
                     MediaController.getInstance().getPlaylist().addAll(savedMusicList.list);
                     if (!sameList) MediaController.getInstance().playMessage(savedMusicList.list.get(0));
-                    showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()));
+                    showDialog(org.telegram.ui.Components.PengramMusicPlayerSheet.create(getContext(), getResourceProvider()));
                 }
             });
 
@@ -4654,6 +4678,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // the cards: white, or the background through a colour matrix
         listView.setSectionsBackgroundDrawer((canvas, rect, topRadius, bottomRadius, alpha) ->
             drawBackdropCard(canvas, listView, rect, topRadius, bottomRadius, alpha));
+        // Тональная подложка больших экранов (md3Screens); иначе — штатный серый.
+        listView.setBackgroundColor(org.telegram.messenger.PengramMD3.screens()
+                ? org.telegram.messenger.PengramMD3.surface(resourcesProvider, 0.08f)
+                : getThemedColor(Theme.key_windowBackgroundGray));
         listView.setVerticalScrollBarEnabled(false);
         final IBlur3Capture listViewCapture = new ViewGroupPartRenderer(listView, (ViewGroup) fragmentView, (canvas, child, drawingTime) -> {
             if (child == sharedMediaLayout) {
@@ -4987,6 +5015,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new StickersActivity(MediaDataController.TYPE_IMAGE, null));
             } else if (position == liteModeRow) {
                 presentFragment(new LiteModeSettingsActivity());
+            } else if (position == pengramRow) {
+                presentFragment(new PengramSettingsActivity());
+            } else if (position == pengramHistoryRow) {
+                PengramHistoryChatActivity archive = new PengramHistoryChatActivity(userId != 0 ? userId : -chatId, PengramHistoryChatActivity.MODE_ALL);
+                archive.setCurrentAccount(currentAccount);
+                presentFragment(archive);
             } else if (position == devicesRow) {
                 presentFragment(new SessionsActivity(0));
             } else if (position == questionRow) {
@@ -5460,6 +5494,74 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         participant = visibleChatParticipants.get(position - membersStartRow);
                     }
                     return onMemberClick(participant, true, view);
+                } else if (position == idRow) {
+                    final long peerId = userId != 0 ? userId : chatId;
+                    if (peerId == 0) {
+                        return false;
+                    }
+                    try {
+                        final String primaryId = pengramFormatPeerId(peerId);
+                        final String link = pengramPeerLink(peerId);
+                        final ItemOptions opts = ItemOptions.makeOptions(ProfileActivity.this, view);
+                        opts.add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy) + ": " + primaryId, () -> {
+                            AndroidUtilities.addToClipboard(primaryId);
+                            BulletinFactory.of(ProfileActivity.this).createCopyBulletin(LocaleController.getString(R.string.PengramIdCopied), resourcesProvider).show();
+                        });
+                        if (chatId != 0 && userId == 0) {
+                            final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+                            final boolean isChannel = chat != null && ChatObject.isChannel(chat);
+                            final String altId = PengramConfig.getIdFormat() == PengramConfig.ID_FORMAT_BOT
+                                    ? String.valueOf(peerId)
+                                    : (isChannel ? ("-100" + peerId) : ("-" + peerId));
+                            if (!TextUtils.equals(primaryId, altId)) {
+                                final String altLabel = PengramConfig.getIdFormat() == PengramConfig.ID_FORMAT_BOT ? "Telegram API: " : "Bot API: ";
+                                opts.add(R.drawable.msg_info, altLabel + altId, () -> {
+                                    AndroidUtilities.addToClipboard(altId);
+                                    BulletinFactory.of(ProfileActivity.this).createCopyBulletin(LocaleController.getString(R.string.PengramIdCopied), resourcesProvider).show();
+                                });
+                            }
+                        }
+                        opts.add(R.drawable.msg_link2, LocaleController.getString(R.string.CopyLink), () -> {
+                            AndroidUtilities.addToClipboard(link);
+                            BulletinFactory.of(ProfileActivity.this).createCopyLinkBulletin().show();
+                        });
+                        int dcId = -1;
+                        if (userId != 0) {
+                            final TLRPC.User u = getMessagesController().getUser(userId);
+                            if (u != null && u.photo != null) dcId = u.photo.dc_id;
+                        } else {
+                            final TLRPC.Chat c = getMessagesController().getChat(chatId);
+                            if (c != null && c.photo != null) dcId = c.photo.dc_id;
+                        }
+                        if (dcId > 0) {
+                            final String dcText = PengramRegDate.formatDc(dcId);
+                            if (!TextUtils.isEmpty(dcText)) {
+                                opts.add(R.drawable.msg2_devices, dcText, () -> {
+                                    AndroidUtilities.addToClipboard(dcText);
+                                    BulletinFactory.of(ProfileActivity.this).createCopyBulletin(LocaleController.getString(R.string.TextCopied), resourcesProvider).show();
+                                });
+                            }
+                        }
+                        opts.show();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        try {
+                            AndroidUtilities.addToClipboard(pengramPeerLink(peerId));
+                            BulletinFactory.of(ProfileActivity.this).createCopyLinkBulletin().show();
+                        } catch (Exception ignore) {
+                        }
+                    }
+                    return true;
+                } else if (position >= 0 && position == regDateRow && userId != 0) {
+                    final long estimate = PengramRegDate.estimate(userId);
+                    if (estimate > 0) {
+                        pengramRegDateUserId = userId;
+                        final String regCopy = pengramRegDateText(estimate);
+                        AndroidUtilities.addToClipboard(regCopy);
+                        BulletinFactory.of(ProfileActivity.this).createCopyBulletin(LocaleController.getString(R.string.TextCopied), resourcesProvider).show();
+                        return true;
+                    }
+                    return false;
                 } else if (position == birthdayRow) {
                     if (editRow(view, position)) return true;
                     if (userInfo == null) return false;
@@ -5996,6 +6098,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setScrollNonFitText(true);
         nameTextView.setFocusable(true);
         nameTextView.setEllipsizeByGradient(true);
+        // Pengram: жест по имени показывает настоящее имя контакта в Telegram
+        org.telegram.messenger.PengramOriginalName.attach(nameTextView, this::pengramToggleOriginalName);
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
         onlineTextView = new AnimatedClickableSmallTextView(context) {
@@ -6731,13 +6835,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return dp(152f);
     }
 
+    private int getPillsExtraHeightDp() {
+        if (!hasMusic && !hasBalance) {
+            return 0;
+        }
+        if (hasMusic && org.telegram.messenger.PengramConfig.isClassicProfileMusic()) {
+            return hasBalance ? 66 : 42;
+        }
+        return 25;
+    }
+
     private int getActionsExtraHeight() {
         return getActionsExtraHeight(true);
     }
     private int getActionsExtraHeight(boolean withPills) {
         if (userId != 0 && imageUpdater != null && !myProfile)
             return 0;
-        return dp(74 + (withPills && (hasMusic || hasBalance) ? 25 : 0));
+        return dp(74 + (withPills ? getPillsExtraHeightDp() : 0));
     }
 
     private int getHeaderExtraHeight() {
@@ -7992,7 +8106,174 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         presentFragment(fragment);
     }
 
+    /** «Вы создали свой аккаунт примерно …» по тапу на календарик в строке ID */
+    /** Pengram: нужна ли отдельная строка «дата регистрации» */
+    private static boolean pengramRegRowNeeded() {
+        // правило живёт в одном месте — в настройках, чтобы профиль и превью
+        // в настройках не могли разойтись
+        return PengramConfig.isRegDateRowVisible();
+    }
+
+    /** чей id сейчас показываем — нужен, чтобы понимать точность оценки */
+    private static long pengramRegDateUserId;
+
+    /** Pengram: текст даты регистрации в выбранном формате */
+    private static String pengramRegDateText(long estimate) {
+        if (estimate <= 0) {
+            return "—";
+        }
+        final int style = PengramConfig.getRegDateStyle();
+        final String age = PengramRegDate.formatAge(estimate);
+        if (style == PengramConfig.REG_STYLE_AGE) {
+            return age == null ? "—" : age;
+        }
+        String date = style == PengramConfig.REG_STYLE_EXACT
+                ? PengramRegDate.formatDate(estimate)
+                : PengramRegDate.formatMonthYear(estimate);
+        if (style != PengramConfig.REG_STYLE_EXACT && pengramRegDateUserId != 0) {
+            // показываем месяц только там, где он действительно известен
+            final String smart = PengramRegDate.formatSmart(estimate, pengramRegDateUserId);
+            if (smart != null) {
+                date = smart;
+            }
+        }
+        if (date == null) {
+            date = "—";
+        }
+        String text = "\u2248 " + date;
+        if ((style == PengramConfig.REG_STYLE_DATE_AGE || style == PengramConfig.REG_STYLE_EXACT) && age != null) {
+            text = text + " \u2022 " + age;
+        }
+        return text;
+    }
+
+    /** Pengram: закэшированный ConstantState значка даты регистрации */
+    private Drawable.ConstantState pengramRegDateIconState;
+    private int pengramRegDateIconRes;
+    private int pengramRegDateIconColor;
+    private PorterDuffColorFilter pengramRegDateIconFilter;
+
+    /** Pengram: значок даты регистрации нужного вида */
+    private Drawable pengramRegDateDrawable(Context context) {
+        final int res = PengramConfig.getRegDateIconRes();
+        if (res == 0 || context == null) {
+            return null;
+        }
+        // Значок запрашивается на каждую привязку строки ID и строки даты.
+        // Разбор ресурса и цветовой фильтр кэшируем: меняются они только при
+        // смене темы или выбранного значка.
+        final int color = dontApplyPeerColor(getThemedColor(Theme.key_switch2TrackChecked), false);
+        if (pengramRegDateIconState == null || pengramRegDateIconRes != res || pengramRegDateIconColor != color) {
+            final Drawable source = ContextCompat.getDrawable(context, res);
+            if (source == null || source.getConstantState() == null) {
+                return null;
+            }
+            pengramRegDateIconState = source.getConstantState();
+            pengramRegDateIconRes = res;
+            pengramRegDateIconColor = color;
+            // SRC_IN, а не MULTIPLY: иначе чёрный силуэт пингвина на тёмной теме просто пропадал
+            pengramRegDateIconFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
+        }
+        final Drawable drawable = pengramRegDateIconState
+                .newDrawable(context.getResources(), context.getTheme()).mutate();
+        drawable.setColorFilter(pengramRegDateIconFilter);
+        return drawable;
+    }
+
+    /** Pengram: дописать дату регистрации к подписи под именем */
+    private CharSequence pengramWithRegDate(CharSequence status) {
+        if (userId == 0 || !PengramConfig.isRegDateInSubtitle()) {
+            return status;
+        }
+        final long estimate = PengramRegDate.estimate(userId);
+        if (estimate <= 0) {
+            return status;
+        }
+        pengramRegDateUserId = userId;
+        final String reg = pengramRegDateText(estimate);
+        if (TextUtils.isEmpty(reg) || "—".equals(reg)) {
+            return status;
+        }
+        if (TextUtils.isEmpty(status)) {
+            return reg;
+        }
+        return TextUtils.concat(status, " \u2022 ", reg);
+    }
+
+    private void showRegDateInfo(long estimate) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        String date = PengramRegDate.formatMonthYear(estimate);
+        if (date == null) {
+            return;
+        }
+        final String age = PengramRegDate.formatAge(estimate);
+        final boolean self = userId != 0 && UserObject.isUserSelf(getMessagesController().getUser(userId));
+        String text = LocaleController.formatString(self ? R.string.PengramRegDateSelf : R.string.PengramRegDateOther, date);
+        if (age != null && PengramConfig.getRegDateStyle() == PengramConfig.REG_STYLE_DATE_AGE) {
+            text = text + "\n\n" + LocaleController.formatString(R.string.PengramRegDateAge, age);
+        }
+        if (PengramConfig.isRegTapText()) {
+            // без модального окна: тот же текст, только «выезжает» подсказкой снизу
+            try {
+                BulletinFactory.of(this)
+                        .createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.PengramRegDate), text.replace("\n\n", " \u2022 "))
+                        .setDuration(Bulletin.DURATION_PROLONG)
+                        .show();
+                return;
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setTitle(LocaleController.getString(R.string.PengramRegDate))
+                .setMessage(text)
+                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                .show();
+    }
+
+    /** ID в выбранном формате: как есть (Telegram API) или с минусом/-100 (Bot API) */
+    private String pengramFormatPeerId(long peerId) {
+        if (chatId != 0 && userId == 0) {
+            final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+            return PengramConfig.formatId(peerId, true, chat != null && ChatObject.isChannel(chat));
+        }
+        return PengramConfig.formatId(peerId, false, false);
+    }
+
+    /** Pengram: внутренняя tg-ссылка на профиль по ID */
+    private String pengramPeerLink(long peerId) {
+        if (userId != 0) {
+            return "tg://user?id=" + peerId;
+        }
+        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final String username = chat == null ? null : ChatObject.getPublicUsername(chat);
+        if (!TextUtils.isEmpty(username)) {
+            return "tg://resolve?domain=" + username;
+        }
+        return "tg://openmessage?chat_id=" + peerId;
+    }
+
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
+        if (position >= 0 && position == regDateRow && userId != 0) {
+            showRegDateInfo(PengramRegDate.estimate(userId));
+            return true;
+        }
+        if (position == idRow) {
+            final long peerId = userId != 0 ? userId : chatId;
+            if (peerId == 0 || !PengramConfig.copyIdOnTap) {
+                return false;
+            }
+            try {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("label", pengramFormatPeerId(peerId)));
+                BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PengramIdCopied), resourcesProvider).show();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            return true;
+        }
         if (position == usernameRow || position == setUsernameRow) {
             final String username;
             final TLRPC.TL_username usernameObj;
@@ -8111,6 +8392,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (editRow(view, position)) return true;
 
             final TLRPC.User user = getMessagesController().getUser(userId);
+            final boolean hiddenPhoneWithInlineId = position == phoneRow
+                    && user != null
+                    && usernameRow == -1 && setUsernameRow == -1 && idRow == -1
+                    && PengramConfig.isIdVisible() && PengramConfig.getIdStyle() == PengramConfig.ID_STYLE_INLINE
+                    && (TextUtils.isEmpty(user.phone) && TextUtils.isEmpty(vcardPhone)
+                        || (UserObject.isUserSelf(user) && PengramConfig.isHidingPhoneNumber()));
+            if (hiddenPhoneWithInlineId) {
+                try {
+                    AndroidUtilities.addToClipboard(pengramFormatPeerId(userId));
+                    BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PengramIdCopied), resourcesProvider).show();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                return true;
+            }
             if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null) {
                 return false;
             }
@@ -9441,7 +9737,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         avatarsViewPager.setVisibility(View.VISIBLE);
 
                         try {
-                            avatarContainer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                            if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) avatarContainer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                         } catch (Exception ignore) {
                         }
                     }
@@ -9524,7 +9820,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         expandAnimator.start();
                         ignoreScrollOnFullExpand = false;
                         try {
-                            avatarContainer.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                            if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) avatarContainer.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                         } catch (Exception ignore) {
                         }
                     }
@@ -10432,6 +10728,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         super.onResume();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
+        }
+        if (musicView != null) {
+            musicView.requestLayout();
+            musicView.invalidate();
         }
         invalidateIsInLandscapeMode();
         if (listAdapter != null) {
@@ -11525,6 +11825,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         chatRow = -1;
         filtersRow = -1;
         liteModeRow = -1;
+        pengramRow = -1;
         stickersRow = -1;
         devicesRow = -1;
         devicesSectionRow = -1;
@@ -11566,6 +11867,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         locationRow = -1;
         channelInfoRow = -1;
         usernameRow = -1;
+        idRow = -1;
+        regDateRow = -1;
+        pengramHistoryRow = -1;
         settingsTimerRow = -1;
         settingsKeyRow = -1;
         notificationsDividerRow = -1;
@@ -11670,6 +11974,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 numberSectionRow = rowCount++;
                 numberRow = rowCount++;
                 setUsernameRow = rowCount++;
+                if (PengramConfig.isIdSeparateRow()) {
+                    idRow = rowCount++;
+                }
+                if (pengramRegRowNeeded()) {
+                    regDateRow = rowCount++;
+                }
                 bioRow = rowCount++;
 
                 settingsSectionRow = rowCount++;
@@ -11692,6 +12002,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 notificationRow = rowCount++;
                 dataRow = rowCount++;
                 liteModeRow = rowCount++;
+                pengramRow = rowCount++;
 //                stickersRow = rowCount++;
                 if (getMessagesController().config.filtersEnabled.get() || !getMessagesController().dialogFilters.isEmpty()) {
                     filtersRow = rowCount++;
@@ -11761,6 +12072,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (user != null && username != null) {
                     usernameRow = rowCount++;
+                }
+                final boolean inlineIdWithoutAnchor = user != null
+                        && PengramConfig.isIdVisible()
+                        && PengramConfig.getIdStyle() == PengramConfig.ID_STYLE_INLINE
+                        && usernameRow == -1
+                        && phoneRow == -1;
+                if (user != null && (PengramConfig.isIdSeparateRow() || inlineIdWithoutAnchor)) {
+                    idRow = rowCount++;
+                }
+                // значок живёт в строке ID, строка — по настройке «где показывать»
+                if (user != null && pengramRegRowNeeded()) {
+                    regDateRow = rowCount++;
+                }
+                if (user != null && PengramConfig.isHistoryRowVisible() && !UserObject.isUserSelf(user)) {
+                    pengramHistoryRow = rowCount++;
                 }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
@@ -11891,6 +12217,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             usernameRow = rowCount++;
+            if (currentChat != null && PengramConfig.isIdSeparateRow()) {
+                idRow = rowCount++;
+            }
             if (actionsView == null) {
                 notificationsSimpleRow = rowCount++;
             }
@@ -11902,7 +12231,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 sharedMediaRow = rowCount++;
             }
         } else if (chatId != 0) {
-            if (chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
+            final boolean chatInlineIdFallback = currentChat != null
+                    && !ChatObject.isPublic(currentChat)
+                    && PengramConfig.isIdVisible()
+                    && PengramConfig.getIdStyle() == PengramConfig.ID_STYLE_INLINE;
+            final boolean hasPengramChatRows = currentChat != null
+                    && (PengramConfig.isIdSeparateRow() || chatInlineIdFallback || PengramConfig.isHistoryRowVisible());
+            if (chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat) || hasPengramChatRows) {
                 if (emptyRow < 0 && emptyRow2 < 0) {
                     if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
                         emptyRow2 = rowCount++;
@@ -11924,6 +12259,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (ChatObject.isPublic(currentChat)) {
                     usernameRow = rowCount++;
+                }
+                if (currentChat != null && (PengramConfig.isIdSeparateRow() || chatInlineIdFallback)) {
+                    idRow = rowCount++;
+                }
+                if (currentChat != null && PengramConfig.isHistoryRowVisible()) {
+                    pengramHistoryRow = rowCount++;
                 }
             }
             if (emptyRow < 0 && emptyRow2 < 0) {
@@ -12113,6 +12454,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
             musicView.invalidate();
             balanceView.invalidate();
+            // Pengram: высота шапки зависит от наличия песни. Пока песни не
+            // было, позиция считалась для 74dp и alpha подписи оставалась
+            // нулевой; когда full info приезжает позже, её нужно пересчитать,
+            // иначе название трека не появляется до первого скролла.
+            updateMusicPosition();
         }
     }
 
@@ -12263,7 +12609,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.updatePosition(listView.getMeasuredWidth(), dp(74));
         } else {
             actionsView.clipHeight = -1;
-            float bottom = extraHeight + newTop - dp(hasMusic || hasBalance ? 25 : 0);
+            float bottom = extraHeight + newTop - dp(getPillsExtraHeightDp());
             float height = Math.min(dp(74), bottom - newTop);
             actionsView.updatePosition(bottom - height, height);
         }
@@ -12280,7 +12626,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateMusicPosition() {
-        if (musicView == null || onlineTextView == null) {
+        // Pengram: onlineTextView может отсутствовать (бот, скрытый статус), но это
+        // не повод вообще не позиционировать песню профиля: без этого вызова
+        // alpha остаётся нулевой и подпись трека не рисуется. actionBar проверяем
+        // отдельно: updateRowsIds может прийти раньше, чем шапка успела создаться.
+        if (musicView == null || onlineTextView == null || actionBar == null) {
             return;
         }
         final int newTop = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
@@ -12304,6 +12654,114 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private MessagesController.PeerColor peerColor;
+
+    /** показано ли сейчас настоящее имя в Telegram вместо контактного */
+    private boolean pengramOriginalNameShown;
+    private String pengramOriginalNameValue;
+
+    /**
+     * Жест по имени: визуально показать настоящее имя человека в Telegram и
+     * вернуть вашу запись обратно по повторному жесту или при выходе с экрана.
+     */
+    private void pengramToggleOriginalName() {
+        final TLRPC.User user = userId != 0 ? getMessagesController().getUser(userId) : null;
+        if (user == null || user.self || user.bot || nameTextView == null) {
+            return;
+        }
+        if (pengramOriginalNameShown) {
+            pengramHideOriginalName();
+            return;
+        }
+        final int seq = ++pengramNameCheckSeq;
+        final int account = currentAccount;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            final org.telegram.messenger.PengramOriginalName.Result cached =
+                    org.telegram.messenger.PengramOriginalName.other(account, user);
+            final boolean refresh = org.telegram.messenger.PengramOriginalName.canRefresh(account, user);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (seq != pengramNameCheckSeq || nameTextView == null) {
+                    return;
+                }
+                if (cached != null) {
+                    pengramShowOriginalName(cached, seq);
+                } else if (!refresh) {
+                    final int dir = org.telegram.messenger.PengramOriginalName.consumeDirection(1);
+                    if (nameTextView != null) nameTextView.pengramNudge(dir);
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                            getString(R.string.PengramOriginalNameNothing)).show();
+                } else {
+                    final int dir = org.telegram.messenger.PengramOriginalName.peekDirection(1);
+                    if (nameTextView != null) nameTextView.pengramNudge(dir);
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                            getString(R.string.PengramOriginalNameProbing)).show();
+                }
+            });
+            if (!refresh) {
+                return;
+            }
+            org.telegram.messenger.PengramOriginalName.refresh(account, user, result ->
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (seq != pengramNameCheckSeq) {
+                            return;
+                        }
+                        if (result != null) {
+                            if (cached == null || !result.name.equals(cached.name) || result.sameAsShown != cached.sameAsShown) {
+                                pengramShowOriginalName(result, seq);
+                            }
+                            return;
+                        }
+                        if (cached == null) {
+                            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                                    getString(R.string.PengramOriginalNameNothing)).show();
+                        }
+                    }));
+        });
+    }
+
+    /** номер последнего жеста: ответы на устаревшие запросы не должны перебивать новые */
+    private int pengramNameCheckSeq;
+    private Runnable pengramOriginalNameHideRunnable;
+
+    private void pengramShowOriginalName(org.telegram.messenger.PengramOriginalName.Result other, int seq) {
+        if (nameTextView == null || other == null || TextUtils.isEmpty(other.name)) {
+            return;
+        }
+        if (pengramOriginalNameHideRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pengramOriginalNameHideRunnable);
+            pengramOriginalNameHideRunnable = null;
+        }
+        if (other.sameAsShown) {
+            final int dir = org.telegram.messenger.PengramOriginalName.consumeDirection(1);
+            if (nameTextView != null) nameTextView.pengramNudge(dir);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                    LocaleController.formatString(R.string.PengramOriginalNameSame, other.name)).show();
+            return;
+        }
+        final int dir = org.telegram.messenger.PengramOriginalName.consumeDirection(1);
+        if (nameTextView != null) nameTextView.pengramPrepareSwap(dir);
+        pengramOriginalNameShown = true;
+        pengramOriginalNameValue = other.name;
+        updateProfileData(false);
+        if (nameTextView != null) nameTextView.pengramCommitSwap();
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                getString(org.telegram.messenger.PengramOriginalName.sourceTextRes(other.source))).show();
+    }
+
+    private void pengramHideOriginalName() {
+        if (pengramOriginalNameHideRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pengramOriginalNameHideRunnable);
+            pengramOriginalNameHideRunnable = null;
+        }
+        pengramNameCheckSeq++;
+        if (pengramOriginalNameShown) {
+            final int dir = org.telegram.messenger.PengramOriginalName.consumeDirection(-1);
+            if (nameTextView != null) nameTextView.pengramPrepareSwap(dir);
+            pengramOriginalNameShown = false;
+            pengramOriginalNameValue = null;
+            updateProfileData(false);
+            if (nameTextView != null) nameTextView.pengramCommitSwap();
+        }
+    }
 
     private void updateProfileData(boolean reload) {
         if (avatarContainer == null || nameTextView == null || getParentActivity() == null) {
@@ -12400,7 +12858,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 getFileLoader().loadFile(imageLocation, user, null, FileLoader.PRIORITY_LOW, 1);
             }
 
-            CharSequence newString = UserObject.getUserName(user);
+            CharSequence newString = pengramOriginalNameShown && !TextUtils.isEmpty(pengramOriginalNameValue)
+                    ? pengramOriginalNameValue
+                    : UserObject.getUserName(user);
             String newString2;
             boolean hiddenStatusButton = false;
             if (user.id == getUserConfig().getClientUserId()) {
@@ -12482,7 +12942,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(emojiStatus, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
-                } else if (getMessagesController().isPremiumUser(user)) {
+                } else if (getMessagesController().isPremiumUserForDisplay(user)) {
                     rightIconIsPremium = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
@@ -12500,12 +12960,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (rightIconIsStatus || rightIconIsPremium) {
                     nameTextView.setRightDrawableOutside(true);
                 }
-                if (user.self && getMessagesController().isPremiumUser(user)) {
+                if (user.self && getMessagesController().isPremiumUserForDisplay(user)) {
                     nameTextView.setRightDrawableOnClick(v -> {
                         showStatusSelect();
                     });
                 }
-                if (!user.self && getMessagesController().isPremiumUser(user)) {
+                if (!user.self && getMessagesController().isPremiumUserForDisplay(user)) {
                     final SimpleTextView textView = nameTextView;
                     nameTextView.setRightDrawableOnClick(v -> {
                         if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {
@@ -12582,7 +13042,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 description.setSpan(new DotDividerSpan(), newString2.length() + 1, newString2.length() + 2, 0);
                 photoDescriptionText = description;
             }
-            profileStatusText = newString2;
+            profileStatusText = pengramWithRegDate(newString2);
             updateOnlineText(true);
 
             if (previousTransitionFragment != null) {
@@ -13042,6 +13502,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 selfUser = true;
             } else {
+                if (org.telegram.messenger.PengramProfileHistory.enabled() && !user.bot && !user.deleted && user.id != 777000) {
+                    final boolean tracked = org.telegram.messenger.PengramProfileHistory.isTracked(currentAccount, user.id);
+                    otherItem.addSubItem(pengram_profile_history, R.drawable.msg_viewchats,
+                            getString(tracked ? R.string.PengramProfileHistoryOpen : R.string.PengramProfileHistoryTrack));
+                }
                 if (user.bot && user.bot_can_edit) {
                     editItemVisible = true;
                 }
@@ -14321,6 +14786,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
                     boolean containsQr = false;
                     boolean containsGift = false;
+                    boolean containsCalendar = false;
                     if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);
                         if (userFull != null && userFull.birthday != null) {
@@ -14348,11 +14814,67 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
                             containsGift = !myProfile && today && !getMessagesController().premiumPurchaseBlocked();
                         }
+                    } else if (position == idRow) {
+                        final long peerId = userId != 0 ? userId : chatId;
+                        int dcId = -1;
+                        if (userId != 0) {
+                            final TLRPC.User user = getMessagesController().getUser(userId);
+                            if (user != null && user.photo != null) {
+                                dcId = user.photo.dc_id;
+                            }
+                        } else {
+                            final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+                            if (chat != null && chat.photo != null) {
+                                dcId = chat.photo.dc_id;
+                            }
+                        }
+                        String label = null;
+                        if (dcId > 0 && PengramConfig.isShowingDc()) {
+                            label = PengramRegDate.formatDc(dcId);
+                        }
+                        if (label == null) {
+                            label = "ID";
+                        }
+                        detailCell.setTextAndValue(pengramFormatPeerId(peerId), label, pengramNeedDetailDivider(position));
+                        detailCell.setContentDescriptionValueFirst(true);
+                        // Значок даты регистрации на строке ID рисуется ТОЛЬКО когда нет отдельной строки под дату,
+                        // чтобы один и тот же значок никогда не дублировался в двух строках подряд.
+                        final long regEstimate = regDateRow == -1 && userId != 0 && PengramConfig.isRegDateIconVisible()
+                                ? PengramRegDate.estimate(userId) : 0;
+                        if (regEstimate > 0) {
+                            Drawable calendarDrawable = pengramRegDateDrawable(detailCell.getContext());
+                            if (calendarDrawable != null) {
+                                detailCell.setImage(calendarDrawable, LocaleController.getString(R.string.PengramRegDate));
+                                detailCell.setImageClickListener(v -> showRegDateInfo(regEstimate));
+                                containsCalendar = true;
+                            }
+                        } else {
+                            detailCell.setImage(null);
+                            detailCell.setImageClickListener(null);
+                        }
+                    } else if (position == regDateRow) {
+                        final long estimate = PengramRegDate.estimate(userId);
+                        pengramRegDateUserId = userId;
+                        final String text = pengramRegDateText(estimate);
+                        detailCell.setTextAndValue(text, LocaleController.getString(R.string.PengramRegDate), pengramNeedDetailDivider(position));
+                        detailCell.setContentDescriptionValueFirst(true);
+                        Drawable calendar = pengramRegDateDrawable(detailCell.getContext());
+                        if (calendar != null) {
+                            detailCell.setImage(calendar, LocaleController.getString(R.string.PengramRegDate));
+                            detailCell.setImageClickListener(v -> showRegDateInfo(estimate));
+                            containsCalendar = true;
+                        } else {
+                            detailCell.setImage(null);
+                            detailCell.setImageClickListener(null);
+                        }
                     } else if (position == phoneRow) {
                         String text;
                         TLRPC.User user = getMessagesController().getUser(userId);
                         String phoneNumber;
-                        if (user != null && !TextUtils.isEmpty(vcardPhone)) {
+                        if (user != null && UserObject.isUserSelf(user) && PengramConfig.isHidingPhoneNumber()) {
+                            text = LocaleController.getString(R.string.PengramPhoneHidden);
+                            phoneNumber = null;
+                        } else if (user != null && !TextUtils.isEmpty(vcardPhone)) {
                             text = PhoneFormat.getInstance().format("+" + vcardPhone);
                             phoneNumber = vcardPhone;
                         } else if (user != null && !TextUtils.isEmpty(user.phone)) {
@@ -14363,7 +14885,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
-                        detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
+                        CharSequence phoneLabel = LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile);
+                        if (usernameRow == -1 && setUsernameRow == -1 && idRow == -1) {
+                            phoneLabel = appendInlineId(phoneLabel);
+                        }
+                        detailCell.setTextAndValue(text, phoneLabel, pengramNeedDetailDivider(position));
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;
@@ -14440,7 +14966,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             value = "";
                             usernames = new ArrayList<>();
                         }
-                        detailCell.setTextAndValue(text, alsoUsernamesString(username, usernames, value), infoEndRowEmpty == -1 && (isTopic || bizHoursRow != -1 || bizLocationRow != -1) && birthdayRow < 0);
+                        detailCell.setTextAndValue(text, appendInlineId(alsoUsernamesString(username, usernames, value)),
+                                pengramNeedDetailDivider(position) || (infoEndRowEmpty == -1 && (isTopic || bizHoursRow != -1 || bizLocationRow != -1) && birthdayRow < 0));
                     } else if (position == locationRow) {
                         if (chatInfo != null && chatInfo.location instanceof TLRPC.TL_channelLocation) {
                             TLRPC.TL_channelLocation location = (TLRPC.TL_channelLocation) chatInfo.location;
@@ -14449,7 +14976,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == numberRow) {
                         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
                         String value;
-                        if (user != null && user.phone != null && user.phone.length() != 0) {
+                        if (PengramConfig.isHidingPhoneNumber()) {
+                            value = LocaleController.getString(R.string.PengramPhoneHidden);
+                        } else if (user != null && user.phone != null && user.phone.length() != 0) {
                             value = PhoneFormat.getInstance().format("+" + user.phone);
                         } else {
                             value = LocaleController.getString(R.string.NumberUnknown);
@@ -14486,7 +15015,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 text = LocaleController.getString(R.string.UsernameEmpty);
                             }
                         }
-                        detailCell.setTextAndValue(text, value, true);
+                        detailCell.setTextAndValue(text, appendInlineId(value), true);
                         detailCell.setContentDescriptionValueFirst(true);
                     }
                     if (containsGift) {
@@ -14506,7 +15035,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         qrRowIconDrawable = drawable;
                         detailCell.setImage(drawable, LocaleController.getString(R.string.GetQRCode));
                         detailCell.setImageClickListener(ProfileActivity.this::onTextDetailCellImageClicked);
-                    } else {
+                    } else if (!containsCalendar) {
                         detailCell.setImage(null);
                         detailCell.setImageClickListener(null);
                     }
@@ -14715,6 +15244,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndIcon(LocaleController.getString(R.string.StickersName), R.drawable.msg2_sticker, true);
                     } else if (position == liteModeRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.PowerUsage), R.drawable.msg2_battery, true);
+                    } else if (position == pengramHistoryRow) {
+                        final long did = userId != 0 ? userId : -chatId;
+                        // счётчик из кэша: COUNT(*) прямо в onBindViewHolder подлагивал при прокрутке профиля
+                        final int savedCount = PengramHistory.getCountCached(currentAccount, did, () -> {
+                            if (listAdapter != null && pengramHistoryRow >= 0) {
+                                listAdapter.notifyItemChanged(pengramHistoryRow);
+                            }
+                        });
+                        textCell.setTextAndValueAndIcon(LocaleController.getString(R.string.PengramHistoryOpen), String.valueOf(savedCount), R.drawable.msg_viewchats, false);
+                    } else if (position == pengramRow) {
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.PengramSettings), R.drawable.msg2_devices, true);
                     } else if (position == questionRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.AskAQuestion), R.drawable.msg2_ask_question, true);
                     } else if (position == faqRow) {
@@ -15072,6 +15612,45 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        private boolean pengramNeedDetailDivider(int position) {
+            final int next = position + 1;
+            if (next < 0 || next >= rowCount) {
+                return false;
+            }
+            return next == idRow
+                    || next == regDateRow
+                    || next == bioRow
+                    || next == userInfoRow
+                    || next == channelInfoRow
+                    || next == locationRow
+                    || next == usernameRow
+                    || next == setUsernameRow
+                    || next == pengramHistoryRow
+                    || next == birthdayRow
+                    || next == bizHoursRow
+                    || next == bizLocationRow
+                    || next == noteRow
+                    || next == notificationsRow
+                    || next == notificationsSimpleRow
+                    || next == botAppRow;
+        }
+
+        private CharSequence appendInlineId(CharSequence value) {
+            if (!PengramConfig.isIdVisible() || PengramConfig.getIdStyle() != PengramConfig.ID_STYLE_INLINE) {
+                return value;
+            }
+            final long peerId = userId != 0 ? userId : chatId;
+            if (peerId == 0) {
+                return value;
+            }
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            if (!TextUtils.isEmpty(value)) {
+                sb.append(value).append(" \u2022 ");
+            }
+            sb.append("ID: ").append(pengramFormatPeerId(peerId));
+            return sb;
+        }
+
         private CharSequence alsoUsernamesString(String originalUsername, ArrayList<TLRPC.TL_username> alsoUsernames, CharSequence fallback) {
             if (alsoUsernames == null) {
                 return fallback;
@@ -15177,13 +15756,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
                 return position == notificationRow || position == numberRow || position == privacyRow ||
-                        position == languageRow || position == setUsernameRow || position == bioRow ||
+                        position == languageRow || position == setUsernameRow || position == bioRow || position == idRow || position == regDateRow ||
                         position == versionRow || position == dataRow || position == chatRow ||
                         position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
                         position == faqRow || position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
                         position == clearLogsRow || position == switchBackendRow || position == setAvatarRow ||
                         position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
-                        position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
+                        position == businessRow || position == liteModeRow || position == pengramRow || position == birthdayRow || position == channelRow ||
                         position == starsRow || position == tonRow || position == linkedCommunityRow;
             }
             if (holder.itemView instanceof UserCell) {
@@ -15212,7 +15791,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
+            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == idRow || position == regDateRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
@@ -15228,7 +15807,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
                     position == faqRow || position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
                     position == clearLogsRow || position == switchBackendRow || position == setAvatarRow || position == addToGroupButtonRow || position == inviteToBotRow ||
-                    position == addToContactsRow || position == liteModeRow || position == premiumGiftingRow || position == businessRow ||
+                    position == addToContactsRow || position == liteModeRow || position == pengramRow || position == pengramHistoryRow || position == premiumGiftingRow || position == businessRow ||
                     position == botStarsBalanceRow || position == botTonBalanceRow || position == channelBalanceRow || position == botPermissionLocation ||
                     position == botPermissionBiometry || position == botPermissionEmojiStatus || position == tonRow
             ) {
@@ -15295,6 +15874,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public static class SearchResult {
 
             public String searchTitle;
+            public int[] pengramEntry;
             public Runnable openRunnable;
             public String rowName;
             public String[] path;
@@ -15435,10 +16015,70 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             });
         }
 
+        /** Канонический экран для автоматически индексируемых строк Pengram. */
+        private static int pengramSearchSection(String name) {
+            if (name == null) return PengramSettingsActivity.SECTION_GENERAL;
+            if (name.contains("Ghost") || name.contains("Online") || name.contains("ReadDate")) return PengramSettingsActivity.SECTION_GHOST;
+            if (name.contains("History") || name.contains("Deleted") || name.contains("Edited") || name.contains("MediaFolder")) return PengramSettingsActivity.SECTION_HISTORY;
+            if (name.contains("MediaTime") || name.contains("Bubbles") || name.contains("HideTail")) return PengramSettingsActivity.SECTION_CHAT_MESSAGES;
+            if (name.contains("Dialogs") || name.contains("WriteButton") || name.contains("ThreeLines")
+                    || name.contains("HideArchive") || name.contains("Stories") || name.contains("Sender")) {
+                return PengramSettingsActivity.SECTION_CHAT_INTERFACE;
+            }
+            if (name.contains("InputAnim") || name.contains("DeleteEffect") || name.contains("Message")) return PengramSettingsActivity.SECTION_CHAT_MESSAGES;
+            if (name.contains("Menu") || name.contains("ChatClear") || name.contains("HideChat")) return PengramSettingsActivity.SECTION_CHAT_MENUS;
+            if (name.contains("Avatar") || name.contains("Gesture") || name.contains("Tab") || name.contains("Title")) return PengramSettingsActivity.SECTION_CHAT_INTERFACE;
+            if (name.contains("Quick") || name.contains("Forward") || name.contains("Action")) return PengramSettingsActivity.SECTION_CHAT_ACTIONS;
+            if (name.contains("Voice") || name.contains("Boost") || name.contains("Download")) return PengramSettingsActivity.SECTION_MEDIA;
+            if (name.contains("Phone") || name.contains("Reg") || name.contains("Id") || name.contains("Profile")) return PengramSettingsActivity.SECTION_PROFILE;
+            if (name.contains("Screenshot") || name.contains("Premium") || name.contains("Ads") || name.contains("Bypass")) return PengramSettingsActivity.SECTION_FREEDOM;
+            if (name.contains("Player") || name.contains("Lyrics")) return PengramSettingsActivity.SECTION_PLAYER;
+            if (name.contains("Color") || name.contains("Appearance") || name.contains("Theme")) return PengramSettingsActivity.SECTION_APPEARANCE;
+            return PengramSettingsActivity.SECTION_GENERAL;
+        }
+
         private static SearchResult[] onCreateSearchArray(final BaseFragment f) {
             final int currentAccount = f.getCurrentAccount();
             final Theme.ResourcesProvider resourcesProvider = f.getResourceProvider();
-            return new SearchResult[]{
+            final SearchResult[] builtIn = new SearchResult[]{
+                    new SearchResult(9000, getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity())).withLink("tg://settings/pengram"),
+                    new SearchResult(9001, getString(R.string.PengramSectionProfile), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PROFILE))),
+                    new SearchResult(9002, getString(R.string.PengramSectionGhost), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9003, getString(R.string.PengramSectionHistory), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_HISTORY))),
+                    new SearchResult(9004, getString(R.string.PengramSectionAppearance), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_APPEARANCE))),
+                    new SearchResult(9005, getString(R.string.PengramSectionChats), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHATS))),
+                    new SearchResult(9006, getString(R.string.PengramSectionMedia), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_MEDIA))),
+                    new SearchResult(9007, getString(R.string.PengramSectionFreedom), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_FREEDOM))),
+                    new SearchResult(9008, getString(R.string.PengramSectionGeneral), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GENERAL))),
+                    new SearchResult(9009, getString(R.string.PengramSectionCustom), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CUSTOM))),
+                    new SearchResult(9080, getString(R.string.PengramSectionPlayer), getString(R.string.PengramSettings), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PLAYER))),
+                    new SearchResult(9082, getString(R.string.PengramSubsectionActions), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_ACTIONS))),
+                    new SearchResult(9083, getString(R.string.PengramSubsectionMessages), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_MESSAGES))),
+                    new SearchResult(9084, getString(R.string.PengramSubsectionInterface), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_INTERFACE))),
+                    new SearchResult(9085, getString(R.string.PengramSubsectionMenus), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_MENUS))),
+                    new SearchResult(9086, getString(R.string.PengramInputAnimation), null, getString(R.string.PengramSettings), getString(R.string.PengramSubsectionMessages), R.drawable.msg_customize, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_MESSAGES))),
+                    new SearchResult(9087, getString(R.string.PengramShowAccountsSettings), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGeneral), R.drawable.settings_account, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GENERAL))),
+                    new SearchResult(9010, getString(R.string.PengramGhostMode), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGhost), R.drawable.settings_privacy, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9011, getString(R.string.PengramGhostHideOnline), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGhost), R.drawable.settings_privacy, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9012, getString(R.string.PengramGhostDontRead), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGhost), R.drawable.settings_privacy, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9013, getString(R.string.PengramSaveReadDate), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGhost), R.drawable.settings_privacy, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9014, getString(R.string.PengramSaveLastOnline), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionGhost), R.drawable.settings_privacy, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_GHOST))),
+                    new SearchResult(9020, getString(R.string.PengramHistorySaveDeleted), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionHistory), R.drawable.msg_viewchats, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_HISTORY))),
+                    new SearchResult(9021, getString(R.string.PengramHistorySaveEdited), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionHistory), R.drawable.msg_viewchats, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_HISTORY))),
+                    new SearchResult(9023, getString(R.string.PengramMediaSave), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionHistory), R.drawable.msg_viewchats, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_HISTORY))),
+                    new SearchResult(9024, getString(R.string.PengramMediaFolder), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionHistory), R.drawable.msg_viewchats, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_HISTORY))),
+                    new SearchResult(9030, getString(R.string.PengramVoiceHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionMedia), R.drawable.settings_data, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_MEDIA))),
+                    new SearchResult(9031, getString(R.string.PengramBoostHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionMedia), R.drawable.settings_data, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_MEDIA))),
+                    new SearchResult(9040, getString(R.string.PengramHidePhone), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionProfile), R.drawable.settings_account, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PROFILE))),
+                    new SearchResult(9041, getString(R.string.PengramIdHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionProfile), R.drawable.settings_account, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PROFILE))),
+                    new SearchResult(9042, getString(R.string.PengramRegHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionProfile), R.drawable.settings_account, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PROFILE))),
+                    new SearchResult(9050, getString(R.string.PengramHideMenuHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHATS))),
+                    new SearchResult(9051, getString(R.string.PengramHideChatHeader), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionChats), R.drawable.settings_chat, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHATS))),
+                    new SearchResult(9060, getString(R.string.PengramAllowScreenshots), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionFreedom), R.drawable.settings_devices, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_FREEDOM))),
+                    new SearchResult(9061, getString(R.string.PengramHideAds), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionFreedom), R.drawable.settings_devices, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_FREEDOM))),
+                    new SearchResult(9062, getString(R.string.PengramLocalPremium), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionFreedom), R.drawable.settings_devices, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_FREEDOM))),
+                    new SearchResult(9070, getString(R.string.PengramFontDefault), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionAppearance), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_APPEARANCE))),
+                    new SearchResult(9071, getString(R.string.PengramChatMenu), null, getString(R.string.PengramSettings), getString(R.string.PengramSectionAppearance), R.drawable.settings_features, () -> f.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_APPEARANCE))),
                     new SearchResult(500, getString(R.string.EditName), 0, () -> f.presentFragment(new ChangeNameActivity(resourcesProvider))),
                     new SearchResult(501, getString(R.string.ChangePhoneNumber), 0, () -> f.presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER))).withLink("tg://settings/edit/change-number"),
                     new SearchResult(502, getString(R.string.AddAnotherAccount), 0, () -> {
@@ -15712,6 +16352,45 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     new SearchResult(403, getString(R.string.TelegramFAQ), getString(R.string.SettingsHelp), R.drawable.msg2_help, () -> Browser.openUrl(f.getParentActivity(), getString(R.string.TelegramFaqUrl))).withLink("tg://settings/faq"),
                     new SearchResult(404, getString(R.string.PrivacyPolicy), getString(R.string.SettingsHelp), R.drawable.msg2_help, () -> Browser.openUrl(f.getParentActivity(), getString(R.string.PrivacyPolicyUrl))).withLink("tg://settings/privacy-policy"),
             };
+            // Индексируем все строки Pengram, в том числе новые настройки, которые разработчик
+            // добавит позже. Это не позволяет очередному пункту незаметно выпасть из поиска.
+            final ArrayList<SearchResult> all = new ArrayList<>();
+            final java.util.HashSet<String> knownTitles = new java.util.HashSet<>();
+            for (SearchResult result : builtIn) {
+                if (result != null) {
+                    all.add(result);
+                    if (result.searchTitle != null) knownTitles.add(result.searchTitle.toString());
+                }
+            }
+            int generatedId = 20000;
+            final java.util.HashSet<String> indexedKeys = new java.util.HashSet<>();
+            try {
+                // Индекс собран по самому экрану настроек (scripts/gen-search-index.py):
+                // в поиск попадают только сами функции — не заголовки разделов, не пояснения
+                // под ними и не варианты выбора. Раньше индексировались все строки подряд,
+                // и в выдачу лезло то, что настройкой не является.
+                for (int[] entry : PengramSearchIndex.ITEMS) {
+                    final String title = getString(entry[0]);
+                    if (TextUtils.isEmpty(title) || title.startsWith("LOC_ERR") || title.indexOf('%') >= 0
+                            || title.length() > 60 || !indexedKeys.add(entry[0] + ":" + entry[1])) continue;
+                    // Older hand-written Pengram results opened only the section;
+                    // replace leaf duplicates with indexed results that jump to a row.
+                    if (entry[1] == PengramSettingsActivity.SECTION_ROOT && knownTitles.contains(title)) continue;
+                    if (entry[1] != PengramSettingsActivity.SECTION_ROOT) {
+                        all.removeIf(result -> result.guid >= 9000 && result.guid < 10000
+                                && title.equals(result.searchTitle));
+                    }
+                    final int stableGuid = PengramSearchMetadata.stableId(entry);
+                    final SearchResult indexed = new SearchResult(stableGuid > 0 ? stableGuid : generatedId++, title,
+                            PengramSearchMetadata.path(entry), R.drawable.settings_features,
+                            () -> PengramSearchMetadata.open(f, entry));
+                    indexed.pengramEntry = entry;
+                    all.add(indexed);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            return all.toArray(new SearchResult[0]);
         }
 
         private static boolean isSearchResultAvailable(int currentAccount, int guid) {
@@ -15824,6 +16503,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             switch (holder.getItemViewType()) {
                 case 0: {
                     SettingsSearchCell searchCell = (SettingsSearchCell) holder.itemView;
+                    searchCell.setPengramPath(null);
                     if (searchWas) {
                         if (position < searchResults.size()) {
                             SearchResult result = searchResults.get(position);
@@ -15835,6 +16515,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 icon = result.iconResId;
                             }
                             searchCell.setTextAndValueAndIcon(resultNames.get(position), result.path, icon, position < searchResults.size() - 1);
+                            if (result.pengramEntry != null) searchCell.setPengramPath(
+                                    PengramSearchMetadata.emphasizedPath(result.pengramEntry, lastSearchString));
                         } else {
                             position -= searchResults.size() + 1;
                             MessagesController.FaqSearchResult result = faqSearchResults.get(position);
@@ -15849,6 +16531,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             if (object instanceof SearchResult) {
                                 SearchResult result = (SearchResult) object;
                                 searchCell.setTextAndValue(result.searchTitle, result.path, false, position < recentSearches.size() - 1);
+                                if (result.pengramEntry != null) searchCell.setPengramPath(
+                                        PengramSearchMetadata.emphasizedPath(result.pengramEntry, ""));
                             } else if (object instanceof MessagesController.FaqSearchResult) {
                                 MessagesController.FaqSearchResult result = (MessagesController.FaqSearchResult) object;
                                 searchCell.setTextAndValue(result.title, result.path, true, position < recentSearches.size() - 1);
@@ -16020,9 +16704,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
+                final String[] pengramTerms = PengramSearchMetadata.queryTerms(text);
                 for (int a = 0; a < searchArray.length; a++) {
                     SearchResult result = searchArray[a];
                     if (result == null) {
+                        continue;
+                    }
+                    if (result.pengramEntry != null && PengramSearchMetadata.matches(result.pengramEntry, pengramTerms)) {
+                        results.add(result);
+                        SpannableStringBuilder matchName = new SpannableStringBuilder(result.searchTitle);
+                        matchName.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                                0, matchName.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        names.add(matchName);
                         continue;
                     }
                     String title = " " + result.searchTitle.toLowerCase();
@@ -16401,11 +17094,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private View writeButtonBgFor;
-    private final int[] writeButtonBgColors = new int[3];
+    /**
+     * Кнопка «написать» на профиле. Раньше фон собирался заново при каждом
+     * onBecomeFullyVisible: инфлейт XML-тени, StateListDrawable, CombinedDrawable
+     * и два PorterDuffColorFilter. На входе в профиль это давало заметный
+     * рывок кадра, хотя меняются только цвета. Держим готовый фон и
+     * пересобираем его лишь когда действительно поменялся цвет или стиль.
+     */
+    private Drawable writeButtonBg;
+    private int writeButtonBgColor1;
+    private int writeButtonBgColor2;
+    private int writeButtonBgIconColor;
+    private boolean writeButtonBgMd3;
+    private boolean writeButtonBgValid;
 
     private void writeButtonSetBackground() {
-        if (writeButton == null) return;
+        if (writeButton == null || fragmentView == null) return;
         try {
             int color1 = getThemedColor(Theme.key_profile_actionBackground);
             int color2 = getThemedColor(Theme.key_profile_actionPressedBackground);
@@ -16415,19 +17119,32 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 color2 = applyPeerColor2(color2);
                 iconColor = Color.WHITE;
             }
-            if (writeButtonBgFor == writeButton && writeButtonBgColors[0] == color1 && writeButtonBgColors[1] == color2 && writeButtonBgColors[2] == iconColor) {
+            final boolean md3 = org.telegram.messenger.PengramMD3.fab();
+            if (writeButtonBgValid && writeButtonBg != null
+                    && writeButtonBgColor1 == color1 && writeButtonBgColor2 == color2
+                    && writeButtonBgIconColor == iconColor && writeButtonBgMd3 == md3) {
+                // цвета те же — просто возвращаем ранее собранный фон
+                if (writeButton.getBackground() != writeButtonBg) {
+                    writeButton.setBackground(writeButtonBg);
+                    writeButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                }
                 return;
             }
-            writeButtonBgFor = writeButton;
-            writeButtonBgColors[0] = color1;
-            writeButtonBgColors[1] = color2;
-            writeButtonBgColors[2] = iconColor;
             Drawable shadowDrawable = fragmentView.getContext().getResources().getDrawable(R.drawable.floating_shadow_profile).mutate();
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.MULTIPLY));
-            CombinedDrawable combinedDrawable = new CombinedDrawable(shadowDrawable,
-                    Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(56), color1, color2),
-                    0, 0);
+            // Pengram: Material 3 — тот же скруглённый квадрат, что и у кнопки
+            // «написать» в списке чатов, вместо круга.
+            final Drawable fillDrawable = md3
+                    ? Theme.createSimpleSelectorRoundRectDrawable(org.telegram.messenger.PengramMD3.fabRadius(), color1, color2)
+                    : Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(56), color1, color2);
+            CombinedDrawable combinedDrawable = new CombinedDrawable(shadowDrawable, fillDrawable, 0, 0);
             combinedDrawable.setIconSize(AndroidUtilities.dp(56), AndroidUtilities.dp(56));
+            writeButtonBg = combinedDrawable;
+            writeButtonBgColor1 = color1;
+            writeButtonBgColor2 = color2;
+            writeButtonBgIconColor = iconColor;
+            writeButtonBgMd3 = md3;
+            writeButtonBgValid = true;
             writeButton.setBackground(combinedDrawable);
             writeButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
         } catch (Exception e) {
@@ -16539,6 +17256,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, numberSectionRow, sparseIntArray);
             put(++pointer, numberRow, sparseIntArray);
             put(++pointer, setUsernameRow, sparseIntArray);
+            put(++pointer, idRow, sparseIntArray);
+            put(++pointer, regDateRow, sparseIntArray);
+            put(++pointer, pengramHistoryRow, sparseIntArray);
             put(++pointer, bioRow, sparseIntArray);
             put(++pointer, phoneSuggestionRow, sparseIntArray);
             put(++pointer, phoneSuggestionSectionRow, sparseIntArray);
@@ -16558,6 +17278,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, privacyRow, sparseIntArray);
             put(++pointer, dataRow, sparseIntArray);
             put(++pointer, liteModeRow, sparseIntArray);
+            put(++pointer, pengramRow, sparseIntArray);
             put(++pointer, chatRow, sparseIntArray);
             put(++pointer, filtersRow, sparseIntArray);
             put(++pointer, stickersRow, sparseIntArray);
@@ -16586,6 +17307,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, userInfoRow, sparseIntArray);
             put(++pointer, channelInfoRow, sparseIntArray);
             put(++pointer, usernameRow, sparseIntArray);
+            put(++pointer, idRow, sparseIntArray);
+            put(++pointer, regDateRow, sparseIntArray);
+            put(++pointer, pengramHistoryRow, sparseIntArray);
             put(++pointer, notificationsDividerRow, sparseIntArray);
             put(++pointer, reportDividerRow, sparseIntArray);
             put(++pointer, notificationsRow, sparseIntArray);

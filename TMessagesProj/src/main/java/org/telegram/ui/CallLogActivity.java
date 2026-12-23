@@ -764,6 +764,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 		listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
 		listView.setCaptureSectionsDecoratorAllowed(true);
+		listView.setBackgroundColor(org.telegram.messenger.PengramMD3.screens()
+				? org.telegram.messenger.PengramMD3.surface(resourceProvider, 0.08f)
+				: Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider));
 		listView.setSections();
 		listView.setSectionsDrawBackground(true);
 		listView.adapter.setApplyBackground(false);

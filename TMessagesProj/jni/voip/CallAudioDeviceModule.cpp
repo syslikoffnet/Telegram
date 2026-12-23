@@ -5,6 +5,7 @@
 #include "sdk/android/native_api/audio_device_module/audio_device_android.h"
 #include "sdk/android/native_api/jni/jvm.h"
 #include "api/make_ref_counted.h"
+#include "api/audio/audio_device_defines.h"
 #include "api/environment/environment.h"
 #include "api/environment/environment_factory.h"
 
@@ -18,13 +19,147 @@ namespace {
 // Forwards to an sdk ADM, but answers the calls the sdk ADM treats as unreachable (RTC_CHECK_NOTREACHED, a crash)
 // the way the old Android ADM did: tgcalls makes some of them, e.g. SetRecordingDevice(kDefaultCommunicationDevice)
 // on every call start (AudioDeviceHelper).
+// Pengram: голосовой эффект для звонков. Старый путь патчил vendored
+// audio_device_buffer.cc внутри сабмодуля webrtc; сабмодуль upstream больше
+// не правим — обёртка ADM в main-repo перехватывает recorded-data callback
+// до AudioTransport и мутирует PCM на месте (buffer mutable).
+class PengramAudioTransportProxy : public webrtc::AudioTransport {
+public:
+    explicit PengramAudioTransportProxy(webrtc::AudioTransport *delegate)
+        : _delegate(delegate) {
+    }
+
+    int32_t RecordedDataIsAvailable(
+        const void *audioSamples,
+        size_t nSamples,
+        size_t nBytesPerSample,
+        size_t nChannels,
+        uint32_t samplesPerSec,
+        uint32_t totalDelayMS,
+        int32_t clockDrift,
+        uint32_t currentMicLevel,
+        bool keyPressed,
+        uint32_t &newMicLevel,
+        std::optional<int64_t> estimatedCaptureTimeNS) override {
+        ProcessBuffer(const_cast<void *>(audioSamples),
+                      static_cast<int>(nSamples * nBytesPerSample * nChannels),
+                      static_cast<int>(samplesPerSec));
+        return _delegate->RecordedDataIsAvailable(audioSamples, nSamples,
+            nBytesPerSample, nChannels, samplesPerSec, totalDelayMS,
+            clockDrift, currentMicLevel, keyPressed, newMicLevel,
+            estimatedCaptureTimeNS);
+    }
+
+    int32_t NeedMorePlayData(
+        size_t nSamples,
+        size_t nBytesPerSample,
+        size_t nChannels,
+        uint32_t samplesPerSec,
+        void *audioSamples,
+        size_t &nSamplesOut,
+        int64_t *elapsed_time_ms,
+        int64_t *ntp_time_ms) override {
+        return _delegate->NeedMorePlayData(nSamples, nBytesPerSample,
+            nChannels, samplesPerSec, audioSamples, nSamplesOut,
+            elapsed_time_ms, ntp_time_ms);
+    }
+
+    void PullRenderData(int bits_per_sample,
+                        int sample_rate,
+                        size_t number_of_channels,
+                        size_t number_of_frames,
+                        void *audio_data,
+                        int64_t *elapsed_time_ms,
+                        int64_t *ntp_time_ms) override {
+        _delegate->PullRenderData(bits_per_sample, sample_rate,
+            number_of_channels, number_of_frames, audio_data,
+            elapsed_time_ms, ntp_time_ms);
+    }
+
+private:
+    static void ProcessBuffer(void *samples, int lengthBytes, int sampleRate) {
+        if (!samples || lengthBytes <= 0) {
+            return;
+        }
+        JNIEnv *jni = webrtc::AttachCurrentThreadIfNeeded();
+        if (!jni) {
+            return;
+        }
+        if (!bridgeClass || !isCallAudioEnabledMethod || !processCallAudioMethod) {
+            InitBridge(jni);
+            if (!bridgeClass) {
+                return;
+            }
+        }
+        if (jni->CallStaticBooleanMethod(bridgeClass, isCallAudioEnabledMethod) != JNI_TRUE) {
+            return;
+        }
+        if (jni->ExceptionCheck()) {
+            jni->ExceptionDescribe();
+            jni->ExceptionClear();
+            return;
+        }
+        // Direct buffer over the callback's own memory: the Java side mutates
+        // PCM in place, exactly like the old in-tree patch did.
+        jobject buffer = jni->NewDirectByteBuffer(samples, lengthBytes);
+        if (!buffer) {
+            if (jni->ExceptionCheck()) {
+                jni->ExceptionClear();
+            }
+            return;
+        }
+        jni->CallStaticVoidMethod(bridgeClass, processCallAudioMethod, buffer, lengthBytes, sampleRate);
+        jni->DeleteLocalRef(buffer);
+        if (jni->ExceptionCheck()) {
+            jni->ExceptionDescribe();
+            jni->ExceptionClear();
+        }
+    }
+
+    static void InitBridge(JNIEnv *jni) {
+        jclass localClass = jni->FindClass("org/telegram/messenger/AudioEffectBridge");
+        if (!localClass) {
+            jni->ExceptionClear();
+            return;
+        }
+        isCallAudioEnabledMethod = jni->GetStaticMethodID(localClass, "isCallAudioEnabled", "()Z");
+        processCallAudioMethod = jni->GetStaticMethodID(localClass, "processCallAudio", "(Ljava/nio/ByteBuffer;II)V");
+        if (!isCallAudioEnabledMethod || !processCallAudioMethod) {
+            jni->ExceptionClear();
+            jni->DeleteLocalRef(localClass);
+            return;
+        }
+        bridgeClass = static_cast<jclass>(jni->NewGlobalRef(localClass));
+        jni->DeleteLocalRef(localClass);
+    }
+
+    webrtc::AudioTransport *const _delegate;
+    static jclass bridgeClass;
+    static jmethodID isCallAudioEnabledMethod;
+    static jmethodID processCallAudioMethod;
+};
+
+jclass PengramAudioTransportProxy::bridgeClass = nullptr;
+jmethodID PengramAudioTransportProxy::isCallAudioEnabledMethod = nullptr;
+jmethodID PengramAudioTransportProxy::processCallAudioMethod = nullptr;
+
 class CallAudioDeviceModuleProxy : public webrtc::AudioDeviceModule {
 public:
     explicit CallAudioDeviceModuleProxy(webrtc::scoped_refptr<webrtc::AudioDeviceModule> impl) : _impl(std::move(impl)) {
     }
 
     int32_t ActiveAudioLayer(AudioLayer *audioLayer) const override { return _impl->ActiveAudioLayer(audioLayer); }
-    int32_t RegisterAudioCallback(webrtc::AudioTransport *audioCallback) override { return _impl->RegisterAudioCallback(audioCallback); }
+    int32_t RegisterAudioCallback(webrtc::AudioTransport *audioCallback) override {
+        if (!audioCallback) {
+            return _impl->RegisterAudioCallback(audioCallback);
+        }
+        // Не удерживать предыдущий прокси: ADM заменяет callback на свой.
+        if (_transportProxy) {
+            _impl->RegisterAudioCallback(nullptr);
+        }
+        _transportProxy = webrtc::make_ref_counted<PengramAudioTransportProxy>(audioCallback);
+        return _impl->RegisterAudioCallback(_transportProxy.get());
+    }
     int32_t Init() override { return _impl->Init(); }
     int32_t Terminate() override { return _impl->Terminate(); }
     bool Initialized() const override { return _impl->Initialized(); }
@@ -117,6 +252,7 @@ private:
     }
 
     const webrtc::scoped_refptr<webrtc::AudioDeviceModule> _impl;
+    webrtc::scoped_refptr<PengramAudioTransportProxy> _transportProxy;
 };
 
 webrtc::scoped_refptr<webrtc::AudioDeviceModule> WrapSdkModule(webrtc::scoped_refptr<webrtc::AudioDeviceModule> module) {

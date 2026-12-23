@@ -1086,7 +1086,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
             vibrator.vibrate(vibrationEffect);
         } else {
             try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignored) {}
         }
     }
@@ -2457,6 +2457,9 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                         ByteBuffer byteBuffer = buffer.buffer[a];
                         byteBuffer.rewind();
                         readResult = audioRecorder.read(byteBuffer, 2048);
+                        if (readResult > 1 && org.telegram.messenger.PengramVoiceChanger.isEnabledFor(org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND)) {
+                            org.telegram.messenger.PengramVoiceChanger.processForSource(byteBuffer, readResult, audioSampleRate, org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND);
+                        }
                         if (readResult > 0 && a % 2 == 0) {
                             byteBuffer.limit(readResult);
                             double s = 0;
@@ -2499,6 +2502,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                 }
                 try {
                     audioRecorder.release();
+                    org.telegram.messenger.PengramVoiceChanger.finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND);
                 } catch (Exception e) {
                     FileLog.e(e);
                 }

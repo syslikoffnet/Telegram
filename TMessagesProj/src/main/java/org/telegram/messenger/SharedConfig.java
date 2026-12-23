@@ -261,6 +261,7 @@ public class SharedConfig {
     public static boolean storiesIntroShown;
     public static boolean disableVoiceAudioEffects;
     public static boolean forceDisableTabletMode;
+    public static boolean forceEnableTabletMode;
     public static boolean updateStickersOrderOnSend = true;
     public static boolean useSurfaceInStories;
     public static boolean photoViewerBlur = true;
@@ -298,7 +299,7 @@ public class SharedConfig {
     public static boolean streamMkv = false;
     public static boolean saveStreamMedia = true;
     public static boolean pauseMusicOnRecord = false;
-    public static boolean pauseMusicOnMedia = false;
+    public static boolean pauseMusicOnMedia = true;
     public static boolean compactMode = false;
     public static boolean noiseSupression;
     public static boolean debugWebView;
@@ -624,10 +625,11 @@ public class SharedConfig {
             streamMedia = preferences.getBoolean("streamMedia", true);
             saveStreamMedia = preferences.getBoolean("saveStreamMedia", true);
             pauseMusicOnRecord = preferences.getBoolean("pauseMusicOnRecord", true);
-            pauseMusicOnMedia = preferences.getBoolean("pauseMusicOnMedia", false);
+            pauseMusicOnMedia = preferences.getBoolean("pauseMusicOnMedia", true);
             // compact mode is still in development: private beta only
             compactMode = preferences.getBoolean("compactMode", false);
             forceDisableTabletMode = preferences.getBoolean("forceDisableTabletMode", false);
+            forceEnableTabletMode = preferences.getBoolean("forceEnableTabletMode", false);
             streamAllVideo = preferences.getBoolean("streamAllVideo", BuildVars.DEBUG_VERSION);
             streamMkv = preferences.getBoolean("streamMkv", false);
             suggestStickers = preferences.getInt("suggestStickers", 0);
@@ -1392,12 +1394,24 @@ public class SharedConfig {
         editor.apply();
     }
 
+    /** 0 = automatic, 1 = force phone, 2 = force tablet. Keep the old preference compatible. */
+    public static int getTabletMode() {
+        return forceDisableTabletMode ? 1 : forceEnableTabletMode ? 2 : 0;
+    }
+
+    public static void setTabletMode(int mode) {
+        forceDisableTabletMode = mode == 1;
+        forceEnableTabletMode = mode == 2;
+        MessagesController.getGlobalMainSettings().edit()
+                .putBoolean("forceDisableTabletMode", forceDisableTabletMode)
+                .putBoolean("forceEnableTabletMode", forceEnableTabletMode).apply();
+        AndroidUtilities.resetTabletFlag();
+        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance()
+                .postNotificationName(NotificationCenter.reloadInterface));
+    }
+
     public static void toggleForceDisableTabletMode() {
-        forceDisableTabletMode = !forceDisableTabletMode;
-        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        SharedPreferences.Editor editor = preferences.edit();
-        editor.putBoolean("forceDisableTabletMode", forceDisableTabletMode);
-        editor.apply();
+        setTabletMode(forceDisableTabletMode ? 0 : 1);
     }
 
     public static void toggleInappCamera() {

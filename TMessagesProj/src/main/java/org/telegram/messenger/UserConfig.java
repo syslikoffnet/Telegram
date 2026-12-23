@@ -25,8 +25,10 @@ import java.util.Arrays;
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;
-    public final static int MAX_ACCOUNT_COUNT = 4;
+    // Pengram: 14 аккаунтов без Premium и 16 с ним. 16 — жёсткий предел,
+    // на него рассчитаны все массивы аккаунтов в приложении.
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 14;
+    public final static int MAX_ACCOUNT_COUNT = 16;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -123,7 +125,7 @@ public class UserConfig extends BaseController {
     }
 
     public static int getMaxAccountCount() {
-        return hasPremiumOnAccounts() ? 5 : 3;
+        return hasPremiumOnAccounts() ? MAX_ACCOUNT_COUNT : MAX_ACCOUNT_DEFAULT_COUNT;
     }
 
     public int getNewMessageId() {
@@ -253,6 +255,19 @@ public class UserConfig extends BaseController {
         }
     }
 
+    /**
+     * Pengram: аккаунт бота. Вход по токену BotFather выдаёт пользователя с
+     * флагом bot и без номера телефона, поэтому всё, что опирается на номер
+     * (телефонная книга, contacts.getContacts, импорт контактов), для такого
+     * аккаунта нужно пропускать: сервер отвечает на contacts.* ошибкой, и
+     * список контактов зависал бы в вечной загрузке.
+     */
+    public boolean isBotAccount() {
+        synchronized (sync) {
+            return currentUser != null && currentUser.bot;
+        }
+    }
+
     public TLRPC.User getCurrentUser() {
         synchronized (sync) {
             return currentUser;
@@ -265,6 +280,8 @@ public class UserConfig extends BaseController {
             currentUser = user;
             clientUserId = user.id;
             checkPremiumSelf(oldUser, user);
+            // An account added after app startup still needs its opt-in auto-reply observer.
+            AndroidUtilities.runOnUIThread(() -> PengramAIAutoReply.register(currentAccount));
         }
     }
 
@@ -375,6 +392,8 @@ public class UserConfig extends BaseController {
             if (currentUser != null) {
                 checkPremiumSelf(null, currentUser);
                 clientUserId = currentUser.id;
+                // Pengram: локальный эмодзи-статус накладываем сразу после загрузки
+                pengramApplyLocalEmojiStatus(currentUser);
             }
             configLoaded = true;
         }
@@ -460,6 +479,13 @@ public class UserConfig extends BaseController {
     }
 
     public void clearConfig() {
+        // A reused account slot must not inherit a revoked-session offline marker.
+        PengramLocalKeep.clearLocalOnly(currentAccount);
+        PengramAIAutoReply.clearAccount(currentAccount);
+        PengramProfileHistory.clearAccount(currentAccount);
+        PengramOriginalName.clearAccount(currentAccount);
+        PengramConfig.clearSpyProfile(currentAccount);
+        PengramHistory.clearAccount(currentAccount);
         getPreferences().edit().clear().apply();
 
         sharingMyLocationUntil = 0;
@@ -572,12 +598,126 @@ public class UserConfig extends BaseController {
         }
     }
 
+    /**
+     * Настоящий премиум аккаунта.
+     *
+     * Pengram: локальный «премиум» сюда намеренно не подмешивается. Этот метод
+     * спрашивают сотни мест в коде, и почти везде вопрос звучит как «можно ли
+     * выполнить действие», а не «рисовать ли звёздочку». Если соврать здесь,
+     * клиент начнёт отправлять на сервер запросы, которые тот отобьёт
+     * PREMIUM_ACCOUNT_REQUIRED, — и получатся зависшие сообщения и вечные
+     * спиннеры. Для звёздочки есть MessagesController.isPremiumUserForDisplay.
+     */
     public boolean isPremium() {
         TLRPC.User user = currentUser;
         if (user == null) {
             return false;
         }
         return user.premium;
+    }
+
+    /**
+     * Pengram: звёздочка локального премиума.
+     *
+     * Раньше этот метод писал user.premium = true прямо в объект пользователя и
+     * сохранял его на диск. Подделка после этого жила своей жизнью: переживала
+     * перезапуск, оставалась после выключения тумблера и выглядела для всего
+     * остального кода как настоящая подписка. Теперь флаг в объекте не трогаем
+     * вовсе — звёздочку рисует отдельная проверка при отрисовке. Старый маркер
+     * не позволяет отличить прежнюю подделку от настоящего Premium, поэтому
+     * миграция удаляет только этот маркер и никогда не переписывает подписку.
+     */
+    public void pengramApplyLocalPremiumStatus() {
+        final TLRPC.User user = currentUser;
+        if (user == null) {
+            return;
+        }
+        if (PengramConfig.getBool("localPremiumStatusApplied", false)) {
+            // Старые версии меняли user.premium напрямую. Этот бит не говорит,
+            // была ли подписка настоящей, поэтому невозможно безопасно вывести
+            // premium=false из его наличия. Снимаем только устаревшую миграционную
+            // метку; состояние подписки оставляем серверному UserFull/user-обновлению.
+            PengramConfig.setBool("localPremiumStatusApplied", false);
+        }
+        // локальный эмодзи-статус: при включённой фиче — накладываем заново,
+        // при выключенной — снимаем только наложенную нами картинку
+        if (currentUser != null) {
+            final boolean statusBefore = currentUser.emoji_status != null;
+            pengramApplyLocalEmojiStatus(currentUser);
+            if (statusBefore != (currentUser.emoji_status != null)) {
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.userEmojiStatusUpdated, currentUser);
+            }
+        }
+        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_STATUS | MessagesController.UPDATE_MASK_EMOJI_STATUS);
+    }
+
+    /**
+     * Pengram: сохранить выбранный эмодзи-статус локально (только картинка на
+     * этом устройстве). Сериализуем TL-объект целиком — любой тип статуса
+     * (включая «до даты» и коллекционные) переживает перезапуск без потерь.
+     */
+    public static void pengramSaveLocalEmojiStatus(TLRPC.EmojiStatus status) {
+        String blob = "";
+        try {
+            if (status != null && !(status instanceof TLRPC.TL_emojiStatusEmpty)) {
+                final org.telegram.tgnet.SerializedData data = new org.telegram.tgnet.SerializedData(status.getObjectSize());
+                status.serializeToStream(data);
+                blob = android.util.Base64.encodeToString(data.toByteArray(), android.util.Base64.NO_WRAP);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        PengramConfig.setStringValue(PengramConfig.KEY_LOCAL_EMOJI_STATUS, blob);
+    }
+
+    private TLRPC.EmojiStatus pengramLoadLocalEmojiStatus() {
+        final String blob = PengramConfig.getStringValue(PengramConfig.KEY_LOCAL_EMOJI_STATUS, "");
+        if (blob.isEmpty()) {
+            return null;
+        }
+        try {
+            final org.telegram.tgnet.SerializedData data = new org.telegram.tgnet.SerializedData(android.util.Base64.decode(blob, android.util.Base64.NO_WRAP));
+            return TLRPC.EmojiStatus.TLdeserialize(data, data.readInt32(false), false);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    /**
+     * Наложить (или снять, когда фича выключена) локальный эмодзи-статус на
+     * объекте себя. Снимаем ТОЛЬКО наложенную нами картинку — чужой или
+     * серверный статус не трогаем. Вызывается из putUser, чтобы серверная
+     * заливка не затирала выбор из профиля (баг: статус «слетал» после чата).
+     */
+    public void pengramApplyLocalEmojiStatus(TLRPC.User user) {
+        if (user == null || currentUser == null || user.id != currentUser.id) {
+            return;
+        }
+        final TLRPC.EmojiStatus local = pengramLoadLocalEmojiStatus();
+        if (local == null) {
+            return;
+        }
+        if (PengramConfig.isPremiumStatusLocal()) {
+            if (user.emoji_status != local) {
+                user.emoji_status = local;
+            }
+            return;
+        }
+        if (user.emoji_status != null) {
+            try {
+                final org.telegram.tgnet.SerializedData a = new org.telegram.tgnet.SerializedData(user.emoji_status.getObjectSize());
+                user.emoji_status.serializeToStream(a);
+                final org.telegram.tgnet.SerializedData b = new org.telegram.tgnet.SerializedData(local.getObjectSize());
+                local.serializeToStream(b);
+                if (java.util.Arrays.equals(a.toByteArray(), b.toByteArray())) {
+                    user.emoji_status = null;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
     }
 
     public Long getEmojiStatus() {

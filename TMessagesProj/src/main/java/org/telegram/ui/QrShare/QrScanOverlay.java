@@ -885,7 +885,7 @@ public final class QrScanOverlay extends FrameLayout {
                 break;
             case MotionEvent.ACTION_UP:
                 if (pressed == 0) {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     close();
                 } else if (pressed == 1) {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1043,7 +1043,7 @@ public final class QrScanOverlay extends FrameLayout {
         }
         found = true;
         scanning = false;
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+        if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         final boolean outlined = scanned.points.length >= 3;
         if (outlined) {
             foundPoints = scanned.points;

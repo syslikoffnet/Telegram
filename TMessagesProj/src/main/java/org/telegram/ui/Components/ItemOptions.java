@@ -1477,8 +1477,40 @@ public class ItemOptions {
                 ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout = (ActionBarPopupWindow.ActionBarPopupWindowLayout) child;
                 if (popupLayout.getItemsCount() <= 0)
                     continue;
-                final View first = popupLayout.getItemAt(0);
-                final View last = popupLayout.getItemAt(popupLayout.getItemsCount() - 1);
+                // Крайними считаем именно видимые пункты: разделители (GapView)
+                // и скрытые строки не должны забирать себе скругление, иначе
+                // настоящий первый и последний пункт остаются с прямыми углами
+                // и выглядят съехавшими относительно меню.
+                View first = null;
+                View last = null;
+                boolean hasIcon = false;
+                for (int i = 0; i < popupLayout.getItemsCount(); ++i) {
+                    final View item = popupLayout.getItemAt(i);
+                    if (item == null || item.getVisibility() != View.VISIBLE || item instanceof ActionBarPopupWindow.GapView) {
+                        continue;
+                    }
+                    if (first == null) {
+                        first = item;
+                    }
+                    last = item;
+                    if (item instanceof ActionBarMenuSubItem
+                            && ((ActionBarMenuSubItem) item).getImageView().getVisibility() == View.VISIBLE) {
+                        hasIcon = true;
+                    }
+                }
+                if (first == null) {
+                    continue;
+                }
+                // Галочка вместо иконки должна стоять в иконочной колонке —
+                // иначе одна такая строка сдвинута на 9dp относительно соседей.
+                if (hasIcon) {
+                    for (int i = 0; i < popupLayout.getItemsCount(); ++i) {
+                        final View item = popupLayout.getItemAt(i);
+                        if (item instanceof ActionBarMenuSubItem) {
+                            ((ActionBarMenuSubItem) item).alignTextWithIcons();
+                        }
+                    }
+                }
                 if (first instanceof ActionBarMenuSubItem) {
                     ((ActionBarMenuSubItem) first).updateSelectorBackground(true, first == last, r);
                 } else if (first instanceof MessagePreviewView.ToggleButton || first instanceof FrameLayout) {

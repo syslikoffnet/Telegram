@@ -351,6 +351,8 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean dialogsLoaded;
     private SparseIntArray nextDialogsCacheOffset = new SparseIntArray();
     private SparseBooleanArray loadingDialogs = new SparseBooleanArray();
+    private SparseIntArray dialogLoadRetryCount = new SparseIntArray();
+    private SparseIntArray dialogLoadRequestGeneration = new SparseIntArray();
     private SparseBooleanArray dialogsEndReached = new SparseBooleanArray();
     private SparseBooleanArray serverDialogsEndReached = new SparseBooleanArray();
 
@@ -763,6 +765,21 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
         return currentUser != null && currentUser.premium && !isSupportUser(currentUser);
+    }
+
+    /**
+     * Pengram: нужно ли рисовать звёздочку рядом с именем.
+     *
+     * Отличается от isPremiumUser ровно одним: своему аккаунту звёздочку можно
+     * включить локально. Это только картинка — никаких прав она не даёт и в
+     * объект пользователя не записывается, поэтому ни сервер, ни собеседники
+     * о ней не знают.
+     */
+    public boolean isPremiumUserForDisplay(TLRPC.User user) {
+        if (user != null && PengramConfig.isPremiumStatusLocal() && user.id == getUserConfig().getClientUserId()) {
+            return true;
+        }
+        return isPremiumUser(user);
     }
 
     public boolean didPressTranscribeButtonEnough() {
@@ -2446,6 +2463,26 @@ public class MessagesController extends BaseController implements NotificationCe
 
         TLObject r;
         if (myself) {
+            // Pengram: локальная премка. Сервер непремиуму откажет — раньше
+            // статус применялся локально и «слетал» при следующем перечитывании
+            // профиля. При включённой фиче статус живёт только на этом
+            // устройстве: сохраняем, накладываем и НЕ шлём запрос — перехват
+            // в putUser не даст серверной заливке его затереть.
+            if (PengramConfig.isPremiumStatusLocal() && !isPremiumUser(getUserConfig().getCurrentUser())) {
+                UserConfig.pengramSaveLocalEmojiStatus(new_emoji_status);
+                final TLRPC.User me = getUserConfig().getCurrentUser();
+                if (me != null) {
+                    me.emoji_status = new_emoji_status;
+                    getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, me);
+                    final TLRPC.User cached = getUser(me.id);
+                    if (cached != null && cached != me) {
+                        cached.emoji_status = new_emoji_status;
+                    }
+                }
+                updateEmojiStatusUntilUpdate(0, new_emoji_status);
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+                return;
+            }
             TL_account.updateEmojiStatus req = new TL_account.updateEmojiStatus();
             req.emoji_status = newStatus;
             r = req;
@@ -4577,6 +4614,8 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsLoaded = false;
         nextDialogsCacheOffset.clear();
         loadingDialogs.clear();
+        dialogLoadRetryCount.clear();
+        dialogLoadRequestGeneration.clear();
         dialogsEndReached.clear();
         serverDialogsEndReached.clear();
 
@@ -4635,7 +4674,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isChatNoForwards(TLRPC.Chat chat) {
-        if (chat == null) {
+        if (chat == null || PengramConfig.isBypassingForwardRestrictions()) {
             return false;
         }
         if (chat.migrated_to != null) {
@@ -4660,7 +4699,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
-        if (userFull == null) {
+        if (userFull == null || PengramConfig.isBypassingForwardRestrictions()) {
             return false;
         }
 
@@ -4787,6 +4826,31 @@ public class MessagesController extends BaseController implements NotificationCe
         return exportedChats.get(chatId);
     }
 
+    /**
+     * Pengram: прогнать фильтр Zalgo по всем уже закэшированным именам и названиям —
+     * вызывается, когда переключатель включили на лету.
+     */
+    public void pengramApplyZalgoFilter() {
+        if (!PengramConfig.isZalgoFilter()) {
+            return;
+        }
+        try {
+            for (TLRPC.User user : users.values()) {
+                if (user != null) {
+                    user.first_name = PengramConfig.filterZalgo(user.first_name);
+                    user.last_name = PengramConfig.filterZalgo(user.last_name);
+                }
+            }
+            for (TLRPC.Chat chat : chats.values()) {
+                if (chat != null) {
+                    chat.title = PengramConfig.filterZalgo(chat.title);
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
     public boolean putUser(TLRPC.User user, boolean fromCache) {
         return putUser(user, fromCache, false);
     }
@@ -4795,8 +4859,20 @@ public class MessagesController extends BaseController implements NotificationCe
         if (user == null) {
             return false;
         }
+        // Pengram: фильтр zalgo применяем до того, как объект осядет в кэше.
+        // Локальный «премиум» сюда больше не лезет: испорченный объект попадал
+        // в кэш и на диск, и подделка переживала и перезапуск, и выключение.
+        if (PengramConfig.isZalgoFilter()) {
+            user.first_name = PengramConfig.filterZalgo(user.first_name);
+            user.last_name = PengramConfig.filterZalgo(user.last_name);
+        }
+        // Pengram: локальный эмодзи-статус — накладываем на каждый входящий
+        // объект себя, иначе серверная заливка затирает выбор из профиля
+        UserConfig.getInstance(currentAccount).pengramApplyLocalEmojiStatus(user);
         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
         TLRPC.User oldUser = users.get(user.id);
+        // Pengram: запоминаем имя, пока оно ещё не подменено на ваше из контактов
+        PengramOriginalName.observe(currentAccount, user, oldUser, fromCache);
         if (oldUser == user && !force) {
             return false;
         }
@@ -4865,6 +4941,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     checkBotInfoVersion(user);
                 }
                 if (oldUser != null && user.status != null && oldUser.status != null && user.status.expires != oldUser.status.expires) {
+                    TLRPC.User storedUser = users.get(user.id);
+                    PengramProfileHistory.observeUser(currentAccount, storedUser, fromCache);
+                    if (storedUser != user) PengramProfileHistory.observeAdditionalUsernames(currentAccount, user, fromCache);
                     return true;
                 }
             } else if (oldUser == null) {
@@ -4891,6 +4970,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 users.put(user.id, user);
             }
         }
+        TLRPC.User storedUser = users.get(user.id);
+        PengramProfileHistory.observeUser(currentAccount, storedUser != null ? storedUser : user, fromCache);
+        if (storedUser != null && storedUser != user) PengramProfileHistory.observeAdditionalUsernames(currentAccount, user, fromCache);
         return false;
     }
 
@@ -4949,6 +5031,9 @@ public class MessagesController extends BaseController implements NotificationCe
     public void putChat(final TLRPC.Chat chat, boolean fromCache) {
         if (chat == null) {
             return;
+        }
+        if (PengramConfig.isZalgoFilter()) {
+            chat.title = PengramConfig.filterZalgo(chat.title);
         }
         TLRPC.Chat oldChat = chats.get(chat.id);
         if (oldChat == chat) {
@@ -5800,6 +5885,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     fullUsers.put(user.id, userFull);
                     final boolean contactBlockedChanged = syncUserContactBlocked(user.id, userFull);
+                    PengramProfileHistory.observeBio(currentAccount, userFull.user, userFull.about, false);
                     getTranslateController().updateDialogFull(user.id);
                     StarsController.getInstance(currentAccount).invalidateProfileGifts(userFull);
                     loadingFullUsers.remove(user.id);
@@ -7440,6 +7526,14 @@ public class MessagesController extends BaseController implements NotificationCe
         if ((messages == null || messages.isEmpty()) && taskId == 0) {
             return;
         }
+        // Pengram: сервер принимает максимум 100 id за раз — режем длинные выделения на пачки
+        if (taskId == 0 && taskRequest == null && messages != null && messages.size() > 100) {
+            for (int off = 0; off < messages.size(); off += 100) {
+                final ArrayList<Integer> part = new ArrayList<>(messages.subList(off, Math.min(off + 100, messages.size())));
+                deleteMessages(part, off == 0 ? randoms : null, encryptedChat, dialogId, forAll, mode, cacheOnly, 0, null, topicId, movedToScheduled, movedToScheduledMessageId);
+            }
+            return;
+        }
         ArrayList<Integer> toSend = null;
         long channelId;
         if (taskId == 0) {
@@ -8640,6 +8734,34 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    /**
+     * Pengram: «автоофлайн» — сразу после нашей активности говорим серверу, что мы офлайн,
+     * чтобы собеседник не увидел всплывающий онлайн.
+     */
+    public void pengramSendOfflineStatus() {
+        if (!PengramConfig.isGhostAutoOffline() || !getUserConfig().isClientActivated()) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!PengramConfig.isGhostAutoOffline()) {
+                return;
+            }
+            if (statusRequest != 0) {
+                getConnectionsManager().cancelRequest(statusRequest, true);
+                statusRequest = 0;
+            }
+            statusSettingState = 2;
+            TL_account.updateStatus req = new TL_account.updateStatus();
+            req.offline = true;
+            statusRequest = getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (error == null) {
+                    offlineSent = true;
+                }
+                statusRequest = 0;
+            });
+        }, 1500);
+    }
+
     public void updateTimerProc() {
         long currentTime = System.currentTimeMillis();
 
@@ -8648,7 +8770,7 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ignoreSetOnline && !PengramConfig.isHidingOnline() && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -8984,6 +9106,23 @@ public class MessagesController extends BaseController implements NotificationCe
     private long lastCheckPromoInfoTime;
 
     private void checkPromoInfoInternal(boolean reset) {
+        if (PengramConfig.isHidingAds()) {
+            // Pengram: спонсорский канал прокси и любые промо-диалоги сверху списка.
+            // Ничего не спрашиваем у сервера и убираем то, что успело прийти раньше.
+            checkingPromoInfo = false;
+            if (checkingPromoInfoRequestId != 0) {
+                getConnectionsManager().cancelRequest(checkingPromoInfoRequestId, true);
+                checkingPromoInfoRequestId = 0;
+            }
+            nextPromoInfoCheckTime = getConnectionsManager().getCurrentTime() + 60 * 60;
+            if (promoDialogId != 0) {
+                promoDialogId = 0;
+                proxyDialogAddress = null;
+                getGlobalMainSettings().edit().putLong("proxy_dialog", 0).remove("proxyDialogAddress").putInt("nextPromoInfoCheckTime", nextPromoInfoCheckTime).commit();
+            }
+            AndroidUtilities.runOnUIThread(this::removePromoDialog);
+            return;
+        }
         if (reset && checkingPromoInfo) {
             checkingPromoInfo = false;
         }
@@ -9514,12 +9653,68 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    /** Pengram: сохраняем предыдущую версию отредактированного сообщения */
+    private void pengramSaveEdited(TLRPC.Message message) {
+        try {
+            if (message == null || !PengramHistory.isArchivableSnapshot(MessageObject.getDialogId(message), message, PengramHistory.ACTION_EDITED)
+                    || !PengramConfig.isSavingEdited(currentAccount)) {
+                return;
+            }
+            if (message.out && !PengramConfig.isSavingOutgoing(currentAccount)) {
+                return;
+            }
+            final long dialogId = MessageObject.getDialogId(message);
+            if (!PengramConfig.isSavingInBots(currentAccount) && getMessagesStorage().pengramIsBotDialog(dialogId)) {
+                return;
+            }
+            final int messageId = message.id;
+            final long fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : dialogId;
+            final int date = message.date;
+            final String newText = PengramHistory.describe(message);
+            final int account = currentAccount;
+            final boolean out = message.out;
+            final byte[] data = PengramHistory.serialize(message);
+            getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                // Own edits optimistically replace the storage row before the server
+                // confirms them. Prefer the durable pre-edit snapshot in that case.
+                TLRPC.Message previous = PengramHistory.pendingEditSnapshot(account, dialogId, messageId);
+                if (previous == null) {
+                    previous = getMessagesStorage().pengramGetMessageSnapshot(messageId, dialogId);
+                }
+                if (previous == null) {
+                    // Do not publish an edited-version record/mark when Telegram has
+                    // already replaced the row and no durable before-image survived.
+                    PengramHistory.clearPendingEdit(account, dialogId, messageId);
+                    return;
+                }
+                String oldText = PengramHistory.describe(previous);
+                if (oldText == null) {
+                    oldText = PengramHistory.getLastKnownText(account, dialogId, messageId);
+                }
+                final boolean changedMedia = PengramHistory.isEditedPhotoOrVideo(previous, message);
+                // Formatting-only and caption/media edits can leave the summary
+                // unchanged. Save the full revision; the archive deduplicates exact
+                // server updates instead of discarding meaningful same-text edits.
+                PengramHistory.save(account, dialogId, messageId, fromId, date,
+                        PengramHistory.ACTION_EDITED, newText, oldText, out, data, previous,
+                        changedMedia && PengramConfig.isSavingEditedMedia(account));
+                // The history executor saves first and deletes the pending copy second.
+                PengramHistory.clearPendingEdit(account, dialogId, messageId);
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
     public boolean sendTyping(long dialogId, long threadMsgId, int action, int classGuid) {
         return sendTyping(dialogId, threadMsgId, action, null, classGuid);
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+            return false;
+        }
+        if (PengramConfig.isNotSendingTyping()) {
             return false;
         }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
@@ -9666,13 +9861,19 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void loadMessagesInternal(long dialogId, long mergeDialogId, boolean loadInfo, int count, int max_id, int offset_date, boolean fromCache, int minDate, int classGuid, int load_type, int last_message_id, int mode, long threadMessageId, int loadIndex, int first_unread, int unread_count, int last_date, boolean queryFromServer, int mentionsCount, boolean loadDialog, boolean processMessages, boolean isTopic, Timer loaderLogger, long hash) {
+        final boolean localOnly = PengramLocalKeep.isLocalOnly(currentAccount);
+        final boolean loadFromCache = localOnly || fromCache;
+        final boolean loadFromServer = !localOnly && queryFromServer;
         if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("load messages in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + fromCache + " mindate = " + minDate + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " mode " + mode + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic);
+            FileLog.d("load messages in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + loadFromCache + " mindate = " + minDate + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " mode " + mode + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " loadFromServer " + loadFromServer + " isTopic " + isTopic);
         }
         if (BuildVars.LOGS_ENABLED && loaderLogger == null && mode == 0) {
             loaderLogger = new Timer("MessageLoaderLogger dialogId=" + dialogId + " index=" + loadIndex + " count=" + count);
         }
-        if ((threadMessageId == 0 || isTopic || mode == ChatActivity.MODE_SUGGESTIONS || mode == ChatActivity.MODE_SAVED || mode == ChatActivity.MODE_QUICK_REPLIES || mode == ChatActivity.MODE_WELCOME_MESSAGES) && mode != ChatActivity.MODE_PINNED && (fromCache || DialogObject.isEncryptedDialog(dialogId))) {
+        if ((threadMessageId == 0 || isTopic || mode == ChatActivity.MODE_SUGGESTIONS || mode == ChatActivity.MODE_SAVED || mode == ChatActivity.MODE_QUICK_REPLIES || mode == ChatActivity.MODE_WELCOME_MESSAGES) && mode != ChatActivity.MODE_PINNED && (loadFromCache || DialogObject.isEncryptedDialog(dialogId))) {
+            getMessagesStorage().getMessages(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, minDate, classGuid, load_type, mode, threadMessageId, loadIndex, processMessages, isTopic, loaderLogger);
+        } else if (PengramLocalKeep.isLocalOnly(currentAccount)) {
+            // Specialized views such as pinned history normally bypass loadFromCache; do not issue RPCs offline.
             getMessagesStorage().getMessages(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, minDate, classGuid, load_type, mode, threadMessageId, loadIndex, processMessages, isTopic, loaderLogger);
         } else {
             final TLRPC.Chat chat = dialogId < 0 ? getChat(-dialogId): null;
@@ -9691,7 +9892,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         for (TL_ephemeral.EphemeralMessage message : res.messages) {
                             result.messages.add(EphemeralMessagesHelper.convertEphemeralToFakeDefault(message));
                         }
-                        processLoadedMessages(result, result.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                        processLoadedMessages(result, result.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -9705,10 +9906,10 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (res instanceof TLRPC.TL_messages_messagesNotModified) {
                             return;
                         }
-                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                     } else if (error != null) {
                         if ("SHORTCUT_INVALID".equals(error.text)) {
-                            processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                            processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                         }
                     }
                 });
@@ -9757,7 +9958,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                     }
                                 }
                             }
-                            processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                            processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                         } else {
                             AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error));
                         }
@@ -9768,7 +9969,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (loadDialog && isTopic && load_type == 2 && last_message_id == 0) {
                     TLRPC.TL_forumTopic topic = topicsController.findTopic(-dialogId, threadMessageId);
                     if (topic != null) {
-                        loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, topic.top_message, mode, threadMessageId, loadIndex, first_unread, topic.unread_count, last_date, queryFromServer, topic.unread_mentions_count, false, processMessages, isTopic, loaderLogger, 0L);
+                        loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, topic.top_message, mode, threadMessageId, loadIndex, first_unread, topic.unread_count, last_date, loadFromServer, topic.unread_mentions_count, false, processMessages, isTopic, loaderLogger, 0L);
                         return;
                     }
                 }
@@ -9827,7 +10028,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                             }
                         }
-                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, fnid, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, fnid, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                     } else {
                         AndroidUtilities.runOnUIThread(() -> {
                             getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error);
@@ -9857,7 +10058,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                             }
                         }
-                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -9885,7 +10086,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                     getMessagesStorage().putDialogs(dialogs, 2);
                                 }
 
-                                loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, dialog.top_message, 0, threadMessageId, loadIndex, first_unread, dialog.unread_count, last_date, queryFromServer, dialog.unread_mentions_count, false, processMessages, isTopic, null, 0L);
+                                loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, dialog.top_message, 0, threadMessageId, loadIndex, first_unread, dialog.unread_count, last_date, loadFromServer, dialog.unread_mentions_count, false, processMessages, isTopic, null, 0L);
                             }
                         } else {
                             AndroidUtilities.runOnUIThread(() -> {
@@ -9935,7 +10136,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                             }
                         }
-                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, loadFromServer, mentionsCount, processMessages, isTopic, null);
                     } else {
                         AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error));
                     }
@@ -10619,10 +10820,17 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void loadDialogs(final int folderId, int offset, int count, boolean fromCache, Runnable onEmptyCallback) {
+        if (PengramLocalKeep.isLocalOnly(currentAccount) && !fromCache) {
+            loadingDialogs.put(folderId, false);
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+            return;
+        }
         if (loadingDialogs.get(folderId) || resetingDialogs) {
             return;
         }
         loadingDialogs.put(folderId, true);
+        final int requestGeneration = dialogLoadRequestGeneration.get(folderId, 0) + 1;
+        dialogLoadRequestGeneration.put(folderId, requestGeneration);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("folderId = " + folderId + " load cacheOffset = " + offset + " count = " + count + " cache = " + fromCache);
@@ -10704,13 +10912,36 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
             getConnectionsManager().sendRequest(req, (response, error) -> {
-                if (error == null) {
+                if (error == null && response instanceof TLRPC.messages_Dialogs) {
+                    dialogLoadRetryCount.delete(folderId);
                     TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;
                     processLoadedDialogs(dialogsRes, null, null, folderId, 0, count, 0, false, false, false);
                     if (onEmptyCallback != null && dialogsRes.dialogs.isEmpty()) {
                         AndroidUtilities.runOnUIThread(onEmptyCallback);
                     }
+                    return;
                 }
+                // A failed first dialogs RPC used to leave loadingDialogs=true forever.
+                // On a clean install this made the app look like an offline/empty Telegram
+                // even after the connection recovered. Release the latch and retry with bounded
+                // backoff; a later connected-state event below can trigger another clean attempt.
+                FileLog.e("loadDialogs failed for account=" + currentAccount + " folder=" + folderId
+                        + " error=" + (error != null ? error.code + " " + error.text : "invalid response"));
+                AndroidUtilities.runOnUIThread(() -> {
+                    loadingDialogs.put(folderId, false);
+                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                    final int retries = dialogLoadRetryCount.get(folderId, 0);
+                    if (retries < 3) {
+                        dialogLoadRetryCount.put(folderId, retries + 1);
+                        final long[] delays = {1200L, 5000L, 15000L};
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!resetingDialogs && !loadingDialogs.get(folderId)
+                                    && dialogLoadRequestGeneration.get(folderId, 0) == requestGeneration) {
+                                loadDialogs(folderId, 0, count, false, onEmptyCallback);
+                            }
+                        }, delays[retries]);
+                    }
+                });
             });
         }
     }
@@ -11545,7 +11776,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 if (message.peer_id.channel_id != 0) {
                     TLRPC.Chat chat = chatsDict.get(message.peer_id.channel_id);
-                    if (chat != null && chat.left && (promoDialogId == 0 || promoDialogId != -chat.id)) {
+                    if (chat != null && chat.left && (promoDialogId == 0 || promoDialogId != -chat.id)
+                            && !(PengramLocalKeep.keepDialog() && loadType == DIALOGS_LOAD_TYPE_CACHE)) {
                         continue;
                     }
                 } else if (message.peer_id.chat_id != 0) {
@@ -11662,14 +11894,17 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (!chat.megagroup) {
                             allowCheck = false;
                         }
-                        if (ChatObject.isNotInChat(chat) && (promoDialogId == 0 || promoDialogId != d.id)) {
+                        if (ChatObject.isNotInChat(chat) && (promoDialogId == 0 || promoDialogId != d.id)
+                                && !(PengramLocalKeep.keepDialog() && loadType == DIALOGS_LOAD_TYPE_CACHE)) {
                             continue;
                         }
                     }
                     channelsPts.put(-d.id, d.pts);
                 } else if (DialogObject.isChatDialog(d.id)) {
                     TLRPC.Chat chat = chatsDict.get(-d.id);
-                    if (chat != null && (chat.migrated_to != null || ChatObject.isNotInChat(chat))) {
+                    if (chat != null && (chat.migrated_to != null
+                            || ChatObject.isNotInChat(chat)
+                            && !(PengramLocalKeep.keepDialog() && loadType == DIALOGS_LOAD_TYPE_CACHE))) {
                         continue;
                     }
                 }
@@ -12191,12 +12426,16 @@ public class MessagesController extends BaseController implements NotificationCe
                                 if (BuildVars.LOGS_ENABLED) {
                                     FileLog.d("checkLastDialogMessage for " + dialog.id + " current dialog not found");
                                 }
-                                getMessagesStorage().isDialogHasTopMessage(dialog.id, () -> deleteDialog(dialog.id, 3));
+                                getMessagesStorage().isDialogHasTopMessage(dialog.id, () -> {
+                                    if (!PengramLocalKeep.keepDialog()) {
+                                        deleteDialog(dialog.id, 3);
+                                    }
+                                });
                             } else {
                                 if (BuildVars.LOGS_ENABLED) {
                                     FileLog.d("checkLastDialogMessage for " + dialog.id + " current dialog top message " + currentDialog.top_message);
                                 }
-                                if (currentDialog.top_message == 0) {
+                                if (currentDialog.top_message == 0 && !PengramLocalKeep.keepDialog()) {
                                     deleteDialog(dialog.id, 3);
                                 }
                             }
@@ -12565,6 +12804,11 @@ public class MessagesController extends BaseController implements NotificationCe
         if (messageObject.scheduled) {
             return;
         }
+        if (PengramConfig.isKeepingOnceMedia() && messageObject.messageOwner != null && messageObject.messageOwner.media != null
+                && messageObject.messageOwner.media.ttl_seconds != 0 && !messageObject.isOutOwner()) {
+            // одноразовое медиа: не сообщаем серверу о просмотре, чтобы оно не «сгорело»
+            return;
+        }
         ArrayList<Integer> arrayList = new ArrayList<>();
         if (messageObject.messageOwner.mentioned) {
             getMessagesStorage().markMentionMessageAsRead(-messageObject.messageOwner.peer_id.channel_id, messageObject.getId(), messageObject.getDialogId());
@@ -12573,6 +12817,11 @@ public class MessagesController extends BaseController implements NotificationCe
         long dialogId = messageObject.getDialogId();
         getMessagesStorage().markMessagesContentAsRead(dialogId, arrayList, 0, 0);
         getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, dialogId, arrayList);
+        if (PengramConfig.isNotSendingVoiceRead() && !messageObject.isOutOwner()
+                && (messageObject.isVoice() || messageObject.isRoundVideo())) {
+            // призрак: помечаем прослушанным только локально
+            return;
+        }
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
@@ -12601,6 +12850,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void markMentionMessageAsRead(int mid, long channelId, long did) {
         getMessagesStorage().markMentionMessageAsRead(-channelId, mid, did);
+        if (PengramConfig.isNotSendingRead() || PengramConfig.isNotSendingVoiceRead()) {
+            return;
+        }
         if (channelId != 0) {
             TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
             req.channel = getInputChannel(channelId);
@@ -12638,6 +12890,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void doDeleteShowOnceTask(long taskId, long dialogId, int mid) {
         getMessagesStorage().removePendingTask(taskId);
+        if (PengramConfig.isKeepingOnceMedia()) {
+            return;
+        }
         ArrayList<Integer> mids = new ArrayList<>();
         mids.add(mid);
         getMessagesStorage().emptyMessagesMedia(dialogId, mids);
@@ -12705,6 +12960,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageAsRead(long dialogId, long randomId, int ttl) {
+        if (PengramConfig.isNotSendingRead()) {
+            return;
+        }
         if (randomId == 0 || dialogId == 0 || ttl <= 0 && ttl != Integer.MIN_VALUE) {
             return;
         }
@@ -12724,7 +12982,41 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    private final java.util.LinkedHashMap<String, ReadTask> pengramGhostDeferredReads = new java.util.LinkedHashMap<String, ReadTask>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, ReadTask> eldest) {
+            return size() > 256;
+        }
+    };
+
+    private static String pengramReadTaskKey(long dialogId, long replyId) {
+        return replyId != 0 ? (dialogId + "_" + replyId) : Long.toString(dialogId);
+    }
+
     private void completeReadTask(ReadTask task) {
+        completeReadTask(task, false);
+    }
+
+    private void completeReadTask(ReadTask task, boolean forceSend) {
+        if (!forceSend && PengramConfig.isNotSendingRead()) {
+            // режим призрака: локально прочитано, но серверу об этом не сообщаем;
+            // запоминаем задачу на случай авто-прочтения при собственном ответе в этот чат
+            if (task != null) {
+                ReadTask deferred = new ReadTask();
+                deferred.dialogId = task.dialogId;
+                deferred.maxId = task.maxId;
+                deferred.maxDate = task.maxDate;
+                deferred.replyId = task.replyId;
+                deferred.monoForumPeerId = task.monoForumPeerId;
+                deferred.sendRequestTime = task.sendRequestTime;
+                pengramGhostDeferredReads.put(pengramReadTaskKey(task.dialogId, task.replyId), deferred);
+            }
+            return;
+        }
+        if (task == null) {
+            return;
+        }
+        pengramGhostDeferredReads.remove(pengramReadTaskKey(task.dialogId, task.replyId));
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -12826,11 +13118,134 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    public void pengramMarkDialogReadOnReply(long dialogId, long topicId, long monoForumPeerId) {
+        if (!PengramConfig.isNotSendingRead() || !PengramConfig.isGhostReadOnReply()) {
+            return;
+        }
+        if (dialogId == 0 || dialogId == getUserConfig().getClientUserId()) {
+            return;
+        }
+        Runnable uiStep = () -> {
+            int maxId = 0;
+            int maxDate = 0;
+            boolean hadMentions = false;
+            Integer cachedMax = dialogs_read_inbox_max.get(dialogId);
+            if (cachedMax != null && cachedMax > maxId) {
+                maxId = cachedMax;
+            }
+            TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
+            if (dialog != null) {
+                if (dialog.top_message > maxId) {
+                    maxId = dialog.top_message;
+                }
+                if (dialog.read_inbox_max_id > maxId) {
+                    maxId = dialog.read_inbox_max_id;
+                }
+                hadMentions = dialog.unread_mentions_count > 0;
+            }
+            ArrayList<MessageObject> topMsgs = dialogMessage.get(dialogId);
+            if (topMsgs != null) {
+                for (int i = 0, n = topMsgs.size(); i < n; i++) {
+                    MessageObject mo = topMsgs.get(i);
+                    if (mo == null || mo.messageOwner == null) continue;
+                    if (mo.getId() > maxId) {
+                        maxId = mo.getId();
+                    }
+                    if (mo.messageOwner.date > maxDate) {
+                        maxDate = mo.messageOwner.date;
+                    }
+                }
+            }
+            if (dialog != null && (dialog.unread_count > 0 || dialog.unread_mark)) {
+                markDialogAsRead(dialogId, maxId, Math.min(0, dialog.top_message), maxDate, false, topicId, 0, false, 0);
+            }
+            final int fallbackMaxId = maxId;
+            final int fallbackMaxDate = maxDate;
+            final boolean flushMentions = hadMentions;
+            final long effectiveThreadId = monoForumPeerId != 0 ? monoForumPeerId : topicId;
+            Utilities.stageQueue.postRunnable(() -> {
+                String threadKey = effectiveThreadId != 0 ? (dialogId + "_" + effectiveThreadId) : null;
+                ReadTask task = null;
+                if (threadKey != null) {
+                    ReadTask pending = threadsReadTasksMap.remove(threadKey);
+                    if (pending != null) {
+                        repliesReadTasks.remove(pending);
+                        task = pending;
+                    }
+                    ReadTask deferred = pengramGhostDeferredReads.remove(threadKey);
+                    if (deferred != null) {
+                        if (task == null) {
+                            task = deferred;
+                        } else {
+                            task.maxId = Math.max(task.maxId, deferred.maxId);
+                            task.maxDate = Math.max(task.maxDate, deferred.maxDate);
+                        }
+                    }
+                }
+                ReadTask dialogPending = readTasksMap.get(dialogId);
+                if (dialogPending != null) {
+                    readTasksMap.remove(dialogId);
+                    readTasks.remove(dialogPending);
+                    if (task == null && effectiveThreadId == 0) {
+                        task = dialogPending;
+                    }
+                }
+                ReadTask dialogDeferred = pengramGhostDeferredReads.remove(Long.toString(dialogId));
+                if (dialogDeferred != null && task == null && effectiveThreadId == 0) {
+                    task = dialogDeferred;
+                }
+                if (task == null) {
+                    if (!DialogObject.isEncryptedDialog(dialogId) && fallbackMaxId <= 0) {
+                        return;
+                    }
+                    if (DialogObject.isEncryptedDialog(dialogId) && fallbackMaxDate <= 0) {
+                        return;
+                    }
+                    task = new ReadTask();
+                    task.dialogId = dialogId;
+                    task.replyId = effectiveThreadId;
+                    task.monoForumPeerId = monoForumPeerId;
+                    task.maxId = fallbackMaxId;
+                    task.maxDate = fallbackMaxDate;
+                } else {
+                    if (fallbackMaxId > task.maxId) {
+                        task.maxId = fallbackMaxId;
+                    }
+                    if (fallbackMaxDate > task.maxDate) {
+                        task.maxDate = fallbackMaxDate;
+                    }
+                    if (monoForumPeerId != 0 && task.monoForumPeerId == 0) {
+                        task.monoForumPeerId = monoForumPeerId;
+                    }
+                }
+                completeReadTask(task, true);
+            });
+            if (flushMentions && !DialogObject.isEncryptedDialog(dialogId)) {
+                getMessagesStorage().resetMentionsCount(dialogId, topicId, 0);
+                TLRPC.TL_messages_readMentions req = new TLRPC.TL_messages_readMentions();
+                req.peer = getInputPeer(dialogId);
+                if (topicId != 0) {
+                    req.top_msg_id = (int) topicId;
+                    req.flags |= 1;
+                }
+                getConnectionsManager().sendRequest(req, null);
+            }
+        };
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            uiStep.run();
+        } else {
+            AndroidUtilities.runOnUIThread(uiStep);
+        }
+    }
+
     public void markMentionsAsRead(long dialogId, long topicId) {
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
         getMessagesStorage().resetMentionsCount(dialogId, topicId, 0);
+        if (PengramConfig.isNotSendingRead()) {
+            return;
+        }
         TLRPC.TL_messages_readMentions req = new TLRPC.TL_messages_readMentions();
         req.peer = getInputPeer(dialogId);
         if (topicId != 0) {
@@ -17032,6 +17447,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         interfaceUpdateMask |= UPDATE_MASK_STATUS;
                     }
                 }
+                if (PengramConfig.isSavingReadDate(currentAccount)) {
+                    PengramHistory.saveReadDate(currentAccount, dialogId, getConnectionsManager().getCurrentTime());
+                }
                 Integer value = dialogs_read_outbox_max.get(dialogId);
                 if (value == null) {
                     value = getMessagesStorage().getDialogReadMax(true, dialogId);
@@ -17039,6 +17457,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogs_read_outbox_max.put(dialogId, Math.max(value, update.max_id));
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteMessages) {
                 TL_update.TL_updateDeleteMessages update = (TL_update.TL_updateDeleteMessages) baseUpdate;
+                // Pengram: даже когда включена локальная копия, удаление надо
+                // провести по всему пути — иначе сообщение остаётся в чате без
+                // метки «удалено» и без прозрачности. Решение «оставить или
+                // стереть» принимает хранилище, здесь мы только собираем id.
                 if (deletedMessages == null) {
                     deletedMessages = new LongSparseArray<>();
                 }
@@ -17569,6 +17991,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(baseUpdate + " channelId = " + update.channel_id);
                 }
+                // Pengram: см. комментарий выше — локальная копия больше не
+                // выключает обработку удалений, она решает только их исход.
                 if (deletedMessages == null) {
                     deletedMessages = new LongSparseArray<>();
                 }
@@ -17716,6 +18140,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     message.message = "";
                     message.attachPath = "";
                 }
+
+                pengramSaveEdited(message);
 
                 ImageLoader.saveMessageThumbs(message);
                 AndroidUtilities.runOnUIThread(() -> {
@@ -18165,6 +18591,13 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TL_update.TL_updateUserStatus) {
                         TL_update.TL_updateUserStatus update = (TL_update.TL_updateUserStatus) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
+                        if (PengramConfig.isSavingLastOnline(currentAccount) && update.user_id != getUserConfig().getClientUserId()) {
+                            if (update.status instanceof TLRPC.TL_userStatusOnline) {
+                                PengramHistory.saveLastOnline(currentAccount, update.user_id, getConnectionsManager().getCurrentTime());
+                            } else if (update.status instanceof TLRPC.TL_userStatusOffline && update.status.expires > 0) {
+                                PengramHistory.saveLastOnline(currentAccount, update.user_id, update.status.expires);
+                            }
+                        }
 
                         if (update.status instanceof TLRPC.TL_userStatusRecently) {
                             update.status.expires = -100;
@@ -18502,7 +18935,15 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (dialog == null && chat instanceof TLRPC.TL_channel && !chat.left) {
                                 Utilities.stageQueue.postRunnable(() -> getChannelDifference(update.channel_id, 1, 0, null));
                             } else if (ChatObject.isNotInChat(chat) && dialog != null && !isNewsOnlyDialog(dialog.id) && (promoDialog == null || promoDialog.id != dialog.id)) {
-                                deleteDialog(dialog.id, 0);
+                                // Pengram: локальная копия — чат остаётся в списке
+                                // и открывается только на чтение из кэша
+                                if (PengramLocalKeep.keepDialog()) {
+                                    // Бан/кик: сервер больше не отдаёт историю —
+                                    // снимаем полную копию чата в собственную базу.
+                                    getMessagesStorage().pengramArchiveDialog(dialog.id);
+                                } else {
+                                    deleteDialog(dialog.id, 0);
+                                }
                             }
                             if (chat instanceof TLRPC.TL_channelForbidden || chat.kicked) {
                                 ChatObject.Call call = getGroupCall(chat.id, false);
@@ -18541,7 +18982,13 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             TLRPC.Dialog dialog = dialogs_dict.get(-chat.id);
                             if (dialog != null) {
-                                deleteDialog(dialog.id, 0);
+                                if (PengramLocalKeep.keepDialog()) {
+                                    // Кик из основной группы: копия чата в собственную базу,
+                                    // чтобы переписка переживала очистку кэша Telegram.
+                                    getMessagesStorage().pengramArchiveDialog(dialog.id);
+                                } else {
+                                    deleteDialog(dialog.id, 0);
+                                }
                             }
                         }
                         updateMask |= UPDATE_MASK_CHAT;
@@ -19856,6 +20303,9 @@ public class MessagesController extends BaseController implements NotificationCe
             topicsController.markAllReactionsAsRead(-dialogId, topicId);
         }
         getMessagesStorage().updateUnreadReactionsCount(dialogId, topicId, 0);
+        if (PengramConfig.isNotSendingReactionsRead()) {
+            return;
+        }
         TLRPC.TL_messages_readReactions req = new TLRPC.TL_messages_readReactions();
         req.peer = getInputPeer(dialogId);
 
@@ -19887,6 +20337,10 @@ public class MessagesController extends BaseController implements NotificationCe
             topicsController.markAllPollVotesAsRead(-dialogId, topicId);
         }
         getMessagesStorage().updateUnreadPollVotesCount(dialogId, topicId, 0);
+        if (PengramConfig.isNotSendingRead()) {
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_REACTIONS_READ);
+            return;
+        }
         TLRPC.TL_messages_readPollVotes req = new TLRPC.TL_messages_readPollVotes();
         req.peer = getInputPeer(dialogId);
 
@@ -19904,6 +20358,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (PengramConfig.isHidingAds()) {
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;

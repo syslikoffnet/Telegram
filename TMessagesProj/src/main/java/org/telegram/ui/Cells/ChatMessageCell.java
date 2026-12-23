@@ -131,6 +131,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.PengramAntiCrash;
+import org.telegram.messenger.PengramConfig;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -342,11 +344,60 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    /** Pengram: рисуем маленькую аватарку рядом с ником вместо столбика слева */
+    private boolean pengramInlineAvatar() {
+        if (currentMessageObject == null || currentMessageObject.isOutOwner() || currentMessageObject.isRepostPreview) {
+            return false;
+        }
+        if (!isChat && !currentMessageObject.forceAvatar) {
+            return false;
+        }
+        return org.telegram.messenger.PengramConfig.isInlineAvatar();
+    }
+
+    /** Pengram: аватарка после ника — сдвигаем её за текст имени */
+    private float pengramNameAvatarOffset() {
+        if (currentMessageObject != null && !currentMessageObject.isOutOwner()
+                && org.telegram.messenger.PengramConfig.getGroupAvatarPos() == org.telegram.messenger.PengramConfig.AVATAR_POS_AFTER_NAME) {
+            return nameLayoutWidth + dp(6);
+        }
+        return 0;
+    }
+
+    /** Pengram: если аватарка после ника, имя двигать не нужно */
+    private float pengramNameAvatarShift() {
+        if (currentMessageObject != null && !currentMessageObject.isOutOwner()
+                && org.telegram.messenger.PengramConfig.getGroupAvatarPos() == org.telegram.messenger.PengramConfig.AVATAR_POS_AFTER_NAME) {
+            return 0f;
+        }
+        return 1f;
+    }
+
+    private final org.telegram.messenger.PengramSenderHydrator.Listener pengramSenderHydratedListener = this::onPengramSenderHydrated;
+
+    private void onPengramSenderHydrated(long peerId) {
+        final MessageObject msg = currentMessageObject;
+        if (msg == null) {
+            return;
+        }
+        final long fromId = msg.getFromChatId();
+        final long rawFrom = msg.messageOwner != null && msg.messageOwner.from_id != null
+                ? DialogObject.getPeerDialogId(msg.messageOwner.from_id) : 0;
+        if (peerId != fromId && peerId != rawFrom && peerId != msg.getDialogId()) {
+            return;
+        }
+        updateCurrentUserAndChat();
+        setAvatar(msg);
+        msg.resetLayout();
+        requestLayout();
+        org.telegram.messenger.PengramSenderHydrator.invalidateCellAndParent(this);
+    }
+
     public void setAvatar(MessageObject messageObject) {
         if (messageObject == null) {
             return;
         }
-        if (isAvatarVisible || hasCompactNameAvatar()) {
+        if (isAvatarVisible || hasCompactNameAvatar() || pengramInlineAvatar()) {
             if (messageObject.customAvatarDrawable != null) {
                 avatarImage.setImageBitmap(messageObject.customAvatarDrawable);
             } else if (currentUser != null) {
@@ -367,11 +418,23 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     final long did = DialogObject.getPeerDialogId(messageObject.messageOwner.from_id);
                     if (did >= 0) {
                         final TLRPC.User user = MessagesController.getInstance(messageObject.currentAccount).getUser(did);
-                        avatarDrawable.setInfo(currentAccount, user);
+                        if (user != null) {
+                            avatarDrawable.setInfo(currentAccount, user);
+                        } else {
+                            avatarDrawable.setInfo(did, "?", null);
+                            org.telegram.messenger.PengramSenderHydrator.ensureLoaded(
+                                    messageObject.currentAccount, messageObject.getDialogId(), did, pengramSenderHydratedListener);
+                        }
                         avatarImage.setForUserOrChat(user, avatarDrawable);
                     } else {
                         final TLRPC.Chat chat = MessagesController.getInstance(messageObject.currentAccount).getChat(-did);
-                        avatarDrawable.setInfo(currentAccount, chat);
+                        if (chat != null) {
+                            avatarDrawable.setInfo(currentAccount, chat);
+                        } else {
+                            avatarDrawable.setInfo(did, "?", null);
+                            org.telegram.messenger.PengramSenderHydrator.ensureLoaded(
+                                    messageObject.currentAccount, messageObject.getDialogId(), did, pengramSenderHydratedListener);
+                        }
                         avatarImage.setForUserOrChat(chat, avatarDrawable);
                     }
                 } else {
@@ -384,8 +447,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } else {
                 currentPhoto = null;
-                avatarDrawable.setInfo(messageObject.getFromChatId(), null, null);
+                long fallbackPeerId = messageObject.getFromChatId();
+                if (fallbackPeerId == 0 && messageObject.messageOwner != null && messageObject.messageOwner.from_id != null) {
+                    fallbackPeerId = DialogObject.getPeerDialogId(messageObject.messageOwner.from_id);
+                }
+                avatarDrawable.setInfo(fallbackPeerId, fallbackPeerId != 0 ? "?" : null, null);
                 avatarImage.setImage(null, null, avatarDrawable, null, null, 0);
+                if (fallbackPeerId != 0) {
+                    org.telegram.messenger.PengramSenderHydrator.ensureLoaded(
+                            messageObject.currentAccount, messageObject.getDialogId(), fallbackPeerId, pengramSenderHydratedListener);
+                }
             }
         } else {
             currentPhoto = null;
@@ -700,6 +771,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         default void didPressSponsoredInfo(ChatMessageCell cell, float x, float y) {
+        }
+
+        /** Pengram: нажатие на значок удалённого/изменённого сообщения у времени */
+        default void didPressPengramMark(ChatMessageCell cell) {
+
+        }
+
+        /** Pengram: нажатие на кнопку «Смотреть тут» у ссылки в чате */
+        default void didPressPengramWatch(ChatMessageCell cell, String url) {
+
+        }
+
+        default void didLongPressPengramWatch(ChatMessageCell cell, String url) {
+
         }
 
         default void didPressTime(ChatMessageCell cell) {
@@ -1867,6 +1952,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         backgroundDrawable = new MessageBackgroundDrawable(this);
         avatarImage = new ImageReceiver();
         avatarImage.setAllowLoadingOnAttachedOnly(true);
+        avatarImage.setPengramAvatar(true);
         avatarImage.setRoundRadius(dp(21));
         avatarDrawable = new AvatarDrawable();
         replyImageReceiver = new ImageReceiver(this);
@@ -3238,6 +3324,348 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    /* Pengram */
+    private static final float PENGRAM_MARK_SCALE = 0.95f;
+    public boolean pengramMarkDrawn;
+    private int pengramMarkWidth;
+    private boolean pengramMarkPressed;
+
+    private boolean checkPengramMarkMotionEvent(MotionEvent event) {
+        if (!pengramMarkDrawn || currentMessageObject == null || delegate == null) {
+            return false;
+        }
+        final int x = (int) getEventX(event);
+        final int y = (int) getEventY(event);
+        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            if (x >= drawTimeX - dp(4) && x <= drawTimeX + timeWidth + dp(4) && y >= drawTimeY - dp(6) && y <= drawTimeY + dp(22)) {
+                pengramMarkPressed = true;
+                return true;
+            }
+        } else if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (pengramMarkPressed) {
+                pengramMarkPressed = false;
+                playSoundEffect(SoundEffectConstants.CLICK);
+                delegate.didPressPengramMark(this);
+                return true;
+            }
+        } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+            pengramMarkPressed = false;
+        }
+        return false;
+    }
+
+    private static TextPaint pengramWatchTextPaint;
+    private final RectF pengramWatchRect = new RectF();
+    private final Path pengramWatchClipPath = new Path();
+    private final Paint pengramWatchFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int pengramWatchCheckedMsgId;
+    private int pengramWatchCheckedMask = Integer.MIN_VALUE;
+    private String pengramWatchCheckedRaw;
+    private String pengramWatchUrl;
+    private int pengramWatchPlatform;
+    private boolean pengramWatchDrawn;
+    private boolean pengramWatchSide;
+    private boolean pengramWatchPressed;
+    private boolean pengramWatchLongHandled;
+    private String pengramWatchLastLabel;
+    private float pengramWatchLabelWidth;
+    private Runnable pengramWatchLongPressRunnable;
+
+    private static TextPaint getPengramWatchPaint() {
+        TextPaint p = pengramWatchTextPaint;
+        if (p == null) {
+            p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            p.setTypeface(AndroidUtilities.bold());
+            pengramWatchTextPaint = p;
+        }
+        final float targetPx = dp(12);
+        if (p.getTextSize() != targetPx) {
+            p.setTextSize(targetPx);
+        }
+        return p;
+    }
+
+    private float pengramMeasureWatchLabel(String label) {
+        if (label == null || label.isEmpty()) {
+            return 0f;
+        }
+        final TextPaint p = getPengramWatchPaint();
+        if (label.equals(pengramWatchLastLabel) && pengramWatchLabelWidth > 0f) {
+            return pengramWatchLabelWidth;
+        }
+        pengramWatchLastLabel = label;
+        pengramWatchLabelWidth = p.measureText(label);
+        return pengramWatchLabelWidth;
+    }
+
+    private void pengramResolveWatchUrl() {
+        if (currentMessageObject == null || currentMessageObject.messageOwner == null
+                || isDrawSelectionBackground() || currentMessageObject.isSponsored()
+                || currentMessageObject.preview
+                || !org.telegram.messenger.PengramConfig.isLinkAssistantEnabled()
+                || !org.telegram.messenger.PengramConfig.isLinkIncomingWatchEnabled()) {
+            pengramWatchUrl = null;
+            return;
+        }
+        if (currentMessageObject.isOutOwner()
+                && !org.telegram.messenger.PengramConfig.isLinkIncomingOutgoingEnabled()) {
+            pengramWatchUrl = null;
+            return;
+        }
+        if (currentPosition != null
+                && (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) == 0) {
+            pengramWatchUrl = null;
+            return;
+        }
+        final TLRPC.MessageMedia media = currentMessageObject.messageOwner.media;
+        if (media != null
+                && !(media instanceof TLRPC.TL_messageMediaEmpty)
+                && !(media instanceof TLRPC.TL_messageMediaWebPage)) {
+            pengramWatchUrl = null;
+            return;
+        }
+        final String raw = currentMessageObject.messageOwner.message;
+        final int msgId = currentMessageObject.getId();
+        final int mask = org.telegram.messenger.PengramLinkAssistant.getEnabledPlatformsMask();
+        if (mask == 0) {
+            pengramWatchUrl = null;
+            return;
+        }
+        if (msgId != 0 && msgId == pengramWatchCheckedMsgId
+                && mask == pengramWatchCheckedMask
+                && TextUtils.equals(raw, pengramWatchCheckedRaw)) {
+            return;
+        }
+        pengramWatchCheckedMsgId = msgId;
+        pengramWatchCheckedMask = mask;
+        pengramWatchCheckedRaw = raw;
+        pengramWatchUrl = null;
+        pengramWatchPlatform = 0;
+
+        org.telegram.messenger.PengramLinkResolver.FoundLink found =
+                org.telegram.messenger.PengramLinkAssistant.findSupportedLink(raw);
+        if (found == null && currentMessageObject.messageOwner.entities != null) {
+            for (int i = 0, n = currentMessageObject.messageOwner.entities.size(); i < n; i++) {
+                final TLRPC.MessageEntity ent = currentMessageObject.messageOwner.entities.get(i);
+                if (ent instanceof TLRPC.TL_messageEntityTextUrl && ent.url != null) {
+                    found = org.telegram.messenger.PengramLinkAssistant.findSupportedLink(ent.url);
+                    if (found != null) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (found == null && media instanceof TLRPC.TL_messageMediaWebPage
+                && media.webpage != null && media.webpage.url != null) {
+            found = org.telegram.messenger.PengramLinkAssistant.findSupportedLink(media.webpage.url);
+        }
+        if (found != null) {
+            pengramWatchUrl = found.url;
+            pengramWatchPlatform = org.telegram.messenger.PengramLinkResolver.platformOf(found.url);
+        }
+    }
+
+    private String pengramBuildWatchLabel() {
+        final String url = pengramWatchUrl;
+        if (url == null) {
+            return "";
+        }
+        final org.telegram.messenger.PengramLinkAssistant.WatchTask task =
+                org.telegram.messenger.PengramLinkAssistant.getActiveWatchTask(url);
+        if (task != null) {
+            final int pct = Math.round(Math.max(0f, Math.min(1f, task.progress)) * 100f);
+            if (pct >= 2 && pct < 100) {
+                return "⏳ " + pct + "% · ✕";
+            }
+            return LocaleController.getString(R.string.PengramLinkWatchLoadingPill);
+        }
+        if (org.telegram.messenger.PengramLinkAssistant.isWatchCached(url)) {
+            return LocaleController.getString(R.string.PengramLinkWatchCachedPill);
+        }
+        if (org.telegram.messenger.PengramLinkResolver.isAudioPlatform(pengramWatchPlatform)) {
+            return LocaleController.getString(R.string.PengramLinkListenInlinePill);
+        }
+        return LocaleController.getString(R.string.PengramLinkWatchInlinePill);
+    }
+
+    private int pengramComputeWatchBottomPadding(int cellWidth) {
+        pengramResolveWatchUrl();
+        if (pengramWatchUrl == null || cellWidth <= 0) {
+            pengramWatchSide = false;
+            return 0;
+        }
+        final String label = pengramBuildWatchLabel();
+        final int pillW = (int) Math.ceil(pengramMeasureWatchLabel(label)) + dp(20);
+        final boolean out = currentMessageObject.isOutOwner();
+        if (out) {
+            final int bubbleLeft = cellWidth - backgroundWidth - (!mediaBackground ? 0 : dp(9));
+            if (bubbleLeft >= pillW + dp(14)) {
+                pengramWatchSide = true;
+                return 0;
+            }
+        } else if (drawSideButton == 0) {
+            final int leftPad = dp(isSideMenuEnabled ? ChatActivity.SIDE_MENU_WIDTH
+                    : ((isChat || (currentMessageObject != null && (currentMessageObject.isRepostPreview
+                    || currentMessageObject.forceAvatar
+                    || currentMessageObject.messageOwner.guestchat_via_from != null))) && isAvatarVisible ? 48 : 0))
+                    + dp(!mediaBackground ? 3 : 9);
+            final int bubbleRight = leftPad + backgroundWidth - (mediaBackground ? 0 : dp(3));
+            if (cellWidth - bubbleRight >= pillW + dp(14)) {
+                pengramWatchSide = true;
+                return 0;
+            }
+        }
+        pengramWatchSide = false;
+        return dp(30);
+    }
+
+    private void pengramDrawWatchPill(Canvas canvas) {
+        if (pengramWatchUrl == null || currentMessageObject == null || isDrawSelectionBackground()) {
+            pengramWatchDrawn = false;
+            return;
+        }
+        final String label = pengramBuildWatchLabel();
+        if (label.isEmpty()) {
+            pengramWatchDrawn = false;
+            return;
+        }
+        final float textW = pengramMeasureWatchLabel(label);
+        final float pillW = (float) Math.ceil(textW) + dp(20);
+        final float pillH = dp(25);
+        final int topOffset = getPaddingTop();
+        final boolean out = currentMessageObject.isOutOwner();
+        float left;
+        float top;
+        if (pengramWatchSide) {
+            if (out) {
+                left = Math.max(dp(6), backgroundDrawableLeft - dp(6) - pillW);
+            } else {
+                left = Math.min(getMeasuredWidth() - pillW - dp(6),
+                        backgroundDrawableLeft + backgroundDrawableRight + dp(6));
+            }
+            top = Math.max(topOffset + dp(2), topOffset + totalHeight - pillH - dp(2));
+        } else {
+            if (out) {
+                left = Math.max(dp(8), Math.min(getMeasuredWidth() - pillW - dp(8),
+                        backgroundDrawableLeft + backgroundDrawableRight - pillW - dp(4)));
+            } else {
+                left = Math.max(dp(8), backgroundDrawableLeft + dp(4));
+            }
+            top = topOffset + totalHeight + keyboardHeight + bottomActionPadding + dp(3);
+        }
+        pengramWatchRect.set(left, top, left + pillW, top + pillH);
+        pengramWatchDrawn = true;
+
+        final float r = pillH * 0.5f;
+        final boolean pressed = pengramWatchPressed;
+        if (pressed) {
+            canvas.save();
+            canvas.scale(0.95f, 0.95f, pengramWatchRect.centerX(), pengramWatchRect.centerY());
+        }
+        applyServiceShaderMatrix();
+        canvas.drawRoundRect(pengramWatchRect, r, r, getThemedPaint(
+                pressed ? Theme.key_paint_chatActionBackgroundSelected : Theme.key_paint_chatActionBackground));
+        if (hasGradientService()) {
+            canvas.drawRoundRect(pengramWatchRect, r, r, Theme.chat_actionBackgroundGradientDarkenPaint);
+        }
+        final org.telegram.messenger.PengramLinkAssistant.WatchTask task =
+                org.telegram.messenger.PengramLinkAssistant.getActiveWatchTask(pengramWatchUrl);
+        if (task != null && task.progress > 0.01f) {
+            final float prog = Math.min(1f, task.progress);
+            pengramWatchClipPath.rewind();
+            pengramWatchClipPath.addRoundRect(pengramWatchRect, r, r, Path.Direction.CW);
+            canvas.save();
+            canvas.clipPath(pengramWatchClipPath);
+            pengramWatchFillPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_chat_serviceText), 0.22f));
+            canvas.drawRect(left, top, left + pillW * prog, top + pillH, pengramWatchFillPaint);
+            canvas.restore();
+        }
+        final TextPaint tp = getPengramWatchPaint();
+        tp.setColor(getThemedColor(Theme.key_chat_serviceText));
+        final float textX = left + (pillW - textW) * 0.5f;
+        final float textY = top + (pillH - (tp.descent() + tp.ascent())) * 0.5f;
+        canvas.drawText(label, textX, textY, tp);
+        if (pressed) {
+            canvas.restore();
+        }
+    }
+
+    private void cancelPengramWatchLongPress() {
+        if (pengramWatchLongPressRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pengramWatchLongPressRunnable);
+            pengramWatchLongPressRunnable = null;
+        }
+    }
+
+    private boolean checkPengramWatchMotionEvent(MotionEvent event) {
+        if (!pengramWatchDrawn || pengramWatchUrl == null || currentMessageObject == null || delegate == null) {
+            return false;
+        }
+        final float x = event.getX();
+        final float y = event.getY();
+        final boolean inside = x >= pengramWatchRect.left - dp(6)
+                && x <= pengramWatchRect.right + dp(6)
+                && y >= pengramWatchRect.top - dp(5)
+                && y <= pengramWatchRect.bottom + dp(5);
+        final int action = event.getAction();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (inside) {
+                pengramWatchPressed = true;
+                pengramWatchLongHandled = false;
+                invalidate();
+                cancelPengramWatchLongPress();
+                final String targetUrl = pengramWatchUrl;
+                pengramWatchLongPressRunnable = () -> {
+                    pengramWatchLongPressRunnable = null;
+                    if (pengramWatchPressed && delegate != null && targetUrl != null) {
+                        pengramWatchLongHandled = true;
+                        pengramWatchPressed = false;
+                        try {
+                            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        } catch (Throwable ignore) {
+                        }
+                        invalidate();
+                        delegate.didLongPressPengramWatch(ChatMessageCell.this, targetUrl);
+                    }
+                };
+                AndroidUtilities.runOnUIThread(pengramWatchLongPressRunnable, 420);
+                return true;
+            }
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            if (pengramWatchPressed) {
+                if (!inside) {
+                    pengramWatchPressed = false;
+                    cancelPengramWatchLongPress();
+                    invalidate();
+                }
+                return true;
+            }
+        } else if (action == MotionEvent.ACTION_UP) {
+            if (pengramWatchPressed) {
+                pengramWatchPressed = false;
+                cancelPengramWatchLongPress();
+                invalidate();
+                if (inside && !pengramWatchLongHandled) {
+                    playSoundEffect(SoundEffectConstants.CLICK);
+                    delegate.didPressPengramWatch(this, pengramWatchUrl);
+                }
+                return true;
+            }
+            if (pengramWatchLongHandled) {
+                pengramWatchLongHandled = false;
+                return true;
+            }
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            if (pengramWatchPressed || pengramWatchLongHandled) {
+                pengramWatchPressed = false;
+                pengramWatchLongHandled = false;
+                cancelPengramWatchLongPress();
+                invalidate();
+            }
+        }
+        return false;
+    }
+
     private boolean checkDateMotionEvent(MotionEvent event) {
         if (!currentMessageObject.isImportedForward()) {
             return false;
@@ -3301,7 +3729,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (Math.abs(currentMessageObject.audioProgress - p) > 0.9f) {
                 if (roundSeekbarOutAlpha == 0) {
                     try {
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     } catch (Exception ignored) {}
                 }
                 roundSeekbarOutAlpha = 1f;
@@ -4449,6 +4877,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             result = checkDateMotionEvent(event);
         }
         if (!result) {
+            result = checkPengramMarkMotionEvent(event);
+        }
+        if (!result) {
+            result = checkPengramWatchMotionEvent(event);
+        }
+        if (!result) {
             result = checkTextSelection(event);
         }
         if (!result && topicButton != null) {
@@ -5044,7 +5478,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         final PollButton button = pollButtons.get(index);
         if (delegate.didPressToDoButton(this, button.task, !button.chosen)) {
             try {
-                if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (vibrate && org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignored) {}
             final long dialogId = currentMessageObject.getDialogId();
             final long send_as = ChatObject.getSendAsPeerId(MessagesController.getInstance(currentAccount).getChat(dialogId), MessagesController.getInstance(currentAccount).getChatFull(dialogId), true);
@@ -5727,7 +6161,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         updateCurrentUserAndChat();
         TLRPC.FileLocation newPhoto = null;
 
-        if (isAvatarVisible || hasCompactNameAvatar()) {
+        if (isAvatarVisible || hasCompactNameAvatar() || pengramInlineAvatar()) {
             if (currentUser != null && currentUser.photo != null) {
                 newPhoto = currentUser.photo.photo_small;
             } else if (currentChat != null && currentChat.photo != null) {
@@ -5989,6 +6423,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (messageObjectToSet != null) {
             messageObjectToSet.animateComments = false;
             setMessageContent(messageObjectToSet, groupedMessagesToSet, bottomNearToSet, topNearToSet, firstInChatToSet, lastInChatListToSet);
+            pengramUpdateFade();
             messageObjectToSet = null;
             groupedMessagesToSet = null;
         }
@@ -6386,7 +6821,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             lastTime = -2;
             lastPostAuthor = messageObject.messageOwner.post_author;
             if (messageIdChanged || groupChanged) {
+                // The search highlight belongs to one concrete message id. A
+                // recycled cell must not keep it: a stale flag kept the next
+                // deleted bubble fully opaque (or blink the wrong row).
                 isHighlightedAnimated = false;
+                isHighlighted = false;
+                highlightProgress = 0;
                 wasTranscriptionOpen = false;
                 wasVoiceTranscriptionFinal = false;
                 transcriptionMaxWidth = 0;
@@ -6414,6 +6854,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 drawPinnedTop = pinnedTop && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
                 drawPinnedBottom = pinnedBottom && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0);
+            }
+            if (org.telegram.messenger.PengramConfig.isHidingBubbleTail()) {
+                // Pengram: пузырь без «хвостика» — рисуем его как продолжение серии
+                drawPinnedBottom = true;
             }
 
             boolean wasPlayingRound = isPlayingRound;
@@ -6445,6 +6889,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             flipImage = false;
             isThreadPost = isThreadChat && messageObject.messageOwner.fwd_from != null && messageObject.messageOwner.fwd_from.channel_post != 0 && messageObject.messageOwner.reply_to == null;
             isAvatarVisible = needDrawAvatar() && (currentPosition == null || currentPosition.edge);
+            // Pengram: аватарки авторов в чате можно убрать совсем
+            final int pengramAvatarPos = org.telegram.messenger.PengramConfig.getGroupAvatarPos();
+            if (isAvatarVisible && !messageObject.isOutOwner() && !messageObject.isRepostPreview && !messageObject.forceAvatar
+                    && (pengramAvatarPos == org.telegram.messenger.PengramConfig.AVATAR_POS_HIDE
+                        || pengramAvatarPos == org.telegram.messenger.PengramConfig.AVATAR_POS_BEFORE_NAME
+                        || pengramAvatarPos == org.telegram.messenger.PengramConfig.AVATAR_POS_AFTER_NAME)) {
+                isAvatarVisible = false;
+            }
             boolean drawAvatar = needDrawAvatar();
             if ((messageObject.customAvatarDrawable != null || messageObject.forceAvatar || messageObject.messageOwner.guestchat_via_from != null) && !isCompactIn()) {
                 isAvatarVisible = true;
@@ -10271,7 +10723,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else {
                     rad = dp(SharedConfig.bubbleRadius);
                 }
-                int nearRad = Math.min(dp(3), rad);
+                final int customInnerDp = org.telegram.messenger.PengramConfig.getBubbleInnerRadius();
+                int nearRad = customInnerDp >= 0
+                        ? Math.min(rad, dp(customInnerDp > 2 ? customInnerDp - 2 : customInnerDp))
+                        : Math.min(dp(3), rad);
                 tl = tr = bl = br = rad;
                 if (minRad > tl) {
                     minRad = tl;
@@ -11137,6 +11592,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (getParent() != null) {
             ((View) getParent()).invalidate();
         }
+        if (currentMessageObject != null && (currentMessageObject.pengramDeleted
+                || currentMessageObject.pengramArchived)) {
+            // The search highlight is shown at full opacity; put the fade back
+            // as soon as the highlight goes away.
+            pengramUpdateFade();
+        }
     }
 
     @Override
@@ -11952,6 +12413,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean lastInChatList) {
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
+            pengramUpdateFade();
         } else {
             messageObjectToSet = messageObject;
             groupedMessagesToSet = groupedMessages;
@@ -11968,6 +12430,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!frozen && messageObjectToSet != null && attachedToWindow) {
             messageObjectToSet.animateComments = false;
             setMessageContent(messageObjectToSet, groupedMessagesToSet, bottomNearToSet, topNearToSet, firstInChatToSet, lastInChatListToSet);
+            pengramUpdateFade();
             messageObjectToSet = null;
             groupedMessagesToSet = null;
         }
@@ -12224,8 +12687,36 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         super.requestLayout();
     }
 
+    /** антикраш: ячейку нельзя ни сверстать, ни нарисовать — рисуем плашку */
+    private boolean pengramBlockedStub;
+    private long pengramLastStubReport;
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (!PengramAntiCrash.isEnabled()) {
+            pengramMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
+        try {
+            pengramMeasure(widthMeasureSpec, heightMeasureSpec);
+        } catch (Throwable e) {
+            // сломанное сообщение заменяется системной плашкой, остальной чат цел
+            pengramBlockedStub = true;
+            pengramReportStub("cell measure", e);
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(62));
+        }
+    }
+
+    private void pengramReportStub(String where, Throwable e) {
+        final long now = System.currentTimeMillis();
+        if (now - pengramLastStubReport > 10000) {
+            pengramLastStubReport = now;
+            PengramAntiCrash.report(where + ": " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void pengramMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        pengramBlockedStub = false;
         if (currentMessageObject != null && (currentMessageObject.checkLayout() || lastHeight != AndroidUtilities.displaySize.y)) {
             inLayout = true;
             MessageObject messageObject = currentMessageObject;
@@ -12235,17 +12726,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         updateSelectionTextPosition();
 
+        final int cellWidth = isWidthAdaptive() ? getBoundsRight() - getBoundsLeft() : MeasureSpec.getSize(widthMeasureSpec);
+        final int watchBottomPad = pengramComputeWatchBottomPadding(cellWidth);
+
         final int normHeight = starsPriceTopPadding + topicSeparatorTopPadding + suggestionOfferTopPadding + totalHeight + keyboardHeight + askBotForumBottomPadding + bottomActionPadding;
-        int resultHeight = normHeight;
+        int resultHeight = normHeight + watchBottomPad;
         ChatActivityDraftMessageMeasureController botDraftHeightController = getDraftMessageMeasureController();
         if (botDraftHeightController != null) {
-            resultHeight = botDraftHeightController.getOverrideMeasureHeight(currentMessageObject, normHeight);
+            resultHeight = botDraftHeightController.getOverrideMeasureHeight(currentMessageObject, resultHeight);
         }
 
         additionalPaddingHeight = Math.max(0, resultHeight - normHeight);
 
         setMeasuredDimension(
-            isWidthAdaptive() ? getBoundsRight() - getBoundsLeft() : MeasureSpec.getSize(widthMeasureSpec),
+            cellWidth,
             resultHeight
         );
     }
@@ -12403,7 +12897,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
 
             if (isAvatarVisible) {
-                avatarImage.setImageCoords(dp(currentMessageObject.isRepostPreview ? 15 : 6), avatarImage.getImageY(), dp(currentMessageObject.isRepostPreview ? 36 : 42), dp(currentMessageObject.isRepostPreview ? 36 : 42));
+                final int pengramAvatarSize = dp(currentMessageObject.isRepostPreview ? 36 : 42);
+                int pengramAvatarX = dp(currentMessageObject.isRepostPreview ? 15 : 6);
+                // Pengram: аватарку автора можно поставить после сообщения, а не до него
+                if (!currentMessageObject.isRepostPreview
+                        && org.telegram.messenger.PengramConfig.getGroupAvatarPos() == org.telegram.messenger.PengramConfig.AVATAR_POS_RIGHT) {
+                    pengramAvatarX = Math.max(pengramAvatarX, getMeasuredWidth() - pengramAvatarSize - dp(6));
+                }
+                avatarImage.setImageCoords(pengramAvatarX, avatarImage.getImageY(), pengramAvatarSize, pengramAvatarSize);
             }
 
             if (currentMessageObject.type == MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW && currentUnlockString != null) {
@@ -14126,6 +14627,31 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     canvas.restore();
                 }
             }
+            // Pengram: последняя страховка от символов, вылезающих из пузыря.
+            // Включается только там, где блок реально шире отведённого места,
+            // поэтому на обычных сообщениях ничего не меняется.
+            // maxRight теперь считается для всех блоков (раньше — только для
+            // цитат), иначе страховка не срабатывала ни на одном обычном
+            // сообщении. Для RTL блок дополнительно сверяем ширину разметки:
+            // у право-лево-строк правая граница строки не показывает вылет влево.
+            boolean pengramOverflow = false;
+            for (int a = firstVisibleBlockNum; a <= lastVisibleBlockNum && a < textLayoutBlocks.size(); a++) {
+                MessageObject.TextLayoutBlock b = textLayoutBlocks.get(a);
+                if (b == null) {
+                    continue;
+                }
+                if (b.maxRight > maxWidth + 1
+                        || (b.isRtl() && b.textLayout != null && b.textLayout.getWidth() > maxWidth + 1)) {
+                    pengramOverflow = true;
+                    break;
+                }
+            }
+            int pengramClipRestore = Integer.MIN_VALUE;
+            if (pengramOverflow) {
+                pengramClipRestore = canvas.save();
+                canvas.clipRect(Math.min(textX - rtlOffset, textX) - dp(4), -getMeasuredHeight(),
+                        right + dp(4), getMeasuredHeight() * 2f);
+            }
             for (int a = firstVisibleBlockNum; a <= lastVisibleBlockNum; a++) {
                 if (a >= textLayoutBlocks.size()) {
                     break;
@@ -14158,7 +14684,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         canvas.scale(s, s, AndroidUtilities.rectTmp.centerX(), AndroidUtilities.rectTmp.centerY());
                     }
 
-                    quoteLine.drawBackground(canvas, AndroidUtilities.rectTmp, 5, 5, 5, alpha);
+                    // The quote card follows the bubble: square bubbles keep
+                    // crisp corners, fully rounded ones get a soft 10dp cap.
+                    final float quoteRad = Math.max(6f, Math.min(10f, SharedConfig.bubbleRadius * 0.7f));
+                    quoteLine.drawBackground(canvas, AndroidUtilities.rectTmp, 5, quoteRad, quoteRad, alpha);
                     quoteLine.drawLine(canvas, AndroidUtilities.rectTmp, alpha);
 
                     if (quoteDrawable == null) {
@@ -14317,6 +14846,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     canvas.restore();
                 }
                 canvas.restoreToCount(saveCount);
+            }
+            if (pengramClipRestore != Integer.MIN_VALUE) {
+                canvas.restoreToCount(pengramClipRestore);
             }
             if (needRestoreColor) {
                 Theme.chat_msgTextPaint.setAlpha(oldAlpha);
@@ -15639,6 +16171,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return LocaleController.formatSmallDateChat(current.realDate) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (current.realDate) * 1000);
         } else if (current.isRepostPreview) {
             return LocaleController.formatSmallDateChat(message.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+        } else if (edited && org.telegram.messenger.PengramConfig.shouldHideEditedLabel()) {
+            // Pengram: надпись «изменено» убрана, остаётся только метка
+            return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
         } else if (edited) {
             if (AppGlobalConfig.getInstance(current.currentAccount).messagePrimaryEditedDate.get()) {
                 if (editDate == 0 && current.isEditing()) {
@@ -15740,6 +16275,31 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else {
             currentTimeString = timeString;
         }
+        pengramMarkDrawn = false;
+        pengramMarkWidth = 0;
+        int pengramMarkRes = 0;
+        if (!currentMessageObject.pengramDeleted && !currentMessageObject.pengramArchived
+                && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
+                && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId())) {
+            currentMessageObject.pengramDeleted = true;
+        }
+        if (currentMessageObject.pengramDeleted || currentMessageObject.pengramArchived) {
+            pengramMarkRes = org.telegram.messenger.PengramConfig.getDeletedMarkIcon();
+        } else if (edited) {
+            pengramMarkRes = org.telegram.messenger.PengramConfig.getEditedMarkIconRes();
+        }
+        if (pengramMarkRes != 0) {
+            final android.text.SpannableStringBuilder markBuilder = new android.text.SpannableStringBuilder("\u200B");
+            markBuilder.setSpan(
+                    new org.telegram.ui.Components.PengramMarkSpan(getContext(), pengramMarkRes, PENGRAM_MARK_SCALE, 0f),
+                    0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+            currentTimeString = TextUtils.concat(markBuilder, " ", currentTimeString);
+            pengramMarkDrawn = true;
+            pengramMarkWidth = org.telegram.ui.Components.PengramMarkSpan.widthFor(Theme.chat_timePaint, PENGRAM_MARK_SCALE);
+        } else if (edited && org.telegram.messenger.PengramConfig.isEditHistoryMarkEnabled()) {
+            pengramMarkDrawn = true;
+        }
         if (currentMessageObject.isStakedDice()) {
             currentTimeString = TextUtils.concat("💎", StarsIntroActivity.formatTON(currentMessageObject.getStakedDiceAmount()), "  ", currentTimeString);
             currentTimeString = StarsIntroActivity.replaceDiamond(currentTimeString, 0.55f, null, 0, dp(-.33f), 1.05f);
@@ -15770,6 +16330,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
+        if (pengramMarkDrawn) {
+            // measureText не умеет считать значок-спан, добавляем его ширину руками
+            timeTextWidth += pengramMarkWidth;
+            timeWidth += pengramMarkWidth;
+        }
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
         }
@@ -15899,7 +16464,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     protected boolean checkNeedDrawShareButton(MessageObject messageObject) {
         if (isReportChat) return false;
-        if (currentMessageObject.deleted && !currentMessageObject.deletedByThanos) return false;
+        if (currentMessageObject.deleted && !currentMessageObject.pengramDeleted && !currentMessageObject.deletedByThanos) return false;
         if (currentMessageObject.isSponsored()) return false;
         if (currentMessageObject.isEphemeral()) return false;
         if (currentMessagesGroup != null && currentPosition != null) {
@@ -15988,10 +16553,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } else if (DialogObject.isUserDialog(fromId) && (!currentMessageObject.messageOwner.post || fromChat != null && fromChat.signature_profiles)) {
                 currentUser = messagesController.getUser(fromId);
+                if (currentUser == null && fromId > 0) {
+                    org.telegram.messenger.PengramSenderHydrator.ensureLoaded(
+                            currentAccount, did, fromId, pengramSenderHydratedListener);
+                }
             } else if (currentMessageObject.messageOwner.post && chat != null && !chat.signature_profiles) {
                 currentChat = chat;
             } else if (DialogObject.isChatDialog(fromId)) {
                 currentChat = fromChat;
+                if (currentChat == null && fromId < 0) {
+                    org.telegram.messenger.PengramSenderHydrator.ensureLoaded(
+                            currentAccount, did, fromId, pengramSenderHydratedListener);
+                }
             } else if (currentMessageObject.messageOwner.post) {
                 currentChat = messagesController.getChat(currentMessageObject.messageOwner.peer_id.channel_id);
             }
@@ -16078,7 +16651,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         boolean viaGuestBot = messageObject.messageOwner.guestchat_via_from != null;
         if (!hasPsaHint && (needAuthorName || viaBot || viaGuestBot)) {
             drawNameLayout = true;
-            drawNameAvatar = !messageObject.isOutOwner() && ((isForum || isMonoForum) && isSideMenuEnabled || hasCompactNameAvatar()) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && (isCompactIn() || !(messageObject.type == MessageObject.TYPE_ROUND_VIDEO || messageObject.type == MessageObject.TYPE_STICKER || messageObject.type == MessageObject.TYPE_ANIMATED_STICKER));
+            drawNameAvatar = !messageObject.isOutOwner() && ((isForum || isMonoForum) && isSideMenuEnabled || hasCompactNameAvatar() || pengramInlineAvatar()) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && (isCompactIn() || !(messageObject.type == MessageObject.TYPE_ROUND_VIDEO || messageObject.type == MessageObject.TYPE_STICKER || messageObject.type == MessageObject.TYPE_ANIMATED_STICKER));
             nameWidth = getMaxNameWidth();
             if (nameWidth < 0) {
                 nameWidth = dp(100);
@@ -16706,7 +17279,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         stringFinalText = new SpannableStringBuilder(mess);
                         stringFinalText = Emoji.replaceEmoji(stringFinalText, textPaint.getFontMetricsInt(), false);
                         if (messageObject.messageOwner.reply_to.quote_entities != null) {
-                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.messageOwner.reply_to.quote_entities, textPaint.getFontMetricsInt(), true);
+                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.messageOwner.reply_to.quote_entities, textPaint.getFontMetricsInt(), true, 1.0f, 0);
                             MessageObject.addEntitiesToText(stringFinalText, messageObject.messageOwner.reply_to.quote_entities, currentMessageObject.isOutOwner(), false, false, false);
                         }
                     } else if (messageObject.messageOwner.reply_to != null && messageObject.replyMessageObject != null && MessageObject.getMedia(messageObject.replyMessageObject) instanceof TLRPC.TL_messageMediaPoll) {
@@ -16734,7 +17307,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         mess = mess.replace('\n', ' ');
                         stringFinalText = Emoji.replaceEmoji(mess, textPaint.getFontMetricsInt(), true);
                         if (messageObject.replyMessageObject.messageOwner != null) {
-                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.replyMessageObject.messageOwner.entities, textPaint.getFontMetricsInt(), true);
+                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.replyMessageObject.messageOwner.entities, textPaint.getFontMetricsInt(), true, 1.0f, 0);
                         }
                         stringFinalText = TextUtils.ellipsize(stringFinalText, textPaint, maxWidth, TextUtils.TruncateAt.END);
                         if (stringFinalText instanceof Spannable && messageObject.replyMessageObject.messageOwner != null) {
@@ -16751,10 +17324,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         mess = AndroidUtilities.removeSpans(mess, QuoteSpan.class);
                         mess = AndroidUtilities.removeSpans(mess, QuoteSpan.QuoteStyleSpan.class);
+                        mess = AnimatedEmojiSpan.normalizeForCompactLine(mess, textPaint.getFontMetricsInt());
                         mess = AndroidUtilities.replaceNewLines(mess);
                         stringFinalText = Emoji.replaceEmoji(mess, textPaint.getFontMetricsInt(), true);
                         if (messageObject.replyMessageObject.messageOwner != null) {
-                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.replyMessageObject.messageOwner.entities, textPaint.getFontMetricsInt(), true);
+                            stringFinalText = MessageObject.replaceAnimatedEmoji(stringFinalText, messageObject.replyMessageObject.messageOwner.entities, textPaint.getFontMetricsInt(), true, 1.0f, 0);
                         }
                         stringFinalText = TextUtils.ellipsize(stringFinalText, textPaint, maxWidth, TextUtils.TruncateAt.END);
                         if (stringFinalText instanceof Spannable) {
@@ -17530,7 +18104,51 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @SuppressLint("WrongCall")
     @Override
     protected void onDraw(Canvas canvas) {
-        drawInternal(canvas);
+        if (!PengramAntiCrash.isEnabled()) {
+            drawInternal(canvas);
+            pengramDrawStandaloneAvatar(canvas);
+            pengramDrawWatchPill(canvas);
+            return;
+        }
+        if (pengramBlockedStub) {
+            PengramAntiCrash.drawStub(canvas, resourcesProvider, getMeasuredWidth(), getMeasuredHeight());
+            return;
+        }
+        // отрисовка может упасть посреди save() — счётчик холста возвращаем сами,
+        // иначе поедут все соседние сообщения
+        final int restoreTo = canvas.save();
+        try {
+            drawInternal(canvas);
+            pengramDrawStandaloneAvatar(canvas);
+            pengramDrawWatchPill(canvas);
+        } catch (Throwable e) {
+            pengramBlockedStub = true;
+            pengramReportStub("cell draw", e);
+            PengramAntiCrash.drawStub(canvas, resourcesProvider, getMeasuredWidth(), getMeasuredHeight());
+        } finally {
+            try {
+                canvas.restoreToCount(restoreTo);
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    /** В автономных экранах (архив удалённых в группе) родительского списка чата нет — рисуем аватарку сами. */
+    private void pengramDrawStandaloneAvatar(Canvas canvas) {
+        if (!fullyDraw || !isAvatarVisible || drawNameAvatar || currentMessageObject == null || currentMessageObject.isOutOwner()) {
+            return;
+        }
+        final int size = dp(currentMessageObject.isRepostPreview ? 36 : 42);
+        int ax = dp(currentMessageObject.isRepostPreview ? 15 : 6);
+        if (!currentMessageObject.isRepostPreview
+                && org.telegram.messenger.PengramConfig.getGroupAvatarPos() == org.telegram.messenger.PengramConfig.AVATAR_POS_RIGHT) {
+            ax = Math.max(ax, getMeasuredWidth() - size - dp(6));
+        }
+        final float ay = Math.max(dp(2), getMeasuredHeight() - dp(44));
+        avatarImage.setImageCoords(ax, ay, size, size);
+        avatarImage.setRoundRadius((int) (size * 0.5f));
+        avatarImage.setVisible(true, false);
+        avatarImage.draw(canvas);
     }
     public void drawInternal(Canvas canvas) {
         if (currentMessageObject == null) {
@@ -17590,6 +18208,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     resetUrlPaths();
                 }
                 highlightedQuote = false;
+                // The bubble was drawn opaque for the blink; return the deleted
+                // fade now instead of waiting for the next recycle.
+                if (currentMessageObject != null && (currentMessageObject.pengramDeleted
+                        || currentMessageObject.pengramArchived)) {
+                    pengramUpdateFade();
+                }
             }
             invalidate();
             if (getParent() != null) {
@@ -18241,6 +18865,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 }
             }
+            if (alphaInternal != 1f) {
+                currentBackgroundDrawable.setAlpha(255);
+                if (currentBackgroundSelectedDrawable != null) {
+                    currentBackgroundSelectedDrawable.setAlpha(255);
+                }
+                if (currentBackgroundShadowDrawable != null) {
+                    currentBackgroundShadowDrawable.setAlpha(255);
+                }
+            }
         }
         if (currentMessageObject != null && currentMessageObject.isRoundVideo()) {
             currentBackgroundDrawable.setRoundingRadius(0);
@@ -18287,6 +18920,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     public boolean drawBackgroundInParent() {
         if (canDrawBackgroundInParent && currentMessageObject != null && currentMessageObject.isOutOwner()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                    && org.telegram.messenger.PengramConfig.isCylinderScroll()) {
+                return false;
+            }
             return getThemedColor(Theme.key_chat_outBubbleGradient1) != 0;
         }
         return false;
@@ -18655,7 +19292,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateOutboundsRunnable);
         }
 
-        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || topicButton != null && (drawTopic || transitionParams.animateDrawTopic)) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !(currentMessageObject.deleted && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
+        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || topicButton != null && (drawTopic || transitionParams.animateDrawTopic)) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
             int color;
             float nameX, nameY;
             if (currentMessageObject.shouldDrawWithoutBackground()) {
@@ -18738,7 +19375,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 avatarAlpha = drawNameAvatar ? 1.0f : 0.0f;
             }
-            nx += getNameAvatarOffset() * avatarAlpha;
+            nx += getNameAvatarOffset() * avatarAlpha * pengramNameAvatarShift();
             final float avatarY = ny;
             final float stackedAvatarAlpha = isCompactMode() ? 0 : avatarAlpha;
             if (adminLayout == null) {
@@ -19362,6 +19999,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawBackground(Canvas canvas, int left, int top, int right, int bottom, boolean pinnedTop, boolean pinnedBottom, boolean selected, int keyboardHeight) {
+        // Pengram: сюда приходит общий фон группы (музыка и файлы пачкой, альбомы),
+        // и он рисуется в обход drawPinnedBottom — иначе у таких сообщений
+        // «хвостик» оставался, даже когда его попросили убрать
+        if (org.telegram.messenger.PengramConfig.isHidingBubbleTail()) {
+            pinnedBottom = true;
+        }
         if (currentMessageObject != null && currentMessageObject.isOutOwner()) {
             if (!mediaBackground && !pinnedBottom) {
                 currentBackgroundDrawable = outBubbleDrawable(selected ? Theme.key_drawable_msgOutSelected : Theme.key_drawable_msgOut);
@@ -19437,7 +20080,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         lastNamesAnimationTime = newAnimationTime;
 
-        if (currentMessageObject.deleted && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1) {
+        if ((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1) {
             return;
         }
 
@@ -19580,7 +20223,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 avatarAlpha = drawNameAvatar ? 1.0f : 0.0f;
             }
             if (avatarAlpha > 0.0f) {
-                float avatarX = nx;
+                float avatarX = nx + pengramNameAvatarOffset();
                 if (currentNameBotVerificationId != 0) {
                     avatarX -= dp(20);
                 }
@@ -19604,7 +20247,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 avatarImage.setAlpha(wasAlpha);
                 avatarImage.setVisible(wasVisible, false);
             }
-            nx += getNameAvatarOffset() * avatarAlpha;
+            nx += getNameAvatarOffset() * avatarAlpha * pengramNameAvatarShift();
             // in compact mode the avatar sits inline, the name keeps its line
             final float stackedAvatarAlpha = isCompactMode() ? 0 : avatarAlpha;
             if (adminLayout == null) {
@@ -21390,7 +22033,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         drawCommentLayout(canvas, alpha);
 
-        if (captionLayout == null || selectionOnly && links.isEmpty() || (currentMessageObject.deleted && !drawingToBitmap && currentPosition != null) || alpha == 0) {
+        if (captionLayout == null || selectionOnly && links.isEmpty() || ((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && !drawingToBitmap && currentPosition != null) || alpha == 0) {
             return;
         }
         setupTextColors();
@@ -21663,8 +22306,42 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return mediaBackground && (captionLayout == null || captionAbove) && (reactionsLayoutInBubble.isEmpty || reactionsLayoutInBubble.isSmall || currentMessageObject != null && (currentMessageObject.isAnyKindOfSticker() || currentMessageObject.isRoundVideo())) || currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_PAID_MEDIA/* || isMedia && drawCommentButton && !isRepliesChat*/;
     }
 
+    /**
+     * Pengram: плашка времени (и статус рядом с ней) лежит прямо поверх стикера/медиа и закрывает картинку.
+     * Пользователь может выключить её целиком — отдельно для стикеров, кружков и остальных медиа.
+     */
+    public boolean isPengramTimeHidden() {
+        final MessageObject msg = currentMessageObject;
+        if (msg == null) {
+            return false;
+        }
+        final int mode = PengramConfig.getMediaTimeMode();
+        if (mode == PengramConfig.MEDIA_TIME_DEFAULT) {
+            return false;
+        }
+        // пока сообщение не ушло, часики и крестик ошибки важнее красоты
+        if (PengramConfig.isMediaTimeKeptWhileSending() && (msg.isSending() || msg.isSendError())) {
+            return false;
+        }
+        // в плашке времени живёт метка «удалено»/«изменено» — без неё удалённый стикер
+        // ничем не отличается от обычного, поэтому такие сообщения не трогаем
+        if (pengramMarkDrawn || msg.pengramDeleted || msg.pengramArchived) {
+            return false;
+        }
+        if (msg.isRoundVideo()) {
+            return PengramConfig.isMediaTimeRoundHidden();
+        }
+        if (msg.isAnyKindOfSticker()) {
+            return true;
+        }
+        return mode == PengramConfig.MEDIA_TIME_HIDE_MEDIA && shouldDrawTimeOnMedia();
+    }
+
     public void drawTime(Canvas canvas, float alpha, boolean fromParent) {
         if (!drawFromPinchToZoom && delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this) && shouldDrawTimeOnMedia()) {
+            return;
+        }
+        if (isPengramTimeHidden()) {
             return;
         }
         if (currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
@@ -21745,7 +22422,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private void drawTimeInternal(Canvas canvas, float alpha, boolean fromParent, float timeX, StaticLayout timeLayout, float timeWidth, boolean drawSelectionBackground) {
-        if ((!drawTime || groupPhotoInvisible) && shouldDrawTimeOnMedia() || timeLayout == null || (currentMessageObject.deleted && currentPosition != null) || currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
+        if ((!drawTime || groupPhotoInvisible) && shouldDrawTimeOnMedia() || timeLayout == null || ((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && currentPosition != null) || currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
+            return;
+        }
+        if (isPengramTimeHidden()) {
             return;
         }
         if (currentMessageObject.type == MessageObject.TYPE_ROUND_VIDEO) {
@@ -22599,7 +23279,35 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             invalidate();
         }
-        if (drawCheck2) {
+        final boolean pengramCustomChecks = org.telegram.ui.Components.PengramStatusIndicators.useCustomCheckmarks();
+        if (pengramCustomChecks && (drawCheck2 || drawCheck1)) {
+            final int sentColor;
+            final int readColor;
+            final float boxLeft;
+            final float centerY;
+            final float checkAlpha;
+            if (shouldDrawTimeOnMedia()) {
+                final int mediaCol = getThemedColor(currentMessageObject.shouldDrawWithoutBackground()
+                        ? Theme.key_chat_serviceText : Theme.key_chat_mediaSentCheck);
+                sentColor = mediaCol;
+                readColor = mediaCol;
+                boxLeft = layoutWidth - dp(bigRadius ? 36.5f : 34.5f) + offsetX;
+                centerY = timeY - dp(6.0f) + timeYOffset;
+                checkAlpha = timeAlpha * alpha;
+            } else {
+                sentColor = getThemedColor(drawSelectionBackground ? Theme.key_chat_outSentCheckSelected : Theme.key_chat_outSentCheck);
+                readColor = getThemedColor(drawSelectionBackground ? Theme.key_chat_outSentCheckReadSelected : Theme.key_chat_outSentCheckRead);
+                boxLeft = layoutWidth - dp(31.5f) + offsetX;
+                centerY = layoutHeight - dp(pinnedBottom || pinnedTop ? 15f : 14f) + timeYOffset;
+                checkAlpha = alpha;
+            }
+            final float readP = drawCheck1 ? (moveCheck ? progress : 1f) : 0f;
+            org.telegram.ui.Components.PengramStatusIndicators.drawMessageChecks(
+                    canvas, boxLeft, centerY, sentColor, readColor,
+                    drawCheck2, drawCheck1, readP, useScale ? scale : 1f, checkAlpha
+            );
+        }
+        if (!pengramCustomChecks && drawCheck2) {
             if (shouldDrawTimeOnMedia()) {
                 Drawable drawable;
                 if (moveCheck) {
@@ -22670,7 +23378,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawable.setAlpha(255);
             }
         }
-        if (drawCheck1) {
+        if (!pengramCustomChecks && drawCheck1) {
             if (shouldDrawTimeOnMedia()) {
                 Drawable drawable = currentMessageObject.shouldDrawWithoutBackground() ? getThemedDrawable(Theme.key_drawable_msgStickerHalfCheck) : Theme.chat_msgMediaHalfCheckDrawable;
                 setDrawableBounds(drawable, layoutWidth - dp(bigRadius ? 23.5f : 21.5f) - drawable.getIntrinsicWidth() + offsetX, timeY - drawable.getIntrinsicHeight() + timeYOffset);
@@ -24034,8 +24742,41 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return super.getAlpha();
     }
 
+    /** Pengram: прозрачность удалённого сообщения (его нельзя «засветлить» анимациями) */
+    public static final float PENGRAM_DELETED_ALPHA = 0.55f;
+
+    private boolean pengramFaded() {
+        // A search hit is highlighted in full opacity: the standard blink would
+        // otherwise be almost invisible on a 55%-transparent deleted bubble.
+        final MessageObject message = currentMessageObject;
+        if (message == null || !(message.pengramDeleted || message.pengramArchived)) {
+            return false;
+        }
+        if (!org.telegram.messenger.PengramConfig.isFadingDeleted()) {
+            return false;
+        }
+        // The blink itself has to be readable: brighten the bubble while the
+        // standard search highlight runs, then fade it back.
+        return !isHighlighted && highlightProgress <= 0;
+    }
+
+    /**
+     * Pengram: держим удалённые сообщения полупрозрачными при любом раскладе —
+     * ячейки переиспользуются и аниматор списка любит сбрасывать alpha в 1.
+     */
+    public void pengramUpdateFade() {
+        final float target = pengramFaded() ? PENGRAM_DELETED_ALPHA : 1f;
+        if (Math.abs(getAlpha() - target) > 0.001f) {
+            // анимации списка не трогаем — setAlpha сам ограничит значение сверху
+            setAlpha(target);
+        }
+    }
+
     @Override
     public void setAlpha(float alpha) {
+        if (pengramFaded()) {
+            alpha = Math.min(alpha, PENGRAM_DELETED_ALPHA);
+        }
         if ((alpha == 1f) != (getAlpha() == 1)) {
             invalidate();
         }

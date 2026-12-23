@@ -118,6 +118,20 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         recordingCanvas = null;
     }
 
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public void releaseDisplayList() {
+        // Короткоживущая линза не должна удерживать захваченный кадр до GC.
+        renderNode.discardDisplayList();
+    }
+
+    @Override
+    public boolean hasContent() {
+        if (renderNode.hasDisplayList()) {
+            return true;
+        }
+        return underSource != null && underSource.hasContent();
+    }
+
     public boolean isRecordingCanvas(Canvas canvas) {
         return canvas != null && canvas == recordingCanvas;
     }

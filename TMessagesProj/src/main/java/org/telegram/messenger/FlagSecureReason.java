@@ -64,6 +64,13 @@ public class FlagSecureReason {
             return;
         }
 
+        // «скриншоты везде» обходит только защиту контента от собеседника;
+        // если пользователь сам запретил съёмку экрана при код-пароле, это сильнее
+        final boolean passcodeForbids = SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture;
+        if (PengramConfig.screenshotsAllowed() && !passcodeForbids) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            return;
+        }
         if (isSecuredNow(window)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             AndroidUtilities.logFlagSecure();

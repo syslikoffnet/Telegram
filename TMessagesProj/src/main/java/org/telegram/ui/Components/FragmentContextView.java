@@ -67,6 +67,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.PengramConfig;
+import org.telegram.messenger.PengramLyrics;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -130,7 +132,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
     private final CapsuleBlobDrawable capsuleBlobDrawable = new CapsuleBlobDrawable();
     private ImageView playButton;
+    private PengramGlassTintView pengramGlassTint;
     private PlayPauseDrawable playPauseDrawable;
+    private PengramLyricsView pengramTicker;   // Pengram: строка песни прямо в шапке
+    private PengramPlayerSwipe pengramSwipe;   // Pengram: смена трека свайпом по шапке
+    private String pengramLyricsKey;
+    private int pengramLyricsToken;
     private AudioPlayerAlert.ClippingTextViewSwitcher titleTextView;
     private AudioPlayerAlert.ClippingTextViewSwitcher subtitleTextView;
     private AnimatorSet animatorSet;
@@ -145,6 +152,13 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private RLottieImageView muteButton;
     private RLottieDrawable muteDrawable;
     private ImageView closeButton;
+    private ImageView pengramQueueButton;
+    private ImageView pengramLikeButton;
+    private int pengramRecToken;
+    private final Runnable pengramFavListener = () -> {
+        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        pengramUpdateMusicActionButtons(playing);
+    };
     private ActionBarMenuItem playbackSpeedButton;
     private SpeedIconDrawable speedIcon;
     private ActionBarMenuSlider.SpeedSlider speedSlider;
@@ -315,6 +329,10 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
 
         final Context context = getContext();
+        // Слой «жидкого стекла» на шапке «сейчас играет» (playerHeaderLiquidGlass):
+        // лежит под содержимым и включается только в музыкальном стиле.
+        pengramGlassTint = new PengramGlassTintView(context, resourcesProvider, 0,
+                () -> PengramConfig.isPlayerHeaderGlass() && currentStyle == STYLE_AUDIO_PLAYER);
         frameLayout = new FrameLayout(context) {
 
             @Override
@@ -396,6 +414,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 return who == notifyText || super.verifyDrawable(who);
             }
         };
+
+        frameLayout.addView(pengramGlassTint, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         notifyButtonBounce = new ButtonBounce(frameLayout);
         notifyText.setOverrideFullWidth(AndroidUtilities.displaySize.x);
         notifyText.setScaleProperty(.4f);
@@ -476,6 +497,38 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         };
         addView(subtitleTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35, 10, 36 + (isSideMenued ? 64 : 0), 0));
+
+        // Pengram: та же строка, что звучит сейчас, с подсветкой слов
+        pengramTicker = new PengramLyricsView(context);
+        pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
+        pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
+        pengramTicker.setVisibility(GONE);
+        addView(pengramTicker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, 36 + (isSideMenued ? 64 : 0) + 44, 0));
+
+        // Pengram: свайп влево/вправо по свёрнутому плееру меняет трек
+        pengramSwipe = new PengramPlayerSwipe(this,
+                new View[]{playButton, titleTextView, subtitleTextView, pengramTicker},
+                new PengramPlayerSwipe.Callback() {
+                    @Override
+                    public boolean canSwipe() {
+                        if (currentStyle != STYLE_AUDIO_PLAYER || !PengramConfig.isPlayerSwipe()) {
+                            return false;
+                        }
+                        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                        return playing != null && playing.isMusic();
+                    }
+
+                    @Override
+                    public void next() {
+                        MediaController.getInstance().playNextMessage();
+                    }
+
+                    @Override
+                    public void previous() {
+                        MediaController.getInstance().playPreviousMessage();
+                    }
+                });
+        pengramSwipe.setColor(getThemedColor(Theme.key_inappPlayerPerformer));
 
         joinButtonFlicker = new CellFlickerDrawable();
         joinButtonFlicker.setProgress(1);
@@ -595,7 +648,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
                 AndroidUtilities.runOnUIThread(toggleMicRunnable, 90);
                 try {
-                    muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
             };
 
@@ -632,7 +685,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                             if (VoIPService.getSharedInstance() != null) {
                                 VoIPService.getSharedInstance().setMicMute(true, true, false);
                                 try {
-                                    muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                    if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                 } catch (Exception ignore) {}
                             }
                             pressed = false;
@@ -691,7 +744,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             Theme.getFragmentContextViewWavesDrawable().updateState(true);
             capsuleBlobDrawable.updateState(true);
             try {
-                muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
         });
 
@@ -701,6 +754,52 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         closeButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
         closeButton.setScaleType(ImageView.ScaleType.CENTER);
         addView(closeButton, LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 4, 0));
+
+        pengramQueueButton = new ImageView(context);
+        pengramQueueButton.setImageResource(R.drawable.msg_list);
+        pengramQueueButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerClose), PorterDuff.Mode.MULTIPLY));
+        pengramQueueButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
+        pengramQueueButton.setScaleType(ImageView.ScaleType.CENTER);
+        pengramQueueButton.setPadding(dp(6), dp(6), dp(6), dp(6));
+        pengramQueueButton.setVisibility(GONE);
+        pengramQueueButton.setOnClickListener(v -> pengramOpenChatMusicList(false));
+        pengramQueueButton.setOnLongClickListener(v -> {
+            pengramOpenChatMusicList(true);
+            return true;
+        });
+        addView(pengramQueueButton, LayoutHelper.createFrame(34, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 38, 0));
+
+        pengramLikeButton = new ImageView(context);
+        pengramLikeButton.setImageResource(R.drawable.ic_pengram_heart_outline);
+        pengramLikeButton.setScaleType(ImageView.ScaleType.CENTER);
+        pengramLikeButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
+        pengramLikeButton.setVisibility(GONE);
+        pengramLikeButton.setOnClickListener(v -> {
+            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+            if (playing == null || !playing.isMusic() || !PengramConfig.isPlayerFavoritesEnabled() || !PengramConfig.isPlayerFavShowMiniPlayer()) {
+                return;
+            }
+            if (PengramConfig.isVibrationEnabled()) {
+                try {
+                    pengramLikeButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Throwable ignore) {}
+            }
+            pengramLikeButton.animate().cancel();
+            pengramLikeButton.setScaleX(0.76f);
+            pengramLikeButton.setScaleY(0.76f);
+            pengramLikeButton.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2.5f)).start();
+            org.telegram.messenger.PengramMusicFavorites.toggleFavorite(playing, getContext());
+            pengramUpdateMusicActionButtons(playing);
+        });
+        pengramLikeButton.setOnLongClickListener(v -> {
+            if (!PengramConfig.isPlayerFavoritesEnabled()) {
+                return false;
+            }
+            org.telegram.messenger.PengramMusicFavorites.openVaultChat(fragment);
+            return true;
+        });
+        addView(pengramLikeButton, LayoutHelper.createFrame(34, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 70, 0));
         closeButton.setOnClickListener(v -> {
             if (currentStyle == STYLE_LIVE_LOCATION) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity(), resourcesProvider);
@@ -768,9 +867,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     if (messageObject.isMusic()) {
                         final Activity activity = AndroidUtilities.findActivity(getContext());
                         if (activity instanceof LaunchActivity) {
-                            new AudioPlayerAlert(activity, resourcesProvider).show();
+                            PengramMusicPlayerSheet.create(activity, resourcesProvider).show();
                         } else if (AndroidUtilities.isContextSafe(LaunchActivity.instance)) {
-                            new AudioPlayerAlert(LaunchActivity.instance, resourcesProvider).show();
+                            PengramMusicPlayerSheet.create(LaunchActivity.instance, resourcesProvider).show();
                         }
                     } else {
                         long dialogId = 0;
@@ -1008,6 +1107,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
     public void updateColors() {
         capsuleBlobDrawable.updateColors();  // final field, initialized before the constructor body
+        if (pengramGlassTint != null) {
+            pengramGlassTint.syncState();
+        }
         float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(isMusic);
         final int color = getThemedColor(!equals(currentPlaybackSpeed, 1.0f) ? Theme.key_featuredStickers_addButtonPressed : Theme.key_inappPlayerClose);
         if (speedIcon != null) {
@@ -1036,6 +1138,14 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             if (closeButtonFilter == null || closeColor != closeButtonFilterColor) {
                 closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = closeColor, PorterDuff.Mode.MULTIPLY));
             }
+        }
+        if (pengramQueueButton != null) {
+            pengramQueueButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerClose), PorterDuff.Mode.MULTIPLY));
+            pengramQueueButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
+        }
+        if (pengramLikeButton != null) {
+            pengramLikeButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
+            pengramUpdateMusicActionButtons(MediaController.getInstance().getPlayingMessageObject());
         }
         if (subtitleTextView != null) {
             for (int i = 0; i < 2; i++) {
@@ -1195,6 +1305,15 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         }
         currentStyle = style;
+        if (pengramGlassTint != null) {
+            pengramGlassTint.syncState();
+        }
+        if (pengramSwipe != null) {
+            pengramSwipe.reset();   // Pengram: смена режима шапки — содержимое на место
+        }
+        if (style != STYLE_AUDIO_PLAYER) {
+            pengramHideTicker();   // Pengram: строка песни живёт только в музыкальной шапке
+        }
         frameLayout.setWillNotDraw(currentStyle != STYLE_INACTIVE_GROUP_CALL);
         if (style != STYLE_INACTIVE_GROUP_CALL) {
             notifyButtonEnabled = false;
@@ -1402,11 +1521,107 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 playbackSpeedButton.setTag(null);
             }
         }
+        if (style != STYLE_AUDIO_PLAYER) {
+            pengramUpdateMusicActionButtons(null);
+        }
+    }
+
+    private void pengramOpenChatMusicList(boolean preferInlinePlayerPanel) {
+        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        if (playing == null || !playing.isMusic() || getContext() == null) {
+            return;
+        }
+        if (preferInlinePlayerPanel && PengramConfig.isNewPlayer()) {
+            final PengramMusicPlayerSheet sheet = new PengramMusicPlayerSheet(getContext(), resourcesProvider);
+            sheet.show();
+            AndroidUtilities.runOnUIThread(() -> sheet.openQueueOnTab(1), 60);
+            return;
+        }
+        final long dialogId = playing.getDialogId();
+        final int account = fragment != null ? fragment.getCurrentAccount() : UserConfig.selectedAccount;
+        if (dialogId != 0) {
+            final CharSequence chatName = PengramMusicPlayerSheet.resolveDialogTitle(account, dialogId);
+            final PengramChatMusicSheet sheet = new PengramChatMusicSheet(getContext(), resourcesProvider, account, dialogId, chatName, msg -> {
+                if (msg == null) {
+                    return;
+                }
+                if (chatActivity != null && chatActivity.getDialogId() == dialogId) {
+                    chatActivity.scrollToMessageId(msg.getId(), 0, true, 0, true, 0);
+                } else if (fragment != null) {
+                    final Bundle args = new Bundle();
+                    if (dialogId > 0) {
+                        args.putLong("user_id", dialogId);
+                    } else {
+                        args.putLong("chat_id", -dialogId);
+                    }
+                    args.putInt("message_id", msg.getId());
+                    fragment.presentFragment(new ChatActivity(args));
+                }
+            });
+            sheet.show();
+        } else if (PengramConfig.isNewPlayer()) {
+            final PengramMusicPlayerSheet sheet = new PengramMusicPlayerSheet(getContext(), resourcesProvider);
+            sheet.show();
+            AndroidUtilities.runOnUIThread(() -> sheet.openQueueOnTab(0), 60);
+        }
+    }
+
+    private int pengramUpdateMusicActionButtons(MessageObject messageObject) {
+        final boolean activeMusic = currentStyle == STYLE_AUDIO_PLAYER
+                && messageObject != null && messageObject.isMusic();
+        final boolean showQueue = activeMusic && PengramConfig.isMiniPlayerQueueBtn();
+        final boolean showLike = activeMusic && PengramConfig.isPlayerFavoritesEnabled() && PengramConfig.isPlayerFavShowMiniPlayer();
+        final boolean speedShown = activeMusic && playbackSpeedButton != null && messageObject.getDuration() >= 10 * 60;
+        int rightDp = 36 + (isSideMenued ? 64 : 0) + (speedShown ? 36 : 0);
+        if (pengramQueueButton != null) {
+            if (showQueue) {
+                final LayoutParams lp = (LayoutParams) pengramQueueButton.getLayoutParams();
+                if (lp != null && lp.rightMargin != dp(rightDp)) {
+                    lp.rightMargin = dp(rightDp);
+                    pengramQueueButton.setLayoutParams(lp);
+                }
+                pengramQueueButton.setContentDescription(getString(R.string.PengramChatMusicTitle));
+                pengramQueueButton.setVisibility(VISIBLE);
+                rightDp += 32;
+            } else {
+                pengramQueueButton.setVisibility(GONE);
+            }
+        }
+        if (pengramLikeButton != null) {
+            if (showLike) {
+                final LayoutParams lp = (LayoutParams) pengramLikeButton.getLayoutParams();
+                if (lp != null && lp.rightMargin != dp(rightDp)) {
+                    lp.rightMargin = dp(rightDp);
+                    pengramLikeButton.setLayoutParams(lp);
+                }
+                final boolean liked = org.telegram.messenger.PengramMusicFavorites.isLiked(messageObject);
+                pengramLikeButton.setImageResource(liked ? R.drawable.ic_pengram_heart_filled : R.drawable.ic_pengram_heart_outline);
+                final int tint = liked ? 0xFFFF3B5C : getThemedColor(Theme.key_inappPlayerClose);
+                pengramLikeButton.setColorFilter(new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN));
+                pengramLikeButton.setContentDescription(getString(liked ? R.string.PengramPlayerFavRemoveAction : R.string.PengramPlayerFavAddAction));
+                pengramLikeButton.setVisibility(VISIBLE);
+                rightDp += 32;
+            } else {
+                pengramLikeButton.setVisibility(GONE);
+            }
+        }
+        if (pengramTicker != null && activeMusic) {
+            final LayoutParams tlp = (LayoutParams) pengramTicker.getLayoutParams();
+            final int wantedTickerRight = dp(Math.max(rightDp + 6, 36 + (isSideMenued ? 64 : 0) + 44));
+            if (tlp != null && tlp.rightMargin != wantedTickerRight) {
+                tlp.rightMargin = wantedTickerRight;
+                pengramTicker.setLayoutParams(tlp);
+            }
+        }
+        return Math.max(0, rightDp - (36 + (isSideMenued ? 64 : 0)));
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        PengramLyrics.removeListener(pengramLyricsReady);
+        org.telegram.messenger.PengramMusicFavorites.removeListener(pengramFavListener);
+        pengramStopTickerPump();
         if (animatorSet != null) {
             animatorSet.cancel();
             animatorSet = null;
@@ -1453,9 +1668,22 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     }
 
 
+    /** Pengram: текст нашёлся где-то ещё — проверяем, не наш ли это трек */
+    private final Runnable pengramLyricsReady = () -> {
+        if (pengramTicker == null || !isMusic || !PengramConfig.isHeaderLyrics()) {
+            return;
+        }
+        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        if (playing != null) {
+            pengramCheckTicker(playing);
+        }
+    };
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        PengramLyrics.addListener(pengramLyricsReady);
+        org.telegram.messenger.PengramMusicFavorites.addListener(pengramFavListener);
         removeObservers();
 
         if (isLocation) {
@@ -1553,6 +1781,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             if (currentStyle == STYLE_CONNECTING_GROUP_CALL || currentStyle == STYLE_ACTIVE_GROUP_CALL || currentStyle == STYLE_INACTIVE_GROUP_CALL) {
                 checkCall(false);
             }
+            if (id == NotificationCenter.messagePlayingDidReset && pengramTicker != null) {
+                // Pengram: музыка кончилась — строка песни уходит, остаётся обычная шапка
+                pengramLyricsKey = null;
+                pengramTicker.clear();
+                pengramHideTicker();
+            }
             checkPlayer(false);
         } else if (id == NotificationCenter.didStartedCall || id == NotificationCenter.groupCallUpdated || id == NotificationCenter.groupCallVisibilityChanged) {
             checkCall(false);
@@ -1623,6 +1857,25 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
             if (currentStyle == STYLE_AUDIO_PLAYER) {
                 invalidate();
+                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                if (pengramTicker != null && !PengramConfig.isHeaderLyrics()) {
+                    if (pengramTickerShown) {
+                        pengramHideTicker();
+                    }
+                } else if (pengramTicker != null && pengramTicker.getVisibility() == VISIBLE && playing != null) {
+                    pengramTicker.setProgress(playing.audioProgress);
+                } else if (playing != null && pengramTicker != null && PengramConfig.isHeaderLyrics()
+                        && !pengramTickerShown) {
+                    // Текст мог найтись, пока строка была скрыта (кэш, медленная
+                    // сеть, повтор после паузы) — показываем сами, без перезахода
+                    // в чат. Проверку притормаживаем: внутри request() уже есть и
+                    // кэш, и пауза после неудачного поиска.
+                    final long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - pengramLyricsCheckTime > 1500) {
+                        pengramLyricsCheckTime = now;
+                        pengramCheckTicker(playing);
+                    }
+                }
             }
         }
     }
@@ -1988,6 +2241,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 SpannableStringBuilder stringBuilder;
                 if (lastMessageObject.isVoice() || lastMessageObject.isRoundVideo()) {
                     isMusic = false;
+                    pengramUpdateMusicActionButtons(null);
                     if (playbackSpeedButton != null) {
                         playbackSpeedButton.setAlpha(1.0f);
                         playbackSpeedButton.setEnabled(true);
@@ -2004,23 +2258,56 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     }
 
                     updatePlaybackButton(false);
+                    TypefaceSpan span = new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer));
+                    stringBuilder.setSpan(span, 0, messageObject.getMusicAuthor().length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
                 } else {
                     isMusic = true;
+                    final int extraBtnRightDp = pengramUpdateMusicActionButtons(messageObject);
                     if (playbackSpeedButton != null) {
                         if (messageObject.getDuration() >= 10 * 60) {
                             playbackSpeedButton.setAlpha(1.0f);
                             playbackSpeedButton.setEnabled(true);
-                            titleTextView.setPadding(0, 0, dp(44) + joinButtonWidth, 0);
+                            titleTextView.setPadding(0, 0, dp(Math.max(44, extraBtnRightDp + 4)) + joinButtonWidth, 0);
                             updatePlaybackButton(false);
                         } else {
                             playbackSpeedButton.setAlpha(0.0f);
                             playbackSpeedButton.setEnabled(false);
-                            titleTextView.setPadding(0, 0, joinButtonWidth, 0);
+                            titleTextView.setPadding(0, 0, dp(extraBtnRightDp) + joinButtonWidth, 0);
                         }
                     } else {
-                        titleTextView.setPadding(0, 0, joinButtonWidth, 0);
+                        titleTextView.setPadding(0, 0, dp(extraBtnRightDp) + joinButtonWidth, 0);
                     }
-                    stringBuilder = new SpannableStringBuilder(String.format("%s - %s", messageObject.getMusicAuthor(), messageObject.getMusicTitle()));
+                    String dispAuthor = messageObject.getMusicAuthor();
+                    String dispTitle = messageObject.getMusicTitle();
+                    if (PengramConfig.isSmartTrackRecognition()) {
+                        final org.telegram.messenger.PengramTrackRecognizer.TrackInfo cachedRec =
+                                org.telegram.messenger.PengramTrackRecognizer.getCached(messageObject);
+                        final String[] cleanPair = org.telegram.messenger.PengramMusicMeta.resolveDisplayPair(messageObject);
+                        if (cachedRec != null) {
+                            if (!TextUtils.isEmpty(cachedRec.artist)) dispAuthor = cachedRec.artist;
+                            else if (!TextUtils.isEmpty(cleanPair[0])) dispAuthor = cleanPair[0];
+                            if (!TextUtils.isEmpty(cachedRec.title)) dispTitle = cachedRec.title;
+                            else if (!TextUtils.isEmpty(cleanPair[1])) dispTitle = cleanPair[1];
+                        } else {
+                            if (!TextUtils.isEmpty(cleanPair[0])) dispAuthor = cleanPair[0];
+                            if (!TextUtils.isEmpty(cleanPair[1])) dispTitle = cleanPair[1];
+                            final int myRecTok = ++pengramRecToken;
+                            final String recKey = org.telegram.messenger.PengramTrackRecognizer.keyFor(messageObject);
+                            org.telegram.messenger.PengramTrackRecognizer.recognize(messageObject, (k, info) -> {
+                                if (info == null || myRecTok != pengramRecToken || k == null || !k.equals(recKey)
+                                        || lastMessageObject != messageObject || currentStyle != STYLE_AUDIO_PLAYER) {
+                                    return;
+                                }
+                                final String a = !TextUtils.isEmpty(info.artist) ? info.artist : messageObject.getMusicAuthor();
+                                final String t = !TextUtils.isEmpty(info.title) ? info.title : messageObject.getMusicTitle();
+                                final SpannableStringBuilder sb = new SpannableStringBuilder(String.format("%s - %s", a, t));
+                                sb.setSpan(new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer)),
+                                        0, a.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+                                titleTextView.setText(sb, false);
+                            });
+                        }
+                    }
+                    stringBuilder = new SpannableStringBuilder(String.format("%s - %s", dispAuthor, dispTitle));
                     for (int i = 0; i < 2; i++) {
                         TextView textView = i == 0 ? titleTextView.getTextView() : titleTextView.getNextTextView();
                         if (textView == null) {
@@ -2028,12 +2315,224 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                         }
                         textView.setEllipsize(TextUtils.TruncateAt.END);
                     }
+                    TypefaceSpan span = new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer));
+                    stringBuilder.setSpan(span, 0, dispAuthor.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
                 }
-                TypefaceSpan span = new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer));
-                stringBuilder.setSpan(span, 0, messageObject.getMusicAuthor().length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
                 titleTextView.setText(stringBuilder, !create && wasVisible && isMusic);
+                pengramCheckTicker(messageObject);
+            } else if (pengramTicker != null && !pengramTickerShown && isMusic
+                    && PengramConfig.isHeaderLyrics()) {
+                // Тот же трек, но строки песни ещё нет: включили показ текста в
+                // шапке уже после старта трека, ответ пришёл позже или прошлый
+                // запрос упал. Повтор ничего не стоит: request() отдаёт кэш.
+                pengramCheckTicker(messageObject);
+            }
+            if (isMusic) {
+                pengramUpdateMusicActionButtons(messageObject);
             }
         }
+    }
+
+    /** Pengram: строка песни в шапке — ищем текст и показываем ту строку, что звучит */
+    private void pengramCheckTicker(MessageObject messageObject) {
+        if (pengramTicker == null) {
+            return;
+        }
+        final String key = PengramLyrics.keyFor(messageObject);
+        if (key == null || !key.equals(pengramLyricsKey)) {
+            // другая песня — старый текст убираем сразу, чтобы он не бежал поверх новой
+            pengramLyricsKey = key;
+            pengramTicker.clear();
+            pengramHideTicker();
+        }
+        if (messageObject == null || !isMusic || !PengramConfig.isHeaderLyrics()) {
+            pengramHideTicker();
+            return;
+        }
+        pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
+        pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
+        pengramTicker.setOffsetKey(key);
+        pengramTicker.setTrackIdentity(messageObject);
+        final long duration = (long) (messageObject.getDuration() * 1000);
+        final int token = ++pengramLyricsToken;
+        PengramLyrics.request(messageObject, (resultKey, raw, state) -> {
+            // поздний ответ от прошлого трека молча выбрасываем
+            if (pengramTicker == null || token != pengramLyricsToken || !PengramConfig.isHeaderLyrics()
+                    || resultKey == null || !resultKey.equals(pengramLyricsKey)) {
+                return;
+            }
+            if (state == PengramLyrics.STATE_FOUND && !TextUtils.isEmpty(raw)) {
+                pengramTicker.setLyrics(raw, duration);
+                if (pengramTicker.isEmpty()) {
+                    pengramHideTicker();
+                    return;
+                }
+                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                if (playing != null) {
+                    pengramTicker.setProgress(playing.audioProgress);
+                }
+                pengramShowTicker();
+            } else if (state != PengramLyrics.STATE_LOADING) {
+                pengramHideTicker();
+            }
+        });
+    }
+
+    /** строка песни сейчас показана (или как раз выезжает) */
+    private boolean pengramTickerShown;
+
+    /**
+     * Насос шапки: пока в списке чатов играет музыка, раз в полсекунды
+     * подкидываем строке свежий прогресс и повторяем поиск текста, если он ещё
+     * не показан. В списке чатов события плеера приходят редко (а иногда не
+     * приходят вовсе, если экран чата закрыт), и без этого бегущая строка и
+     * подсветка выглядели замершей картинкой.
+     */
+    /** когда насос последний раз перепроверял текст (мс) */
+    private long pengramPumpCheckedAt;
+
+    private final Runnable pengramTickerPump = new Runnable() {
+        @Override
+        public void run() {
+            if (pengramTicker == null) {
+                return;
+            }
+            if (pengramTicker == null || !isMusic || currentStyle != STYLE_AUDIO_PLAYER
+                    || !PengramConfig.isHeaderLyrics()) {
+                return; // шапка другая — кадры больше не нужны
+            }
+            // Пауза не должна останавливать насос: после неё трек играет
+            // дальше, а сообщения плеера в списке чатов приходят редко.
+            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+            if (playing != null) {
+                pengramTicker.setProgress(playing.audioProgress);
+                if (!pengramTickerShown) {
+                    // Поиск текста — не чаще раза в две секунды. Каждый вызов
+                    // поднимает токен, и ответ, который уже в пути, был бы
+                    // выброшен: с шагом 500 мс медленный запрос не доходил бы
+                    // никогда, а быстрый превращался бы в спам.
+                    final long now = System.currentTimeMillis();
+                    if (now - pengramPumpCheckedAt >= 2000) {
+                        pengramPumpCheckedAt = now;
+                        pengramCheckTicker(playing); // текст мог догрузиться позже
+                    }
+                }
+            }
+            AndroidUtilities.runOnUIThread(this, 500);
+        }
+    };
+
+    private void pengramStartTickerPump() {
+        AndroidUtilities.cancelRunOnUIThread(pengramTickerPump);
+        AndroidUtilities.runOnUIThread(pengramTickerPump, 500);
+    }
+
+    private void pengramStopTickerPump() {
+        AndroidUtilities.cancelRunOnUIThread(pengramTickerPump);
+    }
+
+    /** когда в последний раз перепроверяли, не нашёлся ли текст песни */
+    private long pengramLyricsCheckTime;
+
+    /**
+     * Pengram: плавный кроссфейд «название трека ⇄ строка песни».
+     *
+     * Альфа меняется только через PengramPlayerSwipe.setRestAlpha — тогда
+     * свайп, потянувший шапку во время смены, умножает затухание на
+     * актуальную базовую яркость каждой строки, а не воскрешает спрятанную
+     * поверх показанной (раньше они налезали друг на друга).
+     */
+    private android.animation.ValueAnimator pengramHeaderFade;
+
+    private void pengramFadeHeader(boolean tickerVisible, long duration, Runnable endAction) {
+        if (titleTextView == null || pengramTicker == null) {
+            if (endAction != null) {
+                endAction.run();
+            }
+            return;
+        }
+        final float titleFrom = pengramSwipe != null ? pengramSwipe.getRestAlpha(titleTextView) : titleTextView.getAlpha();
+        final float tickerFrom = pengramSwipe != null ? pengramSwipe.getRestAlpha(pengramTicker) : pengramTicker.getAlpha();
+        final float titleTo = tickerVisible ? 0f : 1f;
+        final float tickerTo = tickerVisible ? 1f : 0f;
+        if (pengramSwipe == null) {
+            titleTextView.setAlpha(titleTo);
+            pengramTicker.setAlpha(tickerTo);
+            if (endAction != null) {
+                endAction.run();
+            }
+            return;
+        }
+        if (pengramHeaderFade != null) {
+            pengramHeaderFade.cancel();
+        }
+        pengramHeaderFade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        pengramHeaderFade.setDuration(duration);
+        final android.animation.ValueAnimator fade = pengramHeaderFade;
+        pengramHeaderFade.addUpdateListener(a -> {
+            final float t = (float) a.getAnimatedValue();
+            pengramSwipe.setRestAlpha(titleTextView, titleFrom + (titleTo - titleFrom) * t);
+            pengramSwipe.setRestAlpha(pengramTicker, tickerFrom + (tickerTo - tickerFrom) * t);
+        });
+        pengramHeaderFade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (pengramHeaderFade == fade) {
+                    pengramHeaderFade = null;
+                }
+                if (endAction != null) {
+                    endAction.run();
+                }
+            }
+        });
+        pengramHeaderFade.start();
+    }
+
+    private void pengramShowTicker() {
+        if (pengramTicker == null || pengramTickerShown) {
+            return;
+        }
+        pengramTickerShown = true;
+        pengramStartTickerPump();
+        // быстрые переключения трека: прошлую анимацию обрываем, иначе строки
+        // догоняют друг друга и остаются висеть наложенными
+        pengramTicker.animate().cancel();
+        pengramTicker.setVisibility(VISIBLE);
+        pengramTicker.setTranslationY(dp(6));
+        pengramTicker.animate().translationY(0).setDuration(220).start();
+        pengramFadeHeader(true, 220, null);
+    }
+
+    private void pengramHideTicker() {
+        if (pengramTicker == null) {
+            if (titleTextView != null) {
+                if (pengramSwipe != null) {
+                    pengramSwipe.setRestAlpha(titleTextView, 1f);
+                } else {
+                    titleTextView.animate().cancel();
+                    titleTextView.setAlpha(1f);
+                }
+            }
+            return;
+        }
+        if (!pengramTickerShown && pengramTicker.getVisibility() != VISIBLE) {
+            if (titleTextView != null) {
+                if (pengramSwipe != null) {
+                    pengramSwipe.setRestAlpha(titleTextView, 1f);
+                } else {
+                    titleTextView.animate().cancel();
+                    titleTextView.setAlpha(1f);
+                }
+            }
+            return;
+        }
+        pengramTickerShown = false;
+        pengramTicker.animate().cancel();
+        pengramFadeHeader(false, 180, () -> {
+            if (!pengramTickerShown && pengramTicker != null) {
+                pengramTicker.setVisibility(GONE);
+            }
+        });
     }
 
     public void checkImport(boolean create) {
@@ -2660,9 +3159,28 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     }
 
     @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (pengramSwipe != null && pengramSwipe.onIntercept(ev)) {
+            return true;
+        }
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        if (pengramSwipe != null && pengramSwipe.onTouch(ev)) {
+            return true;
+        }
+        return super.onTouchEvent(ev);
+    }
+
+    @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (frameLayout == null) {
             return;
+        }
+        if (pengramSwipe != null && currentStyle == STYLE_AUDIO_PLAYER) {
+            pengramSwipe.draw(canvas, getMeasuredWidth(), dp(36));
         }
         if (drawOverlay && getVisibility() != View.VISIBLE) {
             return;

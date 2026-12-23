@@ -262,7 +262,9 @@ public class AndroidUtilities {
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (PengramConfig.getAppFont() != PengramConfig.FONT_DEFAULT) {
+                mediumTypeface = PengramFonts.typeface(PengramConfig.getAppFont(), Typeface.BOLD);
+            } else if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
@@ -2518,7 +2520,74 @@ public class AndroidUtilities {
         return result;
     }
 
+    /** шрифты Pengram кэшируются: getTypeface зовут тысячи раз при создании вьюх */
+    private static final HashMap<String, Typeface> pengramTypefaceCache = new HashMap<>();
+
+    /** Сбросить производные шрифты после смены семейства, не трогая исходные ассеты. */
+    public static void clearPengramTypefaceCaches() {
+        mediumTypeface = null;
+        synchronized (pengramTypefaceCache) {
+            pengramTypefaceCache.clear();
+        }
+    }
+
+    /** Узнаёт системные шрифты текста Telegram, чтобы обновить уже созданные TextView. */
+    public static boolean isTelegramTextTypeface(Typeface candidate, int style) {
+        return telegramTypefaceStyle(candidate, style) != Integer.MIN_VALUE;
+    }
+
+    /** Keeps bold/italic semantics when replacing Telegram's bundled face on an existing view. */
+    public static int telegramTypefaceStyle(Typeface candidate, int fallbackStyle) {
+        if (candidate == null) return fallbackStyle;
+        final String[] paths = {
+                "fonts/rmedium.ttf", "fonts/rextrabold.ttf", "fonts/rmediumitalic.ttf",
+                "fonts/ritalic.ttf", "fonts/rcondensedbold.ttf"
+        };
+        for (String path : paths) {
+            try {
+                final Typeface original = getTypefaceOriginal(path);
+                if (original != null && (candidate == original || candidate.equals(original))) {
+                    final boolean bold = path.contains("bold") || path.contains("medium");
+                    final boolean italic = path.contains("italic");
+                    return bold && italic ? Typeface.BOLD_ITALIC : bold ? Typeface.BOLD : italic ? Typeface.ITALIC : fallbackStyle;
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
     public static Typeface getTypeface(String assetPath) {
+        final int pengramFont = PengramConfig.getAppFont();
+        if (pengramFont != PengramConfig.FONT_DEFAULT && assetPath != null && assetPath.startsWith("fonts/r")
+                && !assetPath.contains("mono")) {
+            final String cacheKey = pengramFont + "#" + assetPath;
+            synchronized (pengramTypefaceCache) {
+                final Typeface cached = pengramTypefaceCache.get(cacheKey);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+            final Typeface created = pengramTypeface(pengramFont, assetPath);
+            if (created != null) {
+                synchronized (pengramTypefaceCache) {
+                    pengramTypefaceCache.put(cacheKey, created);
+                }
+                return created;
+            }
+        }
+        return getTypefaceOriginal(assetPath);
+    }
+
+    private static Typeface pengramTypeface(int pengramFont, String assetPath) {
+        final boolean bold = assetPath.contains("bold") || assetPath.contains("medium");
+        final boolean italic = assetPath.contains("italic");
+        final int style = bold && italic ? Typeface.BOLD_ITALIC : bold ? Typeface.BOLD : italic ? Typeface.ITALIC : Typeface.NORMAL;
+        return PengramFonts.typeface(pengramFont, style);
+    }
+
+    /** родной путь Telegram: шрифты из assets со своим кэшем */
+    private static Typeface getTypefaceOriginal(String assetPath) {
         synchronized (typefaceCache) {
             if (!typefaceCache.containsKey(assetPath)) {
                 try {
@@ -3111,7 +3180,7 @@ public class AndroidUtilities {
     }
 
     public static boolean isTablet() {
-        return isTabletInternal() && !SharedConfig.forceDisableTabletMode;
+        return !SharedConfig.forceDisableTabletMode && (SharedConfig.forceEnableTabletMode || isTabletInternal());
     }
 
     public static boolean isFold() {
@@ -3782,7 +3851,7 @@ public class AndroidUtilities {
         }
         File storageDir = null;
         if (Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
-            storageDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram");
+            storageDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Pengram");
             if (!storageDir.mkdirs()) {
                 if (!storageDir.exists()) {
                     if (BuildVars.LOGS_ENABLED) {
@@ -4192,6 +4261,9 @@ public class AndroidUtilities {
         if (v == 0) {
             return "0";
         }
+        if (PengramConfig.isNoRounding()) {
+            return formatCount(v);
+        }
         float num_ = v;
         int count = 0;
         if (dif == 0) dif = v;
@@ -4307,6 +4379,11 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
         }
         if (f != null && f.exists()) {
+            // Pengram: .pen — наш формат настроек, его открывает сам клиент
+            if (activity != null && org.telegram.ui.Components.PengramBackupOpener.tryOpen(activity, parentFragment, f,
+                    message.getDocumentName() != null ? message.getDocumentName() : fileName)) {
+                return;
+            }
             if (parentFragment != null && f.getName().toLowerCase().endsWith("attheme")) {
                 Theme.ThemeInfo themeInfo = Theme.applyThemeFile(f, message.getDocumentName(), null, true);
                 if (themeInfo != null) {
@@ -4382,6 +4459,10 @@ public class AndroidUtilities {
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
+            // Pengram: настройки .pen применяем сами, а не отдаём системе
+            if (activity != null && org.telegram.ui.Components.PengramBackupOpener.tryOpen(activity, null, f, fileName)) {
+                return true;
+            }
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -6577,6 +6658,7 @@ public class AndroidUtilities {
     public static void vibrateCursor(View view) {
         try {
             if (view == null || view.getContext() == null) return;
+            if (!PengramConfig.isVibrationEnabled()) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
             view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
@@ -6586,6 +6668,7 @@ public class AndroidUtilities {
     public static void vibrate(View view) {
         try {
             if (view == null || view.getContext() == null) return;
+            if (!PengramConfig.isVibrationEnabled()) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);

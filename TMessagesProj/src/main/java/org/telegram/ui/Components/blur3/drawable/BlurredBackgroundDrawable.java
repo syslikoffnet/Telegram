@@ -822,6 +822,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         Impl impl = resolveImpl();
         GlassSource drawn = source;
+        // Pengram: пока сцена не захвачена — кадр не рисуем: и полупрозрачный фон,
+        // и жидкая линза по пустой заливке дают тёмную вспышку ровно на первый
+        // кадр (заметно при входе в чат на тёмных обоях).
+        if (Color.alpha(backgroundColor) != 255 && drawn != null && !drawn.hasContent()) {
+            return;
+        }
         if (impl == renderNodeImpl && !canvas.isHardwareAccelerated()) {
             // a capture into a bitmap: the source's own fallback, drawn as such a source is drawn
             drawn = softwareSource(getUnwrappedSource());

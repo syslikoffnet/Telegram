@@ -30,6 +30,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.PengramConfig;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -67,6 +68,8 @@ public class LogoutActivity extends BaseFragment {
     private int cacheRow;
     private int phoneRow;
     private int supportRow;
+    /** Pengram: выгрузка сессии — только если включена в настройках Pengram */
+    private int sessionExportRow;
     private int alternativeSectionRow;
     private int logoutRow;
     private int logoutSectionRow;
@@ -75,7 +78,18 @@ public class LogoutActivity extends BaseFragment {
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
+        rebuildRows();
+        return true;
+    }
 
+    /**
+     * Номера строк зависят от того, какие из них есть: «Добавить аккаунт» нет
+     * при заполненных слотах, «Пароль» — когда код-пароль уже стоит, а
+     * «Выгрузить сессию» — пока выгрузка не включена в настройках Pengram.
+     * Поэтому список собирается в одном месте и пересобирается, если состав
+     * мог измениться.
+     */
+    private void rebuildRows() {
         rowCount = 0;
         alternativeHeaderRow = rowCount++;
         if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
@@ -91,11 +105,14 @@ public class LogoutActivity extends BaseFragment {
         cacheRow = rowCount++;
         phoneRow = rowCount++;
         supportRow = rowCount++;
+        if (PengramConfig.isSessionExportEnabled()) {
+            sessionExportRow = rowCount++;
+        } else {
+            sessionExportRow = -1;
+        }
         alternativeSectionRow = rowCount++;
         logoutRow = rowCount++;
         logoutSectionRow = rowCount++;
-
-        return true;
     }
 
     @Override
@@ -157,6 +174,10 @@ public class LogoutActivity extends BaseFragment {
                 presentFragment(new CacheControlActivity());
             } else if (position == phoneRow) {
                 presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER));
+            } else if (position == sessionExportRow) {
+                // Перепакованную сборку и выключенную настройку проверяет сам
+                // экран выгрузки: здесь только переход.
+                org.telegram.messenger.PengramSessionExport.show(LogoutActivity.this, currentAccount);
             } else if (position == supportRow) {
                 showDialog(AlertsCreator.createSupportAlert(LogoutActivity.this, null));
             } else if (position == logoutRow) {
@@ -238,8 +259,16 @@ public class LogoutActivity extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (listAdapter != null) {
-            listAdapter.notifyDataSetChanged();
+        // Настройку могли переключить, пока экран лежал в бэкстеке. Сравниваем
+        // только состав, а не всё подряд: rebuildRows() сбрасывает rowCount,
+        // и лишний вызов на каждом возврате дёргал бы адаптер зря.
+        final boolean hadExportRow = sessionExportRow >= 0;
+        final boolean wantExportRow = PengramConfig.isSessionExportEnabled();
+        if (hadExportRow != wantExportRow) {
+            rebuildRows();
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
         }
     }
 
@@ -278,6 +307,9 @@ public class LogoutActivity extends BaseFragment {
                         view.setTextAndValueAndIcon(getString(R.string.ChangePhoneNumber), getString(R.string.ChangePhoneNumberInfo), R.drawable.msg_newphone, true);
                     } else if (position == supportRow) {
                         view.setTextAndValueAndIcon(getString(R.string.ContactSupport), getString(R.string.ContactSupportInfo), R.drawable.msg_help, false);
+                    } else if (position == sessionExportRow) {
+                        view.setTextAndValueAndIcon(getString(R.string.PengramSessionExportRow),
+                                getString(R.string.PengramSessionExportRowInfo), R.drawable.msg_share, true);
                     }
                     break;
                 }
@@ -302,7 +334,8 @@ public class LogoutActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == addAccountRow || position == passcodeRow || position == cacheRow || position == phoneRow || position == supportRow || position == logoutRow;
+            return position == addAccountRow || position == passcodeRow || position == cacheRow || position == phoneRow
+                    || position == sessionExportRow || position == supportRow || position == logoutRow;
         }
 
         @Override
@@ -344,7 +377,8 @@ public class LogoutActivity extends BaseFragment {
         public int getItemViewType(int position) {
             if (position == alternativeHeaderRow) {
                 return 0;
-            } else if (position == addAccountRow || position == passcodeRow || position == cacheRow || position == phoneRow || position == supportRow) {
+            } else if (position == addAccountRow || position == passcodeRow || position == cacheRow || position == phoneRow
+                    || position == sessionExportRow || position == supportRow) {
                 return 1;
             } else if (position == alternativeSectionRow) {
                 return 2;
