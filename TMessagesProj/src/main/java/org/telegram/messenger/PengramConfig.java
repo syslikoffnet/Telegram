@@ -4023,7 +4023,10 @@ public class PengramConfig {
         if (EXPORTABLE_NAMES.contains(key) || isDynamicExportableKey(key)) {
             return true;
         }
-        return true;
+        // неизвестный ключ в файл не кладём: белый список обязан отсекать,
+        // иначе любая новая служебная запись (кеш, счётчик, отметка) уедет
+        // в бэкап и вернётся на другом устройстве как чужая настройка.
+        return false;
     }
 
     /**
@@ -4148,7 +4151,7 @@ public class PengramConfig {
     }
 
     /** сколько настроек Pengram сейчас уедет в экспорт / .pen */
-    public static int countExportableEntries(java.util.Set<String> extraSkipPrefixes) {
+    public static int countExportableEntries(java.util.Set<String> extraSkipPrefixes, boolean includeAi) {
         init();
         final SharedPreferences p = prefs();
         if (p == null) {
@@ -4175,10 +4178,12 @@ public class PengramConfig {
             count++;
         }
         if (ApplicationLoader.applicationContext != null) {
-            final SharedPreferences aiPrefs = ApplicationLoader.applicationContext.getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE);
-            for (String key : aiPrefs.getAll().keySet()) {
-                if (EXPORTABLE_AI_KEYS.contains(key)) {
-                    count++;
+            if (includeAi) {
+                final SharedPreferences aiPrefs = ApplicationLoader.applicationContext.getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE);
+                for (String key : aiPrefs.getAll().keySet()) {
+                    if (EXPORTABLE_AI_KEYS.contains(key)) {
+                        count++;
+                    }
                 }
             }
             final SharedPreferences bypassPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_bypass", Context.MODE_PRIVATE);
@@ -4193,10 +4198,11 @@ public class PengramConfig {
     }
 
     public static String exportToJson() {
-        return exportToJsonInternal(null, true);
+        // JSON в буфер обмена — не файл с паролем: ключи ИИ туда не кладутся.
+        return exportToJsonInternal(null, true, false);
     }
 
-    static String exportToJsonInternal(java.util.Set<String> extraSkipPrefixes, boolean pretty) {
+    static String exportToJsonInternal(java.util.Set<String> extraSkipPrefixes, boolean pretty, boolean includeAi) {
         init();
         final SharedPreferences p = prefs();
         if (p == null) {
@@ -4235,18 +4241,20 @@ public class PengramConfig {
                 root.put("types", types);
             }
             if (ApplicationLoader.applicationContext != null) {
-                final SharedPreferences aiPrefs = ApplicationLoader.applicationContext.getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE);
-                final org.json.JSONObject aiObj = new org.json.JSONObject();
-                final org.json.JSONObject aiTypes = new org.json.JSONObject();
-                for (java.util.Map.Entry<String, ?> entry : aiPrefs.getAll().entrySet()) {
-                    if (EXPORTABLE_AI_KEYS.contains(entry.getKey())) {
-                        count += putTypedJsonEntry(aiObj, aiTypes, entry.getKey(), entry.getValue());
+                if (includeAi) {
+                    final SharedPreferences aiPrefs = ApplicationLoader.applicationContext.getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE);
+                    final org.json.JSONObject aiObj = new org.json.JSONObject();
+                    final org.json.JSONObject aiTypes = new org.json.JSONObject();
+                    for (java.util.Map.Entry<String, ?> entry : aiPrefs.getAll().entrySet()) {
+                        if (EXPORTABLE_AI_KEYS.contains(entry.getKey())) {
+                            count += putTypedJsonEntry(aiObj, aiTypes, entry.getKey(), entry.getValue());
+                        }
                     }
-                }
-                if (aiObj.length() > 0) {
-                    root.put("ai", aiObj);
-                    if (aiTypes.length() > 0) {
-                        root.put("aiTypes", aiTypes);
+                    if (aiObj.length() > 0) {
+                        root.put("ai", aiObj);
+                        if (aiTypes.length() > 0) {
+                            root.put("aiTypes", aiTypes);
+                        }
                     }
                 }
                 final SharedPreferences bypassPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_bypass", Context.MODE_PRIVATE);
@@ -4279,6 +4287,57 @@ public class PengramConfig {
         }
     }
 
+    /**
+     * Можно ли принять импортное значение под ключ, у которого уже есть сохранённое.
+     * Тип сверяется с хранимым, а не с объявленным в файле: иначе файл с
+     * "bubbleRadius": 9999 или строкой вместо числа молча меняет тип настройки
+     * и ломает читающий код. Диапазоны значений по-прежнему держат сами геттеры.
+     */
+    private static boolean isCompatibleImportValue(Object existing, Object v, String declaredType) {
+        if (v == null || v == org.json.JSONObject.NULL) {
+            return false;
+        }
+        if (v instanceof Double) {
+            final double dv = (Double) v;
+            if (Double.isNaN(dv) || Double.isInfinite(dv)) {
+                return false;
+            }
+        }
+        if (existing == null) {
+            // ключа ещё не было: принимаем как есть, длину и размер набора
+            // ограничивает applyTypedJsonEntry
+            return true;
+        }
+        if (existing instanceof Boolean) {
+            return v instanceof Boolean;
+        }
+        if (existing instanceof String) {
+            return v instanceof String;
+        }
+        if (existing instanceof java.util.Set) {
+            return v instanceof org.json.JSONArray;
+        }
+        if (existing instanceof Float) {
+            return "float".equals(declaredType) && v instanceof Number;
+        }
+        if (existing instanceof Long) {
+            return v instanceof Integer || v instanceof Long
+                    || ("long".equals(declaredType) && v instanceof Number);
+        }
+        if (existing instanceof Integer) {
+            if (!(v instanceof Number) || "float".equals(declaredType)) {
+                return false;
+            }
+            if (v instanceof Double) {
+                final double dv = (Double) v;
+                return dv == Math.rint(dv) && dv >= Integer.MIN_VALUE && dv <= Integer.MAX_VALUE;
+            }
+            final long lv = ((Number) v).longValue();
+            return lv >= Integer.MIN_VALUE && lv <= Integer.MAX_VALUE;
+        }
+        return false;
+    }
+
     /** принимает JSON из exportToJson() / .pen; false — если это не наши настройки */
     public static boolean importFromJson(String json) {
         if (json == null) {
@@ -4304,6 +4363,7 @@ public class PengramConfig {
                     editor.remove(old);
                 }
             }
+            final java.util.Map<String, ?> currentValues = p.getAll();
             final java.util.Iterator<String> keys = values.keys();
             while (keys.hasNext()) {
                 final String key = keys.next();
@@ -4311,7 +4371,11 @@ public class PengramConfig {
                     continue;
                 }
                 final String declaredType = types != null ? types.optString(key, null) : null;
-                applyTypedJsonEntry(editor, key, values.get(key), declaredType);
+                final Object importedValue = values.get(key);
+                if (!isCompatibleImportValue(currentValues.get(key), importedValue, declaredType)) {
+                    continue;
+                }
+                applyTypedJsonEntry(editor, key, importedValue, declaredType);
             }
             editor.apply();
 
@@ -4324,6 +4388,7 @@ public class PengramConfig {
                     for (String k : EXPORTABLE_AI_KEYS) {
                         aiEdit.remove(k);
                     }
+                    final java.util.Map<String, ?> currentAiValues = aiPrefs.getAll();
                     final java.util.Iterator<String> aiKeys = aiObj.keys();
                     while (aiKeys.hasNext()) {
                         final String k = aiKeys.next();
@@ -4331,7 +4396,11 @@ public class PengramConfig {
                             continue;
                         }
                         final String dt = aiTypes != null ? aiTypes.optString(k, null) : null;
-                        applyTypedJsonEntry(aiEdit, k, aiObj.get(k), dt);
+                        final Object importedAiValue = aiObj.get(k);
+                        if (!isCompatibleImportValue(currentAiValues.get(k), importedAiValue, dt)) {
+                            continue;
+                        }
+                        applyTypedJsonEntry(aiEdit, k, importedAiValue, dt);
                     }
                     aiEdit.apply();
                 }

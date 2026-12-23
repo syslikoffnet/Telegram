@@ -90,14 +90,20 @@ public final class PengramBackup {
     private static final java.util.Set<String> SKIP_PREFIX_SET =
             new java.util.HashSet<>(java.util.Arrays.asList(SKIP_PREFIXES));
 
-    /** все переносимые настройки одним JSON (включая вложенные параметры, ИИ, обход и вид пузырей/шрифта) */
-    public static String collectJson() {
-        return PengramConfig.exportToJsonInternal(SKIP_PREFIX_SET, false);
+    /**
+     * Все переносимые настройки одним JSON (включая вложенные параметры, обход
+     * и вид пузырей/шрифта). Ключи ИИ попадают в файл, только когда человек сам
+     * попросил их включить И задал пароль: без пароля файл открывает встроенная
+     * фраза из сборки, и ключи в таком файле — открытая книга.
+     */
+    public static String collectJson(String password, boolean includeAiKeys) {
+        final boolean ai = includeAiKeys && hasPassword(password);
+        return PengramConfig.exportToJsonInternal(SKIP_PREFIX_SET, false, ai);
     }
 
     /** сколько настроек уедет в файл — чтобы человеку было что показать до нажатия */
-    public static int countTransferable() {
-        return PengramConfig.countExportableEntries(SKIP_PREFIX_SET);
+    public static int countTransferable(boolean includeAiKeys) {
+        return PengramConfig.countExportableEntries(SKIP_PREFIX_SET, includeAiKeys);
     }
 
     /**
@@ -121,8 +127,8 @@ public final class PengramBackup {
     }
 
     /** собрать и зашифровать файл; password может быть пустым */
-    public static byte[] pack(String password) {
-        final String json = collectJson();
+    public static byte[] pack(String password, boolean includeAiKeys) {
+        final String json = collectJson(password, includeAiKeys);
         if (json == null) {
             return null;
         }
@@ -220,6 +226,17 @@ public final class PengramBackup {
         } catch (Throwable e) {
             return null;   // неверный пароль — это обычное дело, в лог не шумим
         }
+    }
+
+    /**
+     * Сборка файла в фоне: PBKDF2 считает 320 000 итераций, на UI-потоке это
+     * видимая заморозка. Результат — в главный поток, null означает сбой.
+     */
+    public static void packAsync(String password, boolean includeAiKeys, Utilities.Callback<byte[]> whenDone) {
+        Utilities.globalQueue.postRunnable(() -> {
+            final byte[] data = pack(password, includeAiKeys);
+            AndroidUtilities.runOnUIThread(() -> whenDone.run(data));
+        });
     }
 
     /**

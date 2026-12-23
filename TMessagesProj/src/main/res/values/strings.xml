@@ -12466,6 +12466,8 @@
     <string name="PengramBackupPasswordInfo">The file is encrypted with AES-256. With a password nobody but you can read it. The password is stored nowhere — if you forget it, the file stays closed.</string>
     <string name="PengramBackupPasswordInfoOpen">Enter the password you set when saving.</string>
     <string name="PengramBackupSave">Save</string>
+    <string name="PengramBackupIncludeAiKeys">Include AI API keys</string>
+    <string name="PengramBackupIncludeAiKeysInfo">API keys are written into the file only together with a password. Without a password the file opens with a phrase built into the app, so keys would be readable by anyone.</string>
     <string name="PengramBackupInfoFile">Settings travel as a .pen file: a compressed, encrypted list of your settings. Send it to Saved Messages and just open it on the new device.</string>
     <string name="PengramSkinsHeader">Outfits</string>
     <string name="PengramSkinsInfo">The outfit is applied instantly, right on the penguin above.</string>

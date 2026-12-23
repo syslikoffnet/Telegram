@@ -2374,7 +2374,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.PengramBackupHeader)));
         items.add(check(PengramConfig.KEY_EXPORT_CHAT, false, getString(R.string.PengramExportChatSetting)));
         items.add(UItem.asSettingsCell(BTN_CFG_EXPORT, R.drawable.msg_shareout, getString(R.string.PengramBackupExport),
-                LocaleController.formatString(R.string.PengramBackupCount, org.telegram.messenger.PengramBackup.countTransferable())));
+                LocaleController.formatString(R.string.PengramBackupCount, org.telegram.messenger.PengramBackup.countTransferable(false))));
         items.add(UItem.asSettingsCell(BTN_CFG_IMPORT, R.drawable.msg_download, getString(R.string.PengramBackupImport), null));
         items.add(UItem.asButton(BTN_CFG_RESET, R.drawable.msg_delete, getString(R.string.PengramBackupReset)).red());
         items.add(UItem.asShadow(getString(R.string.PengramBackupInfoFile)));
@@ -2699,7 +2699,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             if (which == 2) {
                 exportAsText();
             } else {
-                askPassword(true, password -> packAndDeliver(password, which == 0));
+                askPasswordForExport((password, includeAiKeys) -> packAndDeliver(password, which == 0, includeAiKeys));
             }
         });
         builder.show();
@@ -2716,9 +2716,10 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     /** собрать .pen и либо отправить в Избранное, либо отдать системе «поделиться» */
-    private void packAndDeliver(String password, boolean toSaved) {
-        final byte[] data = org.telegram.messenger.PengramBackup.pack(password);
-        final java.io.File file = org.telegram.messenger.PengramBackup.writeToCache(data);
+    private void packAndDeliver(String password, boolean toSaved, boolean includeAiKeys) {
+        // сборка файла (320 000 итераций PBKDF2) идёт в фоне — UI не замирает
+        org.telegram.messenger.PengramBackup.packAsync(password, includeAiKeys, data -> {
+            final java.io.File file = data == null ? null : org.telegram.messenger.PengramBackup.writeToCache(data);
         if (file == null) {
             BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramBackupFailed)).show();
             return;
@@ -2745,6 +2746,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         } catch (Throwable e) {
             BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramBackupFailed)).show();
         }
+        });
     }
 
     /** Импорт: файл .pen или текст из буфера */
@@ -3024,6 +3026,74 @@ public class PengramSettingsActivity extends UniversalFragment {
         builder.setView(layout);
         builder.setPositiveButton(getString(creating ? R.string.PengramBackupSave : R.string.PengramBackupApply), (d, w) ->
                 whenDone.run(field.getText() == null ? "" : field.getText().toString()));
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+
+    /**
+     * Диалог пароля на экспорт: ключи ИИ пишутся в файл только с паролем и
+     * только по отдельной галочке — без пароля файл открывает встроенная фраза.
+     */
+    private void askPasswordForExport(Utilities.Callback2<String, Boolean> whenDone) {
+        final Context context = getContext();
+        if (context == null || getParentActivity() == null) {
+            return;
+        }
+        final EditTextBoldCursor field = new EditTextBoldCursor(context);
+        field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16);
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        field.setHint(getString(R.string.PengramBackupPasswordHint));
+        field.setBackground(null);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setCursorWidth(1.5f);
+
+        final android.widget.CheckBox includeAiBox = new android.widget.CheckBox(context);
+        includeAiBox.setText(getString(R.string.PengramBackupIncludeAiKeys));
+        includeAiBox.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        includeAiBox.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+        includeAiBox.setEnabled(false);
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                final boolean hasPassword = s != null && s.toString().trim().length() > 0;
+                includeAiBox.setEnabled(hasPassword);
+                if (!hasPassword) {
+                    includeAiBox.setChecked(false);
+                }
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+            }
+        });
+
+        final android.widget.LinearLayout layout = new android.widget.LinearLayout(context);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 22, 4, 22, 0));
+        layout.addView(includeAiBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 22, 2, 22, 0));
+
+        final TextView hint = new TextView(context);
+        hint.setText(getString(R.string.PengramBackupIncludeAiKeysInfo));
+        hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
+        hint.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        layout.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22, 4, 22, 4));
+
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PengramBackupPasswordTitle));
+        builder.setView(layout);
+        builder.setPositiveButton(getString(R.string.PengramBackupSave), (d, w) -> {
+            final String password = field.getText() == null ? "" : field.getText().toString();
+            final boolean includeAi = includeAiBox.isChecked() && password.trim().length() > 0;
+            whenDone.run(password, includeAi);
+        });
         builder.setNegativeButton(getString(R.string.Cancel), null);
         showDialog(builder.create());
     }

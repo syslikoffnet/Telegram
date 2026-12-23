@@ -49,8 +49,8 @@ for store in ('PengramAI.PREFS', '"pengram_bypass"', '"mainconfig"'):
 assert 'root.put("types", types)' in config
 assert 'root.put("ai", aiObj)' in config and 'root.put("bypass", bypassObj)' in config and 'root.put("visual", visualObj)' in config
 assert 'java.util.Set<?>' in config and '"set".equals(declaredType)' in config and '"float".equals(declaredType)' in config
-assert 'PengramConfig.exportToJsonInternal(SKIP_PREFIX_SET, false)' in backup
-assert 'PengramConfig.countExportableEntries(SKIP_PREFIX_SET)' in backup
+assert 'PengramConfig.exportToJsonInternal(SKIP_PREFIX_SET, false, ai)' in backup
+assert 'PengramConfig.countExportableEntries(SKIP_PREFIX_SET, includeAiKeys)' in backup
 # Sensitive API keys and ephemeral counters must never be exported
 export_block = config.split('EXPORTABLE_NAMES = new java.util.HashSet<>(java.util.Arrays.asList(', 1)[1].split('));', 1)[0]
 exported_keys = set(re.findall(r'"([^"]+)"', export_block))
@@ -64,6 +64,14 @@ for newly_covered in (
     assert newly_covered in exported_keys, f'Missing from EXPORTABLE_NAMES: {newly_covered}'
 for forbidden in ('migrIslandBottom', 'migrMenuReadAllOff', 'lastSeenCrashTimestamp', 'apiKey', 'key_openai'):
     assert forbidden not in exported_keys
+# whitelist actually filters: unknown keys are rejected, AI keys ride only
+# behind a password + the includeAiKeys flag, pack runs off the UI thread,
+# and import values are type-checked against what is already stored
+assert 'неизвестный ключ в файл не кладём' in config
+assert 'includeAiKeys && hasPassword(password)' in backup
+assert 'return exportToJsonInternal(null, true, false);' in config
+assert 'public static void packAsync' in backup and 'packAsync(password, includeAiKeys' in settings
+assert config.count('isCompatibleImportValue(') >= 3
 # Exhaustively verify every KEY_* constant across all Pengram*.java files is accounted for
 ai_exported = set(re.findall(r'"([^"]+)"', config.split('EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(', 1)[1].split('));', 1)[0]))
 ephemeral_keys = {

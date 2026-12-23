@@ -1170,6 +1170,8 @@
     <string name="PengramBackupPasswordInfo">Файл шифруется AES-256. С паролем его не прочитает никто, кроме вас — даже если файл где-то всплывёт. Пароль нигде не хранится, забудете — файл не откроется.</string>
     <string name="PengramBackupPasswordInfoOpen">Введите пароль, который вы задали при сохранении.</string>
     <string name="PengramBackupSave">Сохранить</string>
+    <string name="PengramBackupIncludeAiKeys">Включать ключи ИИ</string>
+    <string name="PengramBackupIncludeAiKeysInfo">Ключи ИИ пишутся в файл только вместе с паролем. Без пароля файл открывает встроенная в приложение фраза, и ключи прочитает кто угодно.</string>
     <string name="PengramBackupInfoFile">Настройки уезжают файлом .pen: внутри сжатый и зашифрованный список настроек. Отправьте его себе в Избранное — и на новом устройстве просто откройте этот файл.</string>
     <string name="PengramSkinsHeader">Одежда</string>
     <string name="PengramSkinsInfo">Скин применяется мгновенно — прямо на пингвине сверху.</string>
