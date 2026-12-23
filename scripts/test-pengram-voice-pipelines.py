@@ -67,6 +67,12 @@ check("finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND)" in
 native = read("TMessagesProj/jni/voip/CallAudioDeviceModule.cpp")
 check("PengramAudioTransportProxy" in native and "RecordedDataIsAvailable" in native, "webrtc: AudioTransportProxy перехватывает recorded-data в CallAudioDeviceModule")
 check('GetStaticMethodID(localClass, "processCallAudio"' in native and '"org/telegram/messenger/AudioEffectBridge"' in native, "webrtc: JNI-имена processCallAudio/isCallAudioEnabled")
+hook = read("TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/PengramVoiceHook.java")
+check("notifyCaptureStopped" in hook and "onCaptureStopped" in hook, "webrtc: PengramVoiceHook есть в модуле")
+wrec = read("TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioRecord.java")
+check("PengramVoiceHook.notifyCaptureStopped()" in wrec, "webrtc: finish звонка через хук (модуль без зависимости от приложения)")
+cad = read("TMessagesProj/src/main/java/org/telegram/messenger/voip/CallAudioDevice.java")
+check("PengramVoiceHook.onCaptureStopped" in cad and "finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_CALL)" in cad, "app: регистрация хука finishSource(SOURCE_CALL)")
 proguard = read("TMessagesProj/proguard-rules.pro")
 keep = proguard.find("-keep class org.telegram.messenger.AudioEffectBridge")
 keep_block = proguard[keep:keep + 300]

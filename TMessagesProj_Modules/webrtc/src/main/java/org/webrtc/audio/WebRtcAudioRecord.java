@@ -176,7 +176,7 @@ class WebRtcAudioRecord {
         }
       }
 
-      org.telegram.messenger.PengramVoiceChanger.finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_CALL);
+      PengramVoiceHook.notifyCaptureStopped(); // Pengram: finishSource(SOURCE_CALL) приложения, через хук
       try {
         if (audioRecord != null) {
           audioRecord.stop();

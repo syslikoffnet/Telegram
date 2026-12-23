@@ -157,6 +157,10 @@ public final class CallAudioDevice {
      */
     @Keep
     static long createJavaModule(long webrtcEnvRef) {
+        // Pengram: модуль webrtc не зависит от приложения — сброс состояния
+        // голосового эффекта звонка приходит через зарегистрированный хук.
+        org.webrtc.audio.PengramVoiceHook.onCaptureStopped = () ->
+            org.telegram.messenger.PengramVoiceChanger.finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_CALL);
         if (webrtcEnvRef == 0) {
             return 0;
         }
