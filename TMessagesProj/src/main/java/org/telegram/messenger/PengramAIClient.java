@@ -400,9 +400,10 @@ public final class PengramAIClient {
             postCancelled(state, () -> listener.onPartial(partial, errorText));
             return;
         }
+        final boolean wasOverflow = overflow;
         postCancelled(state, () -> {
             if (TextUtils.isEmpty(text)) {
-                listener.onError(overflow
+                listener.onError(wasOverflow
                         ? LocaleController.getString(R.string.PengramAIErrorTooLong)
                         : LocaleController.getString(R.string.PengramAIErrorEmpty));
             } else {
