@@ -25,7 +25,7 @@ assert 'cacheMatches(key, cached, artist, title, cachedDuration)' in lyrics
 assert 'unbound legacy cache entries are never displayed' in lyrics
 assert 'MessageDigest.getInstance("SHA-256")' in lyrics
 assert 'Identical lyrics can be correct for covers, remixes, and alternate edits.' in lyrics
-assert 'sourcePool.submit(task)' in lyrics
+assert 'completion.submit(task)' in lyrics  # results taken in completion order, not submission order
 
 # Previous player-audit defects: valid compact-action indices, notification refresh,
 # request timeouts/retry and complete pagination of the embedded chat tab.
@@ -37,3 +37,14 @@ assert 'args[7] instanceof Integer' in player_sheet
 assert 'PengramChatMusicLoadMore' in player_sheet
 
 print('Lyrics identity guards and player regressions: OK')
+
+# --- extera#4 own fixes: word detection, duration fit, promo strip, completion order ---
+assert 'this.words = hasWords;' in lyrics
+assert 'this.words = raw' not in lyrics
+assert 'line.hasWords()' in lyrics
+assert 'ExecutorCompletionService<Found>' in lyrics
+assert 'completion.poll(left, TimeUnit.MILLISECONDS)' in lyrics
+assert 'fitsDuration(raw, duration)' in lyrics and 'wantSeconds * 1000L + Math.max(20000L, wantSeconds * 70L)' in lyrics
+assert 'stripPromoLines(raw)' in lyrics and 'isPromoLine' in lyrics
+assert 'powered by' in lyrics and 'musixmatch' in lyrics
+print('Lyrics extera#4 fixes (words, fits, promo, completion): OK')
