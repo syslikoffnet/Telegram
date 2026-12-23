@@ -4,8 +4,10 @@
 
 #include "sdk/android/native_api/audio_device_module/audio_device_android.h"
 #include "sdk/android/native_api/jni/jvm.h"
+#include <atomic>
+
 #include "api/make_ref_counted.h"
-#include "api/ref_counted_base.h"
+#include "api/ref_count.h"
 #include "api/audio/audio_device_defines.h"
 #include "api/environment/environment.h"
 #include "api/environment/environment_factory.h"
@@ -24,9 +26,21 @@ namespace {
 // audio_device_buffer.cc внутри сабмодуля webrtc; сабмодуль upstream больше
 // не правим — обёртка ADM в main-repo перехватывает recorded-data callback
 // до AudioTransport и мутирует PCM на месте (buffer mutable).
-class PengramAudioTransportProxy : public webrtc::AudioTransport,
-                                       public webrtc::RefCountedObject<PengramAudioTransportProxy> {
+class PengramAudioTransportProxy : public webrtc::AudioTransport {
 public:
+    // scoped_refptr/make_ref_counted требуют собственных AddRef/Release:
+    // multiple inheritance с RefCountedObject конфликтовал с FinalRefCountedObject.
+    void AddRef() const {
+        _refCount.fetch_add(1, std::memory_order_relaxed);
+    }
+    webrtc::RefCountReleaseStatus Release() const {
+        if (_refCount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            delete this;
+            return webrtc::RefCountReleaseStatus::kDroppedLastRef;
+        }
+        return webrtc::RefCountReleaseStatus::kOtherRefsRemained;
+    }
+
     explicit PengramAudioTransportProxy(webrtc::AudioTransport *delegate)
         : _delegate(delegate) {
     }
@@ -136,6 +150,7 @@ private:
     }
 
     webrtc::AudioTransport *const _delegate;
+    mutable std::atomic<int> _refCount{0};
     static jclass bridgeClass;
     static jmethodID isCallAudioEnabledMethod;
     static jmethodID processCallAudioMethod;
