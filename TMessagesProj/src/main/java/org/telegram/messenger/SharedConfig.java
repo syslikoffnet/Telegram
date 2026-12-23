@@ -1424,6 +1424,14 @@ public class SharedConfig {
         editor.apply();
     }
 
+    public static void toggleRoundCamera() {
+        bigCameraForRound = !bigCameraForRound;
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("bigCameraForRound", bigCameraForRound);
+        editor.apply();
+    }
+
     public static void setDistanceSystemType(int type) {
         distanceSystemType = type;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();

@@ -571,6 +571,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public String storiesPosting;
     public HashSet<Long> whitelistedBots;
     public int[] starsGroupcallMessageLimits;
+    public float starsUsdSellRate1000 = 2000;
     public long[] tonStakediceStakeSuggestedAmounts;
     public int[][] stargiftsCraftAttributesPermilles;
 
@@ -1691,6 +1692,7 @@ public class MessagesController extends BaseController implements NotificationCe
         boolean isTest = ConnectionsManager.native_isTestBackend(currentAccount) != 0;
         whitelistedBots = mainPreferences.getStringSet("whitelistedBots", new HashSet<>()).stream().map(s -> tryParseLong(s, 0)).collect(Collectors.toCollection(HashSet::new));
         starsGroupcallMessageLimits = parseTiersString(mainPreferences.getString("starsGroupcallMessageLimits", null));
+        starsUsdSellRate1000 = mainPreferences.getFloat("starsUsdSellRate1000", 2000);
         storiesPosting = mainPreferences.getString("storiesPosting", "enabled");
         peerColors = PeerColors.fromString(PeerColors.TYPE_NAME, mainPreferences.getString("peerColors", ""));
         profilePeerColors = PeerColors.fromString(PeerColors.TYPE_PROFILE, mainPreferences.getString("profilePeerColors", ""));
@@ -2958,6 +2960,17 @@ public class MessagesController extends BaseController implements NotificationCe
                         final int[] tiers = parseTiers((TLRPC.TL_jsonArray) value.value);
                         if (!tiersEqual(tiers, starsGroupcallMessageLimits)) {
                             editor.putString("starsGroupcallMessageLimits", tiersToString(starsGroupcallMessageLimits = tiers));
+                            changed = true;
+                        }
+                    }
+                    break;
+                }
+                case "stars_usd_sell_rate_x1000": {
+                    if (value.value instanceof TLRPC.TL_jsonNumber) {
+                        TLRPC.TL_jsonNumber num = (TLRPC.TL_jsonNumber) value.value;
+                        if (Math.abs(num.value - starsUsdSellRate1000) > 0.001f) {
+                            starsUsdSellRate1000 = (float) num.value;
+                            editor.putFloat("starsUsdSellRate1000", starsUsdSellRate1000);
                             changed = true;
                         }
                     }
