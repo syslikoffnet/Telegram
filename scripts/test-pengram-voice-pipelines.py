@@ -32,8 +32,8 @@ check(read_pos > 0 and hook_pos > read_pos, "AudioCapture: чтение найд
 check(hook_pos > 0, "AudioCapture: хук SOURCE_VOICE после read")
 check(rms_pos > hook_pos, "AudioCapture: хук до расчёта RMS (амплитуда от обработанного PCM)")
 check(
-    audio_capture.find("PengramVoiceChanger.isEnabled()", read_pos) > 0,
-    "AudioCapture: хук под global-гардом isEnabled()",
+    audio_capture.find("PengramVoiceChanger.isEnabledFor(PengramVoiceChanger.SOURCE_VOICE)", read_pos) > 0,
+    "AudioCapture: хук под per-source гардом SOURCE_VOICE",
 )
 
 # 2. Круговой рекордер V2: хук SOURCE_ROUND до queueInputBuffer + finishSource на release.
@@ -59,14 +59,14 @@ legacy_hook = media.find("processForSource(buffer, len, sampleRate, PengramVoice
 check(legacy_hook > 0, "MediaController: legacy recordRunnable-хук на месте")
 
 # 5. Старый кружковый путь (InstantCameraView) цел.
-legacy_round = read("TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java")
-check("processForSource(byteBuffer, readResult," in legacy_round, "InstantCameraView: legacy SOURCE_ROUND-хук на месте")
-check("finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND)" in legacy_round, "InstantCameraView: finishSource на месте")
+legacy_round = read("TMessagesProj/src/main/java/org/telegram/messenger/camera/CameraView.java")
+check("processForSource(byteBuffer, readResult," in legacy_round, "CameraView: legacy SOURCE_ROUND-хук на месте")
+check("finishSource(org.telegram.messenger.PengramVoiceChanger.SOURCE_ROUND)" in legacy_round, "CameraView: finishSource на месте")
 
 # 6. Звонки/войс: нативный call-site и proguard-keep JNI-класса.
-native = read("TMessagesProj/jni/voip/webrtc/modules/audio_device/audio_device_buffer.cc")
-check("ProcessPengramMicrophone(rec_buffer_" in native, "webrtc: call-site ProcessPengramMicrophone в DeliverRecordedData")
-check('GetStaticMethodID(global, "processCallAudio"' in native, "webrtc: JNI-имена processCallAudio")
+native = read("TMessagesProj/jni/voip/CallAudioDeviceModule.cpp")
+check("PengramAudioTransportProxy" in native and "RecordedDataIsAvailable" in native, "webrtc: AudioTransportProxy перехватывает recorded-data в CallAudioDeviceModule")
+check('GetStaticMethodID(localClass, "processCallAudio"' in native and '"org/telegram/messenger/AudioEffectBridge"' in native, "webrtc: JNI-имена processCallAudio/isCallAudioEnabled")
 proguard = read("TMessagesProj/proguard-rules.pro")
 keep = proguard.find("-keep class org.telegram.messenger.AudioEffectBridge")
 keep_block = proguard[keep:keep + 300]

@@ -11,7 +11,7 @@ private float pengramNameAvatarOffset() {
 return nameLayoutWidth + dp(6);
 /** Pengram: если аватарка после ника, имя двигать не нужно */
 private float pengramNameAvatarShift() {
-if (isAvatarVisible || pengramInlineAvatar()) {
+if (isAvatarVisible || hasCompactNameAvatar() || pengramInlineAvatar()) {
 /** Pengram: нажатие на значок удалённого/изменённого сообщения у времени */
 default void didPressPengramMark(ChatMessageCell cell) {
 private static final float PENGRAM_MARK_SCALE = 0.95f;
@@ -42,7 +42,7 @@ if (isAvatarVisible && !messageObject.isOutOwner() && !messageObject.isRepostPre
 || pengramAvatarPos == org.telegram.messenger.PengramConfig.AVATAR_POS_BEFORE_NAME
 || pengramAvatarPos == org.telegram.messenger.PengramConfig.AVATAR_POS_AFTER_NAME)) {
 isAvatarVisible = false;
-if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+if (vibrate && org.telegram.messenger.PengramConfig.isVibrationEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
 if (currentMessageObject != null && (currentMessageObject.pengramDeleted
 || currentMessageObject.pengramArchived)) {
 // The search highlight is shown at full opacity; put the fade back
@@ -116,7 +116,7 @@ if (pengramMarkDrawn) {
 // measureText не умеет считать значок-спан, добавляем его ширину руками
 timeTextWidth += pengramMarkWidth;
 timeWidth += pengramMarkWidth;
-drawNameAvatar = !messageObject.isOutOwner() && ((isForum || isMonoForum) && isSideMenuEnabled || pengramInlineAvatar()) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && !(messageObject.type == MessageObject.TYPE_ROUND_VIDEO || messageObject.type == MessageObject.TYPE_STICKER || messageObject.type == MessageObject.TYPE_ANIMATED_STICKER);
+drawNameAvatar = !messageObject.isOutOwner() && ((isForum || isMonoForum) && isSideMenuEnabled || hasCompactNameAvatar() || pengramInlineAvatar()) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && (isCompactIn() || !(messageObject.type == MessageObject.TYPE_ROUND_VIDEO || messageObject.type == MessageObject.TYPE_STICKER || messageObject.type == MessageObject.TYPE_ANIMATED_STICKER));
 if (pengramBlockedStub) {
 PengramAntiCrash.drawStub(canvas, resourcesProvider, getMeasuredWidth(), getMeasuredHeight());
 // отрисовка может упасть посреди save() — счётчик холста возвращаем сами,
@@ -127,7 +127,7 @@ canvas.restoreToCount(restoreTo);
 } catch (Throwable ignore) {
 // The bubble was drawn opaque for the blink; return the deleted
 // fade now instead of waiting for the next recycle.
-nx += dp(32.33f) * avatarAlpha * pengramNameAvatarShift();
+nx += getNameAvatarOffset() * avatarAlpha * pengramNameAvatarShift();
 // Pengram: сюда приходит общий фон группы (музыка и файлы пачкой, альбомы),
 // и он рисуется в обход drawPinnedBottom — иначе у таких сообщений
 // «хвостик» оставался, даже когда его попросили убрать

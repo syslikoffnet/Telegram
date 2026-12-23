@@ -24,8 +24,8 @@ assert 'a == firstCellIndex && !islandAtTop, a == lastCellIndex && !islandAtBott
 # --- скругление не достаётся разделителям и скрытым строкам -------------------
 assert 'item instanceof ActionBarPopupWindow.GapView' in items
 assert 'item.getVisibility() != View.VISIBLE' in items
-assert "((ActionBarMenuSubItem) first).updateSelectorBackground(true, first == last, 12);" in items
-assert "((ActionBarMenuSubItem) last).updateSelectorBackground(last == first, true, 12);" in items
+assert "((ActionBarMenuSubItem) first).updateSelectorBackground(true, first == last, r);" in items
+assert "((ActionBarMenuSubItem) last).updateSelectorBackground(last == first, true, r);" in items
 
 # --- строка с галочкой выравнивается по иконочной колонке ---------------------
 assert 'public void alignTextWithIcons()' in sub

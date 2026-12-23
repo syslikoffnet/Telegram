@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = 'build-master-20261023-1345'
+BASE = '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
 SEND_FILES = [
     'TMessagesProj/src/main/java/org/telegram/ui/TextMessageEnterTransition.java',
     'TMessagesProj/src/main/java/org/telegram/ui/MessageEnterTransitionContainer.java',
@@ -91,22 +91,22 @@ def main():
         'штатный путь в гейте обязан остаться'
 
     # E. Первый кадр стекла: hasContent у источников + guard в drawable
-    iface = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/source/BlurredBackgroundSource.java')
+    iface = read('TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSource.java')
     assert 'default boolean hasContent()' in iface, 'нет hasContent в интерфейсе'
-    src = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/source/BlurredBackgroundSourceRenderNode.java')
+    src = read('TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceRenderNode.java')
     assert 'renderNode.hasDisplayList()' in src and 'underSource.hasContent()' in src, \
         'RenderNode-источник не сообщает содержимое'
-    wrap = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/source/BlurredBackgroundSourceWrapped.java')
+    wrap = read('TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceWrapped.java')
     assert 'sourceInternal != null && sourceInternal.hasContent()' in wrap, 'Wrapped не делегирует'
-    bmp = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/source/BlurredBackgroundSourceBitmap.java')
+    bmp = read('TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceBitmap.java')
     assert 'bitmap != null && !bitmap.isRecycled()' in bmp, 'Bitmap не сообщает содержимое'
-    draw = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawableRenderNode.java')
-    assert 'Color.alpha(backgroundColor) != 255 && !source.hasContent()' in draw, \
+    draw = read('TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java')
+    assert 'Color.alpha(backgroundColor) != 255 && drawn != null && !drawn.hasContent()' in draw, \
         'нет guard первого кадра в drawable'
     # guard стоит после записи display list — содержимое подтянется без переигрыша
-    guard_pos = draw.find('!source.hasContent()')
-    record_pos = draw.find('updateDisplayList()')
-    assert 0 < record_pos < guard_pos, 'guard должен идти после записи display list'
+    guard_pos = draw.find('!drawn.hasContent()')
+    record_pos = draw.find('resolveImpl()')
+    assert 0 < record_pos < guard_pos, 'guard должен идти после выбора реализации (resolveImpl)'
 
     # F. Поисковый индекс содержит новую строку
     idx = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')

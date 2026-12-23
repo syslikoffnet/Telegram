@@ -58,7 +58,7 @@ assert sheet.count('loadLyrics(false);') >= 2   # updateTitle + toggleLyrics
 assert 'invalidate();\n        // Песня профиля приходит позже самой шапки' not in pill  # комментарий выше вызова
 assert 'Песня профиля приходит позже самой шапки' in pill
 settext = pill[pill.index('public void setText(CharSequence author'):]
-settext = settext[:settext.index('private ProfileActivity.AvatarImageView avatarView;')]
+settext = settext[:settext.index('private BlurredBackgroundDrawable glass;')]
 assert 'invalidate();' in settext
 # у названия всегда остаётся место, даже если автор длинный
 assert 'textWidth * 0.55f' in pill
@@ -67,7 +67,7 @@ assert 'this.title.ellipsize(Math.max(0, textWidth - this.author.getWidth()));' 
 assert 'getContentWidth' in pill  # логика баланса теперь в их getContentWidth
 # позиционирование подписи не зависит от наличия onlineTextView[1]
 assert 'if (musicView == null || onlineTextView[1] == null) {' not in profile
-assert 'if (musicView == null || actionBar == null) {' in profile
+assert 'if (musicView == null || onlineTextView == null || actionBar == null) {' in profile
 # песня приезжает позже шапки: после её появления позицию пересчитываем сразу,
 # иначе alpha подписи остаётся нулевой до первого скролла
 assert 'musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);' in profile

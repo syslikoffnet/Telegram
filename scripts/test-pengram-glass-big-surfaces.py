@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = 'build-master-20261023-1345'
+BASE = '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
 SEND_FILES = [
     'TMessagesProj/src/main/java/org/telegram/ui/TextMessageEnterTransition.java',
     'TMessagesProj/src/main/java/org/telegram/ui/MessageEnterTransitionContainer.java',

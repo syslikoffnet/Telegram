@@ -18,8 +18,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/DrKLO/Telegram.git}"
-# коммит DrKLO/Telegram «update to 12.10.6 (7112)» — на нём основан текущий форк
-BASE_COMMIT="${BASE_COMMIT:-f2908b14133bbffbf7ab04f641ecb5bfaf533242}"
+# коммит Telegram «update to 13.4.6 (7421)» — на нём основан текущий форк
+BASE_COMMIT="${BASE_COMMIT:-4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7}"
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 warn() { printf '\033[33m%s\033[0m\n' "$*"; }
@@ -50,16 +50,16 @@ cmd_setup() {
     if [ -n "$(git status --porcelain)" ]; then
         die "Сначала закоммить или спрячь незакоммиченные изменения."
     fi
-    say "Пришиваю базу Telegram 12.10.6 (файлы не меняются)"
+    say "Пришиваю базу Telegram 13.4.6 (файлы не меняются)"
     git merge -s ours --allow-unrelated-histories --no-edit \
-        -m "baseline: Telegram 12.10.6 (7112) как база форка" "$BASE_COMMIT"
+        -m "baseline: Telegram 13.4.6 (7421) как база форка" "$BASE_COMMIT"
     say "Готово. Дальше обновление — это ./scripts/upstream.sh update"
 }
 
 cmd_check() {
     fetch_upstream
     # Once a release has been merged, compare against the newest common
-    # ancestor, not the original 12.10.6 baseline on every subsequent check.
+    # ancestor, not the original baseline on every subsequent check.
     local since
     since="$(git merge-base HEAD upstream/master 2>/dev/null || echo "$BASE_COMMIT")"
     say "Новые релизы у DrKLO после последнего слияния:"

@@ -23,8 +23,8 @@ en_xml = ET.parse(ROOT / "TMessagesProj/src/main/res/values/strings.xml")
 ru_xml = ET.parse(ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml")
 
 # 1. Version bump to beta 11
-assert "PENGRAM_VERSION_STAGE=beta 11" in gradle_props, "PENGRAM_VERSION_STAGE must be beta 11"
-assert "PENGRAM_VERSION_CODE=11" in gradle_props, "PENGRAM_VERSION_CODE must be 11"
+assert "PENGRAM_VERSION_STAGE=beta 12" in gradle_props, "PENGRAM_VERSION_STAGE must be beta 12"
+assert "PENGRAM_VERSION_CODE=12" in gradle_props, "PENGRAM_VERSION_CODE must be 12"
 
 # 2. Profile ID & RegDate polish
 assert "regDatePlace = p.getInt(\"regDatePlace\", REG_PLACE_ROW);" in config_src

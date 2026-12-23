@@ -94,7 +94,7 @@ assert 'pengramToggleHeaderOriginalName' in chat_text
 assert 'parentFragment.pengramToggleHeaderOriginalName()' in avatar_container
 
 # --- UI wiring --------------------------------------------------------------
-assert 'PengramOriginalName.attach(nameTextView[a], this::pengramToggleOriginalName)' in profile
+assert 'PengramOriginalName.attach(nameTextView, this::pengramToggleOriginalName)' in profile
 assert 'PengramOriginalName.canRefresh' in block
 assert 'PengramOriginalName.refresh(' in block
 assert 'R.string.PengramOriginalNameProbing' in block

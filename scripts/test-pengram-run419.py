@@ -32,7 +32,7 @@ def main():
     chat = io.open(CHAT, encoding="utf-8").read()
 
     print("== layoutLazyItems: сбой одного пункта не убивает меню")
-    ll = ami.split("private void layoutLazyItems()", 1)[1].split("\n    public static ActionBarMenuSubItem addItem", 1)[0]
+    ll = ami.split("void layoutLazyItems()", 1)[1].split("\n    public static ActionBarMenuSubItem addItem", 1)[0]
     check("lazy: try вокруг каждого пункта", "try {" in ll and "lazyList.get(i).add(this);" in ll)
     check("lazy: catch(Throwable) + FileLog", "catch (Throwable e)" in ll
           and "org.telegram.messenger.FileLog.e(e);" in ll)

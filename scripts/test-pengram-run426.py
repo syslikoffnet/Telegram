@@ -80,7 +80,7 @@ def main():
     check("rlv: хук отключаем (null) и стоит до секционного клипа",
           "private ChildWarp childWarp;" in rlv
           and rlv.find("childWarp != null && childWarp.draw")
-          < rlv.find("hasSections() && !ignoreClipChild"))
+          < rlv.find("sectionsItemDecoration != null && !ignoreClipChild"))
     check("rlv: старые пути суперкласса не тронуты (вызовы super сохранены)",
           "super.onDescendantInvalidated(child, target);" in rlv
           and "super.onChildDetachedFromWindow(child);" in rlv

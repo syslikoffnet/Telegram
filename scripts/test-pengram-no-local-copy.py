@@ -75,11 +75,11 @@ def main():
     assert 'invalidateCounts(dialogId)' in after, 'счётчики истории не сброшены'
     assert 'notifyChanged()' in after, 'слушателей истории нужно уведомить'
     # запись при прежнем режиме не задета, все пути записи под гардом
-    assert 'if (message == null || isUserDeleted(account, dialogId, message.id)) continue;' in hist, \
+    assert 'if (message == null) continue;' in hist and 'if (isUserDeleted(account, dialogId, message.id)) continue;' in hist, \
         'guard записи в saveSavedBatch потерян'
     assert '|| isUserDeleted(account, dialogId, messageId)) return;' in hist, 'guard enqueueSave потерян'
     assert 'if (isUserDeleted(account, dialogId, messageId)) return;' in hist, 'guard save() потерян'
-    assert 'if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED) || isUserDeleted(account, dialogId, message.id)) return;' in hist, \
+    assert 'if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED) || isUserDeleted(account, dialogId, message.id)) return false;' in hist, \
         'guard saveDeletedSnapshot потерян'
     assert 'if (isUserDeleted(account, dialogId, id)) return;' in hist, 'guard publishDeletedMark потерян'
     storage = read('TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java')
