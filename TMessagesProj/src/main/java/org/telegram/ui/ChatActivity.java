@@ -35653,7 +35653,7 @@ public class ChatActivity extends BaseFragment implements
         };
         final String toLangDefault = LocaleController.getInstance().getCurrentLocale().getLanguage();
         final String toLang = TranslateAlert2.getToLanguage();
-        final TLRPC.TL_iv.RichMessage richMessageToTranslate = message.type == MessageObject.TYPE_ARTICLE
+        final TL_iv.RichMessage richMessageToTranslate = message.type == MessageObject.TYPE_ARTICLE
                 ? message.messageOwner.rich_message : null;
         final String fromLang = message.messageOwner.originalLanguage;
         if (richMessageToTranslate != null || fromLang != null) {
