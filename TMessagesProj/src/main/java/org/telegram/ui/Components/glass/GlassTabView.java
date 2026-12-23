@@ -466,6 +466,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         iconAtRest = true;
         restingSelected = selected;
         applyColors();
+    }
+
     /** Pengram: масштаб нижней панели (80..130%) */
     private static float pengramScale() {
         try {

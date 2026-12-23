@@ -326,7 +326,6 @@ public class FileLoadOperation {
             maxDownloadRequestsBig = Math.min(32, 4 * boost);
             maxDownloadRequestsAnimation = Math.min(16, 4 * boost);
         }
-        }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }
 
