@@ -46,6 +46,7 @@ import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -217,6 +218,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
     private final boolean[] replaceFragmentAtPosition = new boolean[TABS_COUNT];
+    private boolean dropCallsFragmentAfterPageScroll;
 
     private static final int ANIMATOR_ID_TABS_VISIBLE = 0;
     private final BoolAnimator animatorTabsVisible = new BoolAnimator(ANIMATOR_ID_TABS_VISIBLE,

@@ -222,6 +222,7 @@ public class SharedConfig {
     public static boolean forceForumTabs;
     /** The profile's redesign: its colours on the whole screen, the gifts as bubbles; read by each new profile screen. */
     public static boolean profileNewDesign = false;
+    public static boolean shadowsInSections;
     public static boolean frameMetricsEnabled;
 
     public static String directShareHash;
@@ -618,6 +619,7 @@ public class SharedConfig {
             useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", false);
             forceForumTabs = preferences.getBoolean("forceForumTabs", false);
             profileNewDesign = preferences.getBoolean("profileNewDesign", false);
+            shadowsInSections = preferences.getBoolean("shadowsInSections", false);
             frameMetricsEnabled = preferences.getBoolean("frameMetricsEnabled", false);
             if (useSystemBoldFont) {
                 AndroidUtilities.mediumTypeface = null;

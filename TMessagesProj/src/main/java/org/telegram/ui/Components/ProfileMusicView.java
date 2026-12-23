@@ -15,6 +15,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -28,6 +29,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ProfileActivity;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
@@ -304,6 +306,32 @@ public class ProfileMusicView extends View {
 
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + this.rawAuthorText + " — " + this.rawTitleText);
         // Песня профиля приходит позже самой шапки: перерисовываем сразу.
+        invalidate();
+    }
+
+    private ProfileActivity.AvatarImageView avatarView;
+    private boolean ignoreRect = false;
+    private RenderNode renderNode;
+    private float renderNodeScale;
+    private float renderNodeTranslateY;
+
+    public void drawingBlur(boolean drawing) {
+        if (trailingView != null) trailingView.drawingBlur(drawing);
+        if (ignoreRect != drawing || renderNode != null) {
+            ignoreRect = drawing;
+            renderNode = null;
+            avatarView = null;
+            invalidate();
+        }
+    }
+
+    public void drawingBlur(RenderNode renderNode, ProfileActivity.AvatarImageView avatarView, float scale, float dy) {
+        if (trailingView != null) trailingView.drawingBlur(renderNode, avatarView, scale, dy);
+        this.ignoreRect = false;
+        this.renderNode = renderNode;
+        this.avatarView = avatarView;
+        this.renderNodeScale = scale;
+        this.renderNodeTranslateY = dy;
         invalidate();
     }
 

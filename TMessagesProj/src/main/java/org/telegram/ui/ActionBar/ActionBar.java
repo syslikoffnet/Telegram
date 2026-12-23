@@ -1688,6 +1688,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     availableWidth = width - menuWidth - dp(16) - textLeft - titleRightMargin;
                 }
                 availableWidth = Math.max(availableWidth, 0);
+                int titleMenuWidth = menu != null ? menu.getMeasuredWidth() - (isSearchFieldVisible ? 0 : menu.getClosingSearchFieldWidth()) : 0;
                 if (pengramCentered()) {
                     // Measure the title into a symmetric lane first. Clamping its
                     // left edge after measuring the ordinary left-aligned lane
