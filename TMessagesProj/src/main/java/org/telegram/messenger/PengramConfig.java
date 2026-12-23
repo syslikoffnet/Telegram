@@ -2881,6 +2881,20 @@ public class PengramConfig {
      */
     public static final int MSG_ACTION_DELETE = 15;
 
+    /** служебное значение жеста: ничего не делать */
+    public static final int MSG_ACTION_NONE = 0;
+    /** служебное значение двойного тапа: стандартная реакция по сообщению */
+    public static final int MSG_ACTION_REACTION = 16;
+    /** перевод сообщения (доступен свайпу/даблтапу; в островке не выставляется) */
+    public static final int MSG_ACTION_TRANSLATE = 17;
+
+    /** действия, доступные жестам по сообщению: свайпу и двойному тапу */
+    public static final int[] GESTURE_MESSAGE_ACTIONS = new int[]{
+            MSG_ACTION_NONE, MSG_ACTION_REPLY, MSG_ACTION_REACTION, MSG_ACTION_COPY,
+            MSG_ACTION_COPY_LINK, MSG_ACTION_FORWARD, MSG_ACTION_EDIT, MSG_ACTION_DELETE,
+            MSG_ACTION_SAVE, MSG_ACTION_ARCHIVE, MSG_ACTION_TRANSLATE
+    };
+
     /** больше шести кнопок в одной полосе уже не читаются — и не попадают пальцем */
     public static final int MESSAGE_ISLAND_LIMIT = 6;
 
@@ -2906,6 +2920,8 @@ public class PengramConfig {
     public static final String KEY_MESSAGE_ISLAND_MD3 = "messageIslandMd3";
     /** вместо недоступной ссылки показывать удаление */
     public static final String KEY_MESSAGE_ISLAND_LINK_TRASH = "messageIslandLinkTrash";
+    public static final String KEY_SWIPE_MESSAGE_ACTION = "swipeMessageAction";
+    public static final String KEY_DOUBLE_TAP_MESSAGE_ACTION = "doubleTapMessageAction";
 
     public static final int MESSAGE_ISLAND_POSITION_TOP = 0;
     public static final int MESSAGE_ISLAND_POSITION_BOTTOM = 1;
@@ -2921,6 +2937,35 @@ public class PengramConfig {
 
     public static void setMessageIslandEnabled(boolean value) {
         setBool(KEY_MESSAGE_ISLAND, value);
+    }
+
+    /** действие свайпа по сообщению; по умолчанию — ответ, как в стоке */
+    public static int getSwipeMessageAction() {
+        int value = getIntCached(KEY_SWIPE_MESSAGE_ACTION, MSG_ACTION_REPLY);
+        return isGestureMessageAction(value) ? value : MSG_ACTION_NONE;
+    }
+
+    public static void setSwipeMessageAction(int value) {
+        setIntValue(KEY_SWIPE_MESSAGE_ACTION, isGestureMessageAction(value) ? value : MSG_ACTION_NONE);
+    }
+
+    /** действие двойного тапа по сообщению; по умолчанию — реакция, как в стоке */
+    public static int getDoubleTapMessageAction() {
+        int value = getIntCached(KEY_DOUBLE_TAP_MESSAGE_ACTION, MSG_ACTION_REACTION);
+        return isGestureMessageAction(value) ? value : MSG_ACTION_REACTION;
+    }
+
+    public static void setDoubleTapMessageAction(int value) {
+        setIntValue(KEY_DOUBLE_TAP_MESSAGE_ACTION, isGestureMessageAction(value) ? value : MSG_ACTION_REACTION);
+    }
+
+    public static boolean isGestureMessageAction(int action) {
+        for (int gestureAction : GESTURE_MESSAGE_ACTIONS) {
+            if (gestureAction == action) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isMessageIslandLabels() {
@@ -4015,7 +4060,7 @@ public class PengramConfig {
             "messageIslandOrder", "messageIslandPosition", "messageIslandTint",
             "messageMenuAskAI", "messageMenuResendHere", "messageMenuResendTo",
             "musicForwardClean", "musicSmartArtist",
-            "netBypass", "netDelay", "netFake", "netFakeTtl", "netFirstPackets",
+            "swipeMessageAction", "doubleTapMessageAction", "netBypass", "netDelay", "netFake", "netFakeTtl", "netFirstPackets",
             "netIpStrategy", "netNoDelay", "netOob", "netProfile",
             "netSplit1", "netSplit2", "netSplit3", "netSplitRandom",
             "newPlayer", "noNumberRounding", "noScreenshotNotify", "notificationIconStyle",

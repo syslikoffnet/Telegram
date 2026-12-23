@@ -388,6 +388,8 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_VOICE_AMBIENCE_PREVIEW = 1072;
     private static final int BTN_PLAYER_FAV_TARGET = 1073;
     private static final int BTN_PLAYER_FAV_OPEN = 1074;
+    private static final int BTN_SWIPE_MESSAGE_ACTION = 1075;
+    private static final int BTN_DOUBLE_TAP_MESSAGE_ACTION = 1076;
     private static final int REQUEST_PICK_QUOTE_LOGO = 4712;
     private static final int REQUEST_PICK_VOICE_PROFILE = 4713;
     private static final int GROUP_VOICE = 1;
@@ -4583,6 +4585,45 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
     }
 
+    private static int pengramGestureActionNameRes(int action) {
+        switch (action) {
+            case PengramConfig.MSG_ACTION_NONE: return R.string.PengramGestureNone;
+            case PengramConfig.MSG_ACTION_REPLY: return R.string.Reply;
+            case PengramConfig.MSG_ACTION_REACTION: return R.string.Reactions;
+            case PengramConfig.MSG_ACTION_COPY: return R.string.Copy;
+            case PengramConfig.MSG_ACTION_COPY_LINK: return R.string.PengramGestureCopyLink;
+            case PengramConfig.MSG_ACTION_FORWARD: return R.string.Forward;
+            case PengramConfig.MSG_ACTION_EDIT: return R.string.Edit;
+            case PengramConfig.MSG_ACTION_DELETE: return R.string.Delete;
+            case PengramConfig.MSG_ACTION_SAVE: return R.string.Save;
+            case PengramConfig.MSG_ACTION_ARCHIVE: return R.string.PengramGestureArchive;
+            case PengramConfig.MSG_ACTION_TRANSLATE: return R.string.TranslateMessage;
+            default: return R.string.PengramGestureNone;
+        }
+    }
+
+    private void showMessageGestureActionPicker(boolean swipe) {
+        final CharSequence[] options = new CharSequence[PengramConfig.GESTURE_MESSAGE_ACTIONS.length];
+        final int current = swipe ? PengramConfig.getSwipeMessageAction() : PengramConfig.getDoubleTapMessageAction();
+        int selectedIdx = 0;
+        for (int i = 0; i < PengramConfig.GESTURE_MESSAGE_ACTIONS.length; i++) {
+            options[i] = getString(pengramGestureActionNameRes(PengramConfig.GESTURE_MESSAGE_ACTIONS[i]));
+            if (PengramConfig.GESTURE_MESSAGE_ACTIONS[i] == current) {
+                selectedIdx = i;
+            }
+        }
+        showChoicePicker(getString(swipe ? R.string.PengramSwipeMessageAction : R.string.PengramDoubleTapMessageAction), options, selectedIdx, value -> {
+            if (value < 0 || value >= PengramConfig.GESTURE_MESSAGE_ACTIONS.length) {
+                return;
+            }
+            if (swipe) {
+                PengramConfig.setSwipeMessageAction(PengramConfig.GESTURE_MESSAGE_ACTIONS[value]);
+            } else {
+                PengramConfig.setDoubleTapMessageAction(PengramConfig.GESTURE_MESSAGE_ACTIONS[value]);
+            }
+        });
+    }
+
     private void fillChatActions(ArrayList<UItem> items) {
         items.add(UItem.asHeader(getString(R.string.PengramQuickActions)));
         final int quickCount = PengramConfig.getQuickActionCount();
@@ -4597,6 +4638,13 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asButton(BTN_QUICK_ADD, R.drawable.msg_add, getString(R.string.PengramQuickAdd)));
         }
         items.add(UItem.asShadow(getString(R.string.PengramQuickActionsInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.PengramGesturesHeader)));
+        items.add(UItem.asSettingsCell(BTN_SWIPE_MESSAGE_ACTION, R.drawable.menu_reply,
+                getString(R.string.PengramSwipeMessageAction), getString(pengramGestureActionNameRes(PengramConfig.getSwipeMessageAction()))));
+        items.add(UItem.asSettingsCell(BTN_DOUBLE_TAP_MESSAGE_ACTION, R.drawable.filled_reactions,
+                getString(R.string.PengramDoubleTapMessageAction), getString(pengramGestureActionNameRes(PengramConfig.getDoubleTapMessageAction()))));
+        items.add(UItem.asShadow(getString(R.string.PengramGesturesInfo)));
 
         items.add(UItem.asHeader(getString(R.string.PengramDeletedSendHeader)));
         // Отправка удалённых, одноразовых и защищённых сообщений копией всегда включена.
@@ -5678,6 +5726,14 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_SEND_STYLE:
                 showSendStylePicker();
                 return;
+            case BTN_SWIPE_MESSAGE_ACTION: {
+                showMessageGestureActionPicker(true);
+                return;
+            }
+            case BTN_DOUBLE_TAP_MESSAGE_ACTION: {
+                showMessageGestureActionPicker(false);
+                return;
+            }
             case BTN_REG_STYLE_PICK: {
                 final CharSequence[] options = new CharSequence[]{
                         getString(R.string.PengramRegStyleOff),

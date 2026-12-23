@@ -1799,6 +1799,13 @@
     <string name="PengramQuickActions">Быстрые действия</string>
     <string name="PengramQuickAdd">Добавить действие</string>
     <string name="PengramQuickActionsInfo">Можно добавить до пяти кнопок. Кнопка может сразу отправить заготовленный текст или переслать публичный пост Telegram.</string>
+    <string name="PengramGesturesHeader">Жесты по сообщению</string>
+    <string name="PengramSwipeMessageAction">Действие при свайпе</string>
+    <string name="PengramDoubleTapMessageAction">Действие при двойном тапе</string>
+    <string name="PengramGesturesInfo">Проведите по сообщению вбок или коснитесь его дважды, чтобы выполнить выбранное действие. Для двойного тапа можно оставить стандартную реакцию. Неприменимые к сообщению действия пропускаются.</string>
+    <string name="PengramGestureNone">Нет</string>
+    <string name="PengramGestureCopyLink">Скопировать ссылку</string>
+    <string name="PengramGestureArchive">Сохранить в избранное</string>
     <string name="PengramQuickTypeText">Отправить готовый текст</string>
     <string name="PengramQuickTypeForward">Переслать пост</string>
     <string name="PengramQuickActionType">Тип действия</string>

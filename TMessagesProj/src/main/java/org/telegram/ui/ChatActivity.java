@@ -3261,6 +3261,23 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public boolean hasDoubleTap(View view, int position) {
             if (isQuickRepliesOrWelcomeMessagesMode()) return false;
+            {
+                int pengramDoubleTapAction = org.telegram.messenger.PengramConfig.getDoubleTapMessageAction();
+                if (pengramDoubleTapAction == org.telegram.messenger.PengramConfig.MSG_ACTION_NONE) {
+                    return false;
+                }
+                if (pengramDoubleTapAction != org.telegram.messenger.PengramConfig.MSG_ACTION_REACTION) {
+                    MessageObject pengramMessageObject;
+                    if (view instanceof ChatMessageCell) {
+                        pengramMessageObject = ((ChatMessageCell) view).getPrimaryMessageObject();
+                    } else if (view instanceof ChatActionCell) {
+                        pengramMessageObject = ((ChatActionCell) view).getMessageObject();
+                    } else {
+                        return false;
+                    }
+                    return pengramMessageObject != null && !pengramMessageObject.isDateObject && !pengramMessageObject.isSending() && !pengramMessageObject.isEditing() && !actionBar.isActionModeShowed() && !isSecretChat() && !isInScheduleMode() && !pengramMessageObject.isSponsored() && !pengramMessageObject.isSecret();
+                }
+            }
             // A double tap over a widget is the widget's (dblclick, docs/sdk-v1.md §5.5): the reaction is outside it.
             if (view instanceof ChatMessageCell && ((ChatMessageCell) view).isWidgetPress()) return false;
             String reactionStringSetting = getMediaDataController().getDoubleTapReaction();
@@ -3301,6 +3318,16 @@ public class ChatActivity extends BaseFragment implements
                 }
             } else {
                 return;
+            }
+            {
+                int pengramDoubleTapAction = org.telegram.messenger.PengramConfig.getDoubleTapMessageAction();
+                if (pengramDoubleTapAction == org.telegram.messenger.PengramConfig.MSG_ACTION_NONE) {
+                    return;
+                }
+                if (pengramDoubleTapAction != org.telegram.messenger.PengramConfig.MSG_ACTION_REACTION) {
+                    pengramExecuteGestureAction(pengramDoubleTapAction, messageObject);
+                    return;
+                }
             }
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
@@ -6479,7 +6506,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 int alpha = (int) (iconProgress * 0xFF);
-                Drawable replyIconDrawable = getThemedDrawable(Theme.key_drawable_replyIcon);
+                Drawable replyIconDrawable = pengramSwipeIconDrawable();
                 replyIconDrawable.setAlpha(alpha);
                 replyIconDrawable.setBounds((int) (x - replyIconDrawable.getIntrinsicWidth() / 2 * scale), (int) (y - replyIconDrawable.getIntrinsicHeight() / 2 * scale), (int) (x + replyIconDrawable.getIntrinsicWidth() / 2 * scale), (int) (y + replyIconDrawable.getIntrinsicHeight() / 2 * scale));
                 replyIconDrawable.draw(canvas);
@@ -6630,7 +6657,12 @@ public class ChatActivity extends BaseFragment implements
                         invalidate();
                     }
                 } else if (slidingView != null && (e == null || e.getPointerId(0) == startedTrackingPointerId && (e.getAction() == MotionEvent.ACTION_CANCEL || e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_POINTER_UP))) {
-                    if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
+                    int pengramSwipeAction = org.telegram.messenger.PengramConfig.getSwipeMessageAction();
+                    if (pengramSwipeAction != org.telegram.messenger.PengramConfig.MSG_ACTION_REPLY
+                            && e != null && e.getAction() != MotionEvent.ACTION_CANCEL
+                            && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
+                        pengramExecuteGestureAction(pengramSwipeAction, getSlidingMessageObject());
+                    } else                     if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
                         MessageObject message = getSlidingMessageObject();
                         final boolean allowReplyOnOpenTopic = canSendMessageToTopic(message);
                         if (
@@ -35511,6 +35543,7 @@ public class ChatActivity extends BaseFragment implements
             // служебное действие: пользователь его не настраивает, но корзина
             // должна уметь занять место недоступного «скопировать ссылку»
             case org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE: return new int[]{OPTION_DELETE};
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_TRANSLATE: return new int[]{OPTION_TRANSLATE};
             default: return new int[0];
         }
     }
@@ -35523,6 +35556,178 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         return -1;
+    }
+
+    /**
+     * Pengram: выполнить действие жеста (свайп или двойной тап по сообщению)
+     * через тот же processSelectedOption, что и контекстное меню. Сообщение
+     * на время вызова кладётся в selectedObject и восстанавливается после,
+     * поэтому состояние открытого меню не страдает.
+     */
+    private void pengramExecuteGestureAction(int action, MessageObject message) {
+        if (message == null || action == org.telegram.messenger.PengramConfig.MSG_ACTION_NONE
+                || action == org.telegram.messenger.PengramConfig.MSG_ACTION_REACTION) {
+            return;
+        }
+        switch (action) {
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_REPLY:
+                if (!canSendMessageToTopic(message)) {
+                    return;
+                }
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_EDIT:
+                if (!message.canEditMessage(currentChat)) {
+                    return;
+                }
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE:
+                if (!message.canDeleteMessage(isInScheduleMode(), currentChat)) {
+                    return;
+                }
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_FORWARD:
+                if (!message.canForwardMessage()) {
+                    return;
+                }
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_SAVE:
+                if (message.messageOwner == null || message.messageOwner.media == null) {
+                    return;
+                }
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_TRANSLATE:
+                pengramTranslateMessage(message);
+                return;
+            default:
+                break;
+        }
+        MessageObject previousSelectedObject = selectedObject;
+        MessageObject previousSelectedObjectToEditCaption = selectedObjectToEditCaption;
+        MessageObject.GroupedMessages previousSelectedObjectGroup = selectedObjectGroup;
+        selectedObject = message;
+        selectedObjectToEditCaption = null;
+        selectedObjectGroup = message.getGroupId() != 0 ? getGroup(message.getGroupId()) : null;
+        try {
+            ArrayList<Integer> icons = new ArrayList<>();
+            ArrayList<CharSequence> items = new ArrayList<>();
+            ArrayList<Integer> options = new ArrayList<>();
+            fillMessageMenu(message, icons, items, options);
+            int option = pengramFirstPresentOption(action, options);
+            if (option < 0 && action == org.telegram.messenger.PengramConfig.MSG_ACTION_COPY_LINK
+                    && org.telegram.messenger.PengramConfig.isMessageIslandLinkTrash()) {
+                option = pengramFirstPresentOption(org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE, options);
+            }
+            if (option >= 0) {
+                processSelectedOption(option);
+            }
+        } finally {
+            selectedObject = previousSelectedObject;
+            selectedObjectToEditCaption = previousSelectedObjectToEditCaption;
+            selectedObjectGroup = previousSelectedObjectGroup;
+        }
+    }
+
+    /**
+     * Pengram: перевод сообщения для жестов. В контекстном меню OPTION_TRANSLATE
+     * обрабатывается особым кликом по ячейке меню, поэтому здесь та же логика
+     * повторена для выбранного сообщения напрямую.
+     */
+    private void pengramTranslateMessage(MessageObject message) {
+        if (getParentActivity() == null || message == null || message.messageOwner == null) {
+            return;
+        }
+        final int[] messageIdToTranslate = new int[]{message.getId()};
+        final CharSequence finalMessageText = message.getMessageTextToTranslate(
+                message.getGroupId() != 0 ? getGroup(message.getGroupId()) : null, messageIdToTranslate);
+        if (finalMessageText == null || finalMessageText.length() == 0) {
+            return;
+        }
+        final boolean noforwardsOrPaidMedia = isPeerNoForwards() || message.messageOwner.noforwards
+                || getDialogId() == UserObject.VERIFY || message.type == MessageObject.TYPE_PAID_MEDIA;
+        final TLRPC.InputPeer inputPeer = (message.isPoll() || message.isVoiceTranscriptionOpen()
+                || message.isSponsored() || message.scheduled || chatMode == MODE_QUICK_REPLIES)
+                ? null : getMessagesController().getInputPeer(dialog_id);
+        final Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress = (link) -> {
+            didPressMessageUrl(link, false, message, null);
+            return true;
+        };
+        final String toLangDefault = LocaleController.getInstance().getCurrentLocale().getLanguage();
+        final String toLang = TranslateAlert2.getToLanguage();
+        final TLRPC.TL_iv.RichMessage richMessageToTranslate = message.type == MessageObject.TYPE_ARTICLE
+                ? message.messageOwner.rich_message : null;
+        final String fromLang = message.messageOwner.originalLanguage;
+        if (richMessageToTranslate != null || fromLang != null) {
+            final String toLangValue = fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang;
+            TranslateAlert2 alert;
+            if (richMessageToTranslate != null) {
+                alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], fromLang, toLangValue, richMessageToTranslate, noforwardsOrPaidMedia, onLinkPress, () -> {});
+            } else {
+                alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], message.summarized, fromLang, toLangValue, finalMessageText, message.messageOwner.entities, noforwardsOrPaidMedia, onLinkPress, () -> {});
+            }
+            alert.setDimBehind(false);
+            pengramAfterTranslateShown();
+        } else if (LanguageDetector.hasSupport()) {
+            LanguageDetector.detectLanguage(finalMessageText.toString(), (String lang) -> {
+                if (lang == null || getParentActivity() == null) {
+                    return;
+                }
+                String toLangValue = lang.equals(toLang) ? toLangDefault : toLang;
+                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], message.summarized, lang, toLangValue, finalMessageText, message.messageOwner != null ? message.messageOwner.entities : null, noforwardsOrPaidMedia, onLinkPress, () -> {});
+                alert.setDimBehind(false);
+                pengramAfterTranslateShown();
+            }, (Exception e) -> {});
+        }
+    }
+
+    private void pengramAfterTranslateShown() {
+        int hintCount = MessagesController.getNotificationsSettings(currentAccount).getInt("dialog_show_translate_count" + getDialogId(), 5);
+        if (hintCount > 0) {
+            hintCount--;
+            MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), hintCount).apply();
+            updateTopPanel(true);
+        }
+    }
+
+    /** Иконка свайпа по сообщению: соответствует настроенному действию жеста. */
+    private Drawable pengramSwipeIconDrawable() {
+        int resId = 0;
+        switch (org.telegram.messenger.PengramConfig.getSwipeMessageAction()) {
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_REACTION:
+                resId = R.drawable.ic_pengram_heart_outline;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_COPY:
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_COPY_LINK:
+                resId = R.drawable.msg_copy;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_FORWARD:
+                resId = R.drawable.msg_forward;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_EDIT:
+                resId = R.drawable.msg_edit;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE:
+                resId = R.drawable.msg_delete;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_SAVE:
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_ARCHIVE:
+                resId = R.drawable.msg_saved;
+                break;
+            case org.telegram.messenger.PengramConfig.MSG_ACTION_TRANSLATE:
+                resId = R.drawable.msg_translate;
+                break;
+            default:
+                break;
+        }
+        if (resId == 0 || getContext() == null) {
+            return getThemedDrawable(Theme.key_drawable_replyIcon);
+        }
+        Drawable drawable = getContext().getDrawable(resId);
+        if (drawable == null) {
+            return getThemedDrawable(Theme.key_drawable_replyIcon);
+        }
+        drawable = drawable.mutate();
+        drawable.setTint(Theme.getColor(Theme.key_chat_serviceIcon));
+        return drawable;
     }
 
     private boolean createMenu(View v, boolean single, boolean listView, float x, float y, boolean longpress) {

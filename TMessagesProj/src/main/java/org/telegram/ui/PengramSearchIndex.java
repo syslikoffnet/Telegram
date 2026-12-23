@@ -321,6 +321,8 @@ public final class PengramSearchIndex {
             {R.string.PengramLinkFallbackMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
             {R.string.PengramLinkCaptionMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
             {R.string.PengramQuickAdd, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramQuickActions, 0, 0},
+            {R.string.PengramSwipeMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramGesturesHeader, 0, 0},
+            {R.string.PengramDoubleTapMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramGesturesHeader, 0, 0},
             {R.string.PengramCopySignAuthor, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramDeletedSendHeader, 0, R.string.PengramCopySignAuthorInfo},
             {R.string.PengramForwardLock, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, R.string.PengramForwardLockInfo},
             {R.string.PengramForwardDoneAlert, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, 0},
@@ -807,6 +809,8 @@ public final class PengramSearchIndex {
             0x151c1c6d, // PengramLinkFallbackMode (SECTION_LINK_ASSISTANT)
             0x3c27d54b, // PengramLinkCaptionMode (SECTION_LINK_ASSISTANT)
             0x152e8766, // PengramQuickAdd (SECTION_CHAT_ACTIONS)
+            0x337c7fe6, // PengramSwipeMessageAction (SECTION_CHAT_ACTIONS)
+            0x19fd93a1, // PengramDoubleTapMessageAction (SECTION_CHAT_ACTIONS)
             0x11d47eb8, // PengramCopySignAuthor (SECTION_CHAT_ACTIONS)
             0x35e5b650, // PengramForwardLock (SECTION_CHAT_ACTIONS)
             0x1f227930, // PengramForwardDoneAlert (SECTION_CHAT_ACTIONS)
