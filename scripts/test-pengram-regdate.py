@@ -44,7 +44,7 @@ assert 'public static void noteExactMonth(long userId, String registrationMonth)
 assert 'public static long exactMonthStart(long userId)' in reg
 assert 'final long exact = exactMonthStart(userId);' in reg
 assert 'if (exactMonthStart(userId) > 0)' in reg and 'return 16;' in reg
-assert 'PengramRegDate.noteExactMonth(info.user != null ? info.user.id : info.id, info.registration_month)' in storage
+assert 'PengramRegDate.noteExactMonth(info.user != null ? info.user.id : info.id, info.settings.registration_month)' in storage
 
 # 4. earliest profile photo is an upper bound (earliest message one already existed)
 assert 'PengramRegDate.noteNotLaterThan(dialogId, photo.date)' in controller
