@@ -13090,7 +13090,7 @@
     <string name="PengramQuickActions">Quick actions</string>
     <string name="PengramQuickAdd">Add action</string>
     <string name="PengramQuickActionsInfo">Up to five actions. An action can instantly send prepared text or forward a public Telegram post.</string>
-    <string name="PengramGesturesHeader">Message gestures</string>
+    <string name="PengramMessageGesturesHeader">Message gestures</string>
     <string name="PengramSwipeMessageAction">Swipe action</string>
     <string name="PengramDoubleTapMessageAction">Double tap action</string>
     <string name="PengramGesturesInfo">Swipe a message sideways or double-tap it to run the chosen action. Double tap can keep the stock reaction. Actions that do not apply to a message are skipped.</string>

@@ -70,7 +70,7 @@ for token in ["canSendMessageToTopic(message)", "canEditMessage(currentChat)",
 for token in [
     "BTN_SWIPE_MESSAGE_ACTION = 1075",
     "BTN_DOUBLE_TAP_MESSAGE_ACTION = 1076",
-    "R.string.PengramGesturesHeader",
+    "R.string.PengramMessageGesturesHeader",
     "R.string.PengramSwipeMessageAction",
     "R.string.PengramDoubleTapMessageAction",
     "showMessageGestureActionPicker(true)",
@@ -83,7 +83,7 @@ for token in [
 check("PengramSwipeMessageAction (SECTION_CHAT_ACTIONS)" in index, "search index: swipe")
 check("PengramDoubleTapMessageAction (SECTION_CHAT_ACTIONS)" in index, "search index: double tap")
 
-for name in ["PengramGesturesHeader", "PengramSwipeMessageAction", "PengramDoubleTapMessageAction",
+for name in ["PengramMessageGesturesHeader", "PengramSwipeMessageAction", "PengramDoubleTapMessageAction",
              "PengramGesturesInfo", "PengramGestureNone", "PengramGestureCopyLink", "PengramGestureArchive"]:
     check(f'name="{name}"' in en, f"EN string {name}")
     check(f'name="{name}"' in ru, f"RU string {name}")

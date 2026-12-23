@@ -4639,7 +4639,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
         items.add(UItem.asShadow(getString(R.string.PengramQuickActionsInfo)));
 
-        items.add(UItem.asHeader(getString(R.string.PengramGesturesHeader)));
+        items.add(UItem.asHeader(getString(R.string.PengramMessageGesturesHeader)));
         items.add(UItem.asSettingsCell(BTN_SWIPE_MESSAGE_ACTION, R.drawable.menu_reply,
                 getString(R.string.PengramSwipeMessageAction), getString(pengramGestureActionNameRes(PengramConfig.getSwipeMessageAction()))));
         items.add(UItem.asSettingsCell(BTN_DOUBLE_TAP_MESSAGE_ACTION, R.drawable.filled_reactions,
