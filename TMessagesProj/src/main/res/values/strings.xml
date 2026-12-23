@@ -12752,6 +12752,7 @@
     <string name="PengramAIErrorModel">No such model or address</string>
     <string name="PengramAIErrorLimit">Too many requests, try later</string>
     <string name="PengramAIErrorEmpty">Service returned an empty answer</string>
+    <string name="PengramAIErrorTooLong">Answer is too long — the beginning is shown</string>
     <string name="PengramAIMenu">Ask AI</string>
     <string name="PengramPlayerSwipeHeader">Swipe in the player bar</string>
     <string name="PengramPlayerSwipe">Switch tracks with a swipe</string>

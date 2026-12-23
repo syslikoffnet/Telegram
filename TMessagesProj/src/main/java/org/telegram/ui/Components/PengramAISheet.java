@@ -58,6 +58,7 @@ public class PengramAISheet extends BottomSheet {
 
     private final StringBuilder answer = new StringBuilder();
     private boolean finished;
+    private PengramAIClient.Cancellable currentRequest;
 
     public PengramAISheet(Context context, Theme.ResourcesProvider resourcesProvider,
                           CharSequence source, PengramAIRoles.Role role,
@@ -194,6 +195,13 @@ public class PengramAISheet extends BottomSheet {
         contentRoot.addView(root, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                 Math.min(AndroidUtilities.displaySize.y * 0.68f / AndroidUtilities.density, 500f), Gravity.TOP));
         setCustomView(contentRoot);
+        // закрытие листа обрывает запрос: сеть не держим, колбэки не шлём в никуда
+        setOnDismissListener(() -> {
+            if (currentRequest != null) {
+                currentRequest.cancel();
+                currentRequest = null;
+            }
+        });
 
         request();
     }
@@ -262,8 +270,11 @@ public class PengramAISheet extends BottomSheet {
         buttons.setVisibility(View.GONE);
         sendFollowUp.setEnabled(false);
         sendFollowUp.setAlpha(.5f);
+        if (currentRequest != null) {
+            currentRequest.cancel();
+        }
         // Take a snapshot so a later follow-up cannot mutate an in-flight HTTP request.
-        PengramAIClient.ask(service, systemPrompt, new ArrayList<>(conversation), PengramAI.isStream(),
+        currentRequest = PengramAIClient.ask(service, systemPrompt, new ArrayList<>(conversation), PengramAI.isStream(),
                 new PengramAIClient.Listener() {
                     @Override
                     public void onChunk(String text) {
@@ -279,6 +290,7 @@ public class PengramAISheet extends BottomSheet {
                     public void onDone(String text) {
                         if (finished) return;
                         finished = true;
+                        currentRequest = null;
                         if (!TextUtils.isEmpty(text)) {
                             answer.setLength(0);
                             answer.append(text);
@@ -296,11 +308,37 @@ public class PengramAISheet extends BottomSheet {
                     }
 
                     @Override
+                    public void onPartial(String text, String error) {
+                        // поток оборвался на середине: текст показываем, причину — в статус
+                        finished = true;
+                        currentRequest = null;
+                        if (!TextUtils.isEmpty(text)) {
+                            answer.setLength(0);
+                            answer.append(text);
+                            answerView.setText(text);
+                        }
+                        statusView.setText((service == null ? "" : service.title) + "  ·  " + error);
+                        buttons.setVisibility(answer.length() == 0 ? View.GONE : View.VISIBLE);
+                        if (answer.length() > 0) {
+                            sendFollowUp.setEnabled(true);
+                            sendFollowUp.setAlpha(1f);
+                        }
+                    }
+
+                    @Override
                     public void onError(String message) {
                         finished = true;
-                        answer.setLength(0);
-                        answerView.setText(message);
-                        answerView.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                        currentRequest = null;
+                        if (answer.length() > 0) {
+                            // уже полученный текст не стираем: причина уходит в статус
+                            statusView.setText((service == null ? "" : service.title) + "  ·  " + message);
+                            buttons.setVisibility(View.VISIBLE);
+                            sendFollowUp.setEnabled(true);
+                            sendFollowUp.setAlpha(1f);
+                        } else {
+                            answerView.setText(message);
+                            answerView.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                        }
                     }
                 });
     }

@@ -1456,6 +1456,7 @@
     <string name="PengramAIErrorModel">Нет такой модели или адреса</string>
     <string name="PengramAIErrorLimit">Слишком часто, попробуйте позже</string>
     <string name="PengramAIErrorEmpty">Сервис вернул пустой ответ</string>
+    <string name="PengramAIErrorTooLong">Ответ слишком длинный — показан только начало</string>
     <string name="PengramAIMenu">Спросить ИИ</string>
     <string name="PengramPlayerSwipeHeader">Свайп по шапке плеера</string>
     <string name="PengramPlayerSwipe">Переключать треки свайпом</string>
