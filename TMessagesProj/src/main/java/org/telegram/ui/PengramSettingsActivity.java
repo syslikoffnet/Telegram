@@ -4054,6 +4054,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.PengramCameraHeader)));
         items.add(tgCheck(BTN_EXTRA_BASE + 50, getString(R.string.PengramInAppCamera), () -> SharedConfig.inappCamera, SharedConfig::toggleInappCamera));
         items.add(tgCheck(BTN_EXTRA_BASE + 51, getString(R.string.PengramBigCameraRound), () -> SharedConfig.bigCameraForRound, SharedConfig::toggleRoundCamera));
+        items.add(UItem.asSettingsCell(BTN_EXTRA_BASE + 52, R.drawable.msg_videocall, getString(R.string.RoundVideoSettings), null));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramAudioHeader)));
@@ -6103,6 +6104,10 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_OPEN_BY_ID:
                 showOpenByIdDialog();
+                return;
+            case BTN_EXTRA_BASE + 52:
+                // экран кружков раньше жил только в отладочном меню — теперь рядом с камерой
+                presentFragment(new RoundVideoSettingsActivity());
                 return;
             case BTN_CFG_EXPORT:
                 exportSettings();

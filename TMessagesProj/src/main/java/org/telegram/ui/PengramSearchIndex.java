@@ -231,6 +231,7 @@ public final class PengramSearchIndex {
             {R.string.PengramSortFilesByName, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
             {R.string.PengramInAppCamera, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
             {R.string.PengramBigCameraRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
+            {R.string.RoundVideoSettings, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
             {R.string.PengramDisableVoiceProximity, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramDisableVoiceProximityInfo},
             {R.string.RaiseToSpeak, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToSpeakInfo},
             {R.string.RaiseToListen, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToListenInfo},
@@ -716,6 +717,7 @@ public final class PengramSearchIndex {
             0x135274c2, // PengramSortFilesByName (SECTION_MEDIA)
             0x10ebaeb6, // PengramInAppCamera (SECTION_MEDIA)
             0x379048c7, // PengramBigCameraRound (SECTION_MEDIA)
+            0x39b966c4, // RoundVideoSettings (SECTION_MEDIA)
             0x12f9d448, // PengramDisableVoiceProximity (SECTION_MEDIA)
             0x1b137829, // RaiseToSpeak (SECTION_MEDIA)
             0x1fa1c7c3, // RaiseToListen (SECTION_MEDIA)
