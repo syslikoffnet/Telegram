@@ -1457,23 +1457,57 @@ public class PengramConfig {
     public static boolean isSessionExportEnabled() { return getBool(KEY_SESSION_EXPORT, false); }
 
     /**
-     * Вырезает «zalgo» — комбинируемые символы, которыми ломают текст.
-     * Трогаем только диакритические блоки, чтобы не портить нормальные языки.
+     * Фильтр Zalgo по поведению: трогаем только длинные цепочки комбинируемых
+     * знаков. Короткие цепочки — нормальные языки (разложенные й/ё, тональные
+     * знаки вьетнамского, зачёркивание, клавиша 1️⃣), их не трогаем вовсе.
+     * Длинная цепочка сносится целиком: больше 2 знаков в диакритических
+     * блоках и больше 4 в остальных письменностях. Подделка направления
+     * текста (U+202A–202E, U+2066–2069) убирается всегда; U+200E/U+200F/U+061C
+     * не трогаем — они нужны ивриту и арабскому.
      */
     public static CharSequence filterZalgo(CharSequence text) {
         if (text == null || text.length() == 0 || !isZalgoFilter()) {
             return text;
         }
+        if (text instanceof android.text.Spannable) {
+            return filterZalgoSpannable(text);
+        }
         StringBuilder sb = null;
+        int runLength = 0;
+        int runStart = -1;
+        boolean dropping = false;
         for (int i = 0; i < text.length(); ++i) {
             final char c = text.charAt(i);
-            if (isZalgoChar(c)) {
+            if (isBidiOverrideChar(c)) {
                 if (sb == null) {
                     sb = new StringBuilder(text.length());
                     sb.append(text, 0, i);
                 }
-            } else if (sb != null) {
-                sb.append(c);
+                continue;
+            }
+            if (isCombiningMark(c)) {
+                if (sb == null) {
+                    sb = new StringBuilder(text.length());
+                    sb.append(text, 0, i);
+                }
+                if (runLength == 0) {
+                    runStart = sb.length();
+                }
+                runLength++;
+                if (runLength > zalgoRunLimit(c)) {
+                    if (!dropping) {
+                        sb.setLength(runStart);
+                        dropping = true;
+                    }
+                } else if (!dropping) {
+                    sb.append(c);
+                }
+            } else {
+                if (sb != null) {
+                    sb.append(c);
+                }
+                runLength = 0;
+                dropping = false;
             }
         }
         return sb == null ? text : sb.toString();
@@ -1492,24 +1526,118 @@ public class PengramConfig {
             return text;
         }
         char[] chars = null;
+        int runLength = 0;
+        int runStart = -1;
+        boolean dropping = false;
         for (int i = 0; i < text.length(); ++i) {
-            if (isZalgoChar(text.charAt(i))) {
+            final char c = text.charAt(i);
+            if (isBidiOverrideChar(c)) {
                 if (chars == null) {
                     chars = text.toCharArray();
                 }
                 chars[i] = '\u200C';
+                continue;
+            }
+            if (isCombiningMark(c)) {
+                if (chars == null) {
+                    chars = text.toCharArray();
+                }
+                if (runLength == 0) {
+                    runStart = i;
+                }
+                runLength++;
+                if (runLength > zalgoRunLimit(c)) {
+                    if (!dropping) {
+                        for (int j = runStart; j <= i; ++j) {
+                            chars[j] = '\u200C';
+                        }
+                        dropping = true;
+                    } else {
+                        chars[i] = '\u200C';
+                    }
+                }
+            } else {
+                runLength = 0;
+                dropping = false;
             }
         }
         return chars == null ? text : new String(chars);
     }
 
-    private static boolean isZalgoChar(char c) {
+    /**
+     * Фильтр по Spannable на месте: длинные цепочки заменяются на U+200C той же
+     * длины, spans и смещения остаются на месте (в отличие от toString()+обратно).
+     */
+    public static CharSequence filterZalgoSpannable(CharSequence text) {
+        if (text == null || text.length() == 0 || !isZalgoFilter()) {
+            return text;
+        }
+        if (!(text instanceof android.text.Spannable)) {
+            return filterZalgoKeepLength(text.toString());
+        }
+        final android.text.SpannableStringBuilder sb = text instanceof android.text.SpannableStringBuilder
+                ? (android.text.SpannableStringBuilder) text
+                : new android.text.SpannableStringBuilder(text);
+        final String zwnj = "\u200C";
+        int runLength = 0;
+        int runStart = -1;
+        boolean dropping = false;
+        for (int i = 0; i < sb.length(); ++i) {
+            final char c = sb.charAt(i);
+            if (isBidiOverrideChar(c)) {
+                sb.replace(i, i + 1, zwnj);
+                continue;
+            }
+            if (isCombiningMark(c)) {
+                if (runLength == 0) {
+                    runStart = i;
+                }
+                runLength++;
+                if (runLength > zalgoRunLimit(c)) {
+                    if (!dropping) {
+                        final int len = i + 1 - runStart;
+                        final StringBuilder fill = new StringBuilder(len);
+                        for (int j = 0; j < len; ++j) {
+                            fill.append('\u200C');
+                        }
+                        sb.replace(runStart, i + 1, fill.toString());
+                        dropping = true;
+                    } else {
+                        sb.replace(i, i + 1, zwnj);
+                    }
+                }
+            } else {
+                runLength = 0;
+                dropping = false;
+            }
+        }
+        return sb;
+    }
+
+    private static boolean isCombiningMark(char c) {
+        final int type = Character.getType(c);
+        return type == Character.NON_SPACING_MARK
+                || type == Character.ENCLOSING_MARK
+                || type == Character.COMBINING_SPACING_MARK;
+    }
+
+    /** диакритические блоки, где цепочка из 3+ знаков уже не язык, а zalgo */
+    private static boolean isZalgoRangeMark(char c) {
         return (c >= '\u0300' && c <= '\u036F')    // Combining Diacritical Marks
                 || (c >= '\u0483' && c <= '\u0489') // Cyrillic combining
                 || (c >= '\u1AB0' && c <= '\u1AFF') // Extended
                 || (c >= '\u1DC0' && c <= '\u1DFF') // Supplement
-                || (c >= '\u20D0' && c <= '\u20F0') // Combining for symbols
+                || (c >= '\u20D0' && c <= '\u20FF') // Combining for symbols (вкл. U+20E3)
                 || (c >= '\uFE20' && c <= '\uFE2F');// Half marks
+    }
+
+    private static int zalgoRunLimit(char c) {
+        return isZalgoRangeMark(c) ? 2 : 4;
+    }
+
+    /** явная подделка направления текста; U+200E/U+200F/U+061C сюда не входят */
+    private static boolean isBidiOverrideChar(char c) {
+        return (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
     }
 
     public static boolean isBackgroundMode() { return getBool(KEY_BACKGROUND_MODE, false); }

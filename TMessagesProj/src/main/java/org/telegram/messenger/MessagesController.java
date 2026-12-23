@@ -4844,24 +4844,10 @@ public class MessagesController extends BaseController implements NotificationCe
      * вызывается, когда переключатель включили на лету.
      */
     public void pengramApplyZalgoFilter() {
-        if (!PengramConfig.isZalgoFilter()) {
-            return;
-        }
-        try {
-            for (TLRPC.User user : users.values()) {
-                if (user != null) {
-                    user.first_name = PengramConfig.filterZalgo(user.first_name);
-                    user.last_name = PengramConfig.filterZalgo(user.last_name);
-                }
-            }
-            for (TLRPC.Chat chat : chats.values()) {
-                if (chat != null) {
-                    chat.title = PengramConfig.filterZalgo(chat.title);
-                }
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
+        // Pengram: имена в кэше больше не переписываем — фильтр применяется при
+        // показе (UserObject для пользователей, DialogObject для чатов), иначе
+        // выключение настройки не вернёт исходные имена. Метод сохранён как
+        // точка вызова из настроек; тело намеренно пустое.
     }
 
     public boolean putUser(TLRPC.User user, boolean fromCache) {
@@ -4872,13 +4858,8 @@ public class MessagesController extends BaseController implements NotificationCe
         if (user == null) {
             return false;
         }
-        // Pengram: фильтр zalgo применяем до того, как объект осядет в кэше.
-        // Локальный «премиум» сюда больше не лезет: испорченный объект попадал
-        // в кэш и на диск, и подделка переживала и перезапуск, и выключение.
-        if (PengramConfig.isZalgoFilter()) {
-            user.first_name = PengramConfig.filterZalgo(user.first_name);
-            user.last_name = PengramConfig.filterZalgo(user.last_name);
-        }
+        // Pengram: имена в кэш идут как прислал сервер — фильтр zalgo работает
+        // при показе, иначе выключение настройки не вернёт исходные имена.
         // Pengram: локальный эмодзи-статус — накладываем на каждый входящий
         // объект себя, иначе серверная заливка затирает выбор из профиля
         UserConfig.getInstance(currentAccount).pengramApplyLocalEmojiStatus(user);
@@ -5044,9 +5025,6 @@ public class MessagesController extends BaseController implements NotificationCe
     public void putChat(final TLRPC.Chat chat, boolean fromCache) {
         if (chat == null) {
             return;
-        }
-        if (PengramConfig.isZalgoFilter()) {
-            chat.title = PengramConfig.filterZalgo(chat.title);
         }
         TLRPC.Chat oldChat = chats.get(chat.id);
         if (oldChat == chat) {

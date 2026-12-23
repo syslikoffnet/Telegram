@@ -204,7 +204,8 @@ public class DialogObject {
             return AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName((TLRPC.User) obj)));
         } else if (obj instanceof TLRPC.Chat) {
             final TLRPC.Chat chat = (TLRPC.Chat) obj;
-            return chat != null ? chat.title : "";
+            // Pengram: фильтр zalgo при показе (в кэше имя хранится как прислал сервер)
+            return chat != null ? PengramConfig.filterZalgo(chat.title) : "";
         } else {
             return "";
         }

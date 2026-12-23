@@ -6364,8 +6364,8 @@ public class MessageObject {
         }
 
         if (PengramConfig.isZalgoFilter() && messageText != null) {
-            // длину не меняем, иначе поедут entity
-            messageText = PengramConfig.filterZalgoKeepLength(messageText.toString());
+            // длину не меняем и spans не сносим, иначе поедут entity
+            messageText = PengramConfig.filterZalgoSpannable(messageText);
         }
 
         if (messageText == null) {
@@ -7942,8 +7942,8 @@ public class MessageObject {
             captionTranslated = false;
         }
         if (PengramConfig.isZalgoFilter() && !TextUtils.isEmpty(text)) {
-            // Pengram: подписи чистим так же, как и тексты — длину не меняем, иначе поедут entity
-            text = PengramConfig.filterZalgoKeepLength(text.toString());
+            // Pengram: подписи чистим так же, как и тексты — длину и spans не меняем, иначе поедут entity
+            text = PengramConfig.filterZalgoSpannable(text).toString();
         }
         if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
             caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
