@@ -5,6 +5,7 @@
 #include "sdk/android/native_api/audio_device_module/audio_device_android.h"
 #include "sdk/android/native_api/jni/jvm.h"
 #include "api/make_ref_counted.h"
+#include "api/ref_counted_base.h"
 #include "api/audio/audio_device_defines.h"
 #include "api/environment/environment.h"
 #include "api/environment/environment_factory.h"
@@ -23,7 +24,8 @@ namespace {
 // audio_device_buffer.cc внутри сабмодуля webrtc; сабмодуль upstream больше
 // не правим — обёртка ADM в main-repo перехватывает recorded-data callback
 // до AudioTransport и мутирует PCM на месте (buffer mutable).
-class PengramAudioTransportProxy : public webrtc::AudioTransport {
+class PengramAudioTransportProxy : public webrtc::AudioTransport,
+                                       public webrtc::RefCountedObject<PengramAudioTransportProxy> {
 public:
     explicit PengramAudioTransportProxy(webrtc::AudioTransport *delegate)
         : _delegate(delegate) {
