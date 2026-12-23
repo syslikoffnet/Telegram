@@ -31,6 +31,7 @@ on:
       - "arena/28564dc4-telegram"
       - "arena/49b509a8-telegram"
       - "arena/11c384e3-telegram"
+      - "arena/0155a6d1-telegram"
     tags:
       - "build-*"
 
