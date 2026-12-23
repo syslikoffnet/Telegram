@@ -1149,6 +1149,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int len = audioRecorder.read(buffer, buffer.capacity());
                 if (len > 0) {
                     buffer.limit(len);
+                    if (PengramVoiceChanger.isEnabled()) {
+                        PengramVoiceChanger.processForSource(buffer, len, sampleRate, PengramVoiceChanger.SOURCE_VOICE);
+                        buffer.position(0);
+                        buffer.limit(len);
+                    }
                     double sum = 0;
                     try {
                         long newSamplesCount = samplesCount + len / 2;
@@ -1829,7 +1834,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
             }
         }
-        if (send) {
+        if (send && !PengramConfig.isNoScreenshotNotify()) {
             if (lastSecretChat != null) {
                 SecretChatHelper.getInstance(lastChatAccount).sendScreenshotMessage(lastSecretChat, lastChatVisibleMessages, null);
             } else {
@@ -2215,11 +2220,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (raisedToBack == minCount || accelerometerVertical) {
             lastAccelerometerDetected = System.currentTimeMillis();
         }
+        final boolean blockVoiceProximity = PengramConfig.isDisableVoiceProximity();
         final boolean allowRecording = !manualRecording && playingMessageObject == null && SharedConfig.enabledRaiseTo(true) && ApplicationLoader.isScreenOn && !inputFieldHasText && allowStartRecord && raiseChat != null && !callInProgress;
-        final boolean allowListening = SharedConfig.enabledRaiseTo(false) && playingMessageObject != null && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo());
+        final boolean allowListening = !blockVoiceProximity && SharedConfig.enabledRaiseTo(false) && playingMessageObject != null && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo());
         final boolean proximityDetected = proximityTouched;
         final boolean accelerometerDetected = raisedToBack == minCount || accelerometerVertical || System.currentTimeMillis() - lastAccelerometerDetected < 60;
-        final boolean alreadyPlaying = useFrontSpeaker || raiseToEarRecord;
+        final boolean alreadyPlaying = (!blockVoiceProximity && useFrontSpeaker) || raiseToEarRecord;
         final boolean wakelockAllowed = (
             accelerometerDetected ||
             alreadyPlaying
@@ -2409,6 +2415,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (!SharedConfig.enabledRaiseTo(false) && (playingMessageObject == null || !playingMessageObject.isVoice() && !playingMessageObject.isRoundVideo())) {
             return;
         }
+        if (PengramConfig.isDisableVoiceProximity() && !SharedConfig.enabledRaiseTo(true)) {
+            return;
+        }
         raiseChat = chatActivity;
         if (!sensorsStarted) {
             gravity[0] = gravity[1] = gravity[2] = 0;
@@ -2472,6 +2481,29 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (proximityWakeLock != null && proximityWakeLock.isHeld()) {
             proximityWakeLock.release();
         }
+    }
+
+    /**
+     * Pengram: мгновенное применение тумблера блокировки датчика приближения при прослушивании ГС/кружков.
+     * Снимает PROXIMITY_SCREEN_OFF_WAKE_LOCK и возвращает динамик, если ГС уже играет.
+     */
+    public void onPengramProximitySettingChanged() {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!PengramConfig.isDisableVoiceProximity()) {
+                return;
+            }
+            if (!raiseToEarRecord && proximityWakeLock != null && proximityWakeLock.isHeld()) {
+                try {
+                    proximityWakeLock.release();
+                } catch (Throwable ignore) {
+                }
+            }
+            if (useFrontSpeaker && playingMessageObject != null
+                    && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo())) {
+                setUseFrontSpeaker(false);
+                startAudioAgain(isPaused);
+            }
+        });
     }
 
     public void cleanupPlayer(boolean notify, boolean stopService) {
@@ -3178,8 +3210,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         } else {
             neededAudioFocus = 1;
         }
-        if (hasAudioFocus != neededAudioFocus) {
-            hasAudioFocus = neededAudioFocus;
+        if (hasAudioFocus != neededAudioFocus || audioFocus != AUDIO_FOCUSED) {
             int result;
             if (neededAudioFocus == 3) {
                 result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN);
@@ -3187,7 +3218,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, neededAudioFocus == 2 && !SharedConfig.pauseMusicOnMedia ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK : AudioManager.AUDIOFOCUS_GAIN);
             }
             if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                hasAudioFocus = neededAudioFocus;
                 audioFocus = AUDIO_FOCUSED;
+            } else {
+                hasAudioFocus = 0;
             }
         }
     }
@@ -3316,9 +3350,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             }
         }
         if (audioPlayer != null) {
-            audioPlayer.setPlaybackSpeed(Math.round(speed * 10f) / 10f);
+            audioPlayer.setPlaybackSpeed(speed);
         } else if (videoPlayer != null) {
-            videoPlayer.setPlaybackSpeed(Math.round(speed * 10f) / 10f);
+            videoPlayer.setPlaybackSpeed(speed);
         }
         MessagesController.getGlobalMainSettings().edit()
                 .putFloat(music ? "musicPlaybackSpeed" : "playbackSpeed", speed)
@@ -3871,7 +3905,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (messageObject.isRoundVideo()) {
                 videoPlayer.setStreamType(useFrontSpeaker ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC);
                 if (Math.abs(currentPlaybackSpeed - 1.0f) > 0.001f) {
-                    videoPlayer.setPlaybackSpeed(Math.round(currentPlaybackSpeed * 10f) / 10f);
+                    videoPlayer.setPlaybackSpeed(currentPlaybackSpeed);
                 }
 
                 if (messageObject.forceSeekTo >= 0) {
@@ -3935,11 +3969,16 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     @Override
                     public void onVisualizerUpdate(boolean playing, boolean animate, float[] values) {
                         Theme.getCurrentAudiVisualizerDrawable().setWaveform(playing, animate, values);
+                        // Pengram: тот же спектр кормит анимации плеера
+                        PengramAudioPulse.update(playing, values);
                     }
 
                     @Override
                     public boolean needUpdate() {
-                        return Theme.getCurrentAudiVisualizerDrawable().getParentView() != null;
+                        // спектр считается только когда его кто-то смотрит: волна
+                        // голосового или открытый плеер с живыми визуалами
+                        return Theme.getCurrentAudiVisualizerDrawable().getParentView() != null
+                                || PengramAudioPulse.isListening();
                     }
                 });
                 if (exists) {
@@ -3975,7 +4014,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         shouldSavePositionForCurrentAudio = name;
                     }
                     if (Math.abs(currentPlaybackSpeed - 1.0f) > 0.001f) {
-                        audioPlayer.setPlaybackSpeed(Math.round(currentPlaybackSpeed * 10f) / 10f);
+                        audioPlayer.setPlaybackSpeed(currentPlaybackSpeed);
                     }
                     audioInfo = null;
                     if (!saved) {
@@ -3995,11 +4034,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             messageObject.audioProgress = seekToProgressPending = pos;
                         }
                         shouldSavePositionForCurrentAudio = name;
-                        if (Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
-                            audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
-                        }
+                        // Playback speed is applied for all tracks below; this block only restores resume position.
                     }
                 }
+                // Re-apply after every prepare: otherwise short music tracks and streams can
+                // inherit normal speed even though the player UI displays the stored value.
+                audioPlayer.setPlaybackSpeed(messageObject.isVoice() ? currentPlaybackSpeed : currentMusicPlaybackSpeed);
                 if (messageObject.forceSeekTo >= 0) {
                     messageObject.audioProgress = seekToProgressPending = messageObject.forceSeekTo;
                     messageObject.forceSeekTo = -1;
@@ -4066,11 +4106,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         isPaused = false;
         lastProgress = 0;
         playingMessageObject = messageObject;
-        if (!SharedConfig.enabledRaiseTo(true)) {
+        if (!SharedConfig.enabledRaiseTo(true) && !PengramConfig.isDisableVoiceProximity()) {
             startRaiseToEarSensors(raiseChat);
-        }
-        if (!ApplicationLoader.mainInterfacePaused && proximityWakeLock != null && !proximityWakeLock.isHeld() && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo()) && SharedConfig.enabledRaiseTo(false)) {
-//            proximityWakeLock.acquire();
         }
         startProgressTimer(playingMessageObject);
         NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingDidStart, messageObject, oldMessageObject);
@@ -4430,6 +4467,30 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return playlist;
     }
 
+    /** The ordered list used by next/previous (unlike getPlaylist when shuffle is on). */
+    public ArrayList<MessageObject> getPlaybackPlaylist() {
+        return SharedConfig.shuffleMusic ? shuffledPlaylist : playlist;
+    }
+
+    /** Select a row in the actual playback order, preserving next/previous navigation. */
+    public void playMessageAtPlaybackIndex(int index) {
+        ArrayList<MessageObject> current = getPlaybackPlaylist();
+        if (index < 0 || index >= current.size()) {
+            return;
+        }
+        currentPlaylistNum = index;
+        MessageObject messageObject = current.get(index);
+        if (playingMessageObject != null && isSamePlayingMessage(messageObject)) {
+            playMessage(messageObject); // resumes if paused; do not leave playMusicAgain set
+            return;
+        }
+        playMusicAgain = true;
+        if (playingMessageObject != null) {
+            playingMessageObject.resetPlayingProgress();
+        }
+        playMessage(messageObject);
+    }
+
     public MessagesController.SavedMusicList getMusicList() {
         return currentSavedMusicList;
     }
@@ -4527,8 +4588,14 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
         audioRecorderV2StartRunnable = () -> {
             audioRecorderV2StartRunnable = null;
-            if (!audioRecorderV2Active) return;
+                if (!audioRecorderV2Active) return;
             setBluetoothScoOn(true);
+
+            // Pengram: каждая запись начинается с чистого состояния эффекта
+            // (зеркало recordStartRunnable/startRecordingInternal legacy-пути).
+            if (PengramVoiceChanger.isEnabled()) {
+                PengramVoiceChanger.reset();
+            }
 
             recordingAudio = new TLRPC.TL_document();
             recordingAudio.file_reference = new byte[0];
@@ -4861,7 +4928,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             audioRecorderV2Controller.finishWhenReady();
         }
         try {
-            feedbackView.performHapticFeedback(
+            if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) feedbackView.performHapticFeedback(
                     HapticFeedbackConstants.KEYBOARD_TAP,
                     HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
             );
@@ -5158,6 +5225,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             return super.delete();
                         }
                     };
+                    // Pengram: каждая запись начинается с чистого состояния эффекта
+                    if (PengramVoiceChanger.isEnabled()) {
+                        PengramVoiceChanger.reset();
+                    }
                     if (startRecord(recordingAudioFile.getPath(), sampleRate) == 0) {
                         AndroidUtilities.runOnUIThread(() -> {
                             recordStartRunnable = null;
@@ -5197,7 +5268,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         requestRecordAudioFocus(true);
 
         try {
-            feedbackView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) feedbackView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignore) {}
 
         if (audioRecorderV2Active && !releaseAudioRecorderV2ForNewRecording()) {
@@ -5263,6 +5334,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 FileLog.d("start recording internal " + recordingAudioFile.getPath() + " " + recordingAudioFile.exists());
             }
             AutoDeleteMediaTask.lockFile(recordingAudioFile);
+            // Pengram: каждая запись начинается с чистого состояния эффекта
+            if (PengramVoiceChanger.isEnabled()) {
+                PengramVoiceChanger.reset();
+            }
             try {
                 if (startRecord(recordingAudioFile.getPath(), sampleRate) == 0) {
                     AndroidUtilities.runOnUIThread(() -> {
@@ -5533,7 +5608,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 stopRecordingInternal(0, false, 0, false, 0);
             }
             try {
-                feedbackView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) feedbackView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
             AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(recordingCurrentAccount).postNotificationName(NotificationCenter.recordStopped, recordingGuid, send == 2 ? 1 : 0));
         });
@@ -5641,6 +5716,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         } else {
                             dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
                         }
+                        dir = new File(dir, "Pengram");
                         dir.mkdir();
                         for (int b = 0, N = messageObjects.size(); b < N; b++) {
                             MessageObject message = messageObjects.get(b);
@@ -5795,7 +5871,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (Build.VERSION.SDK_INT >= 29) {
                 final ContentValues cv = new ContentValues();
                 final Uri uriToInsert = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-                final File dirDest = new File(Environment.DIRECTORY_DOWNLOADS, "Telegram");
+                final File dirDest = new File(Environment.DIRECTORY_DOWNLOADS, "Pengram");
                 cv.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                 cv.put(MediaStore.Downloads.DISPLAY_NAME, filename);
                 cv.put(MediaStore.MediaColumns.MIME_TYPE, outputMime);
@@ -5817,7 +5893,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     }
                 }
             } else {
-                final File destDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Telegram");
+                final File destDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pengram");
                 destDir.mkdirs();
                 File destFile = new File(destDir, filename);
                 if (!destFile.exists()) {
@@ -6037,11 +6113,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     } else {
                         File destFile;
                         if (type == 0) {
-                            destFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram");
+                            destFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Pengram");
                             destFile.mkdirs();
                             destFile = new File(destFile, AndroidUtilities.generateFileName(0, FileLoader.getFileExtension(sourceFile)));
                         } else if (type == 1) {
-                            destFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Telegram");
+                            destFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Pengram");
                             destFile.mkdirs();
                             destFile = new File(destFile, AndroidUtilities.generateFileName(1, FileLoader.getFileExtension(sourceFile)));
                         } else {
@@ -6051,7 +6127,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             } else {
                                 dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC);
                             }
-                            dir = new File(dir, "Telegram");
+                            dir = new File(dir, "Pengram");
                             dir.mkdirs();
                             destFile = new File(dir, name);
                             if (destFile.exists()) {
@@ -6196,7 +6272,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     final String filename = AndroidUtilities.generateFileName(0, "jpg");
                     final ContentValues cv = new ContentValues();
                     final Uri uriToInsert = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-                    final File dirDest = new File(Environment.DIRECTORY_PICTURES, "Telegram");
+                    final File dirDest = new File(Environment.DIRECTORY_PICTURES, "Pengram");
                     cv.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                     cv.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
                     cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
@@ -6218,7 +6294,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         }
                     }
                 } else {
-                    final File destDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram");
+                    final File destDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Pengram");
                     destDir.mkdirs();
                     File destFile = new File(destDir, AndroidUtilities.generateFileName(0, "jpg"));
                     if (!destFile.exists()) {
@@ -6261,7 +6337,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private static void writeMotionPhoto(File photoFile, File videoFile, OutputStream out, boolean[] cancelled) throws IOException {
         final long videoLength = videoFile.length();
         final String xmp = buildMotionPhotoXmp(videoLength);
-        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/ ".getBytes("UTF-8");
+        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/\0".getBytes("UTF-8");
         final byte[] xmpBytes = xmp.getBytes("UTF-8");
         final int segLen = xmpHeader.length + xmpBytes.length + 2;
         if (segLen > 65535) {
@@ -6349,7 +6425,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     filename = AndroidUtilities.generateFileName(0, extension);
                 }
                 uriToInsert = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-                File dirDest = new File(Environment.DIRECTORY_PICTURES, "Telegram");
+                File dirDest = new File(Environment.DIRECTORY_PICTURES, "Pengram");
                 contentValues.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                 contentValues.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
                 contentValues.put(MediaStore.Images.Media.MIME_TYPE, mimeType);
@@ -6357,7 +6433,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (filename == null) {
                     filename = AndroidUtilities.generateFileName(1, extension);
                 }
-                File dirDest = new File(Environment.DIRECTORY_MOVIES, "Telegram");
+                File dirDest = new File(Environment.DIRECTORY_MOVIES, "Pengram");
                 contentValues.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                 uriToInsert = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 contentValues.put(MediaStore.Video.Media.DISPLAY_NAME, filename);
@@ -6365,7 +6441,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (filename == null) {
                     filename = sourceFile.getName();
                 }
-                File dirDest = new File(Environment.DIRECTORY_DOWNLOADS, "Telegram");
+                File dirDest = new File(Environment.DIRECTORY_DOWNLOADS, "Pengram");
                 contentValues.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                 uriToInsert = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 contentValues.put(MediaStore.Downloads.DISPLAY_NAME, filename);
@@ -6373,7 +6449,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (filename == null) {
                     filename = sourceFile.getName();
                 }
-                File dirDest = new File(Environment.DIRECTORY_MUSIC, "Telegram");
+                File dirDest = new File(Environment.DIRECTORY_MUSIC, "Pengram");
                 contentValues.put(MediaStore.MediaColumns.RELATIVE_PATH, dirDest + File.separator);
                 uriToInsert = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 contentValues.put(MediaStore.Audio.Media.DISPLAY_NAME, filename);

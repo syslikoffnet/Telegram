@@ -1184,14 +1184,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (onItemLongClickListener != null) {
                         if (onItemLongClickListener.onItemClick(currentChildView, currentChildPosition)) {
                             try {
-                                child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             child.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                         }
                     } else {
                         if (onItemLongClickListenerExtended.onItemClick(currentChildView, currentChildPosition, event.getX() - currentChildView.getX(), event.getY() - currentChildView.getY())) {
                             try {
-                                child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             child.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                             longPressCalled = true;
@@ -2669,8 +2669,60 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private boolean ignoreClipChild;
 
+    /**
+     * Опциональный воин-рендерер детей (прокрутка-цилиндр на API < 33):
+     * пока установлен, drawChild сначала предлагает нарисовать ребёнка ему.
+     * Вне списка с эффектом (или при выключенном эффекте) ссылка == null и
+     * поведение списка остаётся ровно штатным.
+     */
+    public interface ChildWarp {
+        /** true — воин нарисовал ребёнка сам; false — рисует список. */
+        boolean draw(Canvas canvas, View child);
+
+        /** Ребёнок запросил перерисовку (контент или позиция). */
+        void onChildInvalidate(View child);
+
+        /** Ребёнок откреплён от списка — освободить захваты. */
+        void onChildDetached(View child);
+    }
+
+    private PengramCylinderScroll pengramCylinderScroll;
+
+    public void setPengramCylinderScroll(PengramCylinderScroll scroll) {
+        this.pengramCylinderScroll = scroll;
+    }
+
+    private ChildWarp childWarp;
+
+    public void setChildWarp(ChildWarp warp) {
+        this.childWarp = warp;
+    }
+
+    @Override
+    public void onDescendantInvalidated(View child, View target) {
+        if (childWarp != null) {
+            childWarp.onChildInvalidate(child);
+        }
+        super.onDescendantInvalidated(child, target);
+    }
+
+    // invalidateChild в ViewGroup объявлен final — сигнал инвалидаций
+    // берём через onDescendantInvalidated (API 24+; ниже у варпа кадровый
+    // резерв в самом PengramCylinderWarp).
+
+    @Override
+    public void onChildDetachedFromWindow(View child) {
+        if (childWarp != null) {
+            childWarp.onChildDetached(child);
+        }
+        super.onChildDetachedFromWindow(child);
+    }
+
     @Override
     public boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (childWarp != null && childWarp.draw(canvas, child)) {
+            return true;
+        }
         if (hasSections() && !ignoreClipChild) {
             canvas.save();
             clipChild(canvas, child);
@@ -3219,6 +3271,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 capture.captureCalculateHash(builder, position);
             }
         }
+        float checkTop = position.top;
+        float checkBottom = position.bottom;
+        if (pengramCylinderScroll != null) {
+            final long cylHash = pengramCylinderScroll.getBlurStateHash();
+            builder.add(cylHash);
+            if (cylHash != 0L) {
+                checkTop = pengramCylinderScroll.expandBlurSourceTop(checkTop);
+                checkBottom = pengramCylinderScroll.expandBlurSourceBottom(checkBottom, getHeight());
+            }
+        }
         for (int i = 0, N = getChildCount(); i < N; i++) {
             final View child = getChildAt(i);
 
@@ -3227,7 +3289,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             final float right = left + child.getWidth();
             final float bottom = top + child.getHeight();
 
-            if (!position.intersects(left, top, right, bottom)) {
+            if (position.left >= right || left >= position.right || checkTop >= bottom || top >= checkBottom) {
                 continue;
             }
 

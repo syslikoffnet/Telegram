@@ -418,10 +418,16 @@ public class ActionBarMenuItem extends FrameLayout {
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
 
         if (subMenuFactory != null) {
-            popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
-                    .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
-                    .setPadding(dp(8)));
+            try {
+                popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
+                        .setColorProvider(subMenuProvider)
+                        .setRadius(dp(12))
+                        .setPadding(dp(8)));
+            } catch (Throwable e) {
+                // фон-блик не должен ронять построение меню: без него остаётся
+                // штатный девятипатч — меню собирается и показывается
+                org.telegram.messenger.FileLog.e(e);
+            }
         }
 
         popupLayout.setOnTouchListener((v, event) -> {
@@ -758,10 +764,14 @@ public class ActionBarMenuItem extends FrameLayout {
         this.subMenuFactory = subMenuFactory;
         this.subMenuProvider = subMenuProvider;
         if (popupLayout != null && subMenuFactory != null) {
-            popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
-                    .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
-                    .setPadding(dp(8)));
+            try {
+                popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
+                        .setColorProvider(subMenuProvider)
+                        .setRadius(dp(12))
+                        .setPadding(dp(8)));
+            } catch (Throwable e) {
+                org.telegram.messenger.FileLog.e(e);
+            }
         }
     }
 
@@ -2514,19 +2524,37 @@ public class ActionBarMenuItem extends FrameLayout {
                 layoutParams.height = AndroidUtilities.dp(48);
                 cell.setLayoutParams(layoutParams);
                 if (swipeBackViewFactory != null) {
-                    viewToSwipeBack = swipeBackViewFactory.run();
+                    try {
+                        viewToSwipeBack = swipeBackViewFactory.run();
+                    } catch (Throwable e) {
+                        org.telegram.messenger.FileLog.e(e);
+                    }
                     swipeBackViewFactory = null;
                 }
-                int swipeBackIndex = parent.popupLayout.addViewToSwipeBack(viewToSwipeBack);
+                if (viewToSwipeBack == null) {
+                    // Фабрика упала: страница всё равно должна существовать —
+                    // иначе addViewToSwipeBack упадёт по null и меню снова
+                    // превратится в чёрный экран без пунктов.
+                    viewToSwipeBack = new android.view.View(parent.getContext());
+                    int fallbackBg = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, parent.resourcesProvider);
+                    if (fallbackBg == 0) {
+                        fallbackBg = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
+                    }
+                    viewToSwipeBack.setBackgroundColor(fallbackBg);
+                }
+                // getPopupLayout() создаёт layout при необходимости — прямое
+                // поле здесь когда-то давало NPE на ещё не собранном меню
+                final ActionBarPopupWindow.ActionBarPopupWindowLayout parentLayout = parent.getPopupLayout();
+                int swipeBackIndex = parentLayout.addViewToSwipeBack(viewToSwipeBack);
                 cell.openSwipeBackLayout = () -> {
-                    if (parent.popupLayout.getSwipeBack() != null) {
-                        parent.popupLayout.getSwipeBack().openForeground(swipeBackIndex);
+                    if (parentLayout.getSwipeBack() != null) {
+                        parentLayout.getSwipeBack().openForeground(swipeBackIndex);
                     }
                 };
                 cell.setOnClickListener(view -> {
                     cell.openSwipeBack();
                 });
-                parent.popupLayout.swipeBackGravityRight = true;
+                parentLayout.swipeBackGravityRight = true;
                 if (textColor != null && iconColor != null) {
                     cell.setColors(textColor, iconColor);
                 }
@@ -2600,6 +2628,13 @@ public class ActionBarMenuItem extends FrameLayout {
             }
         }
 
+        private void detach() {
+            if (view != null && view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent()).removeView(view);
+            }
+            view = null;
+        }
+
         public void setColors(int textColor, int iconColor) {
             if (this.textColor == null || this.iconColor == null || this.textColor != textColor || this.iconColor != iconColor) {
                 this.textColor = textColor;
@@ -2634,6 +2669,24 @@ public class ActionBarMenuItem extends FrameLayout {
         return putLazyItem(Item.asText(text, textSizeDp));
     }
 
+    /**
+     * Убирает отложенный пункт: и из очереди вёрстки, и из уже собранного меню.
+     * Нужно экранам, которые пересобирают свои пункты на месте, не заставляя
+     * пользователя закрывать и заново открывать меню.
+     */
+    public void removeLazyItem(Item item) {
+        if (item == null) {
+            return;
+        }
+        if (lazyList != null) {
+            lazyList.remove(item);
+        }
+        if (lazyMap != null && lazyMap.get(item.id) == item) {
+            lazyMap.remove(item.id);
+        }
+        item.detach();
+    }
+
     private Item putLazyItem(Item item) {
         if (item == null) {
             return item;
@@ -2661,7 +2714,14 @@ public class ActionBarMenuItem extends FrameLayout {
             return;
         }
         for (int i = 0; i < lazyList.size(); ++i) {
-            lazyList.get(i).add(this);
+            try {
+                lazyList.get(i).add(this);
+            } catch (Throwable e) {
+                // Один сбойный пункт (исключение при сборке) не должен убивать
+                // всё меню целиком — иначе «три точки» открываются пустыми
+                // и чёрными, и перестают реагировать.
+                org.telegram.messenger.FileLog.e(e);
+            }
         }
         lazyList.clear();
     }

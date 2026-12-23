@@ -248,6 +248,23 @@ public class ActionBarMenuSubItem extends FrameLayout {
     }
 
 
+    /**
+     * Последний рубеж видимости пункта: если цвет текста/иконки слился с
+     * фактическим фоном подменю (провайдеры или ветки темы разъехались),
+     * красим в контрастный. Идемпотентно — после перекраски проверка проходит,
+     * повторная отрисовка ничего не меняет.
+     */
+    public void ensureVisibleContrast(int bg) {
+        final int lumBg = ((bg >> 16) & 0xFF) * 299 + ((bg >> 8) & 0xFF) * 587 + (bg & 0xFF) * 114;
+        final int lumText = ((textColor >> 16) & 0xFF) * 299 + ((textColor >> 8) & 0xFF) * 587 + (textColor & 0xFF) * 114;
+        if (Math.abs(lumBg - lumText) >= 96) {
+            return;
+        }
+        final int fix = lumBg / 1000 < 140 ? 0xFFFFFFFF : 0xFF1C1C1E;
+        setColors(fix, fix);
+        setSubtextColor(fix);
+    }
+
     public ActionBarMenuSubItem setColors(int textColor, int iconColor) {
         setTextColor(textColor);
         setIconColor(iconColor);
@@ -347,6 +364,23 @@ public class ActionBarMenuSubItem extends FrameLayout {
         textView.setText(text);
     }
 
+    /**
+     * Pengram: строка с одной галочкой вместо иконки стоит в другой колонке,
+     * чем строки с иконками (текст начинается на 9dp левее). В смешанном меню
+     * из-за этого «съезжают» первый и последний пункты, поэтому выравниваем
+     * такую строку по иконочной колонке.
+     */
+    public void alignTextWithIcons() {
+        if (checkView == null || imageView == null || imageView.getVisibility() == VISIBLE) {
+            return;
+        }
+        if (checkViewLeft) {
+            textView.setPadding(dp(43), 0, 0, 0);
+        } else {
+            textView.setPadding(0, 0, dp(43), 0);
+        }
+    }
+
     public void setSubtextColor(int color) {
         if (subtextView != null) {
             subtextView.setTextColor(color);
@@ -412,7 +446,15 @@ public class ActionBarMenuSubItem extends FrameLayout {
     }
 
     public void updateBackground() {
-        setBackground(Theme.createRadSelectorDrawable(selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
+        if (org.telegram.messenger.PengramMD3.menus()) {
+            // Pengram: в Material 3 подсветка пункта меню — отдельная плашка
+            // со скруглением и отступом от краёв, а не заливка во всю ширину.
+            final Drawable pill = Theme.createRadSelectorDrawable(selectorColor,
+                    selectorRad, selectorRad, selectorRad, selectorRad);
+            setBackground(new android.graphics.drawable.InsetDrawable(pill, dp(8), dp(2), dp(8), dp(2)));
+        } else {
+            setBackground(Theme.createRadSelectorDrawable(selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
+        }
     }
 
     private int getThemedColor(int key) {

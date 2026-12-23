@@ -74,12 +74,32 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.ui.MainTabsLayout;
 
 import java.util.ArrayList;
+import java.util.WeakHashMap;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.android.animator.ReplaceAnimator;
 
 public class ActionBar extends FrameLayout implements FactorAnimator.Target, Theme.Colorable {
+
+    private static final WeakHashMap<ActionBar, Boolean> pengramActionBars = new WeakHashMap<>();
+
+    /** Re-layout every live header when the global title alignment preference changes. */
+    public static void refreshPengramTitleAlignment() {
+        final ArrayList<ActionBar> bars;
+        synchronized (pengramActionBars) {
+            bars = new ArrayList<>(pengramActionBars.keySet());
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (int i = 0; i < bars.size(); i++) {
+                ActionBar bar = bars.get(i);
+                if (bar != null) {
+                    bar.requestLayout();
+                    bar.invalidate();
+                }
+            }
+        });
+    }
 
     public static class ActionBarMenuOnItemClick {
         public void onItemClick(int id) {
@@ -183,6 +203,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public ActionBar(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        synchronized (pengramActionBars) {
+            pengramActionBars.put(this, Boolean.TRUE);
+        }
         setOnClickListener(v -> {
             if (isSearchFieldVisible()) {
                 return;
@@ -193,6 +216,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         });
     }
 
+    private Drawable pengramBackgroundBeforeGlass;
+    private boolean pengramClipBeforeGlass;
+    private final org.telegram.ui.Components.PengramGlassSheen pengramSheen = new org.telegram.ui.Components.PengramGlassSheen();
     private boolean glassMode;
     private boolean glassOnlyBack;
     private boolean glassModeIsForum;
@@ -214,6 +240,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory,
                            BlurredBackgroundColorProvider colorProvider,
                            boolean isForum) {
+        if (!glassMode) {
+            pengramBackgroundBeforeGlass = getBackground();
+            pengramClipBeforeGlass = getClipChildren();
+        }
         setBackground(null);
         setClipChildren(false);
         glassMode = true;
@@ -250,6 +280,31 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (backButtonImageView != null) {
             backButtonImageView.setTranslationX(dp(2));
         }
+    }
+
+    public void applyPengramGlassLens() {
+        pengramSheen.configure(true, resourcesProvider);
+        if (glassDrawable != null) org.telegram.ui.Components.PengramGlassSkin.applyLens(glassDrawable);
+        if (glassDrawableBack != null) org.telegram.ui.Components.PengramGlassSkin.applyLens(glassDrawableBack);
+        if (glassDrawableMenu != null) org.telegram.ui.Components.PengramGlassSkin.applyLens(glassDrawableMenu);
+        requestLayout();
+        invalidate();
+    }
+
+    public void clearGlass() {
+        if (!glassMode) return;
+        // setupGlass меняет не только фон: без возврата геометрии меню и клипа
+        // выключение оставляет прозрачную шапку со сдвинутыми кнопками.
+        glassMode = false;
+        glassDrawable = glassDrawableBack = glassDrawableMenu = null;
+        setBackground(pengramBackgroundBeforeGlass);
+        setClipChildren(pengramClipBeforeGlass);
+        pengramBackgroundBeforeGlass = null;
+        if (menu != null) { menu.setTranslationX(0); menu.setGlassMode(false); }
+        if (actionMode != null) { actionMode.setTranslationX(0); actionMode.setGlassMode(false); }
+        if (backButtonImageView != null) backButtonImageView.setTranslationX(0);
+        requestLayout();
+        invalidate();
     }
 
     public INavigationLayout.BackButtonState getBackButtonState() {
@@ -334,6 +389,31 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    /**
+     * Pengram: на этом экране разрешено центрировать заголовок.
+     * По умолчанию разрешено везде — настройка «Заголовок по центру» центрирует
+     * заголовки всех экранов; экран может отказаться через setPengramCenterTitle(false).
+     */
+    private boolean pengramCenterAllowed = true;
+
+    public void setPengramCenterTitle(boolean value) {
+        pengramCenterAllowed = value;
+        requestLayout();
+    }
+
+    /** Pengram: нужно ли сейчас центрировать заголовок */
+    private boolean pengramCentered() {
+        return pengramCenterAllowed
+                && org.telegram.messenger.PengramConfig.isTitleCentered()
+                && (menu == null || !menu.searchFieldVisible())
+                && !isActionModeShowed();
+    }
+
+    /** The measured title width is already constrained symmetrically around the bar center. */
+    private int pengramCenterLeft(int measuredWidth) {
+        return (getMeasuredWidth() - measuredWidth) / 2;
+    }
+
     public void setSupportsHolidayImage(boolean value) {
         supportsHolidayImage = value;
         if (supportsHolidayImage) {
@@ -362,7 +442,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
+        if (supportsHolidayImage && !org.telegram.messenger.PengramConfig.isForcedSnow()
+                && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null && drawable.getBounds().contains((int) ev.getX(), (int) ev.getY())) {
                 manualStart = true;
@@ -401,7 +482,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0), getMeasuredWidth(), getMeasuredHeight());
         }
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
+        // The holiday icon belongs to the expanded title. Particles are drawn from
+        // dispatchDraw instead: the title container is INVISIBLE in the collapsed
+        // stories header, while the ActionBar itself remains on screen.
+        if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL
+                && (child == titleTextView[0] || child == titleTextView[1]
+                    || child == titlesContainer && useContainerForTitles)) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null) {
                 SimpleTextView titleView = child == titlesContainer ? titleTextView[0] : (SimpleTextView) child;
@@ -418,21 +504,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         child.invalidate();
                         invalidate();
                     }
-                }
-
-                if (Theme.canStartHolidayAnimation()) {
-                    if (snowflakesEffect == null) {
-                        snowflakesEffect = new SnowflakesEffect(0);
-                    }
-                } else if (!manualStart) {
-                    if (snowflakesEffect != null) {
-                        snowflakesEffect = null;
-                    }
-                }
-                if (snowflakesEffect != null) {
-                    snowflakesEffect.onDraw(this, canvas);
-                } else if (fireworksEffect != null) {
-                    fireworksEffect.onDraw(this, canvas);
                 }
             }
         }
@@ -1440,6 +1511,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int titleMenuWidth = menu != null ? menu.getMeasuredWidth() - (isSearchFieldVisible ? 0 : menu.getClosingSearchFieldWidth()) : 0;
                 int availableWidth = width - titleMenuWidth - dp(16) - textLeft - titleRightMargin;
                 availableWidth = Math.max(availableWidth, 0);
+                if (pengramCentered()) {
+                    // Measure the title into a symmetric lane first. Clamping its
+                    // left edge after measuring the ordinary left-aligned lane
+                    // made long titles silently snap back to the back button.
+                    final int center = width / 2;
+                    final int leftBoundary = textLeft + additionalTextLeft;
+                    final int rightBoundary = width - titleMenuWidth - dp(16) - titleRightMargin;
+                    availableWidth = Math.max(0, Math.min(center - leftBoundary, rightBoundary - center) * 2);
+                }
 
                 if (((fromBottom && i == 0) || (!fromBottom && i == 1)) && overlayTitleAnimation && titleAnimationRunning) {
                     titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
@@ -1545,7 +1625,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         textTop = (getCurrentActionBarHeight() - titleTextView[i].getTextHeight()) / 2;
                     }
                 }
-                titleTextView[i].layout(textLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), textLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
+                int titleLeft = textLeft;
+                if (pengramCentered()) {
+                    titleLeft = pengramCenterLeft(titleTextView[i].getMeasuredWidth());
+                }
+                titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
         }
         if (additionalSubTitleOverlayContainer != null) {
@@ -1554,7 +1638,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
-            subtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
+            int subtitleLeft = pengramCentered() ? pengramCenterLeft(subtitleTextView.getMeasuredWidth()) : textLeft;
+            subtitleTextView.layout(subtitleLeft, additionalTop + textTop, subtitleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
         }
 
         if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
@@ -2268,6 +2353,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             glassDrawable.setBounds(left, t, right, b);
             glassDrawable.draw(canvas);
+            pengramSheen.draw(canvas, this, glassDrawable.getBounds());
         }
         if (glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(0, t, s + p * 2, b);
@@ -2294,7 +2380,40 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
 
+        // Keep the effect alive when DialogsActivity hides its title view and draws
+        // the collapsed stories title in a separate view above this ActionBar.
+        drawHolidayParticles(canvas);
         super.dispatchDraw(canvas);
+    }
+
+    private void drawHolidayParticles(Canvas canvas) {
+        if (!supportsHolidayImage || getMeasuredWidth() == 0 || getMeasuredHeight() == 0
+                || isSearchFieldVisible() || actionModeVisible
+                || parentFragment != null && parentFragment.getParentLayout() != null
+                        && parentFragment.getParentLayout().isActionBarInCrossfade()) return;
+        final boolean forced = org.telegram.messenger.PengramConfig.isForcedSnow();
+        final boolean holiday = !titleOverlayShown && !LocaleController.isRTL
+                && Theme.getCurrentHolidayDrawable() != null;
+        if (forced) {
+            fireworksEffect = null;
+            if (snowflakesEffect == null) snowflakesEffect = new SnowflakesEffect(0);
+        } else if (holiday && Theme.canStartHolidayAnimation()) {
+            // A manual tap switches to fireworks; don't immediately replace them with snow.
+            if (snowflakesEffect == null && fireworksEffect == null) snowflakesEffect = new SnowflakesEffect(0);
+        } else if (!manualStart || !holiday) {
+            snowflakesEffect = null;
+            if (!holiday) fireworksEffect = null;
+        }
+        if ((!forced && !holiday) || (snowflakesEffect == null && fireworksEffect == null)) return;
+        canvas.save();
+        canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0),
+                getMeasuredWidth(), getMeasuredHeight());
+        if (snowflakesEffect != null) {
+            snowflakesEffect.onDraw(this, canvas);
+        } else {
+            fireworksEffect.onDraw(this, canvas);
+        }
+        canvas.restore();
     }
 
     public void setForceSkipTouches(boolean forceSkipTouches) {

@@ -240,6 +240,26 @@ public class MessagesStorage extends BaseController {
         return database;
     }
 
+    /** A read-only check before navigating to a preserved deletion. The archive alone
+     * does not imply that Telegram's own message cache still contains the message. */
+    public void hasLocalMessage(long dialogId, int messageId, Utilities.Callback<Boolean> callback) {
+        storageQueue.postRunnable(() -> {
+            boolean found = false;
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT mid FROM messages_v2 WHERE uid = ? AND mid = ? LIMIT 1",
+                        dialogId, messageId);
+                found = cursor.next();
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            final boolean result = found;
+            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        });
+    }
+
     public DispatchQueue getStorageQueue() {
         return storageQueue;
     }
@@ -4736,6 +4756,9 @@ public class MessagesStorage extends BaseController {
     }
 
     public void emptyMessagesMedia(long dialogId, ArrayList<Integer> mids) {
+        if (PengramConfig.isKeepingOnceMedia()) {
+            return;
+        }
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
@@ -11877,6 +11900,15 @@ public class MessagesStorage extends BaseController {
             }
         }
 
+        // Pengram: полная история переписки живёт в собственной базе — дублируем
+        // всё, что Telegram пишет в свой кэш (загрузки истории, апдейты,
+        // отправленные сообщения). Сериализация и вставка идут на потоке
+        // истории, здесь только лёгкий отсев и постановка батча.
+        if (messages != null && !messages.isEmpty() && mode != ChatActivity.MODE_SCHEDULED
+                && mode != ChatActivity.MODE_WELCOME_MESSAGES && !MessageObject.isWelcomeMessage(messages.get(0))) {
+            pengramArchiveMessages(messages);
+        }
+
         boolean databaseInTransaction = false;
         SQLitePreparedStatement state_messages = null;
         SQLitePreparedStatement state_messages_topic = null;
@@ -14514,6 +14546,278 @@ public class MessagesStorage extends BaseController {
         AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.quickRepliesUpdated));
     }
 
+    /** Pengram: текст сообщения из локальной базы Telegram (вызывать в storageQueue) */
+    public String pengramGetMessageText(int messageId, long dialogId) {
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT data FROM messages_v2 WHERE mid = ? AND uid = ?", messageId, dialogId);
+            if (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data != null) {
+                    try {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message != null) {
+                            message.readAttachPath(data, getUserConfig().clientUserId);
+                            return PengramHistory.describe(message);
+                        }
+                    } finally {
+                        data.reuse();
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (cursor != null) {
+                try { cursor.dispose(); } catch (Throwable ignore) {}
+            }
+        }
+        return null;
+    }
+
+    /** Full pre-edit snapshot, read on storageQueue before Telegram overwrites messages_v2. */
+    public TLRPC.Message pengramGetMessageSnapshot(int messageId, long dialogId) {
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT data FROM messages_v2 WHERE mid = ? AND uid = ?", messageId, dialogId);
+            if (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data != null) {
+                    try {
+                        TLRPC.Message old = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (old != null) old.readAttachPath(data, getUserConfig().clientUserId);
+                        return old;
+                    } finally {
+                        data.reuse();
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (cursor != null) cursor.dispose();
+        }
+        return null;
+    }
+
+    /** Pengram: копирует медиа удалённого сообщения в выбранную папку */
+    private void pengramSaveDeletedMedia(long dialogId, TLRPC.Message message) {
+        try {
+            if (!PengramConfig.isSavingDeletedMedia(currentAccount) || message == null || message.media == null) {
+                return;
+            }
+            final boolean isImage = message.media instanceof TLRPC.TL_messageMediaPhoto;
+            boolean isVideo = false;
+            boolean isVoice = false;
+            String mime = null;
+            String ext = isImage ? "jpg" : null;
+            TLRPC.Document doc = message.media.document;
+            if (doc != null) {
+                mime = doc.mime_type;
+                for (int i = 0; i < doc.attributes.size(); ++i) {
+                    if (doc.attributes.get(i) instanceof TLRPC.TL_documentAttributeVideo) {
+                        isVideo = true;
+                    } else if (doc.attributes.get(i) instanceof TLRPC.TL_documentAttributeAudio) {
+                        isVoice = ((TLRPC.TL_documentAttributeAudio) doc.attributes.get(i)).voice;
+                    }
+                }
+                final String docName = FileLoader.getDocumentFileName(doc);
+                if (docName != null && docName.contains(".")) {
+                    ext = docName.substring(docName.lastIndexOf('.') + 1);
+                } else if (isVideo) {
+                    ext = "mp4";
+                }
+            }
+            if (!isImage && doc == null) {
+                return;
+            }
+            final java.io.File file = FileLoader.getInstance(currentAccount).getPathToMessage(message);
+            if (file == null || !file.exists() || file.length() <= 0) {
+                return;
+            }
+            final String name = PengramHistory.buildFileName(PengramConfig.getMediaPattern(), dialogId, message.id, message.date, ext);
+            if (isVoice) {
+                final java.io.File savedVoice = PengramHistory.savePrivateVoiceCopy(file, name);
+                if (savedVoice != null) {
+                    message.attachPath = savedVoice.getAbsolutePath();
+                }
+            } else {
+                PengramHistory.saveMediaCopy(file, name, mime, isVideo, isImage);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Pengram: это диалог с ботом? */
+    public boolean pengramIsBotDialog(long dialogId) {
+        try {
+            if (dialogId <= 0) {
+                return false;
+            }
+            TLRPC.User user = getMessagesController().getUser(dialogId);
+            return user != null && user.bot;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * Pengram: перед удалением сохраняем сообщения в собственную базу.
+     * ВАЖНО: dialogId здесь может быть 0 (обычные чаты и группы), поэтому реальный uid
+     * всегда берём из самой таблицы — иначе удалёнки сохранялись бы только в каналах.
+     */
+    /**
+     * Pengram: собственная база истории (не кэш Telegram). Лёгкий отсев на
+     * storage-потоке, всё тяжёлое — на потоке истории (см. saveSavedBatch).
+     */
+    private void pengramArchiveMessages(ArrayList<TLRPC.Message> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return;
+        }
+        ArrayList<TLRPC.Message> copy = null;
+        for (int i = 0, size = messages.size(); i < size; i++) {
+            final TLRPC.Message message = messages.get(i);
+            if (message == null || message instanceof TLRPC.TL_messageEmpty || message.id <= 0) {
+                continue;
+            }
+            if (copy == null) {
+                copy = new ArrayList<>(size - i);
+            }
+            copy.add(message);
+        }
+        if (copy != null) {
+            PengramHistory.saveSavedBatch(currentAccount, copy, false);
+        }
+    }
+
+    /**
+     * Pengram: полная копия чата в собственную базу в момент бана/кика.
+     * Сервер перестаёт отдавать историю, а кэш Telegram можно очистить —
+     * копия в files/ переживает и то, и другое. Вызывается только когда
+     * локальная копия включена (диалог остаётся в списке).
+     */
+    public void pengramArchiveDialog(long dialogId) {
+        if (dialogId == 0 || !PengramLocalKeep.keepDialog()) {
+            return;
+        }
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            try {
+                final long selfId = getUserConfig().getClientUserId();
+                cursor = database.queryFinalized("SELECT data FROM messages_v2 WHERE uid = ?", dialogId);
+                ArrayList<TLRPC.Message> list = null;
+                while (cursor.next()) {
+                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    if (data == null) {
+                        continue;
+                    }
+                    try {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message != null) {
+                            message.readAttachPath(data, selfId);
+                            if (list == null) {
+                                list = new ArrayList<>();
+                            }
+                            list.add(message);
+                        }
+                    } finally {
+                        data.reuse();
+                    }
+                }
+                if (list != null) {
+                    PengramHistory.saveSavedBatch(currentAccount, list, true);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                if (cursor != null) {
+                    try {
+                        cursor.dispose();
+                    } catch (Throwable ignore) {}
+                }
+            }
+        });
+    }
+
+    private ArrayList<Integer> pengramSaveDeleted(long dialogId, ArrayList<Integer> messages) {
+        final ArrayList<Integer> retainable = new ArrayList<>();
+        final boolean saveArchive = PengramConfig.isSavingDeleted(currentAccount);
+        final boolean keepVisible = PengramLocalKeep.keepDeletedMessages();
+        if (messages == null || messages.isEmpty()) {
+            return retainable;
+        }
+        boolean hasSaveForMyself = dialogId == 0;
+        if (!hasSaveForMyself) {
+            for (Integer id : messages) {
+                if (PengramHistory.isSaveForMyself(currentAccount, dialogId, id)) {
+                    hasSaveForMyself = true;
+                    break;
+                }
+            }
+        }
+        if (!saveArchive && !keepVisible && !hasSaveForMyself) {
+            return retainable;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            final long selfId = getUserConfig().getClientUserId();
+            final String ids = TextUtils.join(",", messages);
+            if (dialogId != 0) {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT data, mid, uid FROM messages_v2 WHERE mid IN(%s) AND uid = %d", ids, dialogId));
+            } else {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT data, mid, uid FROM messages_v2 WHERE mid IN(%s)", ids));
+            }
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data == null) {
+                    continue;
+                }
+                final long did = cursor.longValue(2);
+                try {
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message != null) {
+                        message.readAttachPath(data, selfId);
+                        if (did == selfId && !PengramHistory.isSaveForMyself(currentAccount, did, message.id)) {
+                            continue; // «Избранное» — там ничего не пропадает
+                        }
+                        if (PengramHistory.isUserDeleted(currentAccount, did, message.id)) continue;
+                        final boolean archivable = PengramHistory.isArchivableSnapshot(did, message, PengramHistory.ACTION_DELETED);
+                        final boolean forceSave = PengramHistory.isSaveForMyself(currentAccount, did, message.id);
+                        final boolean archived = archivable && (forceSave || saveArchive
+                                && !(!PengramConfig.isSavingInBots(currentAccount) && pengramIsBotDialog(did))
+                                && !(message.out && !PengramConfig.isSavingOutgoing(currentAccount)));
+                        // First preserve eligible media and its updated attachPath, then serialize.
+                        if (archivable && archived) {
+                            pengramSaveDeletedMedia(did, message);
+                        }
+                        final byte[] snapshot = archivable ? PengramHistory.serialize(message) : null;
+                        if (snapshot != null && (archived || keepVisible)) {
+                            final long fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : did;
+                            final String text = PengramHistory.describe(message);
+                            PengramHistory.save(currentAccount, did, message.id, fromId, message.date,
+                                    PengramHistory.ACTION_DELETED, text, null, message.out, snapshot);
+                        }
+                        // keepInChat receives only IDs with a serializable, archivable snapshot.
+                        // Ineligible TTL/ephemeral/bot/outgoing items continue through normal deletion.
+                        if (snapshot != null && PengramHistory.canRetainDeletedMessage(currentAccount, did, message)) {
+                            retainable.add(message.id);
+                        }
+                    }
+                } finally {
+                    data.reuse();
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (cursor != null) {
+                try { cursor.dispose(); } catch (Throwable ignore) {}
+            }
+        }
+        return retainable;
+    }
+
     private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
@@ -14584,6 +14888,26 @@ public class MessagesStorage extends BaseController {
                 }
             } else {
                 long currentUser = getUserConfig().getClientUserId();
+
+                final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages);
+
+                if (currentUser != dialogId && !retainableDeleted.isEmpty()
+                        && PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)) {
+                    final HashSet<Integer> retainedIds = new HashSet<>(retainableDeleted);
+                    final ArrayList<Integer> deleteNormally = new ArrayList<>();
+                    for (Integer id : messages) {
+                        if (!retainedIds.contains(id)) {
+                            deleteNormally.add(id);
+                        }
+                    }
+                    if (deleteNormally.isEmpty()) {
+                        // Every message has an archivable snapshot and can safely stay as a marked ghost.
+                        return dialogsIds;
+                    }
+                    // Mixed batches are split: keep only safe snapshots; TTL,
+                    // ephemeral, unknown, or otherwise unarchivable messages are deleted normally.
+                    messages = deleteNormally;
+                }
 
                 ArrayList<Integer> unknownMessages = new ArrayList<>(messages);
                 ArrayList<Integer> unknownMessagesInTopics = new ArrayList<>(messages);
@@ -15036,12 +15360,13 @@ public class MessagesStorage extends BaseController {
                         }
                     });
                 } else if (deletedMessages != null && deletedMessages.isEmpty()) {
+                    final ArrayList<Integer> messageIdsForDeletedReactionTags = messages;
                     AndroidUtilities.runOnUIThread(() -> {
                         HashSet<Long> topicIds = new HashSet<>();
                         boolean changed = false;
                         long[] topic_id = new long[1];
-                        for (int i = 0; i < messages.size(); ++i) {
-                            if (getMediaDataController().processDeletedMessage(messages.get(i), topic_id)) {
+                        for (int i = 0; i < messageIdsForDeletedReactionTags.size(); ++i) {
+                            if (getMediaDataController().processDeletedMessage(messageIdsForDeletedReactionTags.get(i), topic_id)) {
                                 topicIds.add(topic_id[0]);
                                 changed = true;
                             }
@@ -16093,6 +16418,9 @@ public class MessagesStorage extends BaseController {
                 final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
                 final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
                 final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
+                if (!scheduled && !welcomeMessages) {
+                    pengramArchiveMessages(messages.messages);
+                }
                 if (welcomeMessages) {
                     state_messages = database.executeFast("REPLACE INTO welcome_messages VALUES(?, ?, ?, ?, ?, ?, NULL, 0)");
                     int count = messages.messages.size();

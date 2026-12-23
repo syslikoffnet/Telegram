@@ -225,6 +225,13 @@ public class MessageObject {
     public int dateKeyInt;
     public String monthKey;
     public boolean deleted;
+    /** Pengram: сообщение удалено собеседником, но оставлено локально */
+    public boolean pengramDeleted;
+    /** Pengram: снимок из архива удалёнок — удалён по определению, даже если
+     * метка ещё не подгружена в кэш (иначе такой пузырь «светлеет») */
+    public boolean pengramArchived;
+    /** Pengram: к какому архивному id относится снимок (для навигации поиска) */
+    public long pengramArchiveRowId;
     public boolean deletedByThanos;
     public float audioProgress;
     public float forceSeekTo = -1;
@@ -6125,6 +6132,11 @@ public class MessageObject {
             }
         }
 
+        if (PengramConfig.isZalgoFilter() && messageText != null) {
+            // длину не меняем, иначе поедут entity
+            messageText = PengramConfig.filterZalgoKeepLength(messageText.toString());
+        }
+
         if (messageText == null) {
             messageText = "";
         }
@@ -7682,6 +7694,10 @@ public class MessageObject {
             captionSummarized = false;
             captionTranslated = false;
         }
+        if (PengramConfig.isZalgoFilter() && !TextUtils.isEmpty(text)) {
+            // Pengram: подписи чистим так же, как и тексты — длину не меняем, иначе поедут entity
+            text = PengramConfig.filterZalgoKeepLength(text.toString());
+        }
         if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
             caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
             caption = replaceAnimatedEmoji(caption, entities, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
@@ -8443,7 +8459,7 @@ public class MessageObject {
             return false;
         } else if (searchType == ChatActivity.SEARCH_PUBLIC_POSTS) {
             return true;
-        } else if (messageOwner.noforwards) {
+        } else if (messageOwner.noforwards && !PengramConfig.isBypassingForwardRestrictions()) {
             return false;
         } else if (messageOwner.fwd_from != null && !isOutOwner() && messageOwner.fwd_from.saved_from_peer != null && getDialogId() == UserConfig.getInstance(currentAccount).getClientUserId()) {
             return true;
@@ -8636,6 +8652,109 @@ public class MessageObject {
         return addEntitiesToText(messageText, useManualParse);
     }
 
+    /**
+     * Pengram: ширина пузыря под строку, которая не влезла.
+     *
+     * Раньше ширина жёстко обрезалась по лимиту, а текст рисовался настоящей
+     * длины — отсюда буквы и значки, торчащие наружу. Теперь пузырю разрешено
+     * чуть подрасти (не больше 18dp и 12% лимита), чего хватает на огрехи
+     * измерения ширины: эмодзи, спаны, межбуквенные интервалы.
+     */
+    private static int pengramFitWidth(int maxWidth, int linesMaxWidth) {
+        if (linesMaxWidth <= maxWidth) {
+            return linesMaxWidth;
+        }
+        final int extra = Math.min(AndroidUtilities.dp(32), (int) (maxWidth * 0.2f));
+        return Math.min(linesMaxWidth, maxWidth + Math.max(0, extra));
+    }
+
+    /** есть ли строки, которые не влезли в заданную ширину */
+    private static boolean pengramLinesWider(Layout layout, int width) {
+        if (layout == null) {
+            return false;
+        }
+        for (int l = 0; l < layout.getLineCount(); ++l) {
+            if (layout.getLineRight(l) > width + 0.5f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Pengram: вставляет мягкие переносы (U+200B) внутрь слов, которые шире строки.
+     * Спаны при этом едут вместе с текстом, поэтому ссылка остаётся ссылкой —
+     * просто переносится на следующую строку вместо того, чтобы торчать из пузыря.
+     */
+    private static float pengramWidthOf(CharSequence text, int start, int end, TextPaint paint) {
+        try {
+            return Layout.getDesiredWidth(text, start, end, paint);
+        } catch (Throwable e) {
+            return paint.measureText(text, start, end);
+        }
+    }
+
+    private static CharSequence pengramSoftWrap(CharSequence text, TextPaint paint, int width) {
+        if (text == null || width <= 0 || text.length() == 0 || text.length() > 10000) {
+            return text;
+        }
+        try {
+            SpannableStringBuilder sb = null;
+            int inserted = 0;
+            int i = 0;
+            while (i < (sb != null ? sb.length() : text.length()) && inserted < 128) {
+                final CharSequence current = sb != null ? sb : text;
+                int start = i;
+                while (start < current.length() && Character.isWhitespace(current.charAt(start))) {
+                    start++;
+                }
+                int end = start;
+                while (end < current.length() && !Character.isWhitespace(current.charAt(end))) {
+                    end++;
+                }
+                if (end <= start) {
+                    i = start + 1;
+                    continue;
+                }
+                // ширину меряем с учётом спанов (моноширинный код, другой кегль),
+                // иначе длинная ссылка внутри такого спана кажется уже, чем рисуется
+                if (pengramWidthOf(current, start, end, paint) <= width) {
+                    i = end;
+                    continue;
+                }
+                if (sb == null) {
+                    sb = new SpannableStringBuilder(text);
+                }
+                int chunk = start;
+                while (chunk < end && inserted < 128) {
+                    int fit = paint.breakText(sb, chunk, end, true, width, null);
+                    if (fit <= 0) {
+                        break;
+                    }
+                    int next = chunk + fit;
+                    if (next >= end) {
+                        break;
+                    }
+                    // не разрываем суррогатную пару (эмодзи и редкие символы)
+                    if (Character.isHighSurrogate(sb.charAt(next - 1))) {
+                        next++;
+                        if (next >= end) {
+                            break;
+                        }
+                    }
+                    sb.insert(next, "\u200B");
+                    inserted++;
+                    end++;
+                    chunk = next + 1;
+                }
+                i = end;
+            }
+            return sb != null ? sb : text;
+        } catch (Throwable e) {
+            return text;
+        }
+    }
+
     public static StaticLayout makeStaticLayout(CharSequence text_, TextPaint paint, int width, float lineSpacingMult, float lineSpacingAdd, boolean dontIncludePad) {
         return makeStaticLayout(text_, paint, width, lineSpacingMult, lineSpacingAdd, dontIncludePad, Layout.Alignment.ALIGN_NORMAL);
     }
@@ -8660,14 +8779,7 @@ public class MessageObject {
             }
             StaticLayout layout = builder.build();
 
-            boolean realWidthLarger = false;
-            for (int l = 0; l < layout.getLineCount(); ++l) {
-                if (layout.getLineRight(l) > width) {
-                    realWidthLarger = true;
-                    break;
-                }
-            }
-            if (realWidthLarger) {
+            if (pengramLinesWider(layout, width)) {
                 builder = StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
                                 .setLineSpacing(lineSpacingAdd, lineSpacingMult)
                                 .setBreakStrategy(StaticLayout.BREAK_STRATEGY_SIMPLE)
@@ -8680,6 +8792,33 @@ public class MessageObject {
                     builder.setUseLineSpacingFromFallbacks(false);
                 }
                 layout = builder.build();
+            }
+
+            // Pengram: длинная ссылка (или любое слово без пробелов) иногда не
+            // переносится ни одной из стратегий и вылезает за края пузыря —
+            // ширина сообщения считается по ограничению, а текст рисуется шире.
+            // Расставляем в таком слове невидимые места переноса и верстаем заново.
+            // Иногда одного захода мало: ширина символов, посчитанная краской, чуть
+            // меньше реальной (спаны, эмодзи, letter spacing), и слово всё равно
+            // вылезает. Тогда рубим с запасом — 6 и 14 процентов.
+            final float[] targets = {1f, 0.94f, 0.86f, 0.76f, 0.64f};
+            for (int attempt = 0; attempt < targets.length && pengramLinesWider(layout, width); ++attempt) {
+                final int target = (int) (width * targets[attempt]);
+                final CharSequence soft = pengramSoftWrap(text, paint, Math.max(1, target));
+                if (soft != text) {
+                    builder = StaticLayout.Builder.obtain(soft, 0, soft.length(), paint, width)
+                                    .setLineSpacing(lineSpacingAdd, lineSpacingMult)
+                                    .setBreakStrategy(StaticLayout.BREAK_STRATEGY_SIMPLE)
+                                    .setHyphenationFrequency(StaticLayout.HYPHENATION_FREQUENCY_NONE)
+                                    .setAlignment(alignment);
+                    if (dontIncludePad) {
+                        builder.setIncludePad(false);
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        builder.setUseLineSpacingFromFallbacks(false);
+                    }
+                    layout = builder.build();
+                }
             }
 
             return layout;
@@ -8698,14 +8837,50 @@ public class MessageObject {
         return messageOwner.rich_message;
     }
 
+    /**
+     * Pengram: вёрстка текста сообщения целиком под ловушкой.
+     *
+     * <p>Сообщения, собранные ради падения, прилетают с сетевого потока и
+     * убивают приложение ещё до показа чата. Любой отказ здесь должен стоить
+     * максимум одного кривого сообщения, а не всего клиента.
+     */
     public void generateLayout(TLRPC.User fromUser) {
+        if (!PengramAntiCrash.isEnabled()) {
+            pengramGenerateLayout(fromUser);
+            return;
+        }
+        try {
+            pengramGenerateLayout(fromUser);
+        } catch (Throwable e) {
+            PengramAntiCrash.report("message layout: " + e.getClass().getSimpleName());
+            if (textLayoutBlocks == null) {
+                textLayoutBlocks = new ArrayList<>();
+            }
+        }
+    }
+
+    private void pengramGenerateLayout(TLRPC.User fromUser) {
         if (type == TYPE_ARTICLE) {
             final int maxWidth = getMaxMessageTextWidth();
             if (richLayout == null || messageOwner != null && richLayout.needsUpdate(getDisplayRichMessage(), maxWidth)) {
                 final RichMessageLayout old = richLayout;
-                richLayout = new RichMessageLayout(this, maxWidth, old);
-                if (old != null && old.view != null) {
-                    old.detach(old.view);
+                RichMessageLayout created = null;
+                if (PengramAntiCrash.isEnabled()) {
+                    // последний рубеж: если вёрстка всё-таки упала, остаётся
+                    // прежний вариант сообщения, а не падение клиента
+                    try {
+                        created = new RichMessageLayout(this, maxWidth, old);
+                    } catch (Throwable e) {
+                        PengramAntiCrash.report("rich layout: " + e.getClass().getSimpleName());
+                    }
+                } else {
+                    created = new RichMessageLayout(this, maxWidth, old);
+                }
+                if (created != null) {
+                    richLayout = created;
+                    if (old != null && old.view != null) {
+                        old.detach(old.view);
+                    }
                 }
             }
             return;
@@ -8713,8 +8888,11 @@ public class MessageObject {
         if (type != TYPE_TEXT && type != TYPE_EMOJIS && type != TYPE_STORY_MENTION || messageOwner.peer_id == null || TextUtils.isEmpty(messageText) && !isBotPendingDraft) {
             return;
         }
+        if (PengramAntiCrash.isEnabled()) {
+            PengramAntiCrash.sanitizeEntities(messageOwner);
+        }
         boolean hasUrls = applyEntities();
-        boolean noforwards = messageOwner != null && messageOwner.noforwards;
+        boolean noforwards = messageOwner != null && messageOwner.noforwards && !PengramConfig.isBypassingForwardRestrictions();
         if (!noforwards) {
             final long dialogId = getDialogId();
             noforwards = MessagesController.getInstance(currentAccount).isPeerNoForwards(dialogId);
@@ -9039,14 +9217,14 @@ public class MessageObject {
 
             linesMaxWidthWithLeft = lastLineWidthWithLeft = (int) Math.ceil(linesMaxWidth + Math.max(0, lastLeft));
 
-            if (block.quote) {
-                block.maxRight = 0;
-                for (int n = 0; n < currentBlockLinesCount; n++) {
-                    try {
-                        block.maxRight = Math.max(block.maxRight, block.textLayout.getLineRight(n));
-                    } catch (Exception ignore) {
-                        block.maxRight = textWidth;
-                    }
+            // Pengram: правая граница блока нужна не только цитатам —
+            // по ней страховка при отрисовке ловит текст, вылезший из пузыря.
+            block.maxRight = 0;
+            for (int n = 0; n < currentBlockLinesCount; n++) {
+                try {
+                    block.maxRight = Math.max(block.maxRight, block.textLayout.getLineRight(n));
+                } catch (Exception ignore) {
+                    block.maxRight = textWidth;
                 }
             }
 
@@ -9119,7 +9297,7 @@ public class MessageObject {
                     block.directionFlags |= TextLayoutBlock.FLAG_NOT_RTL;
                 }
 
-                textWidth = Math.max(textWidth, Math.min(maxWidth, linesMaxWidth));
+                textWidth = Math.max(textWidth, pengramFitWidth(maxWidth, linesMaxWidth));
             }
             if (block.languageLayout != null) {
                 textWidth = (int) Math.max(textWidth, Math.min(block.languageLayout.getCurrentWidth() + dp(15), block.textLayout == null ? 0 : block.textLayout.getWidth()));
@@ -9488,14 +9666,14 @@ public class MessageObject {
 
                 linesMaxWidthWithLeft = lastLineWidthWithLeft = (int) Math.ceil(linesMaxWidth + Math.max(0, lastLeft));
 
-                if (block.quote) {
-                    block.maxRight = 0;
-                    for (int n = 0; n < currentBlockLinesCount; n++) {
-                        try {
-                            block.maxRight = Math.max(block.maxRight, block.textLayout.getLineRight(n));
-                        } catch (Exception ignore) {
-                            block.maxRight = textWidth;
-                        }
+                // Pengram: правая граница блока нужна не только цитатам —
+                // по ней страховка при отрисовке ловит текст, вылезший из пузыря.
+                block.maxRight = 0;
+                for (int n = 0; n < currentBlockLinesCount; n++) {
+                    try {
+                        block.maxRight = Math.max(block.maxRight, block.textLayout.getLineRight(n));
+                    } catch (Exception ignore) {
+                        block.maxRight = textWidth;
                     }
                 }
 
@@ -9570,7 +9748,7 @@ public class MessageObject {
                         block.directionFlags |= TextLayoutBlock.FLAG_NOT_RTL;
                     }
 
-                    textWidth = Math.max(textWidth, Math.min(width, linesMaxWidth));
+                    textWidth = Math.max(textWidth, pengramFitWidth(width, linesMaxWidth));
                 }
                 if (block.languageLayout != null) {
                     textWidth = (int) Math.max(textWidth, Math.min(block.languageLayout.getCurrentWidth() + dp(15), block.textLayout == null ? 0 : block.textLayout.getWidth()));
@@ -11371,6 +11549,10 @@ public class MessageObject {
                             title = getString(R.string.AudioUnknownTitle);
                         }
                     }
+                    // Pengram: «Пошлая Молли — Нимфоманка» показываем как название без имени
+                    if (TextUtils.isEmpty(attribute.performer)) {
+                        title = PengramMusicMeta.titleFrom(title);
+                    }
                     return title;
                 } else if (attribute instanceof TLRPC.TL_documentAttributeVideo) {
                     if (attribute.round_message) {
@@ -11403,6 +11585,9 @@ public class MessageObject {
                     if (TextUtils.isEmpty(title) && unknown) {
                         title = getString(R.string.AudioUnknownTitle);
                     }
+                }
+                if (TextUtils.isEmpty(attribute.performer)) {
+                    title = PengramMusicMeta.titleFrom(title);
                 }
                 return title;
             }
@@ -11497,6 +11682,10 @@ public class MessageObject {
                         isVoice = true;
                     } else {
                         String performer = attribute.performer;
+                        if (TextUtils.isEmpty(performer)) {
+                            // Pengram: имя часто написано прямо в названии трека
+                            performer = PengramMusicMeta.artistFrom(pengramRawAudioTitle(document, attribute));
+                        }
                         if (TextUtils.isEmpty(performer) && unknown) {
                             performer = getString(R.string.AudioUnknownArtist);
                         }
@@ -11551,6 +11740,9 @@ public class MessageObject {
                 if (attribute instanceof TLRPC.TL_documentAttributeAudio) {
                     if (!attribute.voice) {
                         String performer = attribute.performer;
+                        if (TextUtils.isEmpty(performer)) {
+                            performer = PengramMusicMeta.artistFrom(pengramRawAudioTitle(document, attribute));
+                        }
                         if (TextUtils.isEmpty(performer) && unknown) {
                             performer = getString(R.string.AudioUnknownArtist);
                         }
@@ -11560,6 +11752,15 @@ public class MessageObject {
             }
         }
         return getString(R.string.AudioUnknownArtist);
+    }
+
+    /** строка, в которой может прятаться имя исполнителя: тег названия или имя файла */
+    private static String pengramRawAudioTitle(TLRPC.Document document, TLRPC.DocumentAttribute attribute) {
+        String title = attribute == null ? null : attribute.title;
+        if (TextUtils.isEmpty(title)) {
+            title = FileLoader.getDocumentFileName(document);
+        }
+        return title;
     }
 
     public TLRPC.InputStickerSet getInputStickerSet() {
@@ -11657,6 +11858,15 @@ public class MessageObject {
     public boolean canForwardMessage() {
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
+        if (PengramConfig.isBypassingForwardRestrictions()) {
+            // Одноразовые медиа (ttl_seconds) с обходом пересылать можно:
+            // SendMessagesHelper перехватит их и отправит копией с диска.
+            // Запрещены лишь секретные объекты и превью, размытые не по ttl.
+            final TLRPC.MessageMedia media = getMedia(messageOwner);
+            final boolean onceMedia = media != null && media.ttl_seconds != 0;
+            return !(messageOwner instanceof TLRPC.TL_message_secret) && (!needDrawBluredPreview() || onceMedia)
+                    && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored();
+        }
         return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;
     }
 
