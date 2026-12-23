@@ -1721,6 +1721,11 @@ final class RoundVideoCameraController {
                         + ", active=" + activeControls);
             }
         }
+        // стабилизация только для одиночной активной камеры: в dual-режиме
+        // вторая камера греет сенсоры и стабилизация там не работает
+        if (activeControls && !dualActiveMode) {
+            applyStabilization(builder, selection.characteristics);
+        }
         if (activeControls) {
             applyZoom(builder);
             applyTorch(builder);
@@ -1737,6 +1742,33 @@ final class RoundVideoCameraController {
         builder.setTag(requestGeneration);
         if (torchVerificationPending) torchVerificationGeneration = requestGeneration;
         return builder;
+    }
+
+
+    /** Видеостабилизация камеры, если железо её умеет (API 26+). */
+    private void applyStabilization(@NonNull CaptureRequest.Builder builder,
+                                    @NonNull CameraCharacteristics characteristics) {
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        try {
+            final int[] modes = characteristics.get(
+                    CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
+            boolean supported = false;
+            if (modes != null) {
+                for (int mode : modes) {
+                    if (mode == CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON) {
+                        supported = true;
+                        break;
+                    }
+                }
+            }
+            if (supported) {
+                builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                        CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON);
+            }
+        } catch (Throwable ignore) {
+        }
     }
 
     private void submitRepeatingRequest() throws CameraAccessException {
