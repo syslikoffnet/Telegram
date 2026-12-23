@@ -8262,6 +8262,10 @@ public class MessagesStorage extends BaseController {
     }
 
     public void updateUserInfo(TLRPC.UserFull info, boolean ifExist) {
+        // Pengram: точный месяц регистрации от сервера главнее таблицы по id
+        if (info != null && info.registration_month != null) {
+            PengramRegDate.noteExactMonth(info.user != null ? info.user.id : info.id, info.registration_month);
+        }
         storageQueue.postRunnable(() -> {
             long id = info.user != null ? info.user.id : info.id;
             SQLiteCursor cursor = null;

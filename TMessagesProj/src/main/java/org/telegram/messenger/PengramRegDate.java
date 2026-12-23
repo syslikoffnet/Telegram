@@ -1,5 +1,8 @@
 package org.telegram.messenger;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
@@ -13,11 +16,13 @@ import java.util.Locale;
 public class PengramRegDate {
 
     /**
-     * Опорные точки {id, unixtime}. Первая шкала — «старое» 32-битное пространство,
-     * вторая (с 5 000 000 000) — новое, его Telegram начал раздавать осенью 2022-го.
-     * Точки отсортированы по id внутри каждой шкалы.
+     * Опорные точки {id, unixtime} — сырые. Реальная таблица {@link #POINTS}
+     * получается из них сглаживанием в монотонную по id (см. {@link #smooth}).
+     * Отмеченные «известная пара» точки — проверенные соответствия id→месяц,
+     * их сглаживание не двигает. Точность подсказывает не таблица, а месяц от
+     * самого Telegram (см. {@link #noteExactMonth}): он всегда главнее оценки.
      */
-    private static final long[][] POINTS = {
+    private static final long[][] POINTS_RAW = {
             {1L,            1376438400L}, // 2013-08-14
             {1000000L,      1383264000L}, // 2013-11-01
             {2000000L,      1385856000L}, // 2013-12-01
@@ -29,13 +34,17 @@ public class PengramRegDate {
             {70000000L,     1430438400L}, // 2015-05-01
             {90000000L,     1443657600L}, // 2015-10-01
             {100000000L,    1451606400L}, // 2016-01-01
+            {101260938L,    1425168000L}, // 2015-03-01 (известная пара)
             {120000000L,    1464739200L}, // 2016-06-01
             {140000000L,    1477958400L}, // 2016-11-01
+            {148670295L,    1451606400L}, // 2016-01-01 (известная пара)
             {150000000L,    1485907200L}, // 2017-02-01
             {180000000L,    1493596800L}, // 2017-05-01
             {200000000L,    1498867200L}, // 2017-07-01
+            {222021233L,    1464739200L}, // 2016-06-01 (известная пара)
             {230000000L,    1504224000L}, // 2017-09-01
             {250000000L,    1506816000L}, // 2017-10-01
+            {278941742L,    1472688000L}, // 2016-09-01 (известная пара)
             {280000000L,    1512086400L}, // 2017-12-01
             {300000000L,    1514764800L}, // 2018-01-01
             {350000000L,    1522540800L}, // 2018-04-01
@@ -76,11 +85,143 @@ public class PengramRegDate {
             {9100000000L,   1792022400L}, // 2026-10-15
     };
 
+
+    /**
+     * Таблица обязана быть монотонной по id: более новый id не может оказаться
+     * зарегистрированным раньше старого. Известные пары (якоря) не двигаем —
+     * под них подтягиваются только соседние табличные точки: сначала обратным
+     * проходом более ранние не могут оказаться позже следующей точки, затем
+     * прямым — более поздние не могут оказаться раньше предыдущей.
+     */
+    private static final long[] FIXED_POINTS = {101260938L, 148670295L, 222021233L, 278941742L};
+
+    private static final long[][] POINTS = smooth(POINTS_RAW);
+
+    private static long[][] smooth(long[][] src) {
+        final long[][] pts = new long[src.length][];
+        for (int i = 0; i < src.length; i++) {
+            pts[i] = new long[]{src[i][0], src[i][1]};
+        }
+        final java.util.HashSet<Long> fixed = new java.util.HashSet<>();
+        for (long id : FIXED_POINTS) {
+            fixed.add(id);
+        }
+        for (int i = pts.length - 2; i >= 0; i--) {
+            if (!fixed.contains(pts[i][0]) && pts[i][1] > pts[i + 1][1]) {
+                pts[i][1] = pts[i + 1][1];
+            }
+        }
+        for (int i = 1; i < pts.length; i++) {
+            if (!fixed.contains(pts[i][0]) && pts[i][1] < pts[i - 1][1]) {
+                pts[i][1] = pts[i - 1][1];
+            }
+            if (fixed.contains(pts[i][0]) && pts[i][1] < pts[i - 1][1]) {
+                // якорь не двигаем; предыдущая точка уже ограничена обратным проходом,
+                // сюда попадаем только из-за цепочки подъёмов — опускаем её до якоря
+                pts[i - 1][1] = pts[i][1];
+            }
+        }
+        return pts;
+    }
+
     /** граница, с которой начинается «новая» шкала id */
     private static final long NEW_SPACE = 5000000000L;
 
     /** внешние уточнения: реальные пары id -> дата, если мы их где-то узнали */
     private static final java.util.concurrent.ConcurrentHashMap<Long, Long> known = new java.util.concurrent.ConcurrentHashMap<>();
+
+
+    // ---- точный месяц регистрации от самого Telegram (TL_userFull.registration_month) ----
+
+    /** месяц первого числа в локальной зоне; 0 — точного месяца нет */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, String> exactMonths = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static SharedPreferences regDatePrefs() {
+        if (ApplicationLoader.applicationContext == null) {
+            return null;
+        }
+        return ApplicationLoader.applicationContext.getSharedPreferences("pengram_regdate", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Запомнить месяц регистрации, присланный сервером (формат «2021-03»).
+     * Месяц от Telegram точнее любой таблицы: он старше оценки на две головы,
+     * поэтому оценка по id для этого пользователя больше не используется.
+     */
+    public static void noteExactMonth(long userId, String registrationMonth) {
+        if (userId <= 0 || registrationMonth == null) {
+            return;
+        }
+        final String ym = registrationMonth.trim();
+        if (ym.length() < 7 || ym.charAt(4) != '-') {
+            return;
+        }
+        final int year;
+        final int month;
+        try {
+            year = Integer.parseInt(ym.substring(0, 4));
+            month = Integer.parseInt(ym.substring(5, 7));
+        } catch (Throwable ignore) {
+            return;
+        }
+        if (month < 1 || month > 12 || year < 2013 || year > 2100) {
+            return;
+        }
+        final String value = ym.substring(0, 7);
+        if (value.equals(exactMonths.get(userId))) {
+            return;
+        }
+        exactMonths.put(userId, value);
+        estimateCache.remove(userId);
+        try {
+            final SharedPreferences prefs = regDatePrefs();
+            if (prefs != null) {
+                prefs.edit().putString("rm_" + userId, value).apply();
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** начало точного месяца в локальной зоне или 0, если месяца нет */
+    public static long exactMonthStart(long userId) {
+        if (userId <= 0) {
+            return 0;
+        }
+        String ym = exactMonths.get(userId);
+        if (ym == null) {
+            try {
+                final SharedPreferences prefs = regDatePrefs();
+                if (prefs != null) {
+                    ym = prefs.getString("rm_" + userId, null);
+                    if (ym != null) {
+                        exactMonths.put(userId, ym);
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        if (ym == null || ym.length() < 7) {
+            return 0;
+        }
+        try {
+            final int year = Integer.parseInt(ym.substring(0, 4));
+            final int month = Integer.parseInt(ym.substring(5, 7));
+            if (month < 1 || month > 12) {
+                return 0;
+            }
+            final Calendar c = Calendar.getInstance();
+            c.set(Calendar.YEAR, year);
+            c.set(Calendar.MONTH, month - 1);
+            c.set(Calendar.DAY_OF_MONTH, 1);
+            c.set(Calendar.HOUR_OF_DAY, 0);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            return c.getTimeInMillis() / 1000L;
+        } catch (Throwable ignore) {
+            return 0;
+        }
+    }
 
     /**
      * Сообщить точно известную дату для конкретного id (например, дату первого
@@ -113,6 +254,14 @@ public class PengramRegDate {
         final Long cached = estimateCache.get(userId);
         if (cached != null) {
             return cached;
+        }
+        final long exact = exactMonthStart(userId);
+        if (exact > 0) {
+            // месяц от Telegram: таблица и верхние границы ему не указ
+            final long nowExact = System.currentTimeMillis() / 1000L;
+            final long resultExact = Math.min(exact, nowExact);
+            estimateCache.put(userId, resultExact);
+            return resultExact;
         }
         long value = interpolate(userId);
         if (value <= 0) {
@@ -193,6 +342,10 @@ public class PengramRegDate {
     public static int uncertaintyDays(long userId) {
         if (userId <= 0) {
             return Integer.MAX_VALUE;
+        }
+        if (exactMonthStart(userId) > 0) {
+            // месяц известен точно — коридор полмесяца, формат месяц+год уместен
+            return 16;
         }
         final boolean newSpace = userId >= NEW_SPACE;
         final int from = newSpace ? firstNewIndex() : 0;

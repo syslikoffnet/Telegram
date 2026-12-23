@@ -6673,6 +6673,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
                     if (error == null) {
                         final TLRPC.photos_Photos res = (TLRPC.photos_Photos) response;
+                        // Pengram: самое раннее фото профиля — верхняя граница даты регистрации
+                        for (int a = 0, n = res.photos.size(); a < n; a++) {
+                            final TLRPC.Photo photo = res.photos.get(a);
+                            if (photo != null && photo.date > 0) {
+                                PengramRegDate.noteNotLaterThan(dialogId, photo.date);
+                            }
+                        }
                         getMessagesStorage().putUsersAndChats(res.users, null, true, true);
                         AndroidUtilities.runOnUIThread(() -> {
                             putUsers(res.users, false);
