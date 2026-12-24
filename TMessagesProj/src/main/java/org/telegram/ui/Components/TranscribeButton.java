@@ -693,7 +693,8 @@ public class TranscribeButton {
                 // nothing would transcribe — the speech settings instead, where it's downloaded by hand
                 final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
                     org.telegram.ui.Dictation.DictationLanguages.collectForFile(messageObject.getDialogId()));
-                if (route == null || org.telegram.ui.Dictation.DictationAsr.needsManualDownload(route.model)) {
+                if (route == null || (org.telegram.ui.Dictation.DictationAsr.needsManualDownload(route.model)
+                        && !org.telegram.messenger.PengramConfig.isLocalVoiceTranscription())) {
                     localNeedsModel(messageObject, route != null ? route.first() : null);
                 } else {
                     transcribeLocally(messageObject, delegate);
@@ -854,10 +855,15 @@ public class TranscribeButton {
      *  settings). */
     public static boolean useLocal(MessageObject messageObject) {
         if (messageObject == null || !messageObject.isVoice() && !messageObject.isRoundVideo()) return false;
-        // a secret chat's messages aren't on the server: on the device whatever the setting says, or not at all
-        final boolean local = isSecret(messageObject)
+        // a secret chat's messages aren't on the server: on the device whenever the setting says, or not at all
+        final boolean pengramLocal = org.telegram.messenger.PengramConfig.isLocalVoiceTranscription();
+        final boolean local = isSecret(messageObject) || pengramLocal
             || org.telegram.ui.Dictation.DictationAsr.isLocalTranscription(messageObject.currentAccount);
-        return local && org.telegram.ui.Dictation.DictationAsr.isLocalTranscriptionAvailable(messageObject.currentAccount)
+        // Pengram: with our transcription on, an already-downloaded model is not required upfront:
+        // a missing one downloads along the way (progress toast), like the plain local path
+        final boolean available = org.telegram.ui.Dictation.DictationAsr.isLocalTranscriptionAvailable(messageObject.currentAccount)
+            || (pengramLocal && org.telegram.ui.Dictation.DictationAsr.isSupported());
+        return local && available
             && org.telegram.ui.Dictation.DictationAsr.fitsLocalTranscription(messageObject.getDuration());
     }
 

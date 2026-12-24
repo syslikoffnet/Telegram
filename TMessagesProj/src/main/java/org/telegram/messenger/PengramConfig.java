@@ -288,6 +288,8 @@ public class PengramConfig {
     public static final String KEY_RESEND_ASK_CHAT = "resendAskChat";
     /** подписывать копию именем автора исходного сообщения */
     public static final String KEY_COPY_SIGN_AUTHOR = "copySignAuthor";
+    /** расшифровка голосовых на устройстве (своя, а не серверная Telegram) */
+    public static final String KEY_LOCAL_VOICE_TRANSCRIPTION = "localVoiceTranscription";
 
     /** блокировать поле ввода, пока в чат идёт пересылка */
     public static final String KEY_FORWARD_LOCK = "forwardLockInput";
@@ -3763,7 +3765,11 @@ public class PengramConfig {
     public static boolean isResendOnceMedia() { return true; }
     public static boolean isResendAskChat() { return true; }
     /** подпись автора в копиях; по умолчанию выключена — она раскрывает собеседника */
-    public static boolean isCopySignAuthor() { return getBool(KEY_COPY_SIGN_AUTHOR, false); }
+    public static boolean isCopySignAuthor() { return getBool(KEY_COPY_SIGN_AUTHOR, true); }
+
+    /** Своя расшифровка голосовых на устройстве: серверной Telegram не верим —
+     *  * она требует Premium и регулярно врёт с языком. */
+    public static boolean isLocalVoiceTranscription() { return getBool(KEY_LOCAL_VOICE_TRANSCRIPTION, true); }
 
     public static void toggleAllowScreenshots() { init(); allowScreenshots = !allowScreenshots; putBoolean("allowScreenshots", allowScreenshots); }
     public static void toggleNoScreenshotNotify() { init(); noScreenshotNotify = !noScreenshotNotify; putBoolean("noScreenshotNotify", noScreenshotNotify); }
@@ -4101,7 +4107,7 @@ public class PengramConfig {
             "editHistoryOpenMark", "editHistoryOpenMenu", "editedMark", "exportChatEnabled",
             "fadeDeleted", "forceDeleteForAll", "forceSnow", "forwardDoneAlert", "forwardLockInput",
             "ghostAutoOffline", "ghostDontSendReactions", "ghostDontSendVoiceRead",
-            "ghostMode", "ghostReadOnReply", "ghostSendDelay", "ghostStoriesWarn", "groupAvatarPos",
+            "ghostMode", "ghostReadOnReply", "ghostSendDelay", "ghostStoriesWarn", "groupAvatarPos", "localVoiceTranscription",
             "headerLyrics", "headerLyricsAnim", "headerLyricsArtist", "headerLyricsBold",
             "headerLyricsMarquee", "headerLyricsSize", "headerLyricsSpeed", "headerLyricsWords",
             "hideAds", "hideBubbleTail", "hideChatAutoDelete", "hideChatCall", "hideChatClearHistory",

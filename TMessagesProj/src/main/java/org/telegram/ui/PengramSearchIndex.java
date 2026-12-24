@@ -108,6 +108,7 @@ public final class PengramSearchIndex {
             {R.string.PengramGhostDontSendReactions, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
             {R.string.PengramGhostReadOnReply, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostReadOnReplyInfo},
             {R.string.PengramGhostStoriesWarn, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostStoriesWarnInfo},
+            {R.string.PengramLocalTranscribe, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramLocalTranscribeInfo},
             {R.string.PengramGhostSendDelay, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostSendDelayInfo},
             {R.string.PengramBypass, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramBypassInfo},
             {R.string.PengramAllowScreenshots, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
@@ -594,6 +595,7 @@ public final class PengramSearchIndex {
             0x10a1ac15, // PengramGhostDontSendReactions (SECTION_GHOST)
             0x31253de0, // PengramGhostReadOnReply (SECTION_GHOST)
             0x197fc781, // PengramGhostStoriesWarn (SECTION_GHOST)
+            0x1910530a, // PengramLocalTranscribe (SECTION_GHOST)
             0x3a40a152, // PengramGhostSendDelay (SECTION_GHOST)
             0x31d2d593, // PengramBypass (SECTION_FREEDOM)
             0x1c6fe946, // PengramAllowScreenshots (SECTION_FREEDOM)

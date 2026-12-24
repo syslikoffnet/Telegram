@@ -6,6 +6,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.text.TextPaint;
 import android.view.View;
@@ -34,6 +35,8 @@ public class PengramDialogPreviewView extends View {
     private final TextPaint datePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint badgePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final RectF previewAvatarRect = new RectF();
+    private final Path previewShapePath = new Path();
 
     private final ImageReceiver avatarReceiver = new ImageReceiver(this);
     private final AvatarDrawable avatarDrawable = new AvatarDrawable();
@@ -126,7 +129,14 @@ public class PengramDialogPreviewView extends View {
         } else {
             secondDrawable.setRoundRadius(radius);
             secondDrawable.setBounds((int) left, (int) top, (int) (left + size), (int) (top + size));
+            // инициальная аватарка режется той же формой, что и настоящие фото в списке
+            // (шестиугольник и прочие радиусом не показать)
+            previewAvatarRect.set(left, top, left + size, top + size);
+            PengramAvatarShape.buildPath(previewShapePath, previewAvatarRect, 1f);
+            canvas.save();
+            canvas.clipPath(previewShapePath);
             secondDrawable.draw(canvas);
+            canvas.restore();
         }
 
         float textLeft = left + size + dp(12);

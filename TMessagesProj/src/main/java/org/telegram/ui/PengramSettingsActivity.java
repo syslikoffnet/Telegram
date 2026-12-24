@@ -461,6 +461,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private org.telegram.ui.Components.PengramLyricsPreviewView lyricsPreview;
     private org.telegram.ui.Components.PengramMessagePreviewView bubbleStudioPreview;
     private org.telegram.ui.Components.PengramDialogPreviewView appearanceDialogPreview;
+    private org.telegram.ui.Components.PengramDialogPreviewView chatInterfaceDialogPreview;
     private FrameLayout islandPreviewRow;
     private PengramMessageIslandView islandPreview;
     private boolean islandPreviewMd3;
@@ -1702,6 +1703,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
         if (appearanceDialogPreview != null) {
             appearanceDialogPreview.invalidate();
+        }
+        if (chatInterfaceDialogPreview != null) {
+            chatInterfaceDialogPreview.invalidate();
         }
         if (key.startsWith("bubble") || PengramConfig.KEY_HIDE_TAIL.equals(key)
                 || PengramConfig.KEY_SERVICE_JOIN_LEAVE_PROFILE.equals(key)) {
@@ -3555,9 +3559,32 @@ public class PengramSettingsActivity extends UniversalFragment {
                 getString(R.string.PengramGhostReadOnReply),
                 getString(R.string.PengramGhostReadOnReplyInfo)));
         items.add(check(PengramConfig.KEY_GHOST_STORIES_WARN, false, getString(R.string.PengramGhostStoriesWarn)));
+        items.add(checkInfo(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION, true,
+                getString(R.string.PengramLocalTranscribe),
+                getString(R.string.PengramLocalTranscribeInfo)));
         items.add(checkInfo(PengramConfig.KEY_GHOST_SEND_DELAY, false, getString(R.string.PengramGhostSendDelay), getString(R.string.PengramGhostSendDelayInfo)));
         items.add(UItem.asShadow(null));
 
+    }
+
+    /** Pengram: своя расшифровка включена — сразу качаем языковую модель и tinylid,
+     *  чтобы первая же расшифровка не упиралась в «модели нет». */
+    private void pengramEnsureSpeechModels() {
+        final android.content.Context ctx = getContext();
+        if (ctx == null) return;
+        final android.content.Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                org.telegram.ui.Dictation.DictationLid.ensureForFile(app);
+                final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
+                    org.telegram.ui.Dictation.DictationLanguages.collect(app, currentAccount, 0));
+                if (route != null) {
+                    org.telegram.ui.Dictation.DictationAsr.whenReady(route.model, true, ok -> {});
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }, "PengramSpeechPrefetch").start();
     }
 
     /** короткое состояние обхода для строки настроек */
@@ -4704,7 +4731,7 @@ public class PengramSettingsActivity extends UniversalFragment {
 
         items.add(UItem.asHeader(getString(R.string.PengramDeletedSendHeader)));
         // Отправка удалённых, одноразовых и защищённых сообщений копией всегда включена.
-        items.add(checkInfo(PengramConfig.KEY_COPY_SIGN_AUTHOR, false,
+        items.add(checkInfo(PengramConfig.KEY_COPY_SIGN_AUTHOR, true,
                 getString(R.string.PengramCopySignAuthor), getString(R.string.PengramCopySignAuthorInfo)));
         items.add(UItem.asShadow(getString(R.string.PengramResendAlwaysOnInfo)));
         items.add(UItem.asHeader(getString(R.string.PengramForwardHeader)));
@@ -5322,6 +5349,13 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asSettingsCell(BTN_AVATAR_SHAPE, R.drawable.msg_openprofile,
                 getString(R.string.PengramAvatarShape),
                 getString(PengramConfig.getDialogAvatarShapeName(PengramConfig.getAvatarShape()))));
+        if (chatInterfaceDialogPreview == null && getContext() != null) {
+            chatInterfaceDialogPreview = new org.telegram.ui.Components.PengramDialogPreviewView(getContext());
+        }
+        if (chatInterfaceDialogPreview != null) {
+            chatInterfaceDialogPreview.invalidate();
+            items.add(UItem.asCustom(chatInterfaceDialogPreview));
+        }
         items.add(check(PengramConfig.KEY_HIDE_WRITE_BUTTON, false, getString(R.string.PengramHideWriteButton)));
         items.add(tgCheck(BTN_EXTRA_BASE + 20, getString(R.string.PengramThreeLines), () -> SharedConfig.useThreeLinesLayout, () -> SharedConfig.setUseThreeLinesLayout(!SharedConfig.useThreeLinesLayout)));
         items.add(tgCheck(BTN_EXTRA_BASE + 21, getString(R.string.PengramHideArchive), () -> SharedConfig.archiveHidden, SharedConfig::toggleArchiveHidden));
@@ -5587,6 +5621,10 @@ public class PengramSettingsActivity extends UniversalFragment {
             return;
         }
         if (item.id >= BTN_GENERIC_BASE && onGenericClick(item, view)) {
+            if (item.id == boolId(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION)
+                    && PengramConfig.isLocalVoiceTranscription()) {
+                pengramEnsureSpeechModels();
+            }
             if (item.id == boolId(PengramConfig.KEY_TAB_CONTACTS) || item.id == boolId(PengramConfig.KEY_TAB_CALLS)
                     || item.id == boolId(PengramConfig.KEY_TAB_SETTINGS) || item.id == boolId(PengramConfig.KEY_TAB_PROFILE)) {
                 applyTabsNow();
@@ -5776,7 +5814,10 @@ public class PengramSettingsActivity extends UniversalFragment {
                 showChoicePicker(getString(R.string.PengramSenderAvatarPosition), options,
                         PengramConfig.getDialogSenderAvatarPosition(), value -> {
                             PengramConfig.setDialogSenderAvatarPosition(value);
+                            if (appearanceDialogPreview != null) appearanceDialogPreview.invalidate();
+                            if (chatInterfaceDialogPreview != null) chatInterfaceDialogPreview.invalidate();
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
             }
@@ -5908,6 +5949,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                         PengramConfig.getAvatarShape(), value -> {
                             PengramConfig.setAvatarShape(value);
                             if (appearanceDialogPreview != null) appearanceDialogPreview.invalidate();
+                            if (chatInterfaceDialogPreview != null) chatInterfaceDialogPreview.invalidate();
                             if (bubbleStudioPreview != null) bubbleStudioPreview.update();
                             if (previewMessages != null) previewMessages.update();
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);

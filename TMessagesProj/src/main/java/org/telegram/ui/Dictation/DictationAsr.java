@@ -1736,7 +1736,7 @@ public final class DictationAsr {
                     };
                     addListener(progress[0]);
                 }
-                whenReady(r.model, ok -> {
+                whenReady(r.model, org.telegram.messenger.PengramConfig.isLocalVoiceTranscription(), ok -> {
                     if (progress[0] != null) {
                         removeListener(progress[0]);
                         progress[0] = null;
@@ -1757,8 +1757,9 @@ public final class DictationAsr {
                                 });
                                 return;
                             }
-                            if (!cancelled[0] && out.text.isEmpty() && route != null && route != r
-                                    && (route.model != r.model || !route.langs.equals(r.langs))) {
+                            if (!cancelled[0] && route != null && route != r
+                                    && (route.model != r.model || !route.langs.equals(r.langs))
+                                    && (out.text.isEmpty() || pengramWrongScript(out.text, r.first(), route.first()))) {
                                 // Pengram: выбранная модель не дала ни слова (tinylid ошибся языком) \u2014
                                 // повторяем маршрутом пользователя, а не сдаемся с \u00ab\u0440\u0435\u0447\u044c \u043d\u0435 \u0440\u0430\u0441\u043f\u043e\u0437\u043d\u0430\u043d\u0430\u00bb
                                 FileLog.d("Dictation: tinyasr: empty result with " + r + ", retrying with user route " + route);
@@ -1777,6 +1778,9 @@ public final class DictationAsr {
                                                     AndroidUtilities.runOnUIThread(() -> {
                                                         if (!cancelled[0]) listener.onText(null, null, true);
                                                     });
+                                                } else if (retry.text.isEmpty() || pengramWrongScript(retry.text, route.first(), r.first())) {
+                                                    // повтор тоже пуст/не тем языком: оставляем первую расшифровку
+                                                    post(listener, cancelled, out.text, out.timings, true);
                                                 } else {
                                                     post(listener, cancelled, retry.text, retry.timings, true);
                                                 }
@@ -1850,6 +1854,55 @@ public final class DictationAsr {
 
     /** On a background thread: the route tinylid's verdict on the file gives; without a verdict, {@code fallback}; null
      *  when the verdict is a language nothing here can recognize ("other", or one no model has). */
+    // Pengram: письменность букв текста: 1 кириллица, 2 китайские иероглифы, 3 кана,
+    // 4 хангыль, 5 арабская вязь, 6 деванагари, 7 греческий, 8 еврейский, 9 латиница, 0 прочие
+    private static int pengramScript(char c) {
+        if (c >= '\u0400' && c <= '\u04FF') return 1;
+        if (c >= '\u4E00' && c <= '\u9FFF') return 2;
+        if (c >= '\u3040' && c <= '\u30FF') return 3;
+        if (c >= '\uAC00' && c <= '\uD7AF') return 4;
+        if (c >= '\u0600' && c <= '\u06FF' || c >= '\u0750' && c <= '\u077F' || c >= '\u08A0' && c <= '\u08FF') return 5;
+        if (c >= '\u0900' && c <= '\u097F') return 6;
+        if (c >= '\u0370' && c <= '\u03FF') return 7;
+        if (c >= '\u0590' && c <= '\u05FF') return 8;
+        if (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') return 9;
+        return 0;
+    }
+
+    private static int pengramExpectedScript(String lang) {
+        if (lang == null) return 0;
+        switch (lang) {
+            case "ru": case "uk": case "be": case "bg": case "mk": case "sr":
+            case "kk": case "ky": case "tg": case "mn": return 1;
+            case "zh": case "yue": case "wuu": case "gan": case "hak": return 2;
+            case "ja": return 3;
+            case "ko": return 4;
+            case "ar": case "fa": case "ur": case "ps": case "sd": case "ug": return 5;
+            case "hi": case "mr": case "ne": return 6;
+            case "el": return 7;
+            case "he": case "iw": return 8;
+            default: return 9;
+        }
+    }
+
+    /** Pengram: букв достаточно, но ни одной в письменности языка lang — расшифровка
+     *  явно не тем языком. Одинаковая письменность доказать ничего не может. */
+    private static boolean pengramWrongScript(String text, String lang, String otherLang) {
+        if (text == null || lang == null) return false;
+        final int expected = pengramExpectedScript(lang);
+        if (expected == 0) return false;
+        if (otherLang != null && pengramExpectedScript(otherLang) == expected) return false;
+        int letters = 0, match = 0;
+        for (int i = 0; i < text.length(); i++) {
+            final int script = pengramScript(text.charAt(i));
+            if (script != 0) {
+                letters++;
+                if (script == expected) match++;
+            }
+        }
+        return letters >= 20 && match == 0;
+    }
+
     private static Route detectRoute(float[] pcm, Route fallback) {
         DictationLid.awaitLoad(LID_WAIT_MS); // the first time: still downloading / loading
         final int[] speechMs = {0};
@@ -1863,11 +1916,17 @@ public final class DictationAsr {
             // Pengram: tinylid нередко \u00ab\u0443\u0432\u0435\u0440\u0435\u043d\u043d\u043e\u00bb путает родственные языки (ru\u2194uk, ru\u2194en).
             // Если язык пользователя тоже слышен рядом с топом, не зажимаемся в один язык:
             // мультиязычный маршрут даёт самой tinyasr выбрать лучшую расшифровку.
-            if (preferredFallbackLang(fallback, v.lang, probs) != null) {
+            final Route sureRoute = fallback != null ? routeFor(v.lang, fallback, true) : null;
+            final String userLang = fallback != null ? fallback.first() : null;
+            // Pengram: одного «tinylid уверен» мало и без вероятностей рядом: если модель
+            // уверенного языка знает и язык пользователя, маршрут всё равно мультиязычный —
+            // tinyasr сама выберет лучшую расшифровку, а не ту, что угадал классификатор
+            if (preferredFallbackLang(fallback, v.lang, probs) != null
+                    || (sureRoute != null && userLang != null && !userLang.equals(v.lang) && sureRoute.model.has(userLang))) {
                 r = routeAmong(DictationLid.languages(), probs, fallback, true);
             }
             if (r == null) {
-                r = routeFor(v.lang, fallback, true); // null: a language no model knows
+                r = sureRoute; // null: a language no model knows
             }
         } else if (v != null && !("other".equals(v.lang) && v.p >= .6f)) {
             r = routeAmong(DictationLid.languages(), probs, fallback, true); // null: none of the likely ones has a model

@@ -664,6 +664,8 @@
     <string name="PengramGhostDontSendReactions">Не отправлять прочтение реакций</string>
     <string name="PengramGhostExtraHeader">Дополнительно</string>
     <string name="PengramGhostStoriesWarn">Предлагать призрака для сторис</string>
+    <string name="PengramLocalTranscribe">Расшифровка голосовых на устройстве (наша, без Premium)</string>
+    <string name="PengramLocalTranscribeInfo">Голосовые и кружки расшифровываются встроенным движком, а не сервером Telegram: Premium не нужен, язык подбирается под каждое сообщение (родственные языки пробуются вместе, результат в чужой письменности переделывается маршрутом пользователя). Модель речи скачивается один раз при включении.</string>
     <string name="PengramGhostStoriesWarnInfo">Перед открытием сторис вам предложат включить режим призрака, чтобы автор не увидел ваш просмотр.</string>
     <string name="PengramGhostSendDelay">Использовать отложку</string>
     <string name="PengramGhostSendDelayInfo">Сообщения уходят с задержкой около 12 секунд (для вложений дольше), чтобы вы оставались офлайн. Не рекомендуется при слабом интернете.</string>

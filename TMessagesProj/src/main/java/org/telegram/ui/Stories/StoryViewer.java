@@ -370,6 +370,10 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
     /* Pengram: «Предлагать призрака для сторис» */
     private boolean pengramSkipStoriesWarn;
+    // Pengram: призрак из этого диалога живёт только пока открыт просмотр историй:
+    // включили его мы — мы его по закрытии и выключим (раньше он оставался включён навсегда)
+    private boolean pengramGhostForStories;
+    private boolean pengramStoryViewsForStories;
 
     private boolean pengramWarnAboutStories(Context context, Runnable openRunnable) {
         if (pengramSkipStoriesWarn) {
@@ -387,7 +391,16 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         builder.setTitle(LocaleController.getString(R.string.PengramGhostStoriesWarn));
         builder.setMessage(LocaleController.getString(R.string.PengramGhostStoriesAlert));
         builder.setPositiveButton(LocaleController.getString(R.string.PengramGhostStoriesEnable), (dialog, which) -> {
-            org.telegram.messenger.PengramConfig.setGhostMode(true);
+            if (!org.telegram.messenger.PengramConfig.ghostMode) {
+                org.telegram.messenger.PengramConfig.setGhostMode(true);
+                pengramGhostForStories = true;
+            }
+            if (!org.telegram.messenger.PengramConfig.dontSendStoryViews) {
+                // просмотры глушит пара ghostMode + dontSendStoryViews: без второй половины
+                // «призрак» всё равно слал серверу отметку о просмотре
+                org.telegram.messenger.PengramConfig.setDontSendStoryViews(true);
+                pengramStoryViewsForStories = true;
+            }
             proceed.run();
         });
         builder.setNegativeButton(LocaleController.getString(R.string.PengramGhostStoriesOpen), (dialog, which) -> proceed.run());
@@ -2702,6 +2715,14 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void close(boolean backAnimation) {
+        if (pengramGhostForStories) {
+            pengramGhostForStories = false;
+            org.telegram.messenger.PengramConfig.setGhostMode(false);
+        }
+        if (pengramStoryViewsForStories) {
+            pengramStoryViewsForStories = false;
+            org.telegram.messenger.PengramConfig.setDontSendStoryViews(false);
+        }
         AndroidUtilities.hideKeyboard(windowView);
         isClosed = true;
         invalidateOutRect = true;

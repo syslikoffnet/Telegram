@@ -70,7 +70,7 @@ check("2 user-language prior", "preferredFallbackLang(fallback, v.lang, probs)" 
 check("2 chunked transcription", "transcribeInternal" in asr and "quietestCut(pcm, end, start + 16000)" in asr
       and "start * 1000 / 16000" in asr)
 check("2 empty-result retry", "retrying with user route" in asr
-      and "out.text.isEmpty() && route != null && route != r" in asr)
+      and "(out.text.isEmpty() || pengramWrongScript(out.text, r.first(), route.first()))" in asr)
 
 stealth = read("TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java")
 check("3 compact stealth window", "dp(56)" in stealth and "createFrame(56, 56" in stealth)
