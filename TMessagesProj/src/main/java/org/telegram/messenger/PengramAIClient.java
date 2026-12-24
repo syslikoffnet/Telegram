@@ -84,6 +84,64 @@ public final class PengramAIClient {
     private static final int MAX_STREAM_BYTES = 8 * 1024 * 1024;
     private static final int MAX_STREAM_CHARS = 128 * 1024;
     private static final int MAX_STREAM_EVENTS = 65536;
+    /** история режется здесь, а не у вызывающих: ни один путь не унесёт лишнего */
+    private static final int MAX_HISTORY_TURNS = 12;
+    private static final int MAX_TURN_CHARS = 8000;
+    private static final int MAX_TURN_IMAGES = 4;
+    /** повторов при 429/5xx/таймауте: всего попыток — первая плюс столько */
+    private static final int MAX_RETRIES = 2;
+
+    /**
+     * Ограничить историю для любого вызывающего: последние MAX_HISTORY_TURNS
+     * реплик, каждая не длиннее MAX_TURN_CHARS, картинки — первые по счёту.
+     * Исходный список не трогаем (снапшот на время запроса).
+     */
+    static List<Turn> boundedTurns(List<Turn> turns) {
+        final ArrayList<Turn> result = new ArrayList<>();
+        if (turns == null || turns.isEmpty()) {
+            return result;
+        }
+        final int from = Math.max(0, turns.size() - MAX_HISTORY_TURNS);
+        for (int i = from; i < turns.size(); i++) {
+            final Turn turn = turns.get(i);
+            if (turn == null) {
+                continue;
+            }
+            String content = turn.content == null ? "" : turn.content;
+            if (content.length() > MAX_TURN_CHARS) {
+                content = content.substring(0, MAX_TURN_CHARS);
+            }
+            List<String> images = turn.images;
+            if (images != null && images.size() > MAX_TURN_IMAGES) {
+                images = new ArrayList<>(images.subList(0, MAX_TURN_IMAGES));
+            }
+            result.add(new Turn(turn.role, content, images));
+        }
+        return result;
+    }
+
+    /** Пауза перед повтором: Retry-After провайдера (секунды, потолок 10 с), иначе экспонента. */
+    private static long retryDelayMs(HttpURLConnection connection, int attempt) {
+        try {
+            final String header = connection != null ? connection.getHeaderField("Retry-After") : null;
+            if (header != null) {
+                final long seconds = Long.parseLong(header.trim());
+                if (seconds > 0) {
+                    return Math.min(10_000L, seconds * 1000L);
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return Math.min(8000L, 800L << attempt);
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
     private static volatile DispatchQueue queue;
     // Auto replies must not sit behind a stalled manual request. Bound both workers and backlog.
     private static final ThreadPoolExecutor autoQueue = new ThreadPoolExecutor(2, 2, 0,
@@ -128,7 +186,7 @@ public final class PengramAIClient {
             post(() -> listener.onError(LocaleController.getString(R.string.PengramAINoService)));
             return handle;
         }
-        queue().postRunnable(() -> run(service, systemPrompt, turns, stream, listener, state, false));
+        queue().postRunnable(() -> run(service, systemPrompt, turns, stream, listener, state, false, 0));
         return handle;
     }
 
@@ -139,7 +197,7 @@ public final class PengramAIClient {
             return;
         }
         try {
-            autoQueue.execute(() -> run(service, systemPrompt, turns, false, listener, new CallState(), false));
+            autoQueue.execute(() -> run(service, systemPrompt, turns, false, listener, new CallState(), false, 0));
         } catch (RejectedExecutionException e) {
             post(() -> listener.onError(LocaleController.getString(R.string.PengramAIErrorNetwork)));
         }
@@ -150,7 +208,7 @@ public final class PengramAIClient {
     }
 
     private static void run(PengramAI.Service service, String systemPrompt, List<Turn> turns,
-                            boolean stream, Listener listener, CallState state, boolean retriedPlain) {
+                            boolean stream, Listener listener, CallState state, boolean retriedPlain, int attempt) {
         if (state.cancelled.get()) {
             return;
         }
@@ -166,7 +224,7 @@ public final class PengramAIClient {
                 sys.put("content", systemPrompt);
                 messages.put(sys);
             }
-            for (Turn turn : turns) {
+            for (Turn turn : boundedTurns(turns)) {
                 final JSONObject m = new JSONObject();
                 m.put("role", turn.role);
                 if (turn.images != null && !turn.images.isEmpty()) {
@@ -230,8 +288,19 @@ public final class PengramAIClient {
                 final String error = read(connection.getErrorStream());
                 if (stream && code == 400 && !retriedPlain && !state.cancelled.get()) {
                     // провайдер не принял поток/параметры — повторяем обычным запросом
-                    run(service, systemPrompt, turns, false, listener, state, true);
+                    run(service, systemPrompt, turns, false, listener, state, true, attempt);
                     return;
+                }
+                final boolean retryable = code == 429 || (code >= 500 && code < 600);
+                if (retryable && attempt < MAX_RETRIES && !state.cancelled.get()) {
+                    final long delay = retryDelayMs(connection, attempt);
+                    state.connection = null;
+                    connection.disconnect();
+                    sleepQuietly(delay);
+                    if (!state.cancelled.get()) {
+                        run(service, systemPrompt, turns, stream, listener, state, retriedPlain, attempt + 1);
+                        return;
+                    }
                 }
                 postCancelled(state, () -> listener.onError(describe(code, error)));
                 return;
@@ -244,6 +313,17 @@ public final class PengramAIClient {
                 postCancelled(state, () -> listener.onDone(answer));
             }
         } catch (Throwable e) {
+            final boolean transientNetwork = !stream && attempt < MAX_RETRIES && !state.cancelled.get()
+                    && (e instanceof java.net.SocketTimeoutException
+                    || e instanceof java.net.ConnectException
+                    || e instanceof java.io.InterruptedIOException);
+            if (transientNetwork) {
+                sleepQuietly(Math.min(8000L, 800L << attempt));
+                if (!state.cancelled.get()) {
+                    run(service, systemPrompt, turns, stream, listener, state, retriedPlain, attempt + 1);
+                    return;
+                }
+            }
             if (!state.cancelled.get()) {
                 FileLog.e(e);
                 final String message = e.getMessage();

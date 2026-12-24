@@ -48,3 +48,11 @@ assert 'fitsDuration(raw, duration)' in lyrics and 'wantSeconds * 1000L + Math.m
 assert 'stripPromoLines(raw)' in lyrics and 'isPromoLine' in lyrics
 assert 'powered by' in lyrics and 'musixmatch' in lyrics
 print('Lyrics extera#4 fixes (words, fits, promo, completion): OK')
+
+
+# --- remaster is presentation noise; cross-source fit penalty ranks by track end ---
+assert 'token.equals("remaster")' in lyrics and 'token.equals("remastered")' in lyrics
+assert "fitPenalty" in lyrics and "ratioPercent >= 65" in lyrics and "ratioPercent >= 45" in lyrics
+assert 'return (words ? 0 : synced ? 10 : 100) + priority + fitPenalty;' in lyrics
+assert 'wrap(accept(fetchLrclib' in lyrics and '1, duration));' in lyrics
+print('Lyrics remaster/fit-ranking guards: OK')

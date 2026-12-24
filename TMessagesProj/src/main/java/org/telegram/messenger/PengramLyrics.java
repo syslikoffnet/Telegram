@@ -764,9 +764,12 @@ public class PengramLyrics {
     }
 
     private static boolean isNoiseToken(String token) {
+        // ремастер — та же запись с другой мастеринг-презентацией, а не другая
+        // версия трека: как «official audio» гасим, а не считаем edition-токеном
         return token.equals("official") || token.equals("audio") || token.equals("video")
                 || token.equals("lyrics") || token.equals("lyric") || token.equals("visualizer")
                 || token.equals("visualiser") || token.equals("hd") || token.equals("hq")
+                || token.equals("remaster") || token.equals("remastered")
                 || token.equals("vevo");
     }
 
@@ -1148,11 +1151,18 @@ public class PengramLyrics {
         final boolean synced;
         final boolean words;
         final int priority;
+        /** штраф за концовку таймкодов далеко от конца трека (чужая версия/ранняя редакция) */
+        final int fitPenalty;
 
         Found(String raw, int priority) {
+            this(raw, priority, 0);
+        }
+
+        Found(String raw, int priority, int durationSeconds) {
             this.raw = raw;
             boolean hasSync = false;
             boolean hasWords = false;
+            int penalty = 0;
             if (raw != null) {
                 final ArrayList<Line> lines = parse(raw);
                 hasSync = hasTimings(lines);
@@ -1162,17 +1172,54 @@ public class PengramLyrics {
                         break;
                     }
                 }
+                penalty = fitPenalty(lines, durationSeconds);
             }
             this.synced = hasSync;
             // раньше тут было raw.contains("<"): любой '<' (разметка, «<3») считался
             // пословным таймингом, поиск останавливался, а караоке не получало слов
             this.words = hasWords;
             this.priority = priority;
+            this.fitPenalty = penalty;
         }
 
         int score() {
-            return (words ? 0 : synced ? 10 : 100) + priority;
+            return (words ? 0 : synced ? 10 : 100) + priority + fitPenalty;
         }
+    }
+
+    /**
+     * Насколько последняя метка времени близка к концу трека. Таймкоды,
+     * оборванные на середине (текст от короткой/радио-версии), и текст без
+     * длительности для сравнения не штрафуем сильно: 0 — в пределах нормы.
+     */
+    private static int fitPenalty(ArrayList<Line> lines, int durationSeconds) {
+        if (durationSeconds <= 0) {
+            return 0;
+        }
+        long last = -1;
+        for (Line line : lines) {
+            if (line.time > last) {
+                last = line.time;
+            }
+            if (line.wordTimes != null) {
+                for (long wt : line.wordTimes) {
+                    if (wt > last) {
+                        last = wt;
+                    }
+                }
+            }
+        }
+        if (last < 0) {
+            return 0;
+        }
+        final long ratioPercent = last * 100L / (durationSeconds * 1000L);
+        if (ratioPercent >= 65) {
+            return 0;
+        }
+        if (ratioPercent >= 45) {
+            return 2;
+        }
+        return 5;
     }
 
     /**
@@ -1215,17 +1262,17 @@ public class PengramLyrics {
 
         final ArrayList<Callable<Found>> tasks = new ArrayList<>();
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_LRCLIB) {
-            tasks.add(() -> wrap(accept(fetchLrclib(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "lrclib", true), 1));
+            tasks.add(() -> wrap(accept(fetchLrclib(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "lrclib", true), 1, duration));
         }
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_MUSIXMATCH) {
-            tasks.add(() -> wrap(accept(fetchMusixmatch(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "musixmatch", true), 2));
+            tasks.add(() -> wrap(accept(fetchMusixmatch(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "musixmatch", true), 2, duration));
         }
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_GENIUS) {
             tasks.add(() -> wrap(accept(fetchGenius(queryArtist, queryTitle), queryArtist, queryTitle, duration, rejected, "genius", true), 3));
         }
         // BetterLyrics (TTML) — только явный выбор: сторонний агрегатор не добавляем в авто-режим молча
         if (source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS) {
-            tasks.add(() -> wrap(accept(fetchBetterLyrics(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "betterlyrics", true), 4));
+            tasks.add(() -> wrap(accept(fetchBetterLyrics(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "betterlyrics", true), 4, duration));
         }
         // Text-only endpoints are deliberately excluded: they provide no recording metadata,
         // so a plausible-looking response cannot be identity-checked.
@@ -1285,7 +1332,11 @@ public class PengramLyrics {
     }
 
     private static Found wrap(String raw, int priority) {
-        return TextUtils.isEmpty(raw) ? null : new Found(raw, priority);
+        return wrap(raw, priority, 0);
+    }
+
+    private static Found wrap(String raw, int priority, int durationSeconds) {
+        return TextUtils.isEmpty(raw) ? null : new Found(raw, priority, durationSeconds);
     }
 
     /** Read lyric text and ID3 identity from the same local file. */
