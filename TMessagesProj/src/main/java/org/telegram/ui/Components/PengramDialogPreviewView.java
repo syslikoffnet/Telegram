@@ -66,7 +66,7 @@ public class PengramDialogPreviewView extends View {
         avatarReceiver.setForUserOrChat(user, avatarDrawable);
         secondDrawable.setInfo(7, getString(R.string.PengramPreviewChatName), null);
         // отправитель группового чата: чужой юзер с инициалом, без сети на превью
-        final TLRPC.User sender = new TLRPC.User();
+        final TLRPC.TL_user sender = new TLRPC.TL_user();
         sender.id = 42424242L;
         sender.first_name = getString(R.string.PengramPreviewSenderName);
         senderAvatarDrawable.setInfo(424242, sender);

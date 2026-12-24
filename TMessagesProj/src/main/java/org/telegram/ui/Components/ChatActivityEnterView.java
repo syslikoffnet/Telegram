@@ -7917,6 +7917,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean messageEditTextEnabled = true;
     private long pengramLastTypingHaptic;
     private TextView pengramWpmBadge;
+    private boolean pengramWpmShown;
+
     private final Runnable pengramWpmIdle = () -> {
         org.telegram.messenger.PengramTypingStats.finishSession();
         pengramWpmShown = false;
@@ -7928,8 +7930,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }).start();
         }
     };
-
-    private boolean pengramWpmShown;
 
     private void pengramUpdateWpm(int before, int count) {
         if (pengramWpmBadge == null) return;
