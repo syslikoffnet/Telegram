@@ -2413,6 +2413,9 @@
     <string name="PengramInlineCurrency">Живой конвертер валют и крипто</string>
     <string name="PengramInlineCurrencyInfo">Показывает актуальный курс при вводе сумм вроде «150$», «5000 руб в $», «25 ton» или «0.02 btc».</string>
     <string name="PengramCalcDefaultCurrency">Основная валюта перевода</string>
+    <string name="PengramCalcAngleUnit">Единица углов</string>
+    <string name="PengramCalcAngleDegrees">Градусы (°)</string>
+    <string name="PengramCalcAngleRadians">Радианы (rad)</string>
     <string name="PengramCalcCurrencyAuto">Авто (по языку)</string>
     <string name="PengramCalcRefreshRates">Обновить курсы валют</string>
     <string name="PengramCalcRatesLive">актуальный курс</string>

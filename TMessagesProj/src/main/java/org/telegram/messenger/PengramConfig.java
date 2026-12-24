@@ -921,6 +921,9 @@ public class PengramConfig {
     public static final String KEY_INLINE_CALC = "inlineCalcEnabled";
     public static final String KEY_INLINE_CURRENCY = "inlineCurrencyEnabled";
     public static final String KEY_CALC_DEFAULT_CURRENCY = "inlineCalcCurrency";
+    public static final String KEY_INLINE_ANGLE = "inlineAngleUnit";
+    public static final int ANGLE_DEGREES = 0;
+    public static final int ANGLE_RADIANS = 1;
 
     public static final String[] CALC_CURRENCY_CODES = new String[]{
             "AUTO", "RUB", "USD", "EUR", "UAH", "KZT", "BYN",
@@ -929,6 +932,15 @@ public class PengramConfig {
 
     public static boolean isInlineCalcEnabled() {
         return getBool(KEY_INLINE_CALC, true);
+    }
+
+    /** Единица углов инлайн-калькулятора; extera по умолчанию градусы — и мы так же. */
+    public static boolean isInlineAngleDegrees() {
+        return getIntCached(KEY_INLINE_ANGLE, ANGLE_DEGREES) == ANGLE_DEGREES;
+    }
+
+    public static void setInlineAngleDegrees(boolean degrees) {
+        setIntValue(KEY_INLINE_ANGLE, degrees ? ANGLE_DEGREES : ANGLE_RADIANS);
     }
 
     public static void setInlineCalcEnabled(boolean enabled) {
@@ -4138,7 +4150,7 @@ public class PengramConfig {
             "bubbleGlassEnabled", "bubbleGlassOpacity", "bubbleWallpaperTint",
             "bubbleRimEnabled", "bubbleRimStrength",
             "bubbleShadowMode", "bubbleShadowStrength", "bubbleInnerRadius",
-            "inlineCalcEnabled", "inlineCurrencyEnabled", "inlineCalcCurrency",
+            "inlineCalcEnabled", "inlineCurrencyEnabled", "inlineCalcCurrency", "inlineAngleUnit",
             "inlineWebSearchEnabled", "inlineWebSearchPrefix", "inlineWebSearchEngine",
             "webSearchHistoryEnabled",
             "linkLivePhotos", "classicProfileMusic", "disableVoiceProximity",

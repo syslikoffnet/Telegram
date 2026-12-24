@@ -391,6 +391,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_SWIPE_MESSAGE_ACTION = 1075;
     private static final int BTN_DOUBLE_TAP_MESSAGE_ACTION = 1076;
     private static final int BTN_EXTERNAL_TRANSLATOR = 1077;
+    private static final int BTN_CALC_ANGLE = 1078;
     private static final int REQUEST_PICK_QUOTE_LOGO = 4712;
     private static final int REQUEST_PICK_VOICE_PROFILE = 4713;
     private static final int GROUP_VOICE = 1;
@@ -5228,6 +5229,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asSettingsCell(BTN_CALC_CURRENCY, R.drawable.msg_language,
                 getString(R.string.PengramCalcDefaultCurrency),
                 org.telegram.messenger.PengramCurrencyRates.displayLabelForPref(PengramConfig.getCalcDefaultCurrencyPref())));
+        items.add(UItem.asSettingsCell(BTN_CALC_ANGLE, R.drawable.msg_language,
+                getString(R.string.PengramCalcAngleUnit),
+                getString(PengramConfig.isInlineAngleDegrees() ? R.string.PengramCalcAngleDegrees : R.string.PengramCalcAngleRadians)));
         final String rateStatus = org.telegram.messenger.PengramCurrencyRates.isUpdating()
                 ? getString(R.string.PengramCalcRatesLoading)
                 : (org.telegram.messenger.PengramCurrencyRates.hasRates()
@@ -5920,6 +5924,17 @@ public class PengramSettingsActivity extends UniversalFragment {
                                 PengramConfig.setCalcDefaultCurrencyPref(codes[value]);
                                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
                             }
+                        });
+                return;
+            }
+            case BTN_CALC_ANGLE: {
+                final CharSequence[] options = new CharSequence[]{
+                        getString(R.string.PengramCalcAngleDegrees),
+                        getString(R.string.PengramCalcAngleRadians)};
+                showChoicePicker(getString(R.string.PengramCalcAngleUnit), options,
+                        PengramConfig.isInlineAngleDegrees() ? 0 : 1, value -> {
+                            PengramConfig.setInlineAngleDegrees(value == 0);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
             }

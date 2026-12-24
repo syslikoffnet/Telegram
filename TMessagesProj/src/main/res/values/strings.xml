@@ -14218,6 +14218,9 @@
     <string name="PengramInlineCurrency">Live currency &amp; crypto converter</string>
     <string name="PengramInlineCurrencyInfo">Shows live exchange rates when typing amounts like “150$”, “5000 rub in usd”, or “25 ton”.</string>
     <string name="PengramCalcDefaultCurrency">Target currency</string>
+    <string name="PengramCalcAngleUnit">Angle unit</string>
+    <string name="PengramCalcAngleDegrees">Degrees (°)</string>
+    <string name="PengramCalcAngleRadians">Radians (rad)</string>
     <string name="PengramCalcCurrencyAuto">Auto (by language)</string>
     <string name="PengramCalcRefreshRates">Refresh exchange rates</string>
     <string name="PengramCalcRatesLive">Live rates</string>

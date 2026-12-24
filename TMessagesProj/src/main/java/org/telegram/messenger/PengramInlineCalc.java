@@ -241,6 +241,19 @@ public final class PengramInlineCalc {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
+    /** Системы счисления: «255 to hex», «0xFF to dec» */
+    private static final Pattern BASE_CONVERT_PATTERN = Pattern.compile(
+            "(?:^|(?<=\\s))(=\\s*)?([0-9(][0-9()+\\-*/^×÷:.,\\u00A0 ]*[0-9)]|[0-9]+(?:[.,][0-9]+)?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)\\s*"
+                    + "(?:в|во|in|to|into|->|→)\\s*(hex|bin|oct|dec)\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    /** Целое выражение в системе счисления: «hex(FF)», «bin(101)», «dec(0xFF)», «dec(101;2)» */
+    private static final Pattern WHOLE_BASE_PATTERN = Pattern.compile(
+            "^(hex|bin|oct|dec)\\(\\s*([0-9a-zA-Z]+)\\s*(?:;\\s*([0-9]+)\\s*)?\\)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
     /** Проценты вида «= 20% от 4500» / «= 20% of 4500». */
     private static final Pattern PERCENT_OF_PATTERN = Pattern.compile(
             "^([0-9]+(?:[.,][0-9]+)?)\\s*%\\s*(?:от|из|of)\\s*(.+)$",
@@ -249,7 +262,7 @@ public final class PengramInlineCalc {
 
     /** Хвостовое «=» в конце текста: «Итого 1450 * 3.2 =» */
     private static final Pattern TRAILING_EQUALS_PATTERN = Pattern.compile(
-            "([0-9(][0-9()+\\-*/^×÷:%.,\\u00A0 kкmм]*[0-9)%kкmм])\\s*=\\s*$",
+            "([0-9(√][0-9()+\\-*/^×÷:%.,\\u00A0 kкmмa-fA-FxX]*[0-9)%kкmмa-fA-F])\\s*=\\s*$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
@@ -320,6 +333,14 @@ public final class PengramInlineCalc {
             Suggestion tz = matchTimeZoneConversion(text);
             if (tz != null) {
                 return tz;
+            }
+        }
+
+        // 1c. Системы счисления: «255 to hex», «0xFF to dec»
+        if (calcOn) {
+            Suggestion baseConv = matchBaseConversion(text);
+            if (baseConv != null) {
+                return baseConv;
             }
         }
 
@@ -912,6 +933,72 @@ public final class PengramInlineCalc {
         );
     }
 
+    private static int radixForBaseName(String name) {
+        if (name == null) {
+            return 0;
+        }
+        switch (name.toLowerCase(Locale.ROOT)) {
+            case "hex":
+                return 16;
+            case "bin":
+                return 2;
+            case "oct":
+                return 8;
+            case "dec":
+                return 10;
+            default:
+                return 0;
+        }
+    }
+
+    private static String formatBaseValue(long value, int radix) {
+        final String prefix = radix == 16 ? "0x" : radix == 2 ? "0b" : radix == 8 ? "0o" : "";
+        final String digits = Long.toString(Math.abs(value), radix).toUpperCase(Locale.ROOT);
+        return (value < 0 ? "-" : "") + prefix + digits;
+    }
+
+    private static Suggestion matchBaseConversion(String text) {
+        final Matcher m = BASE_CONVERT_PATTERN.matcher(text);
+        if (!m.find() || overlapsUrl(text, m.start(), m.end())) {
+            return null;
+        }
+        final String target = m.group(3).trim().toLowerCase(Locale.ROOT);
+        final int radix = radixForBaseName(target);
+        if (radix <= 0) {
+            return null;
+        }
+        final Double amount = evaluateNumericExpression(m.group(2).trim());
+        if (amount == null || Double.isNaN(amount) || Double.isInfinite(amount)) {
+            return null;
+        }
+        if (amount != Math.floor(amount) || Math.abs(amount) > 9007199254740991.0) {
+            return null;
+        }
+        final boolean hasLeadingEq = m.group(1) != null;
+        final String formattedVal = formatBaseValue(amount.longValue(), radix);
+        final String srcFormatted = formatPlainInsertNumber(amount);
+        final boolean ru = isRussianUi();
+        final String tapHint = safeString(org.telegram.messenger.R.string.PengramCalcTapToInsert,
+                ru ? "нажмите для подстановки" : "tap to insert");
+        final String matchedOriginal = text.substring(m.start(), m.end()).trim();
+        final String secRepl = hasLeadingEq
+                ? (srcFormatted + " = " + formattedVal)
+                : (matchedOriginal + " (" + formattedVal + ")");
+        final String secChip = hasLeadingEq ? "= …" : "(…)";
+        return new Suggestion(
+                KIND_UNIT,
+                "base:" + radix + ":" + amount.longValue(),
+                "= " + formattedVal,
+                srcFormatted + " → " + target + "  ·  " + tapHint,
+                m.start(), m.end(),
+                formattedVal,
+                secChip,
+                m.start(), m.end(),
+                secRepl,
+                false
+        );
+    }
+
     private static Suggestion evaluateMathSuggestion(String expr, int replaceStart, int replaceEnd, boolean leadingEquals) {
         // «Это дата, а не деление»: 12/05/2026 и т.п. не превращаем в математику
         if (looksLikeDateOrTime(expr)) {
@@ -1129,6 +1216,9 @@ public final class PengramInlineCalc {
                 || low.contains("round") || low.contains("floor") || low.contains("ceil") || low.contains("cbrt")
                 || low.contains("min(") || low.contains("max(") || low.contains("мин(") || low.contains("макс(")
                 || low.contains("exp(") || low.contains("fact") || low.endsWith("!")
+                || low.contains("√") || low.contains("sign(") || low.contains("asin") || low.contains("acos")
+                || low.contains("atan") || low.contains("hex(") || low.contains("bin(") || low.contains("oct(")
+                || low.contains("dec(") || low.contains("0x") || low.contains("0b") || low.contains("0o")
                 || low.endsWith("k") || low.endsWith("к") || low.endsWith("m") || low.endsWith("м");
     }
 
@@ -1184,6 +1274,12 @@ public final class PengramInlineCalc {
             return null;
         }
 
+        // «hex(FF)», «bin(101)», «dec(0xFF)», «dec(101;2)» — целое выражение в системе счисления
+        final Matcher bm = WHOLE_BASE_PATTERN.matcher(trimmed);
+        if (bm.matches()) {
+            return parseWholeBase(bm.group(1).toLowerCase(Locale.ROOT), bm.group(2), bm.group(3));
+        }
+
         // «20% от 4500» / «20% of 4500»
         final Matcher pm = PERCENT_OF_PATTERN.matcher(trimmed);
         if (pm.matches()) {
@@ -1206,6 +1302,54 @@ public final class PengramInlineCalc {
             return null;
         }
         return val;
+    }
+
+    private static Double parseRadixDigits(String digits, int radix) {
+        if (digits == null || digits.isEmpty() || digits.length() > 15) {
+            return null;
+        }
+        try {
+            final long v = Long.parseUnsignedLong(digits, radix);
+            return v <= 9007199254740991L ? (double) v : null;
+        } catch (Throwable ignore) {
+            return null;
+        }
+    }
+
+    private static Double parseWholeBase(String name, String digits, String radixPart) {
+        if ("dec".equals(name)) {
+            if (radixPart != null) {
+                final int radix;
+                try {
+                    radix = Integer.parseInt(radixPart.trim());
+                } catch (Throwable ignore) {
+                    return null;
+                }
+                if (radix < 2 || radix > 36) {
+                    return null;
+                }
+                String d = digits;
+                if (d.length() > 2 && d.charAt(0) == '0') {
+                    final int prefixRadix = (d.charAt(1) == 'x' || d.charAt(1) == 'X') ? 16
+                            : (d.charAt(1) == 'b' || d.charAt(1) == 'B') ? 2
+                            : (d.charAt(1) == 'o' || d.charAt(1) == 'O') ? 8 : 0;
+                    if (prefixRadix != 0) {
+                        d = d.substring(2);
+                    }
+                }
+                return parseRadixDigits(d, radix);
+            }
+            if (digits.length() > 2 && digits.charAt(0) == '0') {
+                final char p = digits.charAt(1);
+                final int radix = (p == 'x' || p == 'X') ? 16 : (p == 'b' || p == 'B') ? 2 : (p == 'o' || p == 'O') ? 8 : 0;
+                if (radix != 0) {
+                    return parseRadixDigits(digits.substring(2), radix);
+                }
+            }
+            return parseRadixDigits(digits, 10);
+        }
+        final int radix = radixForBaseName(name);
+        return radix > 0 ? parseRadixDigits(digits, radix) : null;
     }
 
     private static String normalizeMathInput(String s) {
@@ -1394,7 +1538,16 @@ public final class PengramInlineCalc {
             }
             final char c = s.charAt(pos);
             double value;
-            if (c == '(') {
+            if (c == '√') {
+                pos++;
+                final double v = parseUnary();
+                if (failed || v < 0.0) {
+                    failed = true;
+                    return Double.NaN;
+                }
+                value = Math.sqrt(v);
+                wasJustPercentFactor = false;
+            } else if (c == '(') {
                 pos++;
                 value = parseExpression();
                 skipSpaces();
@@ -1423,6 +1576,9 @@ public final class PengramInlineCalc {
                     pos++;
                     if ("min".equals(ident) || "мин".equals(ident) || "max".equals(ident) || "макс".equals(ident)) {
                         value = parseMinMax("min".equals(ident) || "мин".equals(ident));
+                        if (failed) return Double.NaN;
+                    } else if ("atan2".equals(ident)) {
+                        value = parseAtan2();
                         if (failed) return Double.NaN;
                     } else {
                         final boolean savedSep = commaSeparatesArgs;
@@ -1516,7 +1672,59 @@ public final class PengramInlineCalc {
             return acc;
         }
 
+        private double parseAtan2() {
+            final boolean savedSep = commaSeparatesArgs;
+            commaSeparatesArgs = true;
+            final double y = parseExpression();
+            if (failed) {
+                commaSeparatesArgs = savedSep;
+                return Double.NaN;
+            }
+            skipSpaces();
+            if (pos >= len || (s.charAt(pos) != ',' && s.charAt(pos) != ';')) {
+                failed = true;
+                commaSeparatesArgs = savedSep;
+                return Double.NaN;
+            }
+            pos++;
+            final double x = parseExpression();
+            commaSeparatesArgs = savedSep;
+            if (failed) {
+                return Double.NaN;
+            }
+            skipSpaces();
+            if (pos >= len || s.charAt(pos) != ')') {
+                failed = true;
+                return Double.NaN;
+            }
+            pos++;
+            final double r = Math.atan2(y, x);
+            return PengramConfig.isInlineAngleDegrees() ? Math.toDegrees(r) : r;
+        }
+
         private double parseNumberLiteral() {
+            // литералы систем счисления: 0xFF, 0b101, 0o17
+            if (pos + 1 < len && s.charAt(pos) == '0') {
+                final char p = s.charAt(pos + 1);
+                final int radix = (p == 'x' || p == 'X') ? 16 : (p == 'b' || p == 'B') ? 2 : (p == 'o' || p == 'O') ? 8 : 0;
+                if (radix != 0) {
+                    pos += 2;
+                    final int digStart = pos;
+                    while (pos < len && Character.digit(s.charAt(pos), radix) >= 0) {
+                        pos++;
+                    }
+                    if (pos == digStart || pos - digStart > 15) {
+                        failed = true;
+                        return Double.NaN;
+                    }
+                    try {
+                        return (double) Long.parseLong(s.substring(digStart, pos), radix);
+                    } catch (NumberFormatException e) {
+                        failed = true;
+                        return Double.NaN;
+                    }
+                }
+            }
             final StringBuilder num = new StringBuilder(16);
             boolean seenDecimal = false;
             while (pos < len) {
@@ -1583,12 +1791,20 @@ public final class PengramInlineCalc {
                     return Math.cbrt(arg);
                 case "exp":
                     return Math.exp(arg);
+                case "sign":
+                    return Math.signum(arg);
                 case "sin":
-                    return Math.sin(arg);
+                    return Math.sin(angleArg(arg));
                 case "cos":
-                    return Math.cos(arg);
+                    return Math.cos(angleArg(arg));
                 case "tan":
-                    return Math.tan(arg);
+                    return Math.tan(angleArg(arg));
+                case "asin":
+                    return angleResult(Math.asin(arg));
+                case "acos":
+                    return angleResult(Math.acos(arg));
+                case "atan":
+                    return angleResult(Math.atan(arg));
                 case "sinh":
                     return Math.sinh(arg);
                 case "cosh":
@@ -1613,6 +1829,14 @@ public final class PengramInlineCalc {
                 default:
                     return Double.NaN;
             }
+        }
+
+        private static double angleArg(double v) {
+            return PengramConfig.isInlineAngleDegrees() ? Math.toRadians(v) : v;
+        }
+
+        private static double angleResult(double v) {
+            return PengramConfig.isInlineAngleDegrees() ? Math.toDegrees(v) : v;
         }
     }
 }
