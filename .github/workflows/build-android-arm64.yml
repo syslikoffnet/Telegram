@@ -39,6 +39,12 @@ permissions:
   actions: read
   contents: write
 
+# Новый push той же ветки отменяет устаревший прогон: ARM64-сборка долгая,
+# и собирать промежуточные коммиты, заменённые следующим push, бессмысленно.
+concurrency:
+  group: arm64-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   ABI: ${{ github.event.inputs.abi || 'arm64-v8a' }}
   # On this Arena branch, push builds are debug-only: publish artifacts without
@@ -95,6 +101,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Платформа, build-tools и CMake не скачиваются заново, если уже в кэше
+      # (ключ общий с preflight). NDK намеренно не кэшируем: он большой,
+      # а sdkmanager сам пропускает уже установленный пакет.
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+          key: android-sdk-36-v1
+
       # Используем Android SDK, который уже предустановлен на раннере.
       # android-actions/setup-android@v3 здесь падает на --licenses, поэтому
       # лицензии принимаем вручную (записываем хеши) и ставим пакеты сами.
@@ -117,14 +135,23 @@ jobs:
           printf '%s\n' 84831b9409646a918e30573bab4c9c91346d8abd 504667f4c0de7af1a06de9f4b1727b84351f2910 > "$SDK/licenses/android-sdk-preview-license"
           printf '%s\n' 33b6a2b64607f11b759f320ef9dff4ae5c47d97a > "$SDK/licenses/android-sdk-arm-dbt-license"
 
-          # ставим всё нужное; если какой-то пакет недоступен — AGP докачает сам
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "cmake;${CMAKE_VERSION}" \
-            "ndk;${NDK_VERSION}" > /dev/null || \
-          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "cmake;${CMAKE_VERSION}" "ndk;${NDK_VERSION}" || true
+          # Ставим только недостающее (кэш/образ раннера мог уже всё дать) и
+          # повторяем установку при сетевых сбоях sdkmanager.
+          MISSING=()
+          [ -f "$SDK/platform-tools/adb" ] || MISSING+=("platform-tools")
+          [ -f "$SDK/platforms/android-36/android.jar" ] || MISSING+=("platforms;android-36")
+          [ -f "$SDK/build-tools/36.0.0/aapt2" ] || MISSING+=("build-tools;36.0.0")
+          [ -f "$SDK/cmake/${CMAKE_VERSION}/bin/cmake" ] || MISSING+=("cmake;${CMAKE_VERSION}")
+          [ -f "$SDK/ndk/${NDK_VERSION}/source.properties" ] || MISSING+=("ndk;${NDK_VERSION}")
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "Installing Android SDK packages: ${MISSING[*]}"
+            for attempt in 1 2 3; do
+              "$SDKMANAGER" --install "${MISSING[@]}" && break || echo "sdkmanager attempt $attempt failed, retrying"
+              sleep 5
+            done || true
+          else
+            echo "Android SDK packages already present (cache/image)"
+          fi
 
           ls "$SDK/ndk" || true
           echo "ANDROID_NDK_HOME=$SDK/ndk/${NDK_VERSION}" >> $GITHUB_ENV
@@ -133,8 +160,12 @@ jobs:
       - name: Install ccache
         run: |
           set -eux
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ccache
+          # apt-get — сетевой шаг и частый источник флаки; ставим только если
+          # ccache нет в образе раннера.
+          if ! command -v ccache >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ccache
+          fi
           mkdir -p "$CCACHE_DIR"
           ccache --max-size="$CCACHE_MAXSIZE"
           ccache --zero-stats
