@@ -97,7 +97,7 @@ check("emptyMessagesMedia keeps once both directions + preserves",
 check("saveDeleted preserves once both directions, snapshot always",
       "final boolean onceMedia = PengramHistory.isOnceMedia(message)\n"
       "                                && !DialogObject.isEncryptedDialog(did);" in storage
-      and "if (snapshot != null && (archived || keepVisible || retainableOnce))" in storage)
+      and "if (snapshot != null && (archived || keepVisible || retainAny))" in storage)
 check("once ghosts bypass keep-in-chat batch gate",
       "pengramRetainedIds.addAll(onceRetainedDeleted);" in storage
       and "pengramSaveDeleted(dialogId, messages, onceRetainedDeleted)" in storage)

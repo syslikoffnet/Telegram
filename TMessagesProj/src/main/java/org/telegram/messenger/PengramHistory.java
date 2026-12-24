@@ -270,7 +270,8 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     /** Capture our own edit BEFORE Telegram optimistically overwrites the local row. */
     public static void rememberPendingEdit(int account, TLRPC.Message message) {
-        if (message == null || !isArchivableSnapshot(MessageObject.getDialogId(message), message, ACTION_EDITED)) return;
+        if (message == null || (!isArchivableSnapshot(MessageObject.getDialogId(message), message, ACTION_EDITED)
+                && !isRetainableEphemeral(MessageObject.getDialogId(message), message))) return;
         final byte[] snapshot = serialize(message);
         final PengramHistory history = getInstance();
         if (snapshot == null || history == null) return;
@@ -976,6 +977,16 @@ public class PengramHistory extends SQLiteOpenHelper {
                 && (action != ACTION_EDITED || !message.edit_hide);
     }
 
+    /** Эфемерное с настоящим содержимым (таймер самоуничтожения, не once-медиа):
+     *  при включённой локальной копии не исчезает из чата и не теряет снимок —
+     *  у него те же права на призрака, что у обычного сообщения. */
+    public static boolean isRetainableEphemeral(long dialogId, TLRPC.Message message) {
+        return message != null && isRealId(message.id) && message.action == null
+                && !DialogObject.isEncryptedDialog(dialogId)
+                && (message.media != null || message.message != null && !message.message.isEmpty())
+                && PengramLocalKeep.keepDeletedMessages();
+    }
+
     /**
      * Retention policy for one deletion. A message is kept only if it is safe to
      * persist and, without global local-keep mode, would actually be included in
@@ -999,9 +1010,13 @@ public class PengramHistory extends SQLiteOpenHelper {
             }
             return PengramConfig.isSavingInBots(account) || !isBotDialog(account, dialogId);
         }
-        if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED)
-                || isUserDeleted(account, dialogId, message.id)) {
+        if (isUserDeleted(account, dialogId, message.id)) {
             return false;
+        }
+        if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED)) {
+            // неархивируемое обычное (эфемерное с содержимым) при локальной копии
+            // тоже удерживается призраком — иначе оно молча сгорит вместе со строкой
+            return isRetainableEphemeral(dialogId, message);
         }
         if (PengramLocalKeep.keepDeletedMessages()) {
             return true;

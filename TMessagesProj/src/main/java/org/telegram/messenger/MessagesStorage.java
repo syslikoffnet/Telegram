@@ -15863,14 +15863,16 @@ public class MessagesStorage extends BaseController {
                         final boolean preserveOnce = onceMedia && (forceSave || keepOnceMedia
                                 || saveArchive && (PengramConfig.isSavingInBots(currentAccount) || !pengramIsBotDialog(did))
                                 && (!message.out || PengramConfig.isSavingOutgoing(currentAccount)));
+                        final boolean retainAny = PengramHistory.canRetainDeletedMessage(currentAccount, did, message);
                         // First preserve eligible media and its updated attachPath, then serialize.
-                        if ((archivable && (archived || keepVisible)) || preserveOnce) {
+                        // Всё, что останется призраком в чате, обязано иметь приватную копию
+                        // медиа и снимок в архиве — иначе призрак потеряет файл при чистке кэша
+                        // или после серверного удаления.
+                        if ((archivable && (archived || keepVisible)) || preserveOnce || retainAny) {
                             pengramSaveDeletedMedia(did, message);
                         }
-                        final boolean retainableOnce = onceMedia
-                                && PengramHistory.canRetainDeletedMessage(currentAccount, did, message);
-                        final byte[] snapshot = (archivable || retainableOnce) ? PengramHistory.serialize(message) : null;
-                        if (snapshot != null && (archived || keepVisible || retainableOnce)) {
+                        final byte[] snapshot = (archivable || retainAny) ? PengramHistory.serialize(message) : null;
+                        if (snapshot != null && (archived || keepVisible || retainAny)) {
                             final long fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : did;
                             final String text = PengramHistory.describe(message);
                             PengramHistory.save(currentAccount, did, message.id, fromId, message.date,
@@ -15878,7 +15880,7 @@ public class MessagesStorage extends BaseController {
                         }
                         // keepInChat receives only IDs with a serializable, archivable snapshot.
                         // Ineligible TTL/ephemeral/bot/outgoing items continue through normal deletion.
-                        if (snapshot != null && PengramHistory.canRetainDeletedMessage(currentAccount, did, message)) {
+                        if (snapshot != null && retainAny) {
                             retainable.add(message.id);
                             if (onceMedia) {
                                 onceRetained.add(message.id);

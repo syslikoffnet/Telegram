@@ -58,8 +58,8 @@ def main():
     assert 'PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)' in st, 'БД должна удерживать только безопасные снимки'
     assert 'PengramHistory.canRetainDeletedMessage(currentAccount, did, message)' in st, 'нет проверки архивабельности перед удержанием'
     assert 'messages = deleteNormally;' in st, 'mixed batch must not retain TTL/ephemeral/unknown messages'
-    assert 'final byte[] snapshot = (archivable || retainableOnce) ? PengramHistory.serialize(message) : null;' in st
-    assert 'if (snapshot != null && (archived || keepVisible || retainableOnce)) {' in st, 'snapshot must be persisted when serializable and retained/archived'
+    assert 'final byte[] snapshot = (archivable || retainAny) ? PengramHistory.serialize(message) : null;' in st
+    assert 'if (snapshot != null && (archived || keepVisible || retainAny)) {' in st, 'snapshot must be persisted when serializable and retained/archived'
     assert 'isArchivableSnapshot(did, message, PengramHistory.ACTION_DELETED)' in st, 'нет guard архивируемости'
     assert 'PengramHistory.isUserDeleted(currentAccount, did, message.id)' in st, 'нет scoped guard «удалено самим»'
 

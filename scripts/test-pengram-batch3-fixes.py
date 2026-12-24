@@ -43,9 +43,9 @@ check("1 canRetain once branch", "if (isOnceMedia(message) && !DialogObject.isEn
 
 storage = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java")
 check("1 preserve at sender-delete", "final boolean preserveOnce = onceMedia && (forceSave || keepOnceMedia" in storage
-      and "if ((archivable && (archived || keepVisible)) || preserveOnce)" in storage)
-check("1 snapshot for retained once", "final boolean retainableOnce = onceMedia" in storage
-      and "(archivable || retainableOnce) ? PengramHistory.serialize(message) : null" in storage)
+      and "if ((archivable && (archived || keepVisible)) || preserveOnce || retainAny)" in storage)
+check("1 snapshot for retained once", "final boolean retainAny = PengramHistory.canRetainDeletedMessage(currentAccount, did, message);" in storage
+      and "(archivable || retainAny) ? PengramHistory.serialize(message) : null" in storage)
 check("1 eager preserve method", "public void pengramPreserveOnceMedia(long dialogId, TLRPC.Message message)" in storage)
 check("1 empty direction-aware", "final boolean pengramKeepOnce = PengramConfig.isKeepingOnceMedia();" in storage
       and "if (pengramKeepOnce && PengramHistory.isOnceMedia(message))" in storage)
