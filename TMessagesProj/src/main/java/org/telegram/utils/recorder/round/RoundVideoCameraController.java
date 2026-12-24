@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Range;
+import android.util.Rational;
 import android.util.Size;
 import android.view.Display;
 import android.view.Surface;
@@ -30,6 +31,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import org.telegram.utils.settings.SharedSettings;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -1994,12 +1996,79 @@ final class RoundVideoCameraController {
                         ? CaptureRequest.FLASH_MODE_TORCH
                         : CaptureRequest.FLASH_MODE_OFF
         );
+        if (enabled) {
+            applyFlashTuning(builder);
+        }
         if (torchVerificationPending) {
             diagnostics.log("torch request configured: requested=" + torchEnabled
                     + ", applied=" + enabled
                     + ", aeMode=" + builder.get(CaptureRequest.CONTROL_AE_MODE)
                     + ", flashMode=" + builder.get(CaptureRequest.FLASH_MODE)
                     + ", cameraId=" + cameraId);
+        }
+    }
+
+    /**
+     * Pengram: яркость и теплота вспышки из настроек кружков.
+     * Яркость: сначала пробуем силу фонаря (API 33+), иначе — компенсация экспозиции.
+     * Теплота: баланс белого выключен, оттенок задаётся усилениями каналов.
+     */
+    private void applyFlashTuning(@NonNull CaptureRequest.Builder builder) {
+        if (characteristics == null) {
+            return;
+        }
+        final int brightness = Math.max(0, Math.min(100, SharedSettings.roundVideoFlashBrightness.get()));
+        if (brightness < 100) {
+            boolean applied = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    final Integer maxLevel = characteristics.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                    if (maxLevel != null && maxLevel > 1 && cameraId != null) {
+                        final int level = Math.max(1, Math.round(maxLevel * brightness / 100f));
+                        cameraManager.turnOnTorchWithStrengthLevel(cameraId, level);
+                        applied = true;
+                    }
+                } catch (Throwable ignore) {
+                }
+            }
+            if (!applied) {
+                applyFlashExposureCompensation(builder, brightness);
+            }
+        }
+        final int warmth = Math.max(0, Math.min(100, SharedSettings.roundVideoFlashWarmth.get()));
+        if (warmth != 50) {
+            final int[] awbModes = characteristics.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES);
+            if (contains(awbModes, CaptureRequest.CONTROL_AWB_MODE_OFF)) {
+                builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
+                builder.set(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_FAST);
+                final float t = (warmth - 50) / 50f;
+                final float rGain = 1f + Math.max(0f, t) * 0.6f;
+                final float bGain = 1f + Math.max(0f, -t) * 0.6f;
+                builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, new Rational[]{
+                        new Rational(Math.round(rGain * 100), 100),
+                        Rational.of(1, 1),
+                        Rational.of(1, 1),
+                        new Rational(Math.round(bGain * 100), 100)
+                });
+            }
+        }
+    }
+
+    /** Яркость вспышки через компенсацию экспозиции: 100% = 0 EV, 0% — до −2 EV. */
+    private void applyFlashExposureCompensation(@NonNull CaptureRequest.Builder builder, int brightness) {
+        try {
+            final Range<Integer> range = characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+            final Rational step = characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
+            if (range == null || step == null || step.floatValue() <= 0f) {
+                return;
+            }
+            final float desiredEv = -(100 - brightness) / 100f * 2f;
+            int steps = Math.round(desiredEv / step.floatValue());
+            steps = Math.max(range.getLower(), Math.min(range.getUpper(), steps));
+            if (steps != 0) {
+                builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, steps);
+            }
+        } catch (Throwable ignore) {
         }
     }
 

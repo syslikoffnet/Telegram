@@ -11566,6 +11566,14 @@
     <string name="RoundVideoComposition">Composition</string>
     <string name="RoundVideoCompositionEnabled">Round video styling</string>
     <string name="RoundVideoCompositionInfo">Disable styling to record a plain square without outside-circle blur, dimming or Telegram overlays.</string>
+    <string name="RoundVideoCameraHeader">Camera</string>
+    <string name="RoundVideoDefaultCamera">Default camera</string>
+    <string name="RoundVideoDefaultCameraLast">Last used</string>
+    <string name="RoundVideoFrontCamera">Front</string>
+    <string name="RoundVideoBackCamera">Back</string>
+    <string name="RoundVideoFlashBrightness">Flash brightness</string>
+    <string name="RoundVideoFlashWarmth">Flash warmth</string>
+    <string name="RoundVideoCameraInfo">Flash brightness and warmth apply while the torch is on. Brightness uses the torch strength on Android 13+, otherwise exposure compensation. Warmth disables auto white balance while the torch is on.</string>
     <string name="PengramSettings">Pengram</string>
     <string name="PengramIdHeader">User ID</string>
     <string name="PengramIdPreviewInfo">This is how the profile card will look.</string>

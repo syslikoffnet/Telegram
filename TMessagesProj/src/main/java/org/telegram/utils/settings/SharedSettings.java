@@ -31,6 +31,17 @@ public final class SharedSettings {
     public static final EnumSetting<RoundVideoSession.CameraFacing> roundVideoLastCamera =
         EnumSetting.of("round_video_last_camera", RoundVideoSession.CameraFacing.FRONT);
 
+    public static final EnumSetting<RoundVideoSession.DefaultCamera> roundVideoDefaultCamera =
+        EnumSetting.of("round_video_default_camera", RoundVideoSession.DefaultCamera.LAST);
+
+    /** яркость вспышки кружков, 0..100; 100 — стоковая полная мощность */
+    public static final IntSetting roundVideoFlashBrightness =
+        IntSetting.of("round_video_flash_brightness", 100);
+
+    /** теплота вспышки кружков, 0..100; 50 — нейтральная (стоковый баланс белого) */
+    public static final IntSetting roundVideoFlashWarmth =
+        IntSetting.of("round_video_flash_warmth", 50);
+
     public static final EnumSetting<SimpleActionBarDoneButton.Style> headerDoneButtonStyle =
         EnumSetting.of("header_done_button_style", SimpleActionBarDoneButton.Style.GLASS);
 

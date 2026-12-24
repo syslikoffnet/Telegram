@@ -2,6 +2,9 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -10,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -40,10 +44,15 @@ public class RoundVideoSettingsActivity extends BaseFragment {
     private static final int ROW_FRAME_RATE = 3;
     private static final int ROW_BITRATE = 4;
     private static final int ROW_GENERAL_INFO = 5;
-    private static final int ROW_COMPOSITION_HEADER = 6;
-    private static final int ROW_COMPOSITION = 7;
-    private static final int ROW_COMPOSITION_INFO = 8;
-    private static final int ROW_COUNT = BuildConfig.DEBUG_PRIVATE_VERSION ? 9 : 6;
+    private static final int ROW_CAMERA_HEADER = 6;
+    private static final int ROW_DEFAULT_CAMERA = 7;
+    private static final int ROW_FLASH_BRIGHTNESS = 8;
+    private static final int ROW_FLASH_WARMTH = 9;
+    private static final int ROW_CAMERA_INFO = 10;
+    private static final int ROW_COMPOSITION_HEADER = 11;
+    private static final int ROW_COMPOSITION = 12;
+    private static final int ROW_COMPOSITION_INFO = 13;
+    private static final int ROW_COUNT = BuildConfig.DEBUG_PRIVATE_VERSION ? 14 : 11;
 
     private static final int[] BITRATES = {
             750_000,
@@ -144,6 +153,82 @@ public class RoundVideoSettingsActivity extends BaseFragment {
         } else if (position == ROW_COMPOSITION) {
             SharedSettings.roundVideoComposition.set(!SharedSettings.roundVideoComposition.get());
             adapter.notifyItemChanged(position);
+        } else if (position == ROW_DEFAULT_CAMERA) {
+            showChoice(
+                    R.string.RoundVideoDefaultCamera,
+                    new CharSequence[]{
+                            LocaleController.getString(R.string.RoundVideoDefaultCameraLast),
+                            LocaleController.getString(R.string.RoundVideoFrontCamera),
+                            LocaleController.getString(R.string.RoundVideoBackCamera)
+                    },
+                    index -> SharedSettings.roundVideoDefaultCamera.set(
+                            RoundVideoSession.DefaultCamera.values()[index]
+                    )
+            );
+        } else if (position == ROW_FLASH_BRIGHTNESS) {
+            showSliderChoice(
+                    R.string.RoundVideoFlashBrightness,
+                    SharedSettings.roundVideoFlashBrightness.get(), 0, 100,
+                    value -> SharedSettings.roundVideoFlashBrightness.set(value)
+            );
+        } else if (position == ROW_FLASH_WARMTH) {
+            showSliderChoice(
+                    R.string.RoundVideoFlashWarmth,
+                    SharedSettings.roundVideoFlashWarmth.get(), 0, 100,
+                    value -> SharedSettings.roundVideoFlashWarmth.set(value)
+            );
+        }
+    }
+
+    private interface IntChoiceHandler {
+        void onChoice(int value);
+    }
+
+    private void showSliderChoice(int titleResId, int value, int min, int max, IntChoiceHandler handler) {
+        final LinearLayout layout = new LinearLayout(getParentActivity());
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(4));
+        final TextView valueView = new TextView(getParentActivity());
+        valueView.setText(String.valueOf(value));
+        valueView.setTextSize(18);
+        final SeekBar seekBar = new SeekBar(getParentActivity());
+        seekBar.setMax(max - min);
+        seekBar.setProgress(value - min);
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                valueView.setText(String.valueOf(min + progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        layout.addView(valueView);
+        layout.addView(seekBar);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(LocaleController.getString(titleResId));
+        builder.setView(layout);
+        builder.setPositiveButton(LocaleController.getString(R.string.Done), (dialog, which) -> {
+            handler.onChoice(min + seekBar.getProgress());
+            adapter.notifyDataSetChanged();
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private static String defaultCameraLabel(RoundVideoSession.DefaultCamera camera) {
+        switch (camera) {
+            case FRONT:
+                return LocaleController.getString(R.string.RoundVideoFrontCamera);
+            case BACK:
+                return LocaleController.getString(R.string.RoundVideoBackCamera);
+            default:
+                return LocaleController.getString(R.string.RoundVideoDefaultCameraLast);
         }
     }
 
@@ -199,7 +284,10 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                     || position == ROW_CAMERA_RESOLUTION
                     || position == ROW_FRAME_RATE
                     || position == ROW_BITRATE
-                    || position == ROW_COMPOSITION;
+                    || position == ROW_COMPOSITION
+                    || position == ROW_DEFAULT_CAMERA
+                    || position == ROW_FLASH_BRIGHTNESS
+                    || position == ROW_FLASH_WARMTH;
         }
 
         @NonNull
@@ -230,6 +318,8 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                 HeaderCell cell = (HeaderCell) holder.itemView;
                 cell.setText(position == ROW_GENERAL_HEADER
                         ? LocaleController.getString(R.string.RoundVideoGeneral)
+                        : position == ROW_CAMERA_HEADER
+                        ? LocaleController.getString(R.string.RoundVideoCameraHeader)
                         : LocaleController.getString(R.string.RoundVideoComposition));
             } else if (holder.getItemViewType() == TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
@@ -258,6 +348,24 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                             SharedSettings.roundVideoFrameRate.get().getValue() + " FPS",
                             true
                     );
+                } else if (position == ROW_DEFAULT_CAMERA) {
+                    cell.setTextAndValue(
+                            LocaleController.getString(R.string.RoundVideoDefaultCamera),
+                            defaultCameraLabel(SharedSettings.roundVideoDefaultCamera.get()),
+                            true
+                    );
+                } else if (position == ROW_FLASH_BRIGHTNESS) {
+                    cell.setTextAndValue(
+                            LocaleController.getString(R.string.RoundVideoFlashBrightness),
+                            SharedSettings.roundVideoFlashBrightness.get() + "%",
+                            true
+                    );
+                } else if (position == ROW_FLASH_WARMTH) {
+                    cell.setTextAndValue(
+                            LocaleController.getString(R.string.RoundVideoFlashWarmth),
+                            SharedSettings.roundVideoFlashWarmth.get() + "%",
+                            true
+                    );
                 } else {
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.RoundVideoBitrate),
@@ -269,19 +377,21 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 cell.setText(position == ROW_GENERAL_INFO
                         ? LocaleController.getString(R.string.RoundVideoGeneralInfo)
+                        : position == ROW_CAMERA_INFO
+                        ? LocaleController.getString(R.string.RoundVideoCameraInfo)
                         : LocaleController.getString(R.string.RoundVideoCompositionInfo));
             }
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == ROW_GENERAL_HEADER || position == ROW_COMPOSITION_HEADER) {
+            if (position == ROW_GENERAL_HEADER || position == ROW_CAMERA_HEADER || position == ROW_COMPOSITION_HEADER) {
                 return TYPE_HEADER;
             }
             if (position == ROW_COMPOSITION) {
                 return TYPE_CHECK;
             }
-            if (position == ROW_GENERAL_INFO || position == ROW_COMPOSITION_INFO) {
+            if (position == ROW_GENERAL_INFO || position == ROW_CAMERA_INFO || position == ROW_COMPOSITION_INFO) {
                 return TYPE_INFO;
             }
             return TYPE_VALUE;

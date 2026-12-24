@@ -392,7 +392,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
-                .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
+                .setInitialFacing(initialCameraFacing())
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
@@ -1055,6 +1055,17 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         if (videoEditedInfo != null) videoEditedInfo.muted = muted;
         muteImageView.animate().cancel();
         muteImageView.animate().alpha(muted ? 1f : 0f).setDuration(180L).start();
+    }
+
+    private static RoundVideoSession.CameraFacing initialCameraFacing() {
+        switch (SharedSettings.roundVideoDefaultCamera.get()) {
+            case FRONT:
+                return RoundVideoSession.CameraFacing.FRONT;
+            case BACK:
+                return RoundVideoSession.CameraFacing.BACK;
+            default:
+                return SharedSettings.roundVideoLastCamera.get();
+        }
     }
 
     private boolean handleZoomTouch(View view, MotionEvent event) {

@@ -69,6 +69,14 @@ public final class RoundVideoSession {
         BACK
     }
 
+    /** Камера по умолчанию при открытии экрана кружков. */
+    public enum DefaultCamera {
+        /** Последняя использованная (стоковое поведение). */
+        LAST,
+        FRONT,
+        BACK
+    }
+
     /** Requested video capture and encoder frame rate. */
     public enum FrameRate {
         /** Records at 30 frames per second. */
