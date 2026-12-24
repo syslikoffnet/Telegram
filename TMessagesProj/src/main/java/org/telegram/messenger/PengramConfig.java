@@ -1189,7 +1189,8 @@ public class PengramConfig {
     public static final int LYRICS_SOURCE_LRCLIB = 2;
     public static final int LYRICS_SOURCE_MUSIXMATCH = 3;
     public static final int LYRICS_SOURCE_GENIUS = 4;
-    public static final int LYRICS_SOURCE_COUNT = 5;
+    public static final int LYRICS_SOURCE_BETTERLYRICS = 5;
+    public static final int LYRICS_SOURCE_COUNT = 6;
 
     /** откуда брать текст песни */
     public static int getLyricsSource() {
@@ -1216,6 +1217,7 @@ public class PengramConfig {
             case LYRICS_SOURCE_LRCLIB: return R.string.PengramLyricsSourceLrclib;
             case LYRICS_SOURCE_MUSIXMATCH: return R.string.PengramLyricsSourceMusixmatch;
             case LYRICS_SOURCE_GENIUS: return R.string.PengramLyricsSourceGenius;
+            case LYRICS_SOURCE_BETTERLYRICS: return R.string.PengramLyricsSourceBetterLyrics;
             default: return R.string.PengramLyricsSourceAuto;
         }
     }
@@ -1226,6 +1228,7 @@ public class PengramConfig {
             case LYRICS_SOURCE_LRCLIB: return R.string.PengramLyricsSourceLrclibInfo;
             case LYRICS_SOURCE_MUSIXMATCH: return R.string.PengramLyricsSourceMusixmatchInfo;
             case LYRICS_SOURCE_GENIUS: return R.string.PengramLyricsSourceGeniusInfo;
+            case LYRICS_SOURCE_BETTERLYRICS: return R.string.PengramLyricsSourceBetterLyricsInfo;
             default: return R.string.PengramLyricsSourceAutoInfo;
         }
     }

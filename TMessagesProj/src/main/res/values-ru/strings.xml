@@ -1694,6 +1694,8 @@
     <string name="PengramLyricsSourceMusixmatchInfo">Официальные синхронизированные тексты от лейблов</string>
     <string name="PengramLyricsSourceGenius">Genius</string>
     <string name="PengramLyricsSourceGeniusInfo">Тексты от пользователей</string>
+    <string name="PengramLyricsSourceBetterLyrics">BetterLyrics (TTML)</string>
+    <string name="PengramLyricsSourceBetterLyricsInfo">Пословный текст (каталог Apple Music) с конвертацией из TTML. Используется только при явном выборе — исполнитель и название уходят этой службе.</string>
     <string name="PengramLyricsSourceInfo">На «Авто» источники опрашиваются одновременно, поэтому текст появляется так же быстро, как у самого быстрого из них.</string>
     <string name="PengramLyricsSyncHeader">Точность</string>
     <string name="PengramLyricsStretch">Подгонять ускоренные и замедленные версии</string>

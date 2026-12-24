@@ -1223,6 +1223,10 @@ public class PengramLyrics {
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_GENIUS) {
             tasks.add(() -> wrap(accept(fetchGenius(queryArtist, queryTitle), queryArtist, queryTitle, duration, rejected, "genius", true), 3));
         }
+        // BetterLyrics (TTML) — только явный выбор: сторонний агрегатор не добавляем в авто-режим молча
+        if (source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS) {
+            tasks.add(() -> wrap(accept(fetchBetterLyrics(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "betterlyrics", true), 4));
+        }
         // Text-only endpoints are deliberately excluded: they provide no recording metadata,
         // so a plausible-looking response cannot be identity-checked.
         // CompletionService: результаты забираем в порядке готовности, а не очереди
@@ -1324,6 +1328,181 @@ public class PengramLyrics {
      * длительность, название, исполнитель, покрытие текста. Не прошедшие
      * отсеиваются молча, «первый из выдачи» не берётся никогда.
      */
+    // ------------------------------------------------------------ TTML (BetterLyrics)
+
+    /**
+     * BetterLyrics отдаёт пословный текст каталога Apple Music в TTML.
+     * Источник работает только при явном выборе в настройках: это сторонний
+     * агрегатор, и расширять им авто-режим без спроса не будем.
+     */
+    private static String fetchBetterLyrics(String artist, String title, int duration) {
+        if (TextUtils.isEmpty(artist) || TextUtils.isEmpty(title)) {
+            return null;
+        }
+        try {
+            final StringBuilder url = new StringBuilder("https://lyrics-api.boidu.dev/getLyrics?s=");
+            url.append(enc(title)).append("&a=").append(enc(artist));
+            if (duration > 0) {
+                url.append("&d=").append(duration);
+            }
+            final String json = getUrl(url.toString());
+            if (TextUtils.isEmpty(json)) {
+                return null;
+            }
+            final JSONObject response = new JSONObject(json);
+            if (response.isNull("ttml")) {
+                return null;
+            }
+            return ttmlToLrc(response.optString("ttml"));
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static final int TTML_MAX_CHARS = 2_000_000;
+    private static final int TTML_MAX_LINES = 2000;
+
+    /** TTML -> enhanced LRC ([mm:ss.xx]<mm:ss.xx>слово); внешний DTD не читаем. */
+    private static String ttmlToLrc(String ttml) {
+        if (TextUtils.isEmpty(ttml) || ttml.length() > TTML_MAX_CHARS) {
+            return null;
+        }
+        try {
+            final org.xmlpull.v1.XmlPullParserFactory factory = org.xmlpull.v1.XmlPullParserFactory.newInstance();
+            factory.setNamespaceAware(false);
+            final org.xmlpull.v1.XmlPullParser parser = factory.newPullParser();
+            try {
+                parser.setFeature("http://xmlpull.org/v1/doc/features.html#process-docdecl", false);
+            } catch (Throwable ignore) {
+            }
+            parser.setInput(new java.io.StringReader(ttml));
+            final StringBuilder out = new StringBuilder();
+            int event = parser.getEventType();
+            int lines = 0;
+            while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && lines < TTML_MAX_LINES) {
+                if (event == org.xmlpull.v1.XmlPullParser.START_TAG && "p".equalsIgnoreCase(parser.getName())) {
+                    final StringBuilder line = readTtmlParagraph(parser);
+                    if (line.length() > 0) {
+                        out.append(line).append('\n');
+                        lines++;
+                    }
+                }
+                event = parser.next();
+            }
+            return out.length() == 0 ? null : out.toString();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** читает один <p> до </p>; парсер на входе стоит на START_TAG параграфа */
+    private static StringBuilder readTtmlParagraph(org.xmlpull.v1.XmlPullParser parser) throws Exception {
+        long lineTime = parseTtmlTime(parser.getAttributeValue(null, "begin"));
+        final StringBuilder line = new StringBuilder();
+        final StringBuilder spanText = new StringBuilder();
+        long spanTime = -1;
+        int spanDepth = 0;
+        boolean inSpan = false;
+        int event = parser.next();
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (event == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                final String name = parser.getName();
+                if ("span".equalsIgnoreCase(name)) {
+                    if (!inSpan) {
+                        inSpan = true;
+                        spanDepth = 1;
+                        spanText.setLength(0);
+                        spanTime = parseTtmlTime(parser.getAttributeValue(null, "begin"));
+                        if (lineTime < 0) {
+                            lineTime = spanTime;
+                        }
+                    } else {
+                        spanDepth++;
+                    }
+                } else if ("br".equalsIgnoreCase(name)) {
+                    if (inSpan) {
+                        spanText.append(' ');
+                    } else {
+                        line.append(' ');
+                    }
+                }
+            } else if (event == org.xmlpull.v1.XmlPullParser.TEXT) {
+                final String text = parser.getText();
+                if (text != null) {
+                    final String flat = text.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ');
+                    if (inSpan) {
+                        spanText.append(flat);
+                    } else {
+                        line.append(flat);
+                    }
+                }
+            } else if (event == org.xmlpull.v1.XmlPullParser.END_TAG) {
+                final String name = parser.getName();
+                if ("span".equalsIgnoreCase(name) && inSpan) {
+                    spanDepth--;
+                    if (spanDepth <= 0) {
+                        inSpan = false;
+                        if (spanTime >= 0) {
+                            line.append('<').append(formatLrcTime(spanTime)).append('>');
+                        }
+                        line.append(spanText);
+                        spanText.setLength(0);
+                        spanTime = -1;
+                    }
+                } else if ("p".equalsIgnoreCase(name)) {
+                    break;
+                }
+            }
+            event = parser.next();
+        }
+        final String text = line.toString().trim();
+        final StringBuilder result = new StringBuilder();
+        if (!text.isEmpty() && lineTime >= 0) {
+            result.append('[').append(formatLrcTime(lineTime)).append(']');
+        }
+        result.append(text);
+        return result;
+    }
+
+    private static long parseTtmlTime(String value) {
+        if (TextUtils.isEmpty(value)) {
+            return -1;
+        }
+        final String v = value.trim();
+        try {
+            if (v.endsWith("ms")) {
+                return Math.round(Double.parseDouble(v.substring(0, v.length() - 2)));
+            }
+            if (v.endsWith("s")) {
+                return Math.round(Double.parseDouble(v.substring(0, v.length() - 1)) * 1000.0);
+            }
+            final String[] parts = v.split(":");
+            if (parts.length == 1) {
+                return Math.round(Double.parseDouble(parts[0]) * 1000.0);
+            }
+            if (parts.length == 2) {
+                final long min = Long.parseLong(parts[0].trim());
+                final double sec = Double.parseDouble(parts[1].trim().replace(',', '.'));
+                return min * 60000L + Math.round(sec * 1000.0);
+            }
+            if (parts.length == 3) {
+                final long h = Long.parseLong(parts[0].trim());
+                final long m = Long.parseLong(parts[1].trim());
+                final double sec = Double.parseDouble(parts[2].trim().replace(',', '.'));
+                return h * 3600000L + m * 60000L + Math.round(sec * 1000.0);
+            }
+        } catch (Throwable ignore) {
+        }
+        return -1;
+    }
+
+    private static String formatLrcTime(long ms) {
+        final long cs = Math.max(0, ms) / 10;
+        final long min = cs / 6000;
+        final long secCs = cs % 6000;
+        return String.format(Locale.US, "%02d:%02d.%02d", min, secCs / 100, secCs % 100);
+    }
+
     private static String fetchLrclib(String artist, String title, int duration) {
         final ArrayList<Candidate> candidates = new ArrayList<>();
         int requests = 0;

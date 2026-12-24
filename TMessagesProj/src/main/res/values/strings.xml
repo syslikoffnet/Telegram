@@ -12977,6 +12977,8 @@
     <string name="PengramLyricsSourceMusixmatchInfo">Official synced lyrics from the labels</string>
     <string name="PengramLyricsSourceGenius">Genius</string>
     <string name="PengramLyricsSourceGeniusInfo">Lyrics written by users</string>
+    <string name="PengramLyricsSourceBetterLyrics">BetterLyrics (TTML)</string>
+    <string name="PengramLyricsSourceBetterLyricsInfo">Word-timed lyrics (Apple Music catalog) converted from TTML. Only used when picked explicitly — artist and title go to this service.</string>
     <string name="PengramLyricsSourceInfo">On Auto all the sources are asked in parallel, so the lyrics appear as fast as the fastest of them.</string>
     <string name="PengramLyricsSyncHeader">Accuracy</string>
     <string name="PengramLyricsStretch">Fit sped up and slowed versions</string>
