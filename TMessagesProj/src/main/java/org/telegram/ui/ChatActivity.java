@@ -45180,7 +45180,11 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (messageObject.pengramDeleted || messageObject.pengramArchived) {
-                PengramHistoryChatActivity fragment = new PengramHistoryChatActivity(dialog_id, PengramHistoryChatActivity.MODE_DELETED);
+                // у удалёнки с правками показываем её цепочку версий, а не общий список
+                final boolean hasEdits = org.telegram.messenger.PengramHistory.getEditCount(messageObject.getDialogId(), messageObject.getId()) > 0;
+                PengramHistoryChatActivity fragment = hasEdits
+                        ? new PengramHistoryChatActivity(messageObject.getDialogId(), PengramHistoryChatActivity.MODE_EDITED, messageObject.getId())
+                        : new PengramHistoryChatActivity(dialog_id, PengramHistoryChatActivity.MODE_DELETED);
                 fragment.setCurrentAccount(currentAccount);
                 fragment.setResourceProvider(themeDelegate);
                 presentFragment(fragment);

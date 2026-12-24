@@ -2249,13 +2249,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (TextUtils.isEmpty(path)) {
                 return false;
             }
-            final CharSequence caption = msgObj.caption;
+            final PengramCopySender.SignedText signed = PengramCopySender.signedCopy(msgObj,
+                    msgObj.caption == null ? null : msgObj.caption.toString(), msgObj.messageOwner.entities);
             if (msgObj.isPhoto() && !msgObj.isVideo() && !msgObj.isGif() && !msgObj.isSticker()) {
                 prepareSendingPhoto(AccountInstance.getInstance(currentAccount), path, null, peer, null, replyToTopMsg,
-                        null, caption, msgObj.messageOwner.entities, null, null, 0, null, notify, scheduleDate, 0, null);
+                        null, signed.text, signed.entities, null, null, 0, null, notify, scheduleDate, 0, null);
             } else {
                 prepareSendingDocument(AccountInstance.getInstance(currentAccount), path, path, null,
-                        caption == null ? null : caption.toString(), null, peer, null, replyToTopMsg, null, null, null,
+                        signed.text, null, peer, null, replyToTopMsg, null, null, null,
                         notify, scheduleDate, null, null, false);
             }
             return true;
@@ -2437,7 +2438,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                     if (msgObj.type == MessageObject.TYPE_TEXT && !TextUtils.isEmpty(msgObj.messageText)) {
                         TLRPC.WebPage webPage = msgObj.messageOwner.media != null ? msgObj.messageOwner.media.webpage : null;
-                        final SendMessageParams params = SendMessageParams.of(msgObj.messageText.toString(), peer, null, replyToTopMsg, webPage, webPage != null, msgObj.messageOwner.entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                        final PengramCopySender.SignedText signed = PengramCopySender.signedCopy(msgObj, msgObj.messageText.toString(), msgObj.messageOwner.entities);
+                        final SendMessageParams params = SendMessageParams.of(signed.text, peer, null, replyToTopMsg, webPage, webPage != null, signed.entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
                         params.suggestionParams = suggestionParams;
                         params.monoForumPeer = monoForumPeerId;
                         params.quick_reply_shortcut = msgObj.getQuickReplyName();

@@ -938,7 +938,10 @@ public final class PengramCopySender {
         }
         try {
             final int account = message.currentAccount;
-            final long from = message.getFromChatId();
+            long from = message.getFromChatId();
+            if (from == 0 && message.messageOwner != null && !message.messageOwner.out && message.getDialogId() > 0) {
+                from = message.getDialogId();   // в ЛС from_id может отсутствовать: автор — собеседник
+            }
             if (from > 0) {
                 final TLRPC.User user = MessagesController.getInstance(account).getUser(from);
                 if (user != null) {
@@ -985,5 +988,26 @@ public final class PengramCopySender {
             return PengramConfig.isCopySignAuthor() ? new ArrayList<>() : null;
         }
         return new ArrayList<>(entities);
+    }
+
+    /** результат подписи копии: текст с именем автора и сдвинутые сущности */
+    public static final class SignedText {
+        public final String text;
+        public final ArrayList<TLRPC.MessageEntity> entities;
+
+        private SignedText(String text, ArrayList<TLRPC.MessageEntity> entities) {
+            this.text = text;
+            this.entities = entities;
+        }
+    }
+
+    /**
+     * Подписать копию именем автора одной операцией: signedBlock сдвигает
+     * сущности на месте, поэтому текст и сущности обязаны идти вместе —
+     * по отдельности их второй раз не сдвинуть.
+     */
+    public static SignedText signedCopy(MessageObject message, String text, ArrayList<TLRPC.MessageEntity> entities) {
+        final ArrayList<TLRPC.MessageEntity> copy = copyEntities(entities);
+        return new SignedText(withAuthor(message, text, copy), copy);
     }
 }

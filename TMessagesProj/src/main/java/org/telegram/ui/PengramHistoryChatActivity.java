@@ -303,7 +303,8 @@ public class PengramHistoryChatActivity extends BaseFragment {
         if (mode == MODE_DELETED) {
             filter = PengramHistory.FILTER_DELETED;
         } else if (mode == MODE_EDITED) {
-            filter = PengramHistory.FILTER_EDITED;
+            // цепочка одного сообщения включает и финальную удалённую версию
+            filter = singleMessageId != 0 ? PengramHistory.FILTER_CHANGES : PengramHistory.FILTER_EDITED;
         } else if (mode == MODE_SAVED) {
             filter = PengramHistory.FILTER_SAVED;
         } else if (mode == MODE_ALL) {
@@ -355,6 +356,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
             // A media message may have an empty caption but a complete old snapshot.
             // Conversely, if the old row was absent, start at the first known
             // version instead of pretending that an unknown original was saved.
+            final int chainStart = items.size();
             int version = 1;
             for (int i = 0; i < entries.size(); ++i) {
                 final PengramHistory.Entry entry = entries.get(i);
@@ -372,6 +374,21 @@ public class PengramHistoryChatActivity extends BaseFragment {
                     version++;
                 }
             }
+            // «отредактировали, потом удалили»: финальный текст приходит второй раз —
+            // удалённой записью. Оставляем её (у неё флаг удалённости), дубль убираем.
+            for (int i = items.size() - 1; i > chainStart; i--) {
+                final Item lastItem = items.get(i);
+                if (lastItem.entry.action == PengramHistory.ACTION_DELETED) {
+                    final Item editItem = items.get(i - 1);
+                    if (editItem.entry.action == PengramHistory.ACTION_EDITED
+                            && TextUtils.equals(editItem.message.messageText, lastItem.message.messageText)) {
+                        items.remove(i - 1);
+                    }
+                    break;
+                }
+            }
+            // текущая версия сверху, старые версии — под ней вниз по правкам
+            java.util.Collections.reverse(items.subList(chainStart, items.size()));
         } else {
             // как в обычном чате: разделитель с датой, а статус удалено/изменено — значком у времени
             int lastDay = Integer.MIN_VALUE;
@@ -412,7 +429,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
             if (keepScroll && oldSize != 0 && firstVisible >= 0) {
                 layoutManager.scrollToPositionWithOffset(firstVisible + items.size() - oldSize, firstOffset);
             } else {
-                int target = items.size() - 1;
+                int target = singleMessageId != 0 ? 0 : items.size() - 1;
                 if (focusedRowId != 0) {
                     for (int i = 0; i < items.size(); i++) {
                         if (items.get(i).entry.rowId == focusedRowId) {

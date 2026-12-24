@@ -73,7 +73,7 @@ public final class PengramDeletedReply {
             final String name = PengramConfig.isDeletedReplySigned() ? senderName(target) : null;
             final ArrayList<TLRPC.MessageEntity> quoteEntities = new ArrayList<>();
             final String head = signedBlock(name, quote, quoteEntities);
-            final String prefix = head + "\n\n";
+            final String prefix = head + "\n";
             if (prefix.length() + params.message.length() > MAX_TOTAL) {
                 return;   // вместе не влезают — лучше отправить как есть, чем обрезать мысль
             }
@@ -166,7 +166,10 @@ public final class PengramDeletedReply {
     private static String senderName(MessageObject message) {
         try {
             final int account = message.currentAccount;
-            final long from = message.getFromChatId();
+            long from = message.getFromChatId();
+            if (from == 0 && message.messageOwner != null && !message.messageOwner.out && message.getDialogId() > 0) {
+                from = message.getDialogId();   // в ЛС from_id может отсутствовать: автор — собеседник
+            }
             if (from > 0) {
                 final TLRPC.User user = MessagesController.getInstance(account).getUser(from);
                 if (user != null) {
