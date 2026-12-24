@@ -808,27 +808,41 @@ public class PengramHistory extends SQLiteOpenHelper {
     private static final java.util.Set<String> countLoading = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
     private static String countKey(int account, long dialogId) {
-        return account + ":" + dialogId;
+        return countKey(account, dialogId, false);
+    }
+
+    private static String countKey(int account, long dialogId, boolean changesOnly) {
+        return account + ":" + dialogId + (changesOnly ? ":c" : "");
     }
 
     /** Count for an account and dialog; account -1 and dialog 0 mean the whole archive. */
     public static int getCountCached(final int account, final long dialogId, final Runnable onUpdated) {
-        final String key = countKey(account, dialogId);
+        return getCountCached(account, dialogId, false, onUpdated);
+    }
+
+    /**
+     * Cached count; with changesOnly it counts only archived changes
+     * (deletions and edits) — exactly what the history list in MODE_ALL
+     * shows. Full saved copies (ACTION_SAVED) belong to a different list
+     * and must not inflate the counter above that list.
+     */
+    public static int getCountCached(final int account, final long dialogId, boolean changesOnly, final Runnable onUpdated) {
+        final String key = countKey(account, dialogId, changesOnly);
         final Integer cached = countCache.get(key);
         if (cached == null || countDirty.contains(key)) {
-            refreshCount(account, dialogId, key, onUpdated);
+            refreshCount(account, dialogId, changesOnly, key, onUpdated);
         }
         return cached == null ? 0 : cached;
     }
 
-    private static void refreshCount(final int account, final long dialogId, final String key, final Runnable onUpdated) {
+    private static void refreshCount(final int account, final long dialogId, boolean changesOnly, final String key, final Runnable onUpdated) {
         if (getInstance() == null || !countLoading.add(key)) {
             return;
         }
         executor.execute(() -> {
             int value = 0;
             try {
-                value = getCountForAccount(account, dialogId);
+                value = getCountForAccount(account, dialogId, changesOnly);
             } catch (Throwable e) {
                 FileLog.e(e);
             }
@@ -1878,18 +1892,33 @@ public class PengramHistory extends SQLiteOpenHelper {
     }
 
     public static int getCountForAccount(int account, long dialogId) {
-        if (account < 0) return dialogId == 0 ? getCount(0) : 0;
+        return getCountForAccount(account, dialogId, false);
+    }
+
+    public static int getCountForAccount(int account, long dialogId, boolean changesOnly) {
+        if (account < 0 && dialogId != 0) return 0;
         final PengramHistory history = getInstance();
         if (history == null) return 0;
         Cursor c = null;
         try {
-            if (dialogId != 0) {
-                c = history.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM " + TABLE + " WHERE account = ? AND dialog_id = ?",
-                        new String[]{String.valueOf(account), String.valueOf(dialogId)});
-            } else {
-                c = history.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM " + TABLE + " WHERE account = ?",
-                        new String[]{String.valueOf(account)});
+            String where = "";
+            final ArrayList<String> args = new ArrayList<>();
+            if (account >= 0) {
+                where = "account = ?";
+                args.add(String.valueOf(account));
             }
+            if (dialogId != 0) {
+                where += where.isEmpty() ? "dialog_id = ?" : " AND dialog_id = ?";
+                args.add(String.valueOf(dialogId));
+            }
+            if (changesOnly) {
+                where += where.isEmpty() ? "action IN (?, ?)" : " AND action IN (?, ?)";
+                args.add(String.valueOf(ACTION_DELETED));
+                args.add(String.valueOf(ACTION_EDITED));
+            }
+            c = history.getReadableDatabase().rawQuery(
+                    "SELECT COUNT(*) FROM " + TABLE + (where.isEmpty() ? "" : " WHERE " + where),
+                    args.toArray(new String[0]));
             return c.moveToFirst() ? c.getInt(0) : 0;
         } catch (Throwable e) {
             FileLog.e(e);

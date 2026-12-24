@@ -27400,13 +27400,16 @@ public class ChatActivity extends BaseFragment implements
                 if (pendingLocalSearchIndex >= 0) {
                     pengramResumeLocalSearchNavigation();
                 }
-                // Wait for the matching local search before Telegram auto-jumps
-                // to an ordinary server hit. Keep a selected deleted ghost in view.
-                if (pendingDeletedSearchQuery != null) {
-                    pendingDeletedServerResult |= jumpToMessage;
-                    jumpToMessage = false;
-                } else if (localDeletedNavigation && localDeletedSearchIndex >= 0) {
-                    jumpToMessage = false;
+                // Telegram auto-jumps to the newest server hit on a fresh
+                // search; keep that behaviour. The only exception is a deleted
+                // snapshot the user already opened from the archive: a late
+                // server packet must not yank them away from it.
+                if (jumpToMessage && localSearchHitMessageId != 0 && messagesSearchAdapter != null) {
+                    final int current = messagesSearchAdapter.indexOfResult(localSearchHitDialogId, localSearchHitMessageId);
+                    final MessageObject currentHit = current >= 0 ? messagesSearchAdapter.getLoadedResult(current) : null;
+                    if (currentHit != null && messagesSearchAdapter.getDeletedResult(currentHit) != null) {
+                        jumpToMessage = false;
+                    }
                 }
                 if (jumpToMessage) {
                     int messageId = (Integer) args[1];
@@ -27414,6 +27417,7 @@ public class ChatActivity extends BaseFragment implements
                     if (localDeletedNavigation && messageId != 0) {
                         localSearchHitDialogId = did;
                         localSearchHitMessageId = messageId;
+                        pendingDeletedSearchQuery = null;
                         updateSearchButtons((Integer) args[2], (Integer) args[4], (Integer) args[5]);
                     }
                     if (searchingReaction != null && searchingFiltered) {
@@ -31018,7 +31022,6 @@ public class ChatActivity extends BaseFragment implements
     private int localDeletedSearchIndex = -1;
     private boolean localDeletedNavigation;
     private String pendingDeletedSearchQuery;
-    private boolean pendingDeletedServerResult;
     // The merged search list contains both server hits and archived snapshots.
     // Navigation is remembered by the hit identity, not by a raw index: the list
     // is rebuilt whenever a page arrives and indexes would silently drift.
@@ -31079,14 +31082,12 @@ public class ChatActivity extends BaseFragment implements
         }
         if (wasPending) {
             pendingDeletedSearchQuery = null;
-            pendingDeletedServerResult = false;
         }
         if (TextUtils.equals(pendingDeletedSearchQuery, query)) {
             pendingDeletedSearchQuery = null;
             if (localSearchHitMessageId == 0) {
                 pengramOpenLocalSearchResult(0);
             }
-            pendingDeletedServerResult = false;
         }
     }
 
@@ -31709,7 +31710,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void updateSearchButtons(int mask, int num, int count) {
         localDeletedNavigation = searchType == 0 && messagesSearchAdapter != null
-                && !TextUtils.isEmpty(searchingQuery);
+                && !TextUtils.isEmpty(messagesSearchAdapter.getLocalQuery());
         if (localDeletedNavigation) {
             final int current = pengramCurrentLocalSearchIndex();
             num = Math.max(0, current);
@@ -44220,7 +44221,6 @@ public class ChatActivity extends BaseFragment implements
         public void onSearchCollapse() {
             searching = false;
             pendingDeletedSearchQuery = null;
-            pendingDeletedServerResult = false;
             localDeletedSearchIndex = -1;
             localSearchHitDialogId = 0;
             localSearchHitMessageId = 0;
@@ -44457,7 +44457,6 @@ public class ChatActivity extends BaseFragment implements
                         && searchingUserMessages == null && searchingChatMessages == null;
                 pendingDeletedSearchQuery = includeDeleted && !TextUtils.isEmpty(searchingQuery)
                         ? searchingQuery.trim() : null;
-                pendingDeletedServerResult = false;
                 messagesSearchAdapter.searchLocalDeleted(searchingQuery, dialog_id, mergeDialogId,
                         includeDeleted, ChatActivity.this::onLocalDeletedSearchResults);
                 // Typing can have completed the local query before Enter. The
@@ -44476,7 +44475,6 @@ public class ChatActivity extends BaseFragment implements
             if (editText != null && !TextUtils.equals(localSearchIndexQuery, editText.getText().toString().trim())) {
                 localSearchIndexQuery = editText.getText().toString().trim();
                 pendingDeletedSearchQuery = null;
-                pendingDeletedServerResult = false;
                 localDeletedSearchIndex = -1;
                 localSearchHitDialogId = 0;
                 localSearchHitMessageId = 0;

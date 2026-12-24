@@ -126,8 +126,8 @@ public class PengramChatMenuWrapper {
         if (id == PengramConfig.CHAT_ITEM_VIEW_DELETED) {
             // меню должно открыться мгновенно, поэтому число берём из кэша
             // и дорисовываем подпись, когда счётчик досчитается в фоне
-            final int count = PengramHistory.getCountCached(account, dialogId, () -> {
-                final int fresh = PengramHistory.getCountCached(account, dialogId, null);
+            final int count = PengramHistory.getCountCached(account, dialogId, true, () -> {
+                final int fresh = PengramHistory.getCountCached(account, dialogId, true, null);
                 if (fresh > 0 && item.isAttachedToWindow()) {
                     item.setSubtext(LocaleController.formatPluralString("PengramSavedMessagesCount", fresh));
                 }
