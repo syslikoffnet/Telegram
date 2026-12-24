@@ -4,6 +4,10 @@ import android.text.TextUtils;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.TimeZone;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -253,6 +257,17 @@ public final class PengramInlineCalc {
     }
 
     /** Быстрый посимвольный префильтр (< 0.0002 мс, 0 аллокаций): без цифр 0..9 и без '=' считать нечего. */
+    private static final Pattern TIME_LIKE_PATTERN = Pattern.compile("^(\\d{1,2}):(\\d{2})$");
+    private static final Pattern ISO_DATE_LIKE_PATTERN = Pattern.compile("^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$");
+    private static final Pattern DATE_LIKE_PATTERN = Pattern.compile("^(\\d{1,2})([./-])(\\d{1,2})\\2(\\d{2,4})$");
+    private static final Pattern TZ_OFFSET_PATTERN = Pattern.compile("^(?:utc|gmt)?([+-])(\\d{1,2})(?::?(\\d{2}))?$");
+    private static final Pattern TIME_ZONE_CONVERT_PATTERN = Pattern.compile(
+            "(?:^|(?<=\\s))(=\\s*)?(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*"
+                    + "([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9+\\-.:]*|[+-]\\d{1,2}(?::\\d{2})?)?\\s*"
+                    + "(?:во|в|into|to)(?=\\s)\\s*"
+                    + "([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9+\\-.:]*|[+-]\\d{1,2}(?::\\d{2})?)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     private static boolean hasDigitOrEquals(CharSequence s) {
         for (int i = 0, n = s.length(); i < n; i++) {
             final char c = s.charAt(i);
@@ -298,6 +313,14 @@ public final class PengramInlineCalc {
         Suggestion explicit = matchExplicitConversion(text, calcOn, curOn, currentAccount);
         if (explicit != null) {
             return explicit;
+        }
+
+        // 1b. Часовые пояса: «15:00 МСК в Лондон», «18:30 UTC to +03:00»
+        if (calcOn) {
+            Suggestion tz = matchTimeZoneConversion(text);
+            if (tz != null) {
+                return tz;
+            }
         }
 
         // 2. Явный префикс «= ...» (математика или одиночная валюта «= 150р»)
@@ -418,6 +441,270 @@ public final class PengramInlineCalc {
             }
         }
         return null;
+    }
+
+    private static Suggestion matchTimeZoneConversion(String text) {
+        final Matcher m = TIME_ZONE_CONVERT_PATTERN.matcher(text);
+        if (!m.find()) {
+            return null;
+        }
+        if (overlapsUrl(text, m.start(), m.end())) {
+            return null;
+        }
+        final int hour = Integer.parseInt(m.group(2));
+        final int minute = Integer.parseInt(m.group(3));
+        final int second = m.group(4) != null ? Integer.parseInt(m.group(4)) : 0;
+        if (hour > 23 || minute > 59 || second > 59) {
+            return null;
+        }
+        final String fromToken = m.group(5);
+        final String toToken = m.group(6).trim();
+        final TimeZone toZone = resolveTimeZone(toToken);
+        if (toZone == null) {
+            return null;
+        }
+        final TimeZone fromZone = fromToken != null && !fromToken.trim().isEmpty()
+                ? resolveTimeZone(fromToken) : TimeZone.getDefault();
+        if (fromZone == null || fromZone.getID().equals(toZone.getID())) {
+            return null;
+        }
+        final Calendar fromCal = Calendar.getInstance(fromZone);
+        fromCal.set(Calendar.HOUR_OF_DAY, hour);
+        fromCal.set(Calendar.MINUTE, minute);
+        fromCal.set(Calendar.SECOND, second);
+        fromCal.set(Calendar.MILLISECOND, 0);
+        final long instant = fromCal.getTimeInMillis();
+        final Calendar toCal = Calendar.getInstance(toZone);
+        toCal.setTimeInMillis(instant);
+        final boolean sameDay = fromCal.get(Calendar.YEAR) == toCal.get(Calendar.YEAR)
+                && fromCal.get(Calendar.DAY_OF_YEAR) == toCal.get(Calendar.DAY_OF_YEAR);
+        final String formatted;
+        if (sameDay) {
+            formatted = String.format(Locale.US, "%02d:%02d",
+                    toCal.get(Calendar.HOUR_OF_DAY), toCal.get(Calendar.MINUTE));
+        } else {
+            Locale locale = LocaleController.getInstance().getCurrentLocale();
+            if (locale == null) {
+                locale = Locale.getDefault();
+            }
+            final SimpleDateFormat df = new SimpleDateFormat("d MMM, HH:mm", locale);
+            df.setTimeZone(toZone);
+            formatted = df.format(new Date(instant));
+        }
+        final boolean ru = isRussianUi();
+        final String fromLabel = fromToken != null && !fromToken.trim().isEmpty() ? fromToken.trim()
+                : (ru ? "местное время" : "local time");
+        final String sourceTime = String.format(Locale.US, "%02d:%02d", hour, minute);
+        final String tapHint = safeString(org.telegram.messenger.R.string.PengramCalcTapToInsert,
+                ru ? "нажмите для подстановки" : "tap to insert");
+        final String matchedOriginal = text.substring(m.start(), m.end()).trim();
+        return new Suggestion(
+                KIND_UNIT,
+                "tz:" + fromZone.getID() + ":" + toZone.getID() + ":" + hour + ":" + minute,
+                "= " + formatted + " (" + toToken + ")",
+                fromLabel + " " + sourceTime + " → " + toToken + "  ·  " + tapHint,
+                m.start(), m.end(),
+                formatted,
+                "(…)",
+                m.start(), m.end(),
+                matchedOriginal + " = " + formatted + " (" + toToken + ")",
+                false
+        );
+    }
+
+    private static TimeZone resolveTimeZone(String token) {
+        if (token == null) {
+            return null;
+        }
+        final String t = token.trim().toLowerCase(Locale.ROOT);
+        if (t.isEmpty()) {
+            return null;
+        }
+        // Смещение: UTC+3, GMT-5, +03:00, -05
+        final Matcher off = TZ_OFFSET_PATTERN.matcher(t);
+        if (off.matches()) {
+            try {
+                final int sign = "-".equals(off.group(1)) ? -1 : 1;
+                final int h = Integer.parseInt(off.group(2));
+                final int min = off.group(3) != null ? Integer.parseInt(off.group(3)) : 0;
+                if (h <= 14 && min <= 59) {
+                    return TimeZone.getTimeZone(String.format(Locale.US, "GMT%c%02d:%02d",
+                            sign < 0 ? '-' : '+', h, min));
+                }
+            } catch (NumberFormatException ignore) {
+            }
+            return null;
+        }
+        final String id = namedTimeZoneId(t);
+        return id != null ? TimeZone.getTimeZone(id) : null;
+    }
+
+    private static String namedTimeZoneId(String t) {
+        switch (t) {
+            case "utc":
+            case "gmt":
+            case "утц":
+                return "UTC";
+            case "мск":
+            case "msk":
+            case "москва":
+            case "moscow":
+                return "Europe/Moscow";
+            case "калининград":
+            case "kaliningrad":
+                return "Europe/Kaliningrad";
+            case "самара":
+            case "samara":
+                return "Europe/Samara";
+            case "екатеринбург":
+            case "ekaterinburg":
+            case "yekaterinburg":
+                return "Asia/Yekaterinburg";
+            case "омск":
+            case "omsk":
+                return "Asia/Omsk";
+            case "новосибирск":
+            case "novosibirsk":
+                return "Asia/Novosibirsk";
+            case "красноярск":
+            case "krasnoyarsk":
+                return "Asia/Krasnoyarsk";
+            case "иркутск":
+            case "irkutsk":
+                return "Asia/Irkutsk";
+            case "якутск":
+            case "yakutsk":
+                return "Asia/Yakutsk";
+            case "владивосток":
+            case "vladivostok":
+                return "Asia/Vladivostok";
+            case "хабаровск":
+            case "khabarovsk":
+                return "Asia/Khabarovsk";
+            case "магадан":
+            case "magadan":
+                return "Asia/Magadan";
+            case "камчатка":
+            case "kamchatka":
+                return "Asia/Kamchatka";
+            case "минск":
+            case "minsk":
+                return "Europe/Minsk";
+            case "киев":
+            case "kyiv":
+            case "kiev":
+                return "Europe/Kiev";
+            case "лондон":
+            case "london":
+                return "Europe/London";
+            case "берлин":
+            case "berlin":
+                return "Europe/Berlin";
+            case "париж":
+            case "paris":
+                return "Europe/Paris";
+            case "стамбул":
+            case "istanbul":
+                return "Europe/Istanbul";
+            case "дубай":
+            case "dubai":
+                return "Asia/Dubai";
+            case "алма-ата":
+            case "алматы":
+            case "almaty":
+            case "астана":
+            case "astana":
+                return "Asia/Almaty";
+            case "ташкент":
+            case "tashkent":
+                return "Asia/Tashkent";
+            case "баку":
+            case "baku":
+                return "Asia/Baku";
+            case "ереван":
+            case "yerevan":
+                return "Asia/Yerevan";
+            case "тбилиси":
+            case "tbilisi":
+                return "Asia/Tbilisi";
+            case "бишкек":
+            case "bishkek":
+                return "Asia/Bishkek";
+            case "душанбе":
+            case "dushanbe":
+                return "Asia/Dushanbe";
+            case "пекин":
+            case "beijing":
+            case "шанхай":
+            case "shanghai":
+                return "Asia/Shanghai";
+            case "токио":
+            case "tokyo":
+                return "Asia/Tokyo";
+            case "сеул":
+            case "seoul":
+                return "Asia/Seoul";
+            case "гонконг":
+            case "hong-kong":
+            case "hongkong":
+                return "Asia/Hong_Kong";
+            case "сингапур":
+            case "singapore":
+                return "Asia/Singapore";
+            case "дели":
+            case "delhi":
+                return "Asia/Kolkata";
+            case "бангкок":
+            case "bangkok":
+                return "Asia/Bangkok";
+            case "джакарта":
+            case "jakarta":
+                return "Asia/Jakarta";
+            case "сидней":
+            case "sydney":
+                return "Australia/Sydney";
+            case "каир":
+            case "cairo":
+                return "Africa/Cairo";
+            case "нью-йорк":
+            case "new-york":
+            case "newyork":
+                return "America/New_York";
+            case "лос-анджелес":
+            case "los-angeles":
+                return "America/Los_Angeles";
+            case "чикаго":
+            case "chicago":
+                return "America/Chicago";
+            case "денвер":
+            case "denver":
+                return "America/Denver";
+            case "торонто":
+            case "toronto":
+                return "America/Toronto";
+            case "мехико":
+            case "mexico-city":
+                return "America/Mexico_City";
+            case "рио-де-жанейро":
+            case "rio":
+                return "America/Sao_Paulo";
+            case "est":
+                return "EST";
+            case "cst":
+                return "CST";
+            case "mst":
+                return "MST";
+            case "pst":
+                return "PST";
+            case "cet":
+                return "CET";
+            case "eet":
+                return "EET";
+            case "jst":
+                return "Asia/Tokyo";
+            default:
+                return null;
+        }
     }
 
     private static Suggestion matchLeadingEqualsCurrency(String fullText, int eqIdx, String afterEq, int currentAccount) {
@@ -626,6 +913,10 @@ public final class PengramInlineCalc {
     }
 
     private static Suggestion evaluateMathSuggestion(String expr, int replaceStart, int replaceEnd, boolean leadingEquals) {
+        // «Это дата, а не деление»: 12/05/2026 и т.п. не превращаем в математику
+        if (looksLikeDateOrTime(expr)) {
+            return null;
+        }
         // Не перехватываем голые одиночные числа вроде «= 1450» без операторов/функций/суффиксов
         if (!containsMathOperatorOrSuffix(expr)) {
             return null;
@@ -656,6 +947,9 @@ public final class PengramInlineCalc {
     }
 
     private static Suggestion evaluateTrailingEqualsMath(String fullText, int exprStart, int exprEnd, String expr) {
+        if (looksLikeDateOrTime(expr)) {
+            return null;
+        }
         final Double result = evaluateNumericExpression(expr);
         if (result == null || Double.isNaN(result) || Double.isInfinite(result)) {
             return null;
@@ -786,12 +1080,40 @@ public final class PengramInlineCalc {
     private static boolean containsMathOperator(String s) {
         for (int i = 0; i < s.length(); i++) {
             final char c = s.charAt(i);
-            if (c == '+' || c == '*' || c == '×' || c == '/' || c == '÷' || c == ':' || c == '^' || c == '%') {
+            if (c == '+' || c == '*' || c == '×' || c == '/' || c == '÷' || c == ':' || c == '^' || c == '%' || c == '!' || c == ';') {
                 return true;
             }
             if (c == '-' && i > 0) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * «Это дата, а не деление»: трёхчастные даты (12/05/2026, 24.12.2024),
+     * ISO-даты (2024-12-24) и время (12:05) не превращаются в математику.
+     * Двухчастные дроби (1/2) остаются делением.
+     */
+    private static boolean looksLikeDateOrTime(String expr) {
+        final String t = expr.trim();
+        final Matcher time = TIME_LIKE_PATTERN.matcher(t);
+        if (time.matches()) {
+            final int hour = Integer.parseInt(time.group(1));
+            final int minute = Integer.parseInt(time.group(2));
+            return hour <= 23 && minute <= 59;
+        }
+        final Matcher iso = ISO_DATE_LIKE_PATTERN.matcher(t);
+        if (iso.matches()) {
+            final int month = Integer.parseInt(iso.group(2));
+            final int day = Integer.parseInt(iso.group(3));
+            return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+        }
+        final Matcher date = DATE_LIKE_PATTERN.matcher(t);
+        if (date.matches()) {
+            final int day = Integer.parseInt(date.group(1));
+            final int month = Integer.parseInt(date.group(2));
+            return day >= 1 && day <= 31 && month >= 1 && month <= 12;
         }
         return false;
     }
@@ -802,8 +1124,11 @@ public final class PengramInlineCalc {
         }
         final String low = s.toLowerCase(Locale.ROOT);
         return low.contains("sqrt") || low.contains("корень") || low.contains("sin")
-                || low.contains("cos") || low.contains("tan") || low.contains("log")
-                || low.contains("ln") || low.contains("abs") || low.contains("round")
+                || low.contains("cos") || low.contains("tan") || low.contains("sinh") || low.contains("cosh")
+                || low.contains("tanh") || low.contains("log") || low.contains("ln") || low.contains("abs")
+                || low.contains("round") || low.contains("floor") || low.contains("ceil") || low.contains("cbrt")
+                || low.contains("min(") || low.contains("max(") || low.contains("мин(") || low.contains("макс(")
+                || low.contains("exp(") || low.contains("fact") || low.endsWith("!")
                 || low.endsWith("k") || low.endsWith("к") || low.endsWith("m") || low.endsWith("м");
     }
 
@@ -905,11 +1230,51 @@ public final class PengramInlineCalc {
         return sb.toString().trim();
     }
 
+    private static double factorial(double x) {
+        if (x < 0.0) {
+            return Double.NaN;
+        }
+        final double rounded = Math.rint(x);
+        if (Math.abs(x - rounded) < 1e-9) {
+            if (rounded > 170.0) {
+                return Double.POSITIVE_INFINITY;
+            }
+            double result = 1.0;
+            for (int i = 2; i <= (int) rounded; i++) {
+                result *= i;
+            }
+            return result;
+        }
+        return gamma(x + 1.0);
+    }
+
+    // Коэффициенты Ланцоша (g = 7) для гамма-функции факториала дробных чисел
+    private static final double[] LANCZOS = {
+            0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+            771.32342877765313, -176.61502916214059, 12.507343278686905,
+            -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    };
+
+    private static double gamma(double z) {
+        if (z < 0.5) {
+            return Math.PI / (Math.sin(Math.PI * z) * gamma(1.0 - z));
+        }
+        z -= 1.0;
+        double x = LANCZOS[0];
+        for (int i = 1; i < LANCZOS.length; i++) {
+            x += LANCZOS[i] / (z + i);
+        }
+        final double t = z + 7.5;
+        return Math.sqrt(2.0 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+    }
+
     private static final class MathParser {
         final String s;
         final int len;
         int pos;
         boolean failed;
+        // Внутри min(...)/max(...) запятая — разделитель аргументов, а не десятичная
+        boolean commaSeparatesArgs;
 
         MathParser(String s) {
             this.s = s;
@@ -1041,7 +1406,7 @@ public final class PengramInlineCalc {
                 wasJustPercentFactor = false;
             } else if (Character.isLetter(c) || c == 'π') {
                 final int st = pos;
-                while (pos < len && (Character.isLetter(s.charAt(pos)) || s.charAt(pos) == 'π')) {
+                while (pos < len && (Character.isLetter(s.charAt(pos)) || Character.isDigit(s.charAt(pos)) || s.charAt(pos) == 'π')) {
                     pos++;
                 }
                 final String ident = s.substring(st, pos).toLowerCase(Locale.ROOT);
@@ -1056,17 +1421,25 @@ public final class PengramInlineCalc {
                         return Double.NaN;
                     }
                     pos++;
-                    final double arg = parseExpression();
-                    skipSpaces();
-                    if (pos >= len || s.charAt(pos) != ')') {
-                        failed = true;
-                        return Double.NaN;
-                    }
-                    pos++;
-                    value = applyFunction(ident, arg);
-                    if (Double.isNaN(value)) {
-                        failed = true;
-                        return Double.NaN;
+                    if ("min".equals(ident) || "мин".equals(ident) || "max".equals(ident) || "макс".equals(ident)) {
+                        value = parseMinMax("min".equals(ident) || "мин".equals(ident));
+                        if (failed) return Double.NaN;
+                    } else {
+                        final boolean savedSep = commaSeparatesArgs;
+                        commaSeparatesArgs = false;
+                        final double arg = parseExpression();
+                        commaSeparatesArgs = savedSep;
+                        skipSpaces();
+                        if (pos >= len || s.charAt(pos) != ')') {
+                            failed = true;
+                            return Double.NaN;
+                        }
+                        pos++;
+                        value = applyFunction(ident, arg);
+                        if (Double.isNaN(value)) {
+                            failed = true;
+                            return Double.NaN;
+                        }
                     }
                 }
             } else if ((c >= '0' && c <= '9') || c == '.' || c == ',') {
@@ -1091,6 +1464,16 @@ public final class PengramInlineCalc {
                 }
             }
 
+            // Постфиксный факториал «5!» (применяется к текущему значению)
+            while (pos < len && s.charAt(pos) == '!') {
+                pos++;
+                value = applyFunction("fact", value);
+                if (Double.isNaN(value)) {
+                    failed = true;
+                    return Double.NaN;
+                }
+            }
+
             // Суффикс процента «%»: переводит в долю (0.15) и помечает флаг для «1000 + 15%»
             skipSpaces();
             if (pos < len && s.charAt(pos) == '%') {
@@ -1099,6 +1482,38 @@ public final class PengramInlineCalc {
                 wasJustPercentFactor = true;
             }
             return value;
+        }
+
+        private double parseMinMax(boolean isMin) {
+            final boolean savedSep = commaSeparatesArgs;
+            commaSeparatesArgs = true;
+            double acc = parseExpression();
+            if (failed) {
+                commaSeparatesArgs = savedSep;
+                return Double.NaN;
+            }
+            while (true) {
+                skipSpaces();
+                if (pos < len && (s.charAt(pos) == ',' || s.charAt(pos) == ';')) {
+                    pos++;
+                    final double next = parseExpression();
+                    if (failed) {
+                        commaSeparatesArgs = savedSep;
+                        return Double.NaN;
+                    }
+                    acc = isMin ? Math.min(acc, next) : Math.max(acc, next);
+                } else {
+                    break;
+                }
+            }
+            commaSeparatesArgs = savedSep;
+            skipSpaces();
+            if (pos >= len || s.charAt(pos) != ')') {
+                failed = true;
+                return Double.NaN;
+            }
+            pos++;
+            return acc;
         }
 
         private double parseNumberLiteral() {
@@ -1112,7 +1527,7 @@ public final class PengramInlineCalc {
                 } else if (ch == ' ' && !seenDecimal && num.length() > 0 && isThousandsGroupAhead(pos)) {
                     // Пробел-разделитель разрядов вроде «1 450 * 3,2»
                     pos++;
-                } else if ((ch == '.' || ch == ',') && !seenDecimal) {
+                } else if ((ch == '.' || (ch == ',' && !commaSeparatesArgs)) && !seenDecimal) {
                     seenDecimal = true;
                     num.append('.');
                     pos++;
@@ -1160,16 +1575,41 @@ public final class PengramInlineCalc {
                     return Math.abs(arg);
                 case "round":
                     return Math.rint(arg);
+                case "floor":
+                    return Math.floor(arg);
+                case "ceil":
+                    return Math.ceil(arg);
+                case "cbrt":
+                    return Math.cbrt(arg);
+                case "exp":
+                    return Math.exp(arg);
                 case "sin":
                     return Math.sin(arg);
                 case "cos":
                     return Math.cos(arg);
                 case "tan":
                     return Math.tan(arg);
+                case "sinh":
+                    return Math.sinh(arg);
+                case "cosh":
+                    return Math.cosh(arg);
+                case "tanh":
+                    return Math.tanh(arg);
+                case "asinh":
+                    return Math.log(arg + Math.sqrt(arg * arg + 1.0));
+                case "acosh":
+                    return arg < 1.0 ? Double.NaN : Math.log(arg + Math.sqrt(arg * arg - 1.0));
+                case "atanh":
+                    return (arg <= -1.0 || arg >= 1.0) ? Double.NaN : 0.5 * Math.log((1.0 + arg) / (1.0 - arg));
                 case "ln":
                     return arg <= 0.0 ? Double.NaN : Math.log(arg);
                 case "log":
                     return arg <= 0.0 ? Double.NaN : Math.log10(arg);
+                case "log2":
+                    return arg <= 0.0 ? Double.NaN : Math.log(arg) / Math.log(2.0);
+                case "fact":
+                case "factorial":
+                    return factorial(arg);
                 default:
                     return Double.NaN;
             }
