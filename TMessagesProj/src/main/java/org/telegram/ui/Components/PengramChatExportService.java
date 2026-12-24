@@ -207,7 +207,7 @@ public class PengramChatExportService extends Service implements PengramChatExpo
             text = LocaleController.getString(R.string.PengramExportFailed);
         }
         NotificationCompat.Builder finished = new NotificationCompat.Builder(this, NotificationsController.OTHER_NOTIFICATIONS_CHANNEL);
-        finished.setSmallIcon(success ? android.R.drawable.stat_sys_done : android.R.drawable.stat_sys_warning);
+        finished.setSmallIcon(success ? android.R.drawable.stat_sys_download_done : android.R.drawable.stat_sys_download);
         finished.setWhen(System.currentTimeMillis());
         finished.setChannelId(NotificationsController.OTHER_NOTIFICATIONS_CHANNEL);
         finished.setContentTitle(LocaleController.getString(R.string.PengramExportChat));

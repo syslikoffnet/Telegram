@@ -87,6 +87,8 @@ chk("noforwards" in svc, "noforwards rejected in service")
 chk("onTimeout(int startId, int fgsType)" in svc, "dataSync timeout handled")
 chk("START_NOT_STICKY" in svc, "service is not restarted implicitly")
 chk("isBusy()" in svc and "activeExport != null" in svc, "single-export guard in the service")
+chk("android.R.drawable.stat_sys_download_done" in svc and "android.R.drawable.stat_sys_download" in svc,
+    "notification icons are real framework drawables (no stat_sys_done/stat_sys_warning)")
 chk("ACTION_VIEW" in svc and "application/json" in svc and '"text/html"' in svc,
     "finished notification opens the exported file")
 
