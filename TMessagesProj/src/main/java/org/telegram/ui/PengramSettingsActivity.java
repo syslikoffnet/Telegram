@@ -85,10 +85,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_DONT_TYPE = 103;
     private static final int BTN_DONT_STORY = 104;
 
-    private static final int BTN_ID_OFF = 200;
-    private static final int BTN_ID_ROW = 201;
-    private static final int BTN_ID_ROW_DC = 202;
-    private static final int BTN_ID_INLINE = 203;
     private static final int BTN_ID_COPY = 210;
     private static final int BTN_ID_FORMAT_PICK = 211;
     private static final int BTN_ID_PLACEMENT_PICK = 212;
@@ -139,9 +135,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_QUICK_ADD = 543;
     private static final int BTN_QUICK_ACTION_BASE = 560;
 
-    private static final int BTN_ID_FORMAT_HIDE = 220;
-    private static final int BTN_ID_FORMAT_TELEGRAM = 221;
-    private static final int BTN_ID_FORMAT_BOT = 222;
 
     private static final int BTN_LINK_CHANNEL = 1500;
     private static final int BTN_LINK_AUTHOR = 1501;
@@ -294,7 +287,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_PLAYER_SEEK_STYLE = 1448;
     private static final int BTN_QUICK_TILES = 1450;
     private static final int BTN_TABLET_MODE = 1451;
-    private static final int BTN_SPY_ACCOUNT = 1452;
     private static final int BTN_SPY_PROFILE = 1453;
     private static final int BTN_GLASS_JUICY_PRESET = 1454;
     private static final int BTN_CHAT_LOOK = 1432;
@@ -459,6 +451,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private boolean ghostExpanded;
     /** -1 edits the shared defaults, otherwise edits an account override. */
     private int spySelectedAccount = -1;
+    private org.telegram.ui.Components.PengramSpyAccountStripView spyStrip;
     private final java.util.HashSet<Integer> temporaryExpanded = new java.util.HashSet<>();
     private ProfilePreviewView previewView;
     private VoicePreviewView voicePreview;
@@ -1374,7 +1367,11 @@ public class PengramSettingsActivity extends UniversalFragment {
             previewMessages.invalidate();
         }
         AndroidUtilities.cancelRunOnUIThread(notifyBubbleStudioReload);
-        AndroidUtilities.runOnUIThread(notifyBubbleStudioReload, 80);
+        // 80 мс было мало: reloadInterface пересобирает фрагменты (clearViews),
+        // и пауза пальца на ползунке дольше 80 мс убивала перетаскивание
+        // посреди жеста. Полсекунды тишины после последнего тика — жест уже
+        // отпущен или пользователь читает результат.
+        AndroidUtilities.runOnUIThread(notifyBubbleStudioReload, 500);
     }
 
     /** название действия свайпа в списке чатов */
@@ -3262,18 +3259,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.PengramDeleteEffectIncomingInfo)));
     }
 
-    /** ID для примеров в настройках — свой, если он уже известен */
-    private long sampleId() {
-        try {
-            final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
-            if (user != null && user.id > 0) {
-                return user.id;
-            }
-        } catch (Throwable ignore) {
-        }
-        return 1234567890L;
-    }
-
     private void fillProfile(ArrayList<UItem> items) {
         if (previewView == null) {
             previewView = new ProfilePreviewView(getContext());
@@ -3282,8 +3267,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asCustom(previewView));
         items.add(UItem.asShadow(getString(R.string.PengramIdPreviewInfo)));
 
-        // Two compact selectors replace the default wall of seven radio rows.
-        // Expanded choices remain available (and searchable) for precise examples.
+        // Единственное место выбора формата и размещения ID: две компактные
+        // строки-пикера. Раньше те же выборы дублировались свёрнутым блоком
+        // радиокнопок «показать ещё» — два источника правды на одном экране.
         items.add(UItem.asHeader(getString(R.string.PengramIdHeader)));
         final int format = PengramConfig.getIdFormat();
         items.add(UItem.asSettingsCell(BTN_ID_FORMAT_PICK, R.drawable.msg_info,
@@ -3300,29 +3286,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                     getString(R.string.PengramIdPlacementPicker), getString(styleName)));
             if (style != PengramConfig.ID_STYLE_OFF) {
                 items.add(UItem.asCheck(BTN_ID_COPY, getString(R.string.PengramIdCopyOnTap)).setChecked(PengramConfig.copyIdOnTap));
-            }
-        }
-        items.add(moreButton(GROUP_PROFILE_ID, getString(R.string.PengramProfileIdMore)));
-        if (expanded(GROUP_PROFILE_ID)) {
-            final long selfId = sampleId();
-            items.add(UItem.asRadio2(BTN_ID_FORMAT_HIDE, getString(R.string.PengramIdFormatHide), getString(R.string.PengramIdFormatHideInfo))
-                    .setChecked(format == PengramConfig.ID_FORMAT_HIDE));
-            items.add(UItem.asRadio2(BTN_ID_FORMAT_TELEGRAM, getString(R.string.PengramIdFormatTelegram), String.valueOf(selfId))
-                    .setChecked(format == PengramConfig.ID_FORMAT_TELEGRAM));
-            // For a user, Bot API and Telegram API IDs are identical. -100 is
-            // only the prefix for supergroups/channels, never for a user ID.
-            items.add(UItem.asRadio2(BTN_ID_FORMAT_BOT, getString(R.string.PengramIdFormatBot), String.valueOf(selfId))
-                    .setChecked(format == PengramConfig.ID_FORMAT_BOT));
-            if (format != PengramConfig.ID_FORMAT_HIDE) {
-                items.add(UItem.asHeader(getString(R.string.PengramIdStyleHeader)));
-                items.add(UItem.asRadio2(BTN_ID_OFF, getString(R.string.PengramIdStyleOff), getString(R.string.PengramIdStyleOffInfo))
-                        .setChecked(PengramConfig.idStyle == PengramConfig.ID_STYLE_OFF));
-                items.add(UItem.asRadio2(BTN_ID_ROW, getString(R.string.PengramIdStyleRow), getString(R.string.PengramIdStyleRowInfo))
-                        .setChecked(PengramConfig.idStyle == PengramConfig.ID_STYLE_ROW));
-                items.add(UItem.asRadio2(BTN_ID_ROW_DC, getString(R.string.PengramIdStyleRowDc), getString(R.string.PengramIdStyleRowDcInfo))
-                        .setChecked(PengramConfig.idStyle == PengramConfig.ID_STYLE_ROW_DC));
-                items.add(UItem.asRadio2(BTN_ID_INLINE, getString(R.string.PengramIdStyleInline), getString(R.string.PengramIdStyleInlineInfo))
-                        .setChecked(PengramConfig.idStyle == PengramConfig.ID_STYLE_INLINE));
             }
         }
         items.add(UItem.asShadow(null));
@@ -3360,29 +3323,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(null));
     }
 
-    private String spyAccountName(int account) {
-        if (account < 0) return getString(R.string.PengramSpyAllAccounts);
-        TLRPC.User user = org.telegram.messenger.UserConfig.getInstance(account).getCurrentUser();
-        return user == null ? getString(R.string.PengramSpyAccountNumber) + " " + (account + 1)
-                : UserObject.getUserName(user);
-    }
-
-    private void showSpyAccountPicker() {
-        ArrayList<Integer> accounts = new ArrayList<>();
-        ArrayList<CharSequence> labels = new ArrayList<>();
-        accounts.add(-1);
-        labels.add(getString(R.string.PengramSpyAllAccounts));
-        for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
-            if (org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
-                accounts.add(account);
-                labels.add(spyAccountName(account));
-            }
-        }
-        int selected = accounts.indexOf(spySelectedAccount);
-        showChoicePicker(getString(R.string.PengramSpyAccount), labels.toArray(new CharSequence[0]),
-                Math.max(0, selected), value -> spySelectedAccount = accounts.get(value));
-    }
-
     private void fillHistory(ArrayList<UItem> items) {
         if (spySelectedAccount >= 0 && !org.telegram.messenger.UserConfig.getInstance(spySelectedAccount).isClientActivated()) {
             spySelectedAccount = -1;
@@ -3397,8 +3337,24 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asCustom(historyPreview));
             items.add(UItem.asShadow(getString(R.string.PengramHistoryPreviewInfo)));
         }
-        items.add(UItem.asSettingsCell(BTN_SPY_ACCOUNT, R.drawable.msg_contacts,
-                getString(R.string.PengramSpyAccount), spyAccountName(spySelectedAccount)));
+        // «Уголок» аккаунтов: аватарки сверху раздела, тап выбирает аккаунт
+        // сразу на месте — без промежуточного диалога-пикера.
+        items.add(UItem.asHeader(getString(R.string.PengramSpyAccount)));
+        if (spyStrip == null && getContext() != null) {
+            spyStrip = new org.telegram.ui.Components.PengramSpyAccountStripView(getContext(), getResourceProvider());
+            spyStrip.setOnAccountSelected(account -> {
+                spySelectedAccount = account;
+                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) {
+                    AndroidUtilities.vibrateCursor(spyStrip);
+                }
+                updateList();
+            });
+        }
+        if (spyStrip != null) {
+            spyStrip.setSelected(spySelectedAccount);
+            items.add(UItem.asCustom(spyStrip, 104));
+        }
+        items.add(UItem.asShadow(null));
         if (spySelectedAccount >= 0) {
             final int account = spySelectedAccount;
             final boolean own = PengramConfig.hasSpyProfile(account);
@@ -6763,9 +6719,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                         value -> PengramConfig.setLyricsAlign(value));
                 return;
             }
-            case BTN_SPY_ACCOUNT:
-                showSpyAccountPicker();
-                return;
             case BTN_SPY_PROFILE:
                 if (spySelectedAccount >= 0) {
                     PengramConfig.setSpyProfile(spySelectedAccount,
@@ -6822,18 +6775,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                         getString(R.string.PengramIdStyleRowDc), getString(R.string.PengramIdStyleInline)
                 }, PengramConfig.getIdStyle(), PengramConfig::setIdStyle);
                 return;
-            case BTN_ID_FORMAT_HIDE:
-                PengramConfig.setIdFormat(PengramConfig.ID_FORMAT_HIDE);
-                updateAll = true;
-                break;
-            case BTN_ID_FORMAT_TELEGRAM:
-                PengramConfig.setIdFormat(PengramConfig.ID_FORMAT_TELEGRAM);
-                updateAll = true;
-                break;
-            case BTN_ID_FORMAT_BOT:
-                PengramConfig.setIdFormat(PengramConfig.ID_FORMAT_BOT);
-                updateAll = true;
-                break;
             case BTN_MEDIA_TIME_DEFAULT:
             case BTN_MEDIA_TIME_STICKERS:
             case BTN_MEDIA_TIME_MEDIA:
@@ -6939,22 +6880,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_ID_COPY:
                 PengramConfig.toggleCopyIdOnTap();
                 if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(PengramConfig.copyIdOnTap);
-                break;
-            case BTN_ID_OFF:
-                PengramConfig.setIdStyle(PengramConfig.ID_STYLE_OFF);
-                updateAll = true;
-                break;
-            case BTN_ID_ROW:
-                PengramConfig.setIdStyle(PengramConfig.ID_STYLE_ROW);
-                updateAll = true;
-                break;
-            case BTN_ID_ROW_DC:
-                PengramConfig.setIdStyle(PengramConfig.ID_STYLE_ROW_DC);
-                updateAll = true;
-                break;
-            case BTN_ID_INLINE:
-                PengramConfig.setIdStyle(PengramConfig.ID_STYLE_INLINE);
-                updateAll = true;
                 break;
             case BTN_REG_OFF:
                 PengramConfig.setRegDateStyle(PengramConfig.REG_STYLE_OFF);
@@ -8129,6 +8054,27 @@ public class PengramSettingsActivity extends UniversalFragment {
                 widthMeasureSpec = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY);
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+
+        /**
+         * Центрирование контейнера пингвина гарантируем в раскладке, а не
+         * надеемся на гравитацию: в зависимости от пути измерения строки
+         * (FULLY_CUSTOM-обёртка, префетч RecyclerView, планшетная панель)
+         * ширина шапки не всегда совпадает с шириной экрана на первом
+         * проходе — и пингвин уезжал от центра. Здесь центр считается от
+         * фактической ширины шапки при каждой раскладке.
+         */
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            if (penguinContainer != null && penguinContainer.getWidth() > 0) {
+                final int targetLeft = (getWidth() - penguinContainer.getWidth()) / 2;
+                if (penguinContainer.getLeft() != targetLeft) {
+                    final int top = penguinContainer.getTop();
+                    penguinContainer.layout(targetLeft, top,
+                            targetLeft + penguinContainer.getWidth(), penguinContainer.getBottom());
+                }
+            }
         }
 
         /** 3D-пингвин с запасным логотипом; размер кадра задаётся один раз */

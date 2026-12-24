@@ -97,7 +97,12 @@ public class PengramMessageIslandView extends LinearLayout {
             labelSizeSp = compact ? 10 : 11;
             itemMinWidth = AndroidUtilities.dp(labels ? (compact ? 50 : 56) : (compact ? 48 : 52));
             itemMaxWidth = AndroidUtilities.dp(labels ? (compact ? 72 : 80) : (compact ? 48 : 52));
-            itemHeight = AndroidUtilities.dp(compact ? 42 : 48);
+            // С подписями высота кнопки обязана вырасти на строку labelMedium:
+            // раньше она оставалась 42/48dp, подпись не влезала в колонку и
+            // включатель «подписи» лишь раздувал кнопки вширь (п.7). Без
+            // подписей — прежняя высота Material.
+            itemHeight = AndroidUtilities.dp(compact ? 42 : 48)
+                    + (labels ? (int) Math.ceil(labelSizeSp * fontScale * 1.35f) + AndroidUtilities.dp(2) : 0);
             setPadding(AndroidUtilities.dp(compact ? 3 : 4), AndroidUtilities.dp(compact ? 3 : 4),
                     AndroidUtilities.dp(compact ? 3 : 4), AndroidUtilities.dp(compact ? 3 : 4));
         } else {

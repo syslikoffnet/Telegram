@@ -10,8 +10,11 @@ public final class PengramTypingStats {
     public static final String KEY_SHOW_BADGE = "typingStatsBadge";
     private static final String PREFS = "pengram_typing_stats";
     private static final long PAUSE_MS = 3000;
-    private static final int MIN_CHARS = 5;
-    private static final long MIN_DURATION_MS = 2000;
+    // Порог осмысленного замера: короткий чих в пару символов давал скачущие
+    // цифры (300 WPM с потолка) и мигающий бейдж. Теперь WPM считается только
+    // после устойчивого ввода — экран не дёргается на каждой мелочи.
+    private static final int MIN_CHARS = 20;
+    private static final long MIN_DURATION_MS = 3000;
     private static long start, last;
     private static int chars;
     private static int account = -1;

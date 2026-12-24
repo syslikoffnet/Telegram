@@ -29,7 +29,8 @@ assert "PENGRAM_VERSION_CODE=12" in gradle_props, "PENGRAM_VERSION_CODE must be 
 # 2. Profile ID & RegDate polish
 assert "regDatePlace = p.getInt(\"regDatePlace\", REG_PLACE_ROW);" in config_src
 assert "if (!isRegDateVisible() || isRegDateRowVisible()) return false;" in config_src
-assert "8400000000L" in reg_src and "9100000000L" in reg_src, "2026 ID anchor points missing"
+assert "8500000000L" in reg_src and "9000000000L" in reg_src, "2028 ID anchor points missing"
+assert "5015082244L" in reg_src and "1638230400L" in reg_src, "user regdate anchor (2021-11-30) missing"
 assert "pengramNeedDetailDivider" in profile_src, "Profile detail divider helper missing"
 assert "pengramRegDateText(estimate)" in profile_src, "RegDate copy helper missing"
 

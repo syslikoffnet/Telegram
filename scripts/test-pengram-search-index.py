@@ -18,7 +18,8 @@ assert any(name == 'PengramAvatarPos' and external == '1' for name, _, _, extern
 assert any(name == 'PengramDialogAvatars' and external == '1' for name, _, _, external, _ in rows)
 assert any(name == 'PengramProfileLimitSize' and external == '2' for name, _, _, external, _ in rows)
 assert any(name == 'PengramQuoteRadius' for name, *_ in rows), 'labelled slider missing'
-assert any(name == 'PengramIdFormatHide' for name, *_ in rows), 'radio choice missing'
+# Дубель формата ID удалён (п.10): доступен только компактный пикер
+assert not any(name == 'PengramIdFormatHide' for name, *_ in rows)
 assert any(name == 'PengramIdFormatPicker' and section == 'SECTION_PROFILE' for name, section, *_ in rows)
 assert any(name == 'PengramIdPlacementPicker' and section == 'SECTION_PROFILE' for name, section, *_ in rows)
 # стиль отправки живёт в одном месте — в разделе набора текста

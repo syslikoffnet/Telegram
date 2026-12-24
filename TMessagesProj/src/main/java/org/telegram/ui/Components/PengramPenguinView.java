@@ -700,7 +700,12 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         final float fitHeight = Math.max(0.6f, fitTop - fitBottom);
         // половина кадра — это fitHeight / (2 * CAM_FILL); отсюда расстояние
         final float targetDistance = Math.max(3.2f, (fitHeight / CAM_FILL * 0.5f) / CAM_TAN_HALF_FOV);
-        final float targetCenter = (fitTop + fitBottom) * 0.5f;
+        // Центр кадра выше центра тела на половину прыжкового запаса — в покое
+        // пингвин выглядел присевшим к низу квадрата. Тянем цель камеры на
+        // треть к центру тела: сальто по-прежнему влезает с запасом.
+        final float bodyCenter = (contentTop + CONTENT_BOTTOM) * 0.5f;
+        final float fitCenter = (fitTop + fitBottom) * 0.5f;
+        final float targetCenter = fitCenter + (bodyCenter - fitCenter) * 0.35f;
         if (camDistance <= 0.01f) {
             camDistance = targetDistance;
             camCenter = targetCenter;

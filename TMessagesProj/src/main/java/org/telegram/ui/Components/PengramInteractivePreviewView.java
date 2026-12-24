@@ -481,12 +481,12 @@ public class PengramInteractivePreviewView extends LinearLayout {
                 story.setOrientation(VERTICAL);
                 story.setGravity(Gravity.CENTER);
                 FrameLayout ring = new FrameLayout(getContext());
-                ring.setBackground(Theme.createRoundRectDrawable(dp(30), color(Theme.key_featuredStickers_addButton)));
+                ring.setBackground(Theme.createRoundRectDrawable(PengramConfig.dialogAvatarRadius(dp(30)), color(Theme.key_featuredStickers_addButton)));
                 AvatarDrawable avatar = new AvatarDrawable();
                 avatar.setInfo(-200L - i, title, null);
                 BackupImageView image = new BackupImageView(getContext());
                 image.setImageDrawable(avatar);
-                image.setRoundRadius(dp(26));
+                image.setRoundRadius(PengramConfig.dialogAvatarRadius(dp(26)));
                 FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER);
                 ring.addView(image, imageParams);
                 story.addView(ring, new LinearLayout.LayoutParams(dp(58), dp(58)));
@@ -629,7 +629,7 @@ public class PengramInteractivePreviewView extends LinearLayout {
                 senderDrawable.setInfo(-100000010L, getString(R.string.PengramEditorName), null);
                 BackupImageView sender = new BackupImageView(getContext());
                 sender.setImageDrawable(senderDrawable);
-                sender.setRoundRadius(dp(10));
+                sender.setRoundRadius(PengramConfig.dialogAvatarRadius(dp(10)));
                 sender.setOnClickListener(v -> select(DIALOG_ROW, index));
                 sender.setContentDescription(getString(R.string.PengramSenderAvatars));
                 final int placement = PengramConfig.getDialogSenderAvatarPosition();
@@ -754,7 +754,7 @@ public class PengramInteractivePreviewView extends LinearLayout {
         avatarDrawable.setInfo(-100000001L, name, null);
         BackupImageView avatar = new BackupImageView(getContext());
         avatar.setImageDrawable(avatarDrawable);
-        avatar.setRoundRadius(dp(36));
+        avatar.setRoundRadius(PengramConfig.dialogAvatarRadius(dp(36)));
         FrameLayout.LayoutParams avatarParams = new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.LEFT | Gravity.CENTER_VERTICAL);
         avatarParams.leftMargin = dp(18);
         header.addView(avatar, avatarParams);

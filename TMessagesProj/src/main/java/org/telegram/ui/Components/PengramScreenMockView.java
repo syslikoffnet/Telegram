@@ -475,7 +475,10 @@ public class PengramScreenMockView extends View {
 
     private void drawAvatar(Canvas canvas, float cx, float cy, float radius, int accent, Element avatar) {
         fill.setColor(ColorUtils.setAlphaComponent(accent, 150));
-        canvas.drawCircle(cx, cy, radius, fill);
+        // заглушка аватара в макете редактора — та же форма, что выбрана в настройках
+        rect.set(cx - radius, cy - radius, cx + radius, cy + radius);
+        final float avatarRadius = PengramConfig.dialogAvatarRadius((int) radius);
+        canvas.drawRoundRect(rect, avatarRadius, avatarRadius, fill);
         avatar.bounds.set(cx - radius, cy - radius, cx + radius, cy + radius);
     }
 

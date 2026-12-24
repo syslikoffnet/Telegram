@@ -9,13 +9,17 @@ import org.telegram.messenger.R;
 
 public class LauncherIconController {
     public static void tryFixLauncherIconIfNeeded() {
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (isEnabled(icon)) {
-                return;
+        // Проверка — IPC в PackageManager: на холодном старте главного потока
+        // это заметные миллисекунды блокировки. Ремонт иконки никуда не
+        // торопится — делаем его в фоне.
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            for (LauncherIcon icon : LauncherIcon.values()) {
+                if (isEnabled(icon)) {
+                    return;
+                }
             }
-        }
-
-        setIcon(LauncherIcon.DEFAULT);
+            setIcon(LauncherIcon.DEFAULT);
+        });
     }
 
     public static boolean isEnabled(LauncherIcon icon) {

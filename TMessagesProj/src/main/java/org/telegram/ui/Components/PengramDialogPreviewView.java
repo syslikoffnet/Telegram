@@ -41,6 +41,14 @@ public class PengramDialogPreviewView extends View {
 
     private String selfName;
 
+    /**
+     * Мини-аватарка отправителя второго (группового) ряда: отдельный
+     * ImageReceiver, чтобы превью показывало то же, что список чатов —
+     * позицию выбирают в «Список чатов и жесты», а здесь её должно быть видно.
+     */
+    private final ImageReceiver senderAvatarReceiver = new ImageReceiver(this);
+    private final AvatarDrawable senderAvatarDrawable = new AvatarDrawable();
+
     public PengramDialogPreviewView(Context context) {
         super(context);
         namePaint.setTextSize(dp(16));
@@ -57,18 +65,26 @@ public class PengramDialogPreviewView extends View {
         avatarDrawable.setInfo(account, user);
         avatarReceiver.setForUserOrChat(user, avatarDrawable);
         secondDrawable.setInfo(7, getString(R.string.PengramPreviewChatName), null);
+        // отправитель группового чата: чужой юзер с инициалом, без сети на превью
+        final TLRPC.User sender = new TLRPC.User();
+        sender.id = 42424242L;
+        sender.first_name = getString(R.string.PengramPreviewSenderName);
+        senderAvatarDrawable.setInfo(424242, sender);
+        senderAvatarReceiver.setForUserOrChat(sender, senderAvatarDrawable);
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         avatarReceiver.onAttachedToWindow();
+        senderAvatarReceiver.onAttachedToWindow();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         avatarReceiver.onDetachedFromWindow();
+        senderAvatarReceiver.onDetachedFromWindow();
     }
 
     @Override
@@ -113,10 +129,34 @@ public class PengramDialogPreviewView extends View {
             secondDrawable.draw(canvas);
         }
 
-        final float textLeft = left + size + dp(12);
+        float textLeft = left + size + dp(12);
+        final String rowName = self ? selfName : getString(R.string.PengramPreviewChatName);
         namePaint.setColor(Theme.getColor(Theme.key_chats_name));
-        canvas.drawText(self ? cut(selfName, dp(150), namePaint) : getString(R.string.PengramPreviewChatName),
-                textLeft, top + dp(21), namePaint);
+        // Мини-аватарки отправителей: тот же набор позиций, что в DialogCell,
+        // нарисованные поверх строк превью (второй ряд — групповой чат).
+        final boolean senderOn = !self && PengramConfig.isDialogSenderAvatars();
+        final int senderPos = senderOn ? PengramConfig.getDialogSenderAvatarPosition() : -1;
+        final float senderSize = dp(20);
+        final float nameBaseline = top + dp(21);
+        final float nameWidth = Math.max(dp(30), w - textLeft - dp(60));
+        final String clippedName = cut(rowName, nameWidth, namePaint);
+        if (senderPos == PengramConfig.SENDER_AVATAR_BEFORE_NAME) {
+            drawSenderAvatar(canvas, textLeft, nameBaseline - dp(16));
+            textLeft += dp(24);
+            canvas.drawText(cut(rowName, Math.max(dp(30), nameWidth - dp(24)), namePaint), textLeft, nameBaseline, namePaint);
+        } else if (senderPos == PengramConfig.SENDER_AVATAR_AFTER_NAME) {
+            canvas.drawText(clippedName, textLeft, nameBaseline, namePaint);
+            drawSenderAvatar(canvas, textLeft + namePaint.measureText(clippedName) + dp(4), nameBaseline - dp(16));
+        } else {
+            canvas.drawText(clippedName, textLeft, nameBaseline, namePaint);
+            if (senderPos == PengramConfig.SENDER_AVATAR_BOTTOM) {
+                drawSenderAvatar(canvas, left + dp(34), top + dp(39));
+            } else if (senderPos == PengramConfig.SENDER_AVATAR_TOP) {
+                drawSenderAvatar(canvas, left + dp(34), top - dp(3));
+            } else if (senderPos == PengramConfig.SENDER_AVATAR_INLINE) {
+                drawSenderAvatar(canvas, textLeft, top + dp(26));
+            }
+        }
 
         textPaint.setColor(Theme.getColor(Theme.key_chats_message));
         canvas.drawText(cut(getString(self ? R.string.PengramPreviewIncoming : R.string.PengramPreviewEdited),
@@ -156,6 +196,13 @@ public class PengramDialogPreviewView extends View {
             badgePaint.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
             canvas.drawText("3", rect.centerX(), rect.centerY() + dp(4.5f), badgePaint);
         }
+    }
+
+    private void drawSenderAvatar(Canvas canvas, float x, float y) {
+        senderAvatarReceiver.setPengramAvatar(true);
+        senderAvatarReceiver.setImageCoords(x, y, dp(20), dp(20));
+        senderAvatarReceiver.setRoundRadius(PengramConfig.dialogAvatarRadius(dp(10)));
+        senderAvatarReceiver.draw(canvas);
     }
 
     private String cut(String text, float maxWidth, TextPaint paint) {

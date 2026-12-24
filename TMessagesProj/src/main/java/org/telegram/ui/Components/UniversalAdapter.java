@@ -897,6 +897,11 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 slideView.setOptions(item.intValue, item.texts);
                 slideView.setMinAllowedIndex((int) item.longValue);
                 slideView.setCallback(index -> {
+                    // Pengram: сразу записываем значение обратно в UItem.
+                    // Без этого ребинд после прокрутки списка (холдер уехал и
+                    // вернулся) ставил ползунок на значение из момента
+                    // наполнения списка — визуальный откат при верной настройке.
+                    item.intValue = index;
                     if (item.intCallback != null) {
                         item.intCallback.run(index);
                     }
@@ -904,7 +909,12 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 break;
             case VIEW_TYPE_INTSLIDE:
                 SlideIntChooseView slideIntChooseView = (SlideIntChooseView) holder.itemView;
-                slideIntChooseView.set(item.intValue, (SlideIntChooseView.Options) item.object, item.intCallback);
+                slideIntChooseView.set(item.intValue, (SlideIntChooseView.Options) item.object, value -> {
+                    item.intValue = value;
+                    if (item.intCallback != null) {
+                        item.intCallback.run(value);
+                    }
+                });
                 slideIntChooseView.setMinValueAllowed((int) item.longValue);
                 break;
             case VIEW_TYPE_QUICK_REPLY:

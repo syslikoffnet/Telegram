@@ -1659,6 +1659,7 @@
     <string name="PengramLyricsAnimSweep">Блик</string>
     <string name="PengramLyricsAnimMagnify">Лупа</string>
     <string name="PengramPreviewChatName">Чат с друзьями</string>
+    <string name="PengramPreviewSenderName">Алекс</string>
     <string name="PengramDialogAvatars">Аватарки в списке чатов</string>
     <string name="PengramDialogAvatarsInfo">Форма миниатюр в списке чатов.</string>
     <string name="PengramKeepFormatting">Продолжать оформление при наборе</string>

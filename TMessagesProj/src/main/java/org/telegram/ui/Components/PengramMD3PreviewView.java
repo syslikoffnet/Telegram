@@ -13,6 +13,7 @@ import android.view.View;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.PengramConfig;
 import org.telegram.messenger.PengramMD3;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -106,9 +107,11 @@ public class PengramMD3PreviewView extends View {
                 final float radius = Math.min(PengramMD3.rowRadius(), rowHeight / 2f);
                 canvas.drawRoundRect(rect, radius, radius, fillPaint);
             }
-            // аватар
+            // аватар — форма следует текущей настройке, как в списке чатов
             fillPaint.setColor(ColorUtils.blendARGB(accent, surface, a * 0.22f));
-            canvas.drawCircle(left + dp(14), y + rowHeight / 2f, dp(13), fillPaint);
+            rect.set(left + dp(1), y + rowHeight / 2f - dp(13), left + dp(27), y + rowHeight / 2f + dp(13));
+            final float avatarRadius = PengramConfig.dialogAvatarRadius(dp(13));
+            canvas.drawRoundRect(rect, avatarRadius, avatarRadius, fillPaint);
             // имя и сообщение
             titlePaint.setColor(textColor);
             canvas.drawText(previewTitle(a), left + dp(34), y + dp(17), titlePaint);

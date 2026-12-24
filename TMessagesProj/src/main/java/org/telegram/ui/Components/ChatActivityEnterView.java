@@ -7919,13 +7919,22 @@ public class ChatActivityEnterView extends FrameLayout implements
     private TextView pengramWpmBadge;
     private final Runnable pengramWpmIdle = () -> {
         org.telegram.messenger.PengramTypingStats.finishSession();
-        if (pengramWpmBadge != null) pengramWpmBadge.setVisibility(GONE);
+        pengramWpmShown = false;
+        if (pengramWpmBadge != null) {
+            pengramWpmBadge.animate().cancel();
+            pengramWpmBadge.animate().alpha(0f).setDuration(180)
+                    .withEndAction(() -> {
+                        if (!pengramWpmShown) pengramWpmBadge.setVisibility(GONE);
+                    }).start();
+        }
     };
+
+    private boolean pengramWpmShown;
 
     private void pengramUpdateWpm(int before, int count) {
         if (pengramWpmBadge == null) return;
         final boolean active = org.telegram.messenger.PengramTypingStats.enabled();
-        if (!active && pengramWpmBadge.getVisibility() == GONE) {
+        if (!active && !pengramWpmShown) {
             return;
         }
         final int speed = org.telegram.messenger.PengramTypingStats.onEdit(currentAccount, before, count,
@@ -7935,10 +7944,23 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (active) postDelayed(pengramWpmIdle, 3000);
         final boolean show = active && org.telegram.messenger.PengramConfig.getBool(
                 org.telegram.messenger.PengramTypingStats.KEY_SHOW_BADGE, true) && speed > 0;
-        if ((pengramWpmBadge.getVisibility() == VISIBLE) != show) {
-            pengramWpmBadge.setVisibility(show ? VISIBLE : GONE);
+        if (show) {
+            pengramWpmBadge.setText(speed + " WPM");
+            if (!pengramWpmShown) {
+                pengramWpmShown = true;
+                pengramWpmBadge.setVisibility(VISIBLE);
+                pengramWpmBadge.animate().cancel();
+                pengramWpmBadge.setAlpha(0f);
+                pengramWpmBadge.animate().alpha(1f).setDuration(160).start();
+            }
+        } else if (pengramWpmShown) {
+            pengramWpmShown = false;
+            pengramWpmBadge.animate().cancel();
+            pengramWpmBadge.animate().alpha(0f).setDuration(180)
+                    .withEndAction(() -> {
+                        if (!pengramWpmShown) pengramWpmBadge.setVisibility(GONE);
+                    }).start();
         }
-        if (show) pengramWpmBadge.setText(speed + " WPM");
     }
 
     /** Animate only newly entered glyphs; paste and programmatic edits are ignored. */
@@ -8535,14 +8557,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         richDraftPreview.setOnClickListener(v -> openRichEditor());
         messageEditTextContainer.addView(richDraftPreview, 2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 52 - 8, 0, (isChat ? 50 : 2) - 8, 1.5f));
         // Небольшой индикатор живёт в зарезервированной правой части композера,
-        // а не поверх набираемых строк. По умолчанию полностью скрыт.
+        // а не поверх набираемых строк: приглушённая пилюля в углу над полем
+        // ввода, появляется и гаснет плавно. По умолчанию полностью скрыт.
         pengramWpmBadge = new TextView(getContext());
         pengramWpmBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        pengramWpmBadge.setTypeface(AndroidUtilities.bold());
         pengramWpmBadge.setTextColor(getThemedColor(Theme.key_chat_messagePanelHint));
         pengramWpmBadge.setGravity(Gravity.CENTER);
+        pengramWpmBadge.setPadding(dp(8), 0, dp(8), 0);
+        pengramWpmBadge.setMinWidth(dp(54));
+        pengramWpmBadge.setBackground(Theme.createRoundRectDrawable(dp(11),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        getThemedColor(Theme.key_chat_messagePanelHint), 30)));
         pengramWpmBadge.setVisibility(GONE);
         messageEditTextContainer.addView(pengramWpmBadge,
-                LayoutHelper.createFrame(50, 20, Gravity.RIGHT | Gravity.TOP, 0, 0, 0, 0));
+                LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 22, Gravity.RIGHT | Gravity.TOP, 0, 2, 2, 0));
         messageEditText.setOnKeyListener(new OnKeyListener() {
 
             @Override

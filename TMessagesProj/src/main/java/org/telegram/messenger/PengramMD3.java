@@ -349,4 +349,17 @@ public final class PengramMD3 {
     public static int selectedContainer(Theme.ResourcesProvider resourcesProvider) {
         return surface(resourcesProvider, 0.2f);
     }
+
+    /**
+     * Тон выбранной папки (вкладки-фильтра). Сильнее, чем selectedContainer
+     * для строк: полоса папок лежит на полупрозрачном стекле (liquid glass),
+     * и бледная подложка там читалась как «папка пропала». Плюс альфа пилюли
+     * фиксирована в FilterTabsView — раньше она умножалась на
+     * listView.getAlpha(), и в состояниях, где внутренняя альфа не единица,
+     * выбранная вкладка визуально исчезала, хотя в стоке у индикатора
+     * всегда константная альфа.
+     */
+    public static int selectedTabContainer(Theme.ResourcesProvider resourcesProvider) {
+        return surface(resourcesProvider, 0.32f);
+    }
 }

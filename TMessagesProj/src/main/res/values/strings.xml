@@ -12942,6 +12942,7 @@
     <string name="PengramLyricsAnimSweep">Light sweep</string>
     <string name="PengramLyricsAnimMagnify">Magnifier</string>
     <string name="PengramPreviewChatName">Friends chat</string>
+    <string name="PengramPreviewSenderName">Alex</string>
     <string name="PengramDialogAvatars">Avatars in the chat list</string>
     <string name="PengramDialogAvatarsInfo">Shape of the little pictures in the list of chats.</string>
     <string name="PengramKeepFormatting">Keep formatting while typing</string>

@@ -65,13 +65,6 @@ public final class PengramSearchIndex {
             {R.string.PengramIdFormatPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdPlacementPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdCopyOnTap, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdCopyOnTapInfo},
-            {R.string.PengramIdFormatHide, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdFormatHideInfo},
-            {R.string.PengramIdFormatTelegram, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
-            {R.string.PengramIdFormatBot, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
-            {R.string.PengramIdStyleOff, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdStyleHeader, 0, R.string.PengramIdStyleOffInfo},
-            {R.string.PengramIdStyleRow, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdStyleHeader, 0, R.string.PengramIdStyleRowInfo},
-            {R.string.PengramIdStyleRowDc, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdStyleHeader, 0, R.string.PengramIdStyleRowDcInfo},
-            {R.string.PengramIdStyleInline, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdStyleHeader, 0, R.string.PengramIdStyleInlineInfo},
             {R.string.PengramOriginalName, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramOriginalNameHeader, 0, R.string.PengramOriginalNameInfo},
             {R.string.PengramRegStyle, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, 0},
             {R.string.PengramRegPlace, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegPlaceSubtitle},
@@ -80,8 +73,7 @@ public final class PengramSearchIndex {
             {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
             {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
             {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
-            {R.string.PengramSpyAccount, PengramSettingsActivity.SECTION_HISTORY, 0, 0, 0},
-            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, 0, 0, 0},
+            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyAccount, 0, 0},
             {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveDeleted, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveEdited, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
@@ -558,13 +550,6 @@ public final class PengramSearchIndex {
             0x3cb5df4f, // PengramIdFormatPicker (SECTION_PROFILE)
             0x39aac179, // PengramIdPlacementPicker (SECTION_PROFILE)
             0x15de2fc6, // PengramIdCopyOnTap (SECTION_PROFILE)
-            0x37a15cb5, // PengramIdFormatHide (SECTION_PROFILE)
-            0x3e03c49f, // PengramIdFormatTelegram (SECTION_PROFILE)
-            0x10235157, // PengramIdFormatBot (SECTION_PROFILE)
-            0x3eca1846, // PengramIdStyleOff (SECTION_PROFILE)
-            0x31e3d25f, // PengramIdStyleRow (SECTION_PROFILE)
-            0x326f8d20, // PengramIdStyleRowDc (SECTION_PROFILE)
-            0x36d5d9cd, // PengramIdStyleInline (SECTION_PROFILE)
             0x1264738f, // PengramOriginalName (SECTION_PROFILE)
             0x3a000466, // PengramRegStyle (SECTION_PROFILE)
             0x1ed83aa1, // PengramRegPlace (SECTION_PROFILE)
@@ -573,7 +558,6 @@ public final class PengramSearchIndex {
             0x389931d3, // PengramHidePhone (SECTION_PROFILE)
             0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
             0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
-            0x3db706a5, // PengramSpyAccount (SECTION_HISTORY)
             0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
             0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
             0x3ffd917a, // PengramHistorySaveDeleted (SECTION_HISTORY)

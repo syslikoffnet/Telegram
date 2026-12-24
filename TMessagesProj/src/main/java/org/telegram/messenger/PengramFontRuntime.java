@@ -19,6 +19,10 @@ public final class PengramFontRuntime {
     private static final WeakHashMap<Activity, Boolean> resumedActivities = new WeakHashMap<>();
     /** Views explicitly changed by us, so app-selected monospace can be switched back without restyling code. */
     private static final WeakHashMap<View, Integer> appliedFontByView = new WeakHashMap<>();
+    /** Последний применённый шрифт по каждой активности: повторный resume не обходит дерево зря */
+    private static final WeakHashMap<Activity, Integer> activityFont = new WeakHashMap<>();
+    /** Был ли когда-нибудь применён нестоковый шрифт: до тех пор стоковый путь вообще без обхода */
+    private static boolean everCustomFont;
     private static boolean installed;
 
     private PengramFontRuntime() {
@@ -76,6 +80,11 @@ public final class PengramFontRuntime {
         synchronized (resumedActivities) {
             activities.addAll(resumedActivities.keySet());
         }
+        // Смена шрифта обязана пройти по всем активностям, даже если
+        // следующая выбрана та же (например, возврат к стоковой).
+        synchronized (activityFont) {
+            activityFont.clear();
+        }
         for (Activity activity : activities) {
             if (activity != null && !activity.isFinishing()) {
                 apply(activity);
@@ -85,8 +94,26 @@ public final class PengramFontRuntime {
 
     private static void apply(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.getWindow() == null) return;
+        final int font = PengramConfig.getAppFont();
+        synchronized (activityFont) {
+            final Integer applied = activityFont.get(activity);
+            if (applied != null && applied == font) {
+                return; // эта активность уже в текущем шрифте — дерево не трогаем
+            }
+            if (font == PengramFonts.DEFAULT && applied == null && !everCustomFont) {
+                // Стоковый шрифт и ничего кастомного ещё не применялось:
+                // обход ради setTypeface(DEFAULT) на каждом resume был чистым
+                // лагом первого запуска. Помечаем и выходим.
+                activityFont.put(activity, font);
+                return;
+            }
+            if (font != PengramFonts.DEFAULT) {
+                everCustomFont = true;
+            }
+            activityFont.put(activity, font);
+        }
         final View decor = activity.getWindow().getDecorView();
-        apply(decor, PengramConfig.getAppFont());
+        apply(decor, font);
         decor.invalidate();
     }
 

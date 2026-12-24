@@ -1654,9 +1654,12 @@ public class FilterTabsView extends FrameLayout {
             // во всю непрозрачность, а не еле заметная подсветка линии.
             final boolean md3Pill = org.telegram.messenger.PengramMD3.tonalRows();
             selectorDrawable.setColor(md3Pill
-                    ? org.telegram.messenger.PengramMD3.selectedContainer(resourcesProvider)
+                    ? org.telegram.messenger.PengramMD3.selectedTabContainer(resourcesProvider)
                     : selectorColor);
-            selectorDrawable.setAlpha(md3Pill ? (int) (255 * listView.getAlpha()) : 31);
+            // Фиксированная альфа: видимостью вкладки управляет только
+            // альфа самой полосы папок (её ставит DialogsActivity), а не
+            // внутренняя альфа списка — из-за неё пилюля могла исчезать.
+            selectorDrawable.setAlpha(md3Pill ? 255 : 31);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }

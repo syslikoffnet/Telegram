@@ -330,8 +330,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private static final int ANIMATOR_ID_FILTER_TABS_VISIBLE = 8;
     private static final int ANIMATOR_ID_SEARCH_FILTER_TABS_VISIBLE = 9;
 
+    // Pengram: 210 мс вместо стоковых 350 — вровень с анимацией страниц
+    // поиска (200/180 мс). При 350 мс клавиатура уже поднята (фокус на 100 мс),
+    // а островок поиска с жидким стеклом ещё догоняет: он «убирался» уже
+    // после начала ввода. Кривая та же, заканчивается всё разом.
     private final BoolAnimator animatorSearchVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_VISIBLE,
-            this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
+            this, CubicBezierInterpolator.EASE_OUT_QUINT, 210);
     private final BoolAnimator animatorDoneButtonVisible = new BoolAnimator(ANIMATOR_ID_DONE_BUTTON_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
     private final BoolAnimator animatorSpeedButtonVisible = new BoolAnimator(ANIMATOR_ID_SPEED_BUTTON_VISIBLE,
