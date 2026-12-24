@@ -3098,6 +3098,8 @@ public class MessagesController extends BaseController implements NotificationCe
 
         public final ArrayList<PeerColor> colors = new ArrayList<>();
         private final LongSparseArray<PeerColor> colorsById = new LongSparseArray<>();
+        private int harmonizedGeneration = -1;
+        private final HashMap<Integer, PeerColor> harmonizedColors = new HashMap<>();
 
         public boolean needUpdate() {
             boolean noLevels = true;
@@ -3171,6 +3173,24 @@ public class MessagesController extends BaseController implements NotificationCe
 
         @Nullable
         public PeerColor getColor(int colorId) {
+            // Pengram: при включённом Monet цвета имён подгоняются под палитру (копии, оригинал не трогаем)
+            if (PengramMonet.isEnabled()) {
+                final int generation = PengramMonet.paletteGeneration();
+                if (generation != harmonizedGeneration) {
+                    harmonizedGeneration = generation;
+                    harmonizedColors.clear();
+                }
+                PeerColor harmonized = harmonizedColors.get(colorId);
+                if (harmonized == null) {
+                    final PeerColor raw = colorsById.get(colorId);
+                    if (raw == null) {
+                        return null;
+                    }
+                    harmonized = raw.harmonizedCopy();
+                    harmonizedColors.put(colorId, harmonized);
+                }
+                return harmonized;
+            }
             return colorsById.get(colorId);
         }
 
@@ -3316,6 +3336,21 @@ public class MessagesController extends BaseController implements NotificationCe
         public int groupLvl;
         private final int[] colors = new int[6];
         private final int[] darkColors = new int[6];
+        public PeerColor harmonizedCopy() {
+            final PeerColor copy = new PeerColor();
+            copy.patternColor = PengramMonet.harmonizeNameColor(patternColor);
+            copy.textColor = textColor;
+            copy.isDefaultName = isDefaultName;
+            copy.id = id;
+            copy.hidden = hidden;
+            copy.channelLvl = channelLvl;
+            copy.groupLvl = groupLvl;
+            for (int i = 0; i < colors.length; i++) {
+                copy.colors[i] = PengramMonet.harmonizeNameColor(colors[i]);
+                copy.darkColors[i] = PengramMonet.harmonizeNameColor(darkColors[i]);
+            }
+            return copy;
+        }
         public int getColor(int i, Theme.ResourcesProvider resourcesProvider) {
             if (i < 0 || i > 5) return 0;
             if (isDefaultName && id >= 0 && id < 7) {

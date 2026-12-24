@@ -418,6 +418,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.postInitApplication();
         // Pengram: Material You — системная палитра подставляется в тему до первой отрисовки
         org.telegram.messenger.PengramMonet.update(this);
+        org.telegram.messenger.PengramMonet.registerWallpaperListener(this);
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {

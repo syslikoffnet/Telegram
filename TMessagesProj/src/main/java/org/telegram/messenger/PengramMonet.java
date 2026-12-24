@@ -1,8 +1,11 @@
 package org.telegram.messenger;
 
+import android.app.WallpaperManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -32,6 +35,10 @@ public final class PengramMonet {
 
     /** служебный id акцента: заведомо выше пользовательских (те начинаются со 100) */
     public static final int ACCENT_ID = 9100;
+
+    private static volatile int lastAccentColor;
+    private static volatile int paletteGeneration;
+    private static boolean wallpaperListenerRegistered;
 
     private PengramMonet() {
     }
@@ -108,6 +115,10 @@ public final class PengramMonet {
                 if (accentColor == 0) {
                     return;
                 }
+                if (accentColor != lastAccentColor) {
+                    lastAccentColor = accentColor;
+                    paletteGeneration++;
+                }
                 Theme.ThemeAccent accent = theme.themeAccentsMap.get(ACCENT_ID);
                 if (accent == null) {
                     accent = Theme.ThemeAccent.createPengramAccent(theme, ACCENT_ID);
@@ -128,6 +139,10 @@ public final class PengramMonet {
                 }
                 Theme.refreshThemeColors();
             } else if (theme.currentAccentId == ACCENT_ID) {
+                if (lastAccentColor != 0) {
+                    lastAccentColor = 0;
+                    paletteGeneration++;
+                }
                 int prev = PengramConfig.getIntCached(prevKey(theme), Theme.DEFALT_THEME_ACCENT_ID);
                 if (prev == ACCENT_ID || theme.themeAccentsMap.get(prev) == null) {
                     prev = theme.themeAccents.get(0).id;
@@ -138,5 +153,64 @@ public final class PengramMonet {
         } catch (Throwable e) {
             FileLog.e(e);
         }
+    }
+
+    /** Текущий применённый акцент Monet (0 — не применён). */
+    public static int lastAccentColor() {
+        return lastAccentColor;
+    }
+
+    /** Растёт при каждой смене акцента: кэши производных цветов сверяются с ним. */
+    public static int paletteGeneration() {
+        return paletteGeneration;
+    }
+
+    /**
+     * Слушатель смены системных обоев: палитра Android 12+ меняется вместе
+     * с обоями, а тема сама не перекрашивается — делаем это на месте,
+     * без перезапуска приложения.
+     */
+    public static void registerWallpaperListener(Context context) {
+        if (context == null || wallpaperListenerRegistered || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        wallpaperListenerRegistered = true;
+        try {
+            final WallpaperManager wallpaperManager = WallpaperManager.getInstance(context);
+            wallpaperManager.addOnColorsChangedListener((colors, flags) ->
+                    AndroidUtilities.runOnUIThread(() -> update(ApplicationLoader.applicationContext), 80),
+                    new Handler(Looper.getMainLooper()));
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Подогнать цвет имени к палитре: оттенок — к акценту, насыщенность — частично. Светлота не меняется. */
+    public static int harmonizeNameColor(int color) {
+        final int accent = lastAccentColor;
+        if (accent == 0 || color == 0) {
+            return color;
+        }
+        final float[] hsl = new float[3];
+        ColorUtils.colorToHSL(color, hsl);
+        if (hsl[1] < 0.08f) {
+            return color; // почти серый — оттенок бессмыслен
+        }
+        final float[] accentHsl = new float[3];
+        ColorUtils.colorToHSL(accent, accentHsl);
+        float dh = accentHsl[0] - hsl[0];
+        if (dh > 180f) {
+            dh -= 360f;
+        } else if (dh < -180f) {
+            dh += 360f;
+        }
+        hsl[0] += dh * 0.35f;
+        if (hsl[0] < 0) {
+            hsl[0] += 360f;
+        } else if (hsl[0] >= 360f) {
+            hsl[0] -= 360f;
+        }
+        hsl[1] += (accentHsl[1] - hsl[1]) * 0.2f;
+        return ColorUtils.HSLToColor(hsl);
     }
 }
