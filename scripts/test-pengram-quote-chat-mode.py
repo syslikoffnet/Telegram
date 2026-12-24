@@ -53,6 +53,7 @@ chk("final boolean alignOutgoing = chatMode ||" in maker, "chat mode aligns outg
 chk("final int canvasWidth = chatMode || (hasAnyLeft && hasAnyRight)" in maker, "chat mode is full width")
 
 # --- strip streaming ---
+chk("import java.io.IOException;" in maker, "IOException imported (StripPngWriter throws it)")
 chk("private static final class StripPngWriter {" in maker, "StripPngWriter exists")
 chk("new DeflaterOutputStream(sink, new Deflater(Deflater.BEST_COMPRESSION))" in maker,
     "strips go through a DeflaterOutputStream")
