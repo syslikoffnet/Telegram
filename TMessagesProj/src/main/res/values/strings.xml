@@ -12276,6 +12276,10 @@
     <string name="PengramAudioInfo">Recording and playback of voice messages and calls.</string>
     <string name="PengramSavedToSaved">Saved to Saved Messages</string>
     <string name="PengramIdCopiedMessage">Message ID copied</string>
+    <string name="PengramPdfLoading">Opening PDF…</string>
+    <string name="PengramPdfOpenFailed">Could not open this PDF here — opening in another app</string>
+    <string name="PengramPdfOpenExternal">Open in another app</string>
+    <string name="PengramPdfPage">Page %s</string>
     <string name="PengramReadAllDone">All chats marked as read</string>
     <string name="PengramReadAllNothing">Nothing to read</string>
     <string name="PengramJumpToBeginning">To the beginning</string>

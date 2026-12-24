@@ -4362,6 +4362,13 @@ public class AndroidUtilities {
         return key_hash;
     }
 
+    private static boolean isPdfDocument(TLRPC.Document document, String fileName) {
+        if (document.mime_type != null && document.mime_type.equalsIgnoreCase("application/pdf")) {
+            return true;
+        }
+        return fileName != null && fileName.toLowerCase(java.util.Locale.US).endsWith(".pdf");
+    }
+
     public static void openDocument(MessageObject message, Activity activity, BaseFragment parentFragment) {
         if (message == null) {
             return;
@@ -4382,6 +4389,15 @@ public class AndroidUtilities {
             // Pengram: .pen — наш формат настроек, его открывает сам клиент
             if (activity != null && org.telegram.ui.Components.PengramBackupOpener.tryOpen(activity, parentFragment, f,
                     message.getDocumentName() != null ? message.getDocumentName() : fileName)) {
+                return;
+            }
+            // Pengram: PDF смотрим внутри клиента (PdfRenderer), а не отдаём наружу
+            if (parentFragment != null && isPdfDocument(document, fileName)) {
+                org.telegram.ui.PengramPdfActivity pdfActivity = new org.telegram.ui.PengramPdfActivity(f,
+                        message.getDocumentName() != null ? message.getDocumentName() : fileName);
+                pdfActivity.setCurrentAccount(UserConfig.selectedAccount);
+                pdfActivity.setResourceProvider(parentFragment.getResourceProvider());
+                parentFragment.presentFragment(pdfActivity);
                 return;
             }
             if (parentFragment != null && f.getName().toLowerCase().endsWith("attheme")) {
