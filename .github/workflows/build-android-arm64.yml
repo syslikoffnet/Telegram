@@ -1,4 +1,5 @@
 name: Build Pengram (Android arm64-v8a)
+# Ветки: см. on.push.branches / on.pull_request (все arena/* + master).
 run-name: "ARM64 APK #${{ github.run_number }} — ${{ github.event.head_commit.message || github.ref_name }}"
 
 # Собирает APK только под arm64-v8a (Poco X6 Pro и любой современный Android).
@@ -8,12 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: "Тип сборки"
+        description: "Тип сборки (push всегда собирает release)"
         type: choice
-        default: standalone
+        default: release
         options:
-          - standalone   # подписанная, с оптимизацией (рекомендуется)
-          - debug        # без R8, с логами, собирается быстрее
+          - release     # подписанная, с оптимизацией (рекомендуется)
+          - debug       # без R8, с логами, собирается быстрее
       abi:
         description: "ABI"
         type: choice
@@ -25,15 +26,14 @@ on:
           - armeabi-v7a,arm64-v8a,x86,x86_64
   push:
     branches:
-      - "arena/01a10249-telegram"
-      - "arena/01a105ae-telegram"
-      - "arena/01a10850-telegram"
-      - "arena/28564dc4-telegram"
-      - "arena/49b509a8-telegram"
-      - "arena/11c384e3-telegram"
-      - "arena/0155a6d1-telegram"
+      - "arena/*"
+      - master
     tags:
       - "build-*"
+  pull_request:
+    branches:
+      - "arena/*"
+      - master
 
 permissions:
   actions: read
@@ -47,10 +47,9 @@ concurrency:
 
 env:
   ABI: ${{ github.event.inputs.abi || 'arm64-v8a' }}
-  # On this Arena branch, push builds are debug-only: publish artifacts without
-  # creating a branch-preview release. Manual dispatch and build tags keep their
-  # explicit/default standalone behavior.
-  BUILD_TYPE: ${{ github.event.inputs.build_type || (github.event_name == 'push' && github.ref_name == 'arena/11c384e3-telegram' && 'debug') || 'standalone' }}
+  # Тип сборки: ручной запуск — input workflow_dispatch (дефолт release);
+  # push/PR/теги — release. Ветка на выбор больше не влияет.
+  BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
   NDK_VERSION: "27.2.12479018"
   CMAKE_VERSION: "3.22.1"
   # ccache ускоряет повторную нативную сборку в разы
@@ -296,7 +295,7 @@ jobs:
           exit $STATUS
 
       - name: Verify Pengram code is obfuscated
-        if: env.BUILD_TYPE == 'standalone'
+        if: env.BUILD_TYPE == 'release'
         shell: bash
         run: |
           set -euo pipefail
@@ -392,7 +391,7 @@ jobs:
           { echo "### Signing"; echo '```'; cat signing.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify Pengram protection
-        if: env.BUILD_TYPE == 'standalone'
+        if: env.BUILD_TYPE == 'release'
         run: |
           set -euo pipefail
           APK=$(ls out/*.apk | head -n 1)
@@ -425,7 +424,7 @@ jobs:
           prerelease: true
 
       - name: Publish branch preview release
-        if: startsWith(github.ref_name, 'arena/') && env.BUILD_TYPE == 'standalone'
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'arena/') && env.BUILD_TYPE == 'release'
         uses: softprops/action-gh-release@v2
         with:
           files: |
@@ -433,7 +432,7 @@ jobs:
             out/*.idsig
           name: "Pengram apk-run${{ github.run_number }}"
           tag_name: "apk-run${{ github.run_number }}"
-          target_commitish: "master"
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           prerelease: true
 

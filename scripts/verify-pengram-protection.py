@@ -9,12 +9,17 @@
 2. В DEX отпечатка нет ни в каком виде — его нельзя «поправить» в smali.
 3. В нативной библиотеке нет открытым текстом имён хуков и root-менеджеров:
    строки закодированы, и обычный `strings` их не показывает.
+4. В DEX нет открытым текстом значений APP_ID/APP_HASH этой сборки (P0,
+   docs/SECRETS.md): публичная бета = публичный APK. Значения читаются из
+   api.properties/local.properties/env рабочей копии и никогда не печатаются.
 
-Запуск: python3 scripts/verify-pengram-protection.py <apk> [--apksigner path]
+Запуск: python3 scripts/verify-pengram-protection.py [<apk>] [--apksigner path]
+Без APK в workspace (preflight только компилирует) — SKIP с объяснением, 0.
 """
 
 import argparse
 import hashlib
+import os
 import re
 import struct
 import subprocess
@@ -198,11 +203,78 @@ def native_libraries(archive: zipfile.ZipFile):
     return names
 
 
+def _load_api_secrets(root: Path):
+    """Значения APP_ID/APP_HASH, которыми собирали APK: api.properties и
+    local.properties в корне рабочей копии, либо env. Сами значения не печатаем."""
+    secrets = {}
+    for name in ("api.properties", "local.properties"):
+        path = root / name
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            for key in ("APP_ID", "APP_HASH"):
+                if line.startswith(key + "="):
+                    value = line.split("=", 1)[1].strip()
+                    if value:
+                        secrets[key] = value
+    for key in ("APP_ID", "APP_HASH"):
+        env = os.environ.get(key)
+        if env and env.strip():
+            secrets[key] = env.strip()
+    return secrets
+
+
+def verify_no_api_secrets(archive: zipfile.ZipFile) -> None:
+    """P0: строковые значения APP_HASH/APP_ID не должны лежать в DEX открытым
+    текстом. APP_ID ищем как десятичную строку: как int-константа он в пуле
+    строк не живёт. Значения короче 5 символов пропускаем — совпадение на
+    такой строке в мегабайтах DEX недостоверно. Нет значений — SKIP."""
+    secrets = _load_api_secrets(Path.cwd())
+    needles = [(k, v.encode()) for k, v in secrets.items() if len(v) >= 5]
+    if not needles:
+        print("SKIP: значения APP_ID/APP_HASH здесь недоступны (нет api.properties "
+              "и env) — проверять утечку в DEX нечем")
+        return
+    dex = [(n, archive.read(n)) for n in archive.namelist()
+           if re.match(r'classes\d*\.dex$', n)]
+    if not dex:
+        fail('APK has no classes.dex')
+    for name, data in dex:
+        for key, needle in needles:
+            if needle in data:
+                fail('%s found in plaintext in %s — API secret leaked into the APK'
+                     % (key, name))
+    print('DEX files carry no APP_ID/APP_HASH plaintext (%d values checked)'
+          % len(needles))
+
+
+def find_workspace_apk() -> Path | None:
+    """APK, собранный в этой рабочей копии (out/ из ARM64-шага или вывод
+    Gradle). Берём самый свежий; нет ни одного — None (вызывающий сделает SKIP)."""
+    candidates = list(Path.cwd().glob("out/*.apk"))
+    outputs = Path.cwd() / "TMessagesProj_AppStandalone" / "build" / "outputs" / "apk"
+    if outputs.is_dir():
+        candidates += list(outputs.rglob("*.apk"))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('apk', type=Path)
+    parser.add_argument('apk', type=Path, nargs='?', default=None)
     parser.add_argument('--apksigner', default='apksigner')
     args = parser.parse_args()
+
+    if args.apk is None or not args.apk.is_file():
+        found = find_workspace_apk()
+        if found is None:
+            print("SKIP: APK в workspace не найден (preflight только компилирует) — "
+                  "проверки по собранному файлу пропущены; в ARM64-сборке APK на месте")
+            return 0
+        print('APK из рабочей копии:', found)
+        args.apk = found
 
     # Сначала читаем сертификат прямо из блока подписи: это не зависит от
     # версии build-tools. apksigner остаётся проверкой на стороне инструмента.
@@ -249,6 +321,7 @@ def main() -> int:
                      % name)
         print('DEX files carry neither the raw pin nor its hex form')
 
+        verify_no_api_secrets(archive)
         verify_no_sources(archive)
         verify_obfuscated(archive)
 

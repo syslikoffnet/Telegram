@@ -1,14 +1,15 @@
 name: Android Java preflight
+# Ветки: см. on.push.branches / on.pull_request (все arena/* + master).
 on:
+  workflow_dispatch:
   push:
     branches:
-      - "arena/01a10249-telegram"
-      - "arena/01a105ae-telegram"
-      - "arena/01a10850-telegram"
-      - "arena/28564dc4-telegram"
-      - "arena/49b509a8-telegram"
-      - "arena/11c384e3-telegram"
-      - "arena/0155a6d1-telegram"
+      - "arena/*"
+      - master
+  pull_request:
+    branches:
+      - "arena/*"
+      - master
 permissions:
   contents: read
 # Новый push той же ветки отменяет устаревший прогон: не жжём минуты на коммиты,
@@ -25,7 +26,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 1
+          # Полная история: исторические тесты сверяются с мастер-базой 4a0740dc
+          # (в shallow-клоне они теперь честно скипаются с кодом 77).
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -125,48 +128,62 @@ jobs:
       - name: Test artwork queue
         run: python3 scripts/test-cover-cache.py
 
-      - name: Test Pengram visual editor and settings search
-        run: |
-          python3 scripts/test-pengram-visual-editor.py
-          python3 scripts/test-pengram-search-index.py
-          python3 scripts/test-pengram-history-search.py
-          python3 scripts/test-pengram-edited-media.py
-          python3 scripts/test-pengram-edit-chain.py
-          python3 scripts/test-pengram-send-style.py
-          python3 scripts/test-pengram-forward-quotes.py
-          python3 scripts/test-pengram-security-wiring.py
-          python3 scripts/test-pengram-lyrics-wiring.py
-          python3 scripts/test-pengram-player-wiring.py
-          python3 scripts/test-pengram-task-regressions.py
-          python3 scripts/test-pengram-music-favorites-and-rates.py
-          python3 scripts/test-pengram-deleted-marks.py
-          python3 scripts/test-pengram-history-account-safety.py
-          python3 scripts/test-pengram-name-check.py
-          python3 scripts/test-pengram-bot-login.py
-          python3 scripts/test-pengram-device-platform.py
-          python3 scripts/test-pengram-mention-all.py
-          python3 scripts/test-pengram-mention-name.py
-          python3 scripts/test-pengram-penguin-header.py
-          python3 scripts/test-pengram-local-keep.py
-          python3 scripts/test-pengram-session-login.py
-          python3 scripts/test-pengram-signer-block.py
-          python3 scripts/test-pengram-text-overflow.py
-          python3 scripts/test-pengram-lyrics-header.py
-          python3 scripts/test-pengram-protection.py
+      - name: Install Python test dependencies
+        run: python3 -m pip install -r scripts/requirements.txt
 
-      - name: Test Pengram extera-parity tasks wiring
+      # Один цикл по ВСЕМ scripts/test-pengram-*.py: новый тест подхватывается
+      # автоматически, забыть подключить его невозможно. Лог каждого теста —
+      # в test-logs/<name>.log; первое падение останавливает прогон (fail-fast).
+      # Код 77 — SKIP (тест сам сообщил, что ему не хватает окружения, напр.
+      # мастер-базы в shallow-клоне); остальные ненулевые коды — падения.
+      - name: Test Pengram python suite (all scripts/test-pengram-*.py)
         run: |
-          python3 scripts/test-pengram-regdate.py
-          python3 scripts/test-pengram-zalgo.py
-          python3 scripts/test-pengram-ai-client.py
-          python3 scripts/test-pengram-gestures.py
-          python3 scripts/test-pengram-message-island.py
-          python3 scripts/test-pengram-monet.py
-          python3 scripts/test-pengram-chat-translator.py
-          python3 scripts/test-pengram-round-camera.py
-          python3 scripts/test-pengram-round-zoom.py
-          python3 scripts/test-pengram-backup.py
-          python3 scripts/test-pengram-inline-calc.py
+          set -uo pipefail
+          mkdir -p test-logs
+          failed=""
+          for f in scripts/test-pengram-*.py; do
+            log="test-logs/$(basename "$f").log"
+            echo "=== $f ==="
+            python3 "$f" >"$log" 2>&1
+            rc=$?
+            if [ "$rc" = "77" ]; then
+              echo "SKIP (77): $f — см. $log"
+              continue
+            fi
+            if [ "$rc" != "0" ]; then
+              echo "::error::FAILED ($rc): $f"
+              cat "$log"
+              failed="$f"
+              break
+            fi
+            tail -n 1 "$log"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Pengram python suite stopped at first failure: $failed"
+            exit 1
+          fi
+
+      - name: Upload python test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-python-test-logs
+          path: test-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # JVM-юнит-тесты (TMessagesProj/src/test: BroadcastController, Gallery и др.)
+      - name: JVM unit tests
+        run: |
+          set -o pipefail
+          ./gradlew :TMessagesProj:testDebugUnitTest --no-daemon --continue \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" 2>&1 | tee unittest.log
+
+      # P0: собранный APK не должен нести APP_ID/APP_HASH открытым текстом.
+      # Здесь APK нет (только компиляция) — скрипт честно печатает SKIP;
+      # настоящая проверка — в ARM64-сборке на собранном APK.
+      - name: Verify no API secret leakage
+        run: python3 scripts/verify-pengram-protection.py
 
       - name: Test Pengram lyric timing
         run: |
