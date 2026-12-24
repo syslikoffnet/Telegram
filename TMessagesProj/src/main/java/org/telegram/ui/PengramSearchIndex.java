@@ -41,6 +41,7 @@ public final class PengramSearchIndex {
             {R.string.PengramTimeSeconds, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramTimeSecondsInfo},
             {R.string.PengramVibration, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramVibrationInfo},
             {R.string.PengramShowAccountsSettings, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramShowAccountsSettingsInfo},
+            {R.string.PengramHideSponsored, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramHideSponsoredInfo},
             {R.string.PengramDeviceSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceSpoofInfo},
             {R.string.PengramDeviceModel, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
             {R.string.PengramDeviceVersion, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceVersionInfo},
@@ -432,6 +433,7 @@ public final class PengramSearchIndex {
             {R.string.PengramInlineCalc, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, R.string.PengramInlineCalcInfo},
             {R.string.PengramInlineCurrency, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, R.string.PengramInlineCurrencyInfo},
             {R.string.PengramCalcDefaultCurrency, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
+            {R.string.PengramCalcAngleUnit, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
             {R.string.PengramCalcRefreshRates, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
             {R.string.PengramMediaTimeDefault, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeDefaultInfo},
             {R.string.PengramMediaTimeStickers, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeStickersInfo},
@@ -532,6 +534,7 @@ public final class PengramSearchIndex {
             0x34c56b47, // PengramTimeSeconds (SECTION_GENERAL)
             0x3475249b, // PengramVibration (SECTION_GENERAL)
             0x33368650, // PengramShowAccountsSettings (SECTION_GENERAL)
+            0x178f5431, // PengramHideSponsored (SECTION_GENERAL)
             0x37090e91, // PengramDeviceSpoof (SECTION_GENERAL)
             0x1a89db5f, // PengramDeviceModel (SECTION_GENERAL)
             0x1fe75ef8, // PengramDeviceVersion (SECTION_GENERAL)
@@ -923,6 +926,7 @@ public final class PengramSearchIndex {
             0x1cd0b552, // PengramInlineCalc (SECTION_INPUT_TOOLS)
             0x11ee006b, // PengramInlineCurrency (SECTION_INPUT_TOOLS)
             0x3716142c, // PengramCalcDefaultCurrency (SECTION_INPUT_TOOLS)
+            0x34e354b6, // PengramCalcAngleUnit (SECTION_INPUT_TOOLS)
             0x10e3f8e1, // PengramCalcRefreshRates (SECTION_INPUT_TOOLS)
             0x1361bea8, // PengramMediaTimeDefault (SECTION_CHAT_MESSAGES)
             0x14f53d03, // PengramMediaTimeStickers (SECTION_CHAT_MESSAGES)
