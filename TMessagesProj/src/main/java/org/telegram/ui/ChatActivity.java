@@ -2050,6 +2050,20 @@ public class ChatActivity extends BaseFragment implements
     }
 
     /** Pengram: помечаем удалённое сообщение (прозрачность + метка у времени) */
+    /** Pengram: у призрака файл живёт в приватной копии — кэш Telegram уже мог снести оригинал */
+    private void pengramUseSavedMediaCopy(MessageObject message) {
+        try {
+            if (message == null || message.messageOwner == null) {
+                return;
+            }
+            final String saved = org.telegram.messenger.PengramHistory.getSavedAttachPath(currentAccount, message.messageOwner);
+            if (saved != null && !saved.equals(message.messageOwner.attachPath)) {
+                message.messageOwner.attachPath = saved;
+                message.attachPathExists = true;
+            }
+        } catch (Throwable ignore) {}
+    }
+
     private void pengramApplyDeletedState(MessageObject message, View cell) {
         if (message == null) {
             return;
@@ -2059,6 +2073,7 @@ public class ChatActivity extends BaseFragment implements
             // never ask the mark cache about it, it may not be loaded yet and
             // the bubble would silently turn into an ordinary one.
             message.pengramDeleted = true;
+            pengramUseSavedMediaCopy(message);
             if (cell instanceof ChatMessageCell) {
                 ((ChatMessageCell) cell).pengramUpdateFade();
             } else if (cell != null) {
@@ -2083,6 +2098,9 @@ public class ChatActivity extends BaseFragment implements
         // раньше из-за этого сообщения теряли прозрачность до перезахода в чат
         if (deleted || known) {
             message.pengramDeleted = deleted;
+        }
+        if (message.pengramDeleted) {
+            pengramUseSavedMediaCopy(message);
         }
         if (cell instanceof ChatMessageCell) {
             final ChatMessageCell messageCell = (ChatMessageCell) cell;

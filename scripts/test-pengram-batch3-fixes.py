@@ -38,17 +38,17 @@ def check(name, ok, detail=""):
 history = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
 check("1 isOnceMedia helper", "public static boolean isOnceMedia(TLRPC.Message message)" in history
       and "message.media.ttl_seconds != 0" in history)
-check("1 canRetain once branch", "isOnceMedia(message) && !message.out" in history
-      and "PengramConfig.isKeepingOnceMedia() && PengramConfig.isSavingDeleted(account)" in history)
+check("1 canRetain once branch", "if (isOnceMedia(message) && !DialogObject.isEncryptedDialog(dialogId)" in history
+      and "if (!PengramConfig.isKeepingOnceMedia())" in history)
 
 storage = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java")
 check("1 preserve at sender-delete", "final boolean preserveOnce = onceMedia && (forceSave || keepOnceMedia" in storage
-      and "if ((archivable && archived) || preserveOnce)" in storage)
+      and "if ((archivable && (archived || keepVisible)) || preserveOnce)" in storage)
 check("1 snapshot for retained once", "final boolean retainableOnce = onceMedia" in storage
       and "(archivable || retainableOnce) ? PengramHistory.serialize(message) : null" in storage)
 check("1 eager preserve method", "public void pengramPreserveOnceMedia(long dialogId, TLRPC.Message message)" in storage)
 check("1 empty direction-aware", "final boolean pengramKeepOnce = PengramConfig.isKeepingOnceMedia();" in storage
-      and "if (pengramKeepOnce && !message.out)" in storage)
+      and "if (pengramKeepOnce && PengramHistory.isOnceMedia(message))" in storage)
 
 mc = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java")
 check("1 eager preserve on view", "getMessagesStorage().pengramPreserveOnceMedia(messageObject.getDialogId(), messageObject.messageOwner);" in mc)

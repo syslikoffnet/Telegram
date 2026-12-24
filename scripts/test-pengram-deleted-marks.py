@@ -33,13 +33,13 @@ assert controller.count('deletedMessages.put(dialogId, arrayList)') == 1
 
 # --- 2. хранилище решает судьбу сообщения -----------------------------------
 assert 'PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)' in storage
-assert 'final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages)' in storage
+assert 'final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted)' in storage
 assert 'PengramHistory.canRetainDeletedMessage(currentAccount, did, message)' in storage
 assert 'PengramConfig.isSavingDeleted(currentAccount)' in storage       # архив по настройке
 assert 'PengramLocalKeep.keepDeletedMessages()' in storage              # снимок остаётся в чате
 assert 'final boolean archived = archivable && (forceSave || saveArchive' in storage
 assert 'final byte[] snapshot = (archivable || retainableOnce) ? PengramHistory.serialize(message) : null;' in storage
-assert 'if (snapshot != null && (archived || keepVisible))' in storage
+assert 'if (snapshot != null && (archived || keepVisible || retainableOnce))' in storage
 assert 'if (snapshot != null && PengramHistory.canRetainDeletedMessage(currentAccount, did, message))' in storage
 assert 'messages = deleteNormally;' in storage, 'mixed safe/unsafe batches must delete unsafe messages normally'
 assert 'PengramHistory.markDeleted(currentAccount, marksByDialog.keyAt(a)' not in storage

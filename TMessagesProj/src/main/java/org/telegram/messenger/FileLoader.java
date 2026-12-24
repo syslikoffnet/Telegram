@@ -784,6 +784,12 @@ public class FileLoader extends BaseController {
         f = new File(getDirectory(MEDIA_DIR_FILES), fileName);
         if (f.exists()) return f;
 
+        // Pengram: приватная копия по тому же имени вложения (превью в ячейках)
+        final File pengramSaved = org.telegram.messenger.PengramHistory.getSavedAttachFile(currentAccount, fileName);
+        if (pengramSaved != null) {
+            return pengramSaved;
+        }
+
         return null;
     }
 
@@ -1285,6 +1291,10 @@ public class FileLoader extends BaseController {
         if (message == null) {
             return new File("");
         }
+        // Pengram: восстановленные призраки указывают на приватную копию напрямую
+        if (!TextUtils.isEmpty(message.attachPath) && org.telegram.messenger.PengramHistory.isSavedMediaPath(message.attachPath)) {
+            return new File(message.attachPath);
+        }
         if (message instanceof TLRPC.TL_messageService) {
             if (message.action.photo != null) {
                 ArrayList<TLRPC.PhotoSize> sizes = message.action.photo.sizes;
@@ -1436,7 +1446,15 @@ public class FileLoader extends BaseController {
                 return new File(path);
             }
         }
-        return new File(dir, getAttachFileName(attach, ext));
+        final File stockFile = new File(dir, getAttachFileName(attach, ext));
+        // Pengram: приватная копия удалённого/одноразового медиа — сервер её уже не отдаст
+        if (!stockFile.exists()) {
+            final File savedFile = org.telegram.messenger.PengramHistory.getSavedAttachFile(currentAccount, stockFile.getName());
+            if (savedFile != null) {
+                return savedFile;
+            }
+        }
+        return stockFile;
     }
 
     public FilePathDatabase getFileDatabase() {

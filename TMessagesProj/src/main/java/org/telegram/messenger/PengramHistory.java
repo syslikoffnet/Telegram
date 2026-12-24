@@ -591,8 +591,12 @@ public class PengramHistory extends SQLiteOpenHelper {
             return null;
         }
         try {
-            final org.telegram.tgnet.NativeByteBuffer buffer = new org.telegram.tgnet.NativeByteBuffer(message.getObjectSize());
+            final int attachLen = message.attachPath == null ? 0 : message.attachPath.length() * 3;
+            final org.telegram.tgnet.NativeByteBuffer buffer = new org.telegram.tgnet.NativeByteBuffer(message.getObjectSize() + attachLen + 64);
             message.serializeToStream(buffer);
+            // Pengram: свой хвост с attachPath. Штатный readAttachPath для входящих
+            // сообщений путь не читает вообще — без хвоста снапшот терял файл.
+            buffer.writeString(message.attachPath == null ? "" : message.attachPath);
             final byte[] bytes = new byte[buffer.limit()];
             buffer.position(0);
             buffer.readBytes(bytes, false);
@@ -622,6 +626,22 @@ public class PengramHistory extends SQLiteOpenHelper {
             TLRPC.Message message = TLRPC.Message.TLdeserialize(buffer, buffer.readInt32(false), false);
             if (message != null) {
                 message.readAttachPath(buffer, UserConfig.getInstance(account).clientUserId);
+                // Pengram-хвост: последний абсолютный путь — сохранённый attachPath
+                // (штатный для входящих не читается, см. serialize). Старые снапшоты
+                // без хвоста дают только штатную строку — она тоже может быть
+                // настоящим путём файла, хуже от неё не станет.
+                try {
+                    String savedAttach = null;
+                    while (buffer.remaining() > 0) {
+                        final String candidate = buffer.readString(false);
+                        if (candidate != null && candidate.startsWith("/")) {
+                            savedAttach = candidate;
+                        }
+                    }
+                    if (savedAttach != null) {
+                        message.attachPath = savedAttach;
+                    }
+                } catch (Throwable ignore) {}
             }
             return message;
         } catch (Throwable e) {
@@ -966,13 +986,18 @@ public class PengramHistory extends SQLiteOpenHelper {
         // Одноразовое входящее медиа: в архив снимков оно не попадает (isArchivableSnapshot
         // отсекает TTL), но призраком в чате остаться обязано там же, где остаются обычные
         // удалёнки: локальная копия включена / «сохранить у себя» / keepOnce + сохранение удалённых.
-        if (isOnceMedia(message) && !message.out && !DialogObject.isEncryptedDialog(dialogId)
+        if (isOnceMedia(message) && !DialogObject.isEncryptedDialog(dialogId)
                 && !isUserDeleted(account, dialogId, message.id)) {
             if (PengramLocalKeep.keepDeletedMessages() || isSaveForMyself(account, dialogId, message.id)) {
                 return true;
             }
-            return PengramConfig.isKeepingOnceMedia() && PengramConfig.isSavingDeleted(account)
-                    && (PengramConfig.isSavingInBots(account) || !isBotDialog(account, dialogId));
+            // тумблер «сохранять одноразовые» — самодостаточное основание в обе
+            // стороны: входящее не сгорает у получателя, исходящее не превращается
+            // в «истёкшее» у отправителя
+            if (!PengramConfig.isKeepingOnceMedia()) {
+                return false;
+            }
+            return PengramConfig.isSavingInBots(account) || !isBotDialog(account, dialogId);
         }
         if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED)
                 || isUserDeleted(account, dialogId, message.id)) {
@@ -2520,6 +2545,226 @@ public class PengramHistory extends SQLiteOpenHelper {
             return null;
         }
         return dest;
+    }
+
+    // ------------------------------------------------- приватные копии медиа по именам вложения
+
+    /**
+     * Каталог приватных копий медиа, названных так же, как кэш-файлы FileLoader
+     * (getAttachFileName). Копии живут на файлах приложения: переживают чистку
+     * кэша Telegram и то, что сервер удалённое/одноразовое уже не отдаст.
+     * FileLoader подставляет их по имени файла, когда штатного файла нет.
+     */
+    public static File savedMediaDir(int account) {
+        try {
+            if (ApplicationLoader.applicationContext == null) {
+                return null;
+            }
+            final File dir = new File(ApplicationLoader.getFilesDir(), "pengram_saved" + File.separator + account);
+            if (!dir.exists() && !dir.mkdirs()) {
+                return null;
+            }
+            return dir;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    private static final java.util.HashMap<Integer, java.util.HashSet<String>> savedAttachNames = new java.util.HashMap<>();
+
+    private static java.util.HashSet<String> loadSavedAttachNames(int account) {
+        synchronized (savedAttachNames) {
+            java.util.HashSet<String> names = savedAttachNames.get(account);
+            if (names == null) {
+                names = new java.util.HashSet<>();
+                final File dir = savedMediaDir(account);
+                if (dir != null) {
+                    final File[] files = dir.listFiles();
+                    if (files != null) {
+                        for (File f : files) {
+                            names.add(f.getName());
+                        }
+                    }
+                }
+                savedAttachNames.put(account, names);
+            }
+            return names;
+        }
+    }
+
+    private static void registerSavedAttachName(int account, String name) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        synchronized (savedAttachNames) {
+            loadSavedAttachNames(account).add(name);
+        }
+    }
+
+    /** Файл приватной копии по имени вложения — или null, если такой нет. */
+    public static File getSavedAttachFile(int account, String fileName) {
+        if (fileName == null || fileName.isEmpty()) {
+            return null;
+        }
+        synchronized (savedAttachNames) {
+            if (!loadSavedAttachNames(account).contains(fileName)) {
+                return null;
+            }
+        }
+        final File dir = savedMediaDir(account);
+        if (dir == null) {
+            return null;
+        }
+        final File f = new File(dir, fileName);
+        return f.exists() && f.length() > 0 ? f : null;
+    }
+
+    /** Путь принадлежит нашему каталогу приватных копий? */
+    public static boolean isSavedMediaPath(String path) {
+        return path != null && path.contains("pengram_saved");
+    }
+
+    /** Имя вложения, под которым FileLoader ищет файл этого сообщения (главный размер). */
+    private static String mainAttachName(TLRPC.Message message) {
+        try {
+            final TLRPC.MessageMedia media = message != null ? message.media : null;
+            if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null) {
+                String main = null;
+                int bestSize = -1;
+                for (TLRPC.PhotoSize size : media.photo.sizes) {
+                    if (size.location == null || size instanceof TLRPC.TL_photoStrippedSize || size instanceof TLRPC.TL_photoPathSize) {
+                        continue;
+                    }
+                    final String name = FileLoader.getAttachFileName(size);
+                    if (!TextUtils.isEmpty(name) && size.size > bestSize) {
+                        bestSize = size.size;
+                        main = name;
+                    }
+                }
+                return main;
+            } else if (media instanceof TLRPC.TL_messageMediaDocument && media.document != null) {
+                return FileLoader.getAttachFileName(media.document);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
+    /** Путь приватной копии медиа сообщения (главный размер) или null, если копии нет. */
+    public static String getSavedAttachPath(int account, TLRPC.Message message) {
+        final String name = mainAttachName(message);
+        if (name == null) {
+            return null;
+        }
+        final File f = getSavedAttachFile(account, name);
+        return f != null ? f.getAbsolutePath() : null;
+    }
+
+    /**
+     * Копирует файл в приватный каталог под всеми именами вложения сообщения
+     * (у фото — все размеры hardlink'ами на один файл). Идемпотентно: копия
+     * другого размера (недокачанное видео при первом preserve) перезаписывается.
+     * Возвращает путь главной копии или null.
+     */
+    public static String preserveSavedMediaCopy(int account, TLRPC.Message message, File source) {
+        try {
+            if (message == null || source == null || !source.exists() || source.length() <= 0) {
+                return null;
+            }
+            final TLRPC.MessageMedia media = message.media;
+            final ArrayList<String> names = new ArrayList<>();
+            if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null) {
+                for (TLRPC.PhotoSize size : media.photo.sizes) {
+                    if (size.location == null || size instanceof TLRPC.TL_photoStrippedSize || size instanceof TLRPC.TL_photoPathSize) {
+                        continue;
+                    }
+                    final String name = FileLoader.getAttachFileName(size);
+                    if (!TextUtils.isEmpty(name) && !names.contains(name)) {
+                        names.add(name);
+                    }
+                }
+            } else if (media instanceof TLRPC.TL_messageMediaDocument && media.document != null) {
+                final String name = FileLoader.getAttachFileName(media.document);
+                if (!TextUtils.isEmpty(name)) {
+                    names.add(name);
+                }
+            }
+            if (names.isEmpty()) {
+                return null;
+            }
+            final File dir = savedMediaDir(account);
+            if (dir == null) {
+                return null;
+            }
+            final long sourceLength = source.length();
+            for (String name : names) {
+                final File dest = new File(dir, name);
+                if (dest.exists() && dest.length() == sourceLength) {
+                    registerSavedAttachName(account, name);
+                    continue;
+                }
+                if (dest.exists()) {
+                    dest.delete();
+                }
+                boolean linked = false;
+                try {
+                    java.nio.file.Files.createLink(dest.toPath(), source.toPath());
+                    linked = true;
+                } catch (Throwable ignore) {}
+                if (!linked) {
+                    try (FileInputStream in = new FileInputStream(source);
+                         FileOutputStream out = new FileOutputStream(dest)) {
+                        final byte[] buffer = new byte[64 * 1024];
+                        int length;
+                        while ((length = in.read(buffer)) > 0) {
+                            out.write(buffer, 0, length);
+                        }
+                    }
+                }
+                registerSavedAttachName(account, name);
+            }
+            final String mainName = mainAttachName(message);
+            return mainName != null ? new File(dir, mainName).getAbsolutePath() : null;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    /** Упреждающая приватная копия одноразового медиа (например, исходящего при отправке). */
+    public static void preserveOnceMediaAsync(final int account, final TLRPC.Message message) {
+        if (message == null || message.media == null || message.media.ttl_seconds == 0) {
+            return;
+        }
+        final byte[] data = serialize(message);
+        if (data == null) {
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                final TLRPC.Message copy = deserialize(data, account);
+                if (copy == null) {
+                    return;
+                }
+                File source = null;
+                if (!TextUtils.isEmpty(copy.attachPath)) {
+                    final File attached = new File(copy.attachPath);
+                    if (attached.exists() && attached.length() > 0) {
+                        source = attached;
+                    }
+                }
+                if (source == null) {
+                    source = FileLoader.getInstance(account).getPathToMessage(copy);
+                }
+                if (source != null && source.exists() && source.length() > 0) {
+                    preserveSavedMediaCopy(account, copy, source);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     /** учёт сохранённого файла + контроль лимита папки (удаляем самые старые) */

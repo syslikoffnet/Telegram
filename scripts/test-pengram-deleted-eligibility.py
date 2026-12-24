@@ -40,7 +40,7 @@ def main():
     # Storage keeps only IDs backed by a safe candidate and removes the rest
     # through Telegram's ordinary deletion path, even for mixed batches.
     assert "PengramHistory.canRetainDeletedMessage(currentAccount, did, message)" in storage
-    assert "final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages)" in storage
+    assert "final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted)" in storage
     assert "keepInChat(currentAccount, dialogId, retainableDeleted)" in storage
     assert "messages = deleteNormally;" in storage
 
