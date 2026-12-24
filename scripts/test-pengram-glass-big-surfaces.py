@@ -26,6 +26,16 @@ SEND_MARKER_FILES = {
 }
 
 
+
+def require_base():
+    """В shallow-клоне базы 4a0740dc нет: git diff вернёт 128, и assert ложно
+    решит, что файлы отличаются от мастера. Честно пропускаемся (77)."""
+    res = subprocess.run(['git', 'cat-file', '-e', BASE], cwd=ROOT, capture_output=True)
+    if res.returncode != 0:
+        print(f'SKIP: база {BASE} недоступна в этом клоне, нужен fetch-depth: 0 '
+              f'(git fetch --depth=1000000 origin {BASE} или полный клон)', file=sys.stderr)
+        sys.exit(77)
+
 def read(path):
     return (ROOT / path).read_text(encoding='utf-8')
 
@@ -96,6 +106,7 @@ def main():
         assert f'name="{key}"' in en, f'en strings: нет {key}'
         assert f'name="{key}"' in ru, f'ru strings: нет {key}'
 
+    require_base()
     # J. Путь отправки не тронут: байт-в-байт мастерский
     for path in SEND_FILES:
         res = subprocess.run(['git', 'diff', '--quiet', BASE, '--', path], cwd=ROOT)

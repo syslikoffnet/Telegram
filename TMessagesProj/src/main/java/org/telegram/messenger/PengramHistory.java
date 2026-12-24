@@ -1984,9 +1984,9 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (!pendingCompaction) {
                 return;
             }
-            pendingCompaction = false;
             final long before = getDatabaseSize();
             int packed = 0;
+            boolean completed = false;
             try {
                 final SQLiteDatabase db = history.getWritableDatabase();
                 while (true) {
@@ -2032,8 +2032,15 @@ public class PengramHistory extends SQLiteOpenHelper {
                         db.endTransaction();
                     }
                 }
+                completed = true;
             } catch (Throwable e) {
                 FileLog.e(e);
+            }
+            // Флаг сбрасываем только после успешного завершения пачек: если
+            // уплотнение оборвалось, следующий вызов повторит работу
+            // (курсор compactCursor уже продвинут по обработанным записям).
+            if (completed) {
+                pendingCompaction = false;
             }
             vacuum(true);
             statsDirty = true;
@@ -2054,7 +2061,10 @@ public class PengramHistory extends SQLiteOpenHelper {
             return;
         }
         final long now = System.currentTimeMillis();
-        if (now - lastVacuum < VACUUM_INTERVAL) return;
+        // force пропускает только проверку интервала: место на диске и батарею
+        // проверяем всегда — VACUUM на почти полном диске или почти пустой
+        // батарее вреден даже по явному запросу.
+        if (!force && now - lastVacuum < VACUUM_INTERVAL) return;
         try {
             final File database = ApplicationLoader.applicationContext.getDatabasePath(DB_NAME);
             if (database.getUsableSpace() < Math.max(32L * 1024 * 1024, database.length() * 2)) return;

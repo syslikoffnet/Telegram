@@ -45,7 +45,17 @@ assert 'result.adaptiveLayout = true' in SETTINGS.read_text()
 assert 'аватарка аву' in METADATA.read_text()
 assert 'PengramSearchMetadata.open(this, found)' in SETTINGS.read_text()
 
-before = INDEX.read_bytes()
-subprocess.run(['python3', str(ROOT / 'scripts/gen-search-index.py')], check=True, capture_output=True)
-assert INDEX.read_bytes() == before, 'generator output is not deterministic'
+import tempfile
+committed = INDEX.read_bytes()
+with tempfile.TemporaryDirectory() as tmp:
+    generated = Path(tmp) / 'PengramSearchIndex.java'
+    subprocess.run(['python3', str(ROOT / 'scripts/gen-search-index.py'), str(generated)],
+                   check=True, capture_output=True)
+    first = generated.read_bytes()
+    subprocess.run(['python3', str(ROOT / 'scripts/gen-search-index.py'), str(generated)],
+                   check=True, capture_output=True)
+    assert generated.read_bytes() == first, 'generator output is not deterministic'
+    assert first == committed, ('committed PengramSearchIndex.java is stale: '
+                                'run scripts/gen-search-index.py and commit the result')
+assert INDEX.read_bytes() == committed, 'test must not modify the committed index'
 print(f'Pengram search-index source/resource checks: OK ({len(rows)} rows)')

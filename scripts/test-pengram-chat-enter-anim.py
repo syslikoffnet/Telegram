@@ -29,6 +29,16 @@ SEND_MARKER_FILES = {
 }
 
 
+
+def require_base():
+    """В shallow-клоне базы 4a0740dc нет: git diff вернёт 128, и assert ложно
+    решит, что файлы отличаются от мастера. Честно пропускаемся (77)."""
+    res = subprocess.run(['git', 'cat-file', '-e', BASE], cwd=ROOT, capture_output=True)
+    if res.returncode != 0:
+        print(f'SKIP: база {BASE} недоступна в этом клоне, нужен fetch-depth: 0 '
+              f'(git fetch --depth=1000000 origin {BASE} или полный клон)', file=sys.stderr)
+        sys.exit(77)
+
 def read(path):
     return (ROOT / path).read_text(encoding='utf-8')
 
@@ -112,6 +122,7 @@ def main():
     idx = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')
     assert 'R.string.PengramChatEnterAnim' in idx, 'поисковый индекс не перегенерирован'
 
+    require_base()
     # G. Путь отправки байт-в-байт мастерский (регрессий «мигающего текста» нет)
     for path in SEND_FILES:
         res = subprocess.run(['git', 'diff', '--quiet', BASE, '--', path], cwd=ROOT)

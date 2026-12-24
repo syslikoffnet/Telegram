@@ -69,6 +69,15 @@ AVATAR_DIR = PROJECT_DIR / "avatars"
 STATE_PATH = Path.home() / ".pengram-community.json"
 SESSION_PATH = Path.home() / ".pengram-community.session"
 
+
+def secure_session_file() -> None:
+    """Файл Telethon-сессии — это ключ аккаунта: только владельцу (0600)."""
+    try:
+        if SESSION_PATH.exists():
+            os.chmod(SESSION_PATH, 0o600)
+    except OSError:
+        pass
+
 BUILD_TAG = "community 2026-10-21.11"
 
 STEP_PAUSE = 1.6  # секунды между запросами: мягче к лимитам Telegram
@@ -1196,8 +1205,10 @@ async def show_status() -> None:
 
     api_id, api_hash = read_api_credentials()
     state = load_state()
+    secure_session_file()  # существующий файл сессии — сразу под замок
     client = TelegramClient(str(SESSION_PATH), api_id, api_hash)
     await start_client(client)
+    secure_session_file()  # после входа файл мог создаться с правами по умолчанию
     try:
         me = await client.get_me()
         print(f"  вход:   {getattr(me, 'first_name', '') or ''}"
@@ -1391,8 +1402,10 @@ async def apply_plan(args) -> None:
     api_id, api_hash = read_api_credentials()
     state = load_state()
 
+    secure_session_file()  # существующий файл сессии — сразу под замок
     client = TelegramClient(str(SESSION_PATH), api_id, api_hash)
-    await start_client(client)  # спросит телефон, код и пароль 2FA
+    await start_client(client)
+    secure_session_file()  # после входа файл мог создаться с правами по умолчанию  # спросит телефон, код и пароль 2FA
 
     me = await client.get_me()
     if me is None:

@@ -21,6 +21,10 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
 OUT = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
+if len(sys.argv) > 1:
+    # тесты генерируют во временный файл и сравнивают с закоммиченным,
+    # не трогая рабочее дерево; ручной запуск без аргументов — как раньше
+    OUT = sys.argv[1]
 
 FILL_TO_SECTION = {
     "fillRoot": "SECTION_ROOT",
