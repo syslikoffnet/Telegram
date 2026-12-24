@@ -38,7 +38,7 @@ assert 'PengramHistory.canRetainDeletedMessage(currentAccount, did, message)' in
 assert 'PengramConfig.isSavingDeleted(currentAccount)' in storage       # архив по настройке
 assert 'PengramLocalKeep.keepDeletedMessages()' in storage              # снимок остаётся в чате
 assert 'final boolean archived = archivable && (forceSave || saveArchive' in storage
-assert 'final byte[] snapshot = archivable ? PengramHistory.serialize(message) : null;' in storage
+assert 'final byte[] snapshot = (archivable || retainableOnce) ? PengramHistory.serialize(message) : null;' in storage
 assert 'if (snapshot != null && (archived || keepVisible))' in storage
 assert 'if (snapshot != null && PengramHistory.canRetainDeletedMessage(currentAccount, did, message))' in storage
 assert 'messages = deleteNormally;' in storage, 'mixed safe/unsafe batches must delete unsafe messages normally'

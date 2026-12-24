@@ -7052,6 +7052,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         org.telegram.ui.Components.PengramGlassSkin.register(pengramGlassRefresh);
         super.onResume();
+        // Pengram: страховка от зависшей заморозки списка (пропущенный unfreeze после
+        // удаления/анимации): замороженный снимок иначе показывает неполный список чатов.
+        if (dialogsListFrozen) {
+            setDialogsListFrozen(false);
+        }
         listViewTick();
         pengramUpdateTitle();
         updateFloatingButtonVisibility(false);

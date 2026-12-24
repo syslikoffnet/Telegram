@@ -944,6 +944,11 @@ public class PengramHistory extends SQLiteOpenHelper {
     }
 
     /** Секретные и самоуничтожающиеся сообщения не покидают своё исходное хранилище. */
+    /** Одноразовое (view-once / самоуничтожающееся после просмотра) медиа: ttl_seconds задан (у голосовых/кружков — 0x7FFFFFFF). */
+    public static boolean isOnceMedia(TLRPC.Message message) {
+        return message != null && message.media != null && message.media.ttl_seconds != 0;
+    }
+
     public static boolean isArchivableSnapshot(long dialogId, TLRPC.Message message, int action) {
         return message != null && isRealId(message.id) && !DialogObject.isEncryptedDialog(dialogId)
                 && !MessageObject.isEphemeral(message)
@@ -958,6 +963,17 @@ public class PengramHistory extends SQLiteOpenHelper {
      * becoming unmarked cached messages.
      */
     public static boolean canRetainDeletedMessage(int account, long dialogId, TLRPC.Message message) {
+        // Одноразовое входящее медиа: в архив снимков оно не попадает (isArchivableSnapshot
+        // отсекает TTL), но призраком в чате остаться обязано там же, где остаются обычные
+        // удалёнки: локальная копия включена / «сохранить у себя» / keepOnce + сохранение удалённых.
+        if (isOnceMedia(message) && !message.out && !DialogObject.isEncryptedDialog(dialogId)
+                && !isUserDeleted(account, dialogId, message.id)) {
+            if (PengramLocalKeep.keepDeletedMessages() || isSaveForMyself(account, dialogId, message.id)) {
+                return true;
+            }
+            return PengramConfig.isKeepingOnceMedia() && PengramConfig.isSavingDeleted(account)
+                    && (PengramConfig.isSavingInBots(account) || !isBotDialog(account, dialogId));
+        }
         if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED)
                 || isUserDeleted(account, dialogId, message.id)) {
             return false;

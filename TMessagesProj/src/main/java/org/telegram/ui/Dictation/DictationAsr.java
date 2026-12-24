@@ -1750,7 +1750,48 @@ public final class DictationAsr {
                     }
                     new Thread(() -> {
                         try {
-                            transcribe(pcm, r, listener, cancelled, true);
+                            final TranscribeOutcome out = transcribeInternal(pcm, r, listener, cancelled, true);
+                            if (out == null) {
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    if (!cancelled[0]) listener.onText(null, null, true);
+                                });
+                                return;
+                            }
+                            if (!cancelled[0] && out.text.isEmpty() && route != null && route != r
+                                    && (route.model != r.model || !route.langs.equals(r.langs))) {
+                                // Pengram: выбранная модель не дала ни слова (tinylid ошибся языком) \u2014
+                                // повторяем маршрутом пользователя, а не сдаемся с \u00ab\u0440\u0435\u0447\u044c \u043d\u0435 \u0440\u0430\u0441\u043f\u043e\u0437\u043d\u0430\u043d\u0430\u00bb
+                                FileLog.d("Dictation: tinyasr: empty result with " + r + ", retrying with user route " + route);
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    if (cancelled[0]) return;
+                                    whenReady(route.model, ok2 -> {
+                                        if (cancelled[0]) return;
+                                        if (!ok2) {
+                                            post(listener, cancelled, out.text, out.timings, true);
+                                            return;
+                                        }
+                                        new Thread(() -> {
+                                            try {
+                                                final TranscribeOutcome retry = transcribeInternal(pcm, route, listener, cancelled, true);
+                                                if (retry == null) {
+                                                    AndroidUtilities.runOnUIThread(() -> {
+                                                        if (!cancelled[0]) listener.onText(null, null, true);
+                                                    });
+                                                } else {
+                                                    post(listener, cancelled, retry.text, retry.timings, true);
+                                                }
+                                            } catch (Throwable e2) {
+                                                FileLog.e("Dictation: tinyasr: fallback transcription failed", e2);
+                                                AndroidUtilities.runOnUIThread(() -> {
+                                                    if (!cancelled[0]) listener.onText(null, null, true);
+                                                });
+                                            }
+                                        }, "DictationAsrFile").start();
+                                    });
+                                });
+                                return;
+                            }
+                            post(listener, cancelled, out.text, out.timings, true);
                         } catch (Throwable e) {
                             FileLog.e("Dictation: tinyasr: transcription failed", e);
                             AndroidUtilities.runOnUIThread(() -> {
@@ -1810,21 +1851,24 @@ public final class DictationAsr {
     /** On a background thread: the route tinylid's verdict on the file gives; without a verdict, {@code fallback}; null
      *  when the verdict is a language nothing here can recognize ("other", or one no model has). */
     private static Route detectRoute(float[] pcm, Route fallback) {
-        final int n = Math.min(pcm.length, LID_FILE_SECONDS * 16000);
-        final byte[] pcm16 = new byte[n * 2];
-        for (int i = 0; i < n; i++) {
-            final int v = Math.max(-32768, Math.min(32767, Math.round(pcm[i] * 32768f)));
-            pcm16[i * 2] = (byte) v;
-            pcm16[i * 2 + 1] = (byte) (v >> 8);
-        }
+        DictationLid.awaitLoad(LID_WAIT_MS); // the first time: still downloading / loading
         final int[] speechMs = {0};
         final long t0 = SystemClock.elapsedRealtime();
-        DictationLid.awaitLoad(LID_WAIT_MS); // the first time: still downloading / loading
-        final float[] probs = DictationLid.predictNow(pcm16, 500, speechMs);
+        // Pengram: tinylid слушает не только начало файла (там тишина/музыка/приветствия),
+        // а окна начала, середины и конца \u2014 одно окно регулярно врёт на длинных голосовых
+        final float[] probs = predictAggregated(pcm, speechMs);
         final DictationLid.Verdict v = DictationLid.verdict(probs, .6f);
         Route r = null;
         if (v != null && v.sure) {
-            r = routeFor(v.lang, fallback, true); // null: a language no model knows
+            // Pengram: tinylid нередко \u00ab\u0443\u0432\u0435\u0440\u0435\u043d\u043d\u043e\u00bb путает родственные языки (ru\u2194uk, ru\u2194en).
+            // Если язык пользователя тоже слышен рядом с топом, не зажимаемся в один язык:
+            // мультиязычный маршрут даёт самой tinyasr выбрать лучшую расшифровку.
+            if (preferredFallbackLang(fallback, v.lang, probs) != null) {
+                r = routeAmong(DictationLid.languages(), probs, fallback, true);
+            }
+            if (r == null) {
+                r = routeFor(v.lang, fallback, true); // null: a language no model knows
+            }
         } else if (v != null && !("other".equals(v.lang) && v.p >= .6f)) {
             r = routeAmong(DictationLid.languages(), probs, fallback, true); // null: none of the likely ones has a model
         }
@@ -1834,45 +1878,194 @@ public final class DictationAsr {
         return r;
     }
 
+    /** Язык пользователя из fallback-маршрута, который tinylid тоже слышит рядом с топом (см. detectRoute). */
+    private static String preferredFallbackLang(Route fallback, String sureLang, float[] probs) {
+        if (fallback == null || probs == null) {
+            return null;
+        }
+        final String[] lidLangs = DictationLid.languages();
+        if (lidLangs == null) {
+            return null;
+        }
+        float topP = 0;
+        for (float p : probs) {
+            topP = Math.max(topP, p);
+        }
+        for (String lang : fallback.langs.split(",")) {
+            if (lang.equals(sureLang)) {
+                continue;
+            }
+            for (int i = 0; i < lidLangs.length && i < probs.length; i++) {
+                if (lidLangs[i].equals(lang) && probs[i] >= .15f && probs[i] >= topP * .35f) {
+                    return lang;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** tinylid по окнам начала/середины/конца файла, вероятности усреднены по речи в каждом окне. */
+    private static float[] predictAggregated(float[] pcm, int[] speechMsOut) {
+        speechMsOut[0] = 0;
+        if (pcm == null || pcm.length == 0) {
+            return null;
+        }
+        final int window = LID_FILE_SECONDS * 16000;
+        final int[] starts = {0, Math.max(0, pcm.length / 2 - window / 2), Math.max(0, pcm.length - window)};
+        float[] sum = null;
+        long weightSum = 0;
+        int lastStart = -1;
+        for (int start : starts) {
+            if (start == lastStart) {
+                continue;
+            }
+            lastStart = start;
+            final int n = Math.min(window, pcm.length - start);
+            if (n <= 0) {
+                continue;
+            }
+            final int[] ms = {0};
+            final float[] p = DictationLid.predictNow(toPcm16(pcm, start, n), 500, ms);
+            if (p == null || ms[0] <= 0) {
+                continue;
+            }
+            if (sum == null) {
+                sum = new float[p.length];
+            }
+            for (int i = 0; i < p.length && i < sum.length; i++) {
+                sum[i] += p[i] * ms[0];
+            }
+            weightSum += ms[0];
+            speechMsOut[0] += ms[0];
+        }
+        if (sum == null || weightSum == 0) {
+            return null;
+        }
+        for (int i = 0; i < sum.length; i++) {
+            sum[i] /= weightSum;
+        }
+        return sum;
+    }
+
+    private static byte[] toPcm16(float[] pcm, int offset, int n) {
+        final byte[] pcm16 = new byte[n * 2];
+        for (int i = 0; i < n; i++) {
+            final int v = Math.max(-32768, Math.min(32767, Math.round(pcm[offset + i] * 32768f)));
+            pcm16[i * 2] = (byte) v;
+            pcm16[i * 2 + 1] = (byte) (v >> 8);
+        }
+        return pcm16;
+    }
+
     /** {@code paragraphs}: a voice message's text, on the copy of the model with tinypar when there is one
      *  ({@link #acquireParagraphs}); else (a story's captions) the plain model. */
     private static void transcribe(float[] pcm, Route route, FileListener listener, boolean[] cancelled, boolean paragraphs) {
-        pinToFastCores();
-        final Model model = route.model;
-        final long m = paragraphs ? acquireParagraphs(model) : acquire(model);
-        final long t0 = SystemClock.elapsedRealtime();
-        final long f = m == 0 ? 0 : nativeFileNew(m, pcm, model.codes(route.langs), beam());
-        if (f == 0) {
-            if (m != 0) release(model);
-            FileLog.d("Dictation: tinyasr: can't transcribe");
+        final TranscribeOutcome out = transcribeInternal(pcm, route, listener, cancelled, paragraphs);
+        if (out == null) {
             AndroidUtilities.runOnUIThread(() -> {
                 if (!cancelled[0]) listener.onText(null, null, true);
             });
             return;
         }
+        post(listener, cancelled, out.text, out.timings, true);
+    }
+
+    private static final class TranscribeOutcome {
+        String text;
+        int[] timings;
+    }
+
+    /**
+     * Pengram: расшифровка кусками по ~60 с. Длинное голосовое целиком в nativeFileNew
+     * либо не распознается вовсе, либо обрывается. Границы кусков двигаем в самую тихую
+     * точку рядом, тайминги сдвигаем на старт куска. Прогресс постится кусками
+     * (done=false); финальный done=true постит вызывающий. Null: модель не поднялась.
+     */
+    private static TranscribeOutcome transcribeInternal(float[] pcm, Route route, FileListener listener, boolean[] cancelled, boolean paragraphs) {
+        pinToFastCores();
+        final Model model = route.model;
+        final long m = paragraphs ? acquireParagraphs(model) : acquire(model);
+        if (m == 0) {
+            FileLog.d("Dictation: tinyasr: can't transcribe");
+            return null;
+        }
+        final long t0 = SystemClock.elapsedRealtime();
         final StringBuilder text = new StringBuilder();
         final ArrayList<Integer> timings = new ArrayList<>();
         try {
-            String piece;
-            while (!cancelled[0] && (piece = nativeFileNext(f)) != null) {
-                try {
-                    appendWords(text, new JSONArray(piece), timings);
-                } catch (Exception e) {
-                    FileLog.e("Dictation: tinyasr: unreadable words (" + (piece != null ? piece.length() : 0) + " chars): " + e.getClass().getSimpleName());
+            final int chunkSamples = 60 * 16000;
+            int start = 0;
+            while (!cancelled[0] && start < pcm.length) {
+                int end = Math.min(pcm.length, start + chunkSamples);
+                if (end < pcm.length) {
+                    end = quietestCut(pcm, end, start + 16000);
                 }
-                post(listener, cancelled, text.toString(), timings, false);
+                if (end <= start) {
+                    break;
+                }
+                final float[] slice = (start == 0 && end == pcm.length) ? pcm : java.util.Arrays.copyOfRange(pcm, start, end);
+                final long f = nativeFileNew(m, slice, model.codes(route.langs), beam());
+                if (f != 0) {
+                    try {
+                        String piece;
+                        while (!cancelled[0] && (piece = nativeFileNext(f)) != null) {
+                            try {
+                                appendWords(text, new JSONArray(piece), timings, start * 1000 / 16000);
+                            } catch (Exception e) {
+                                FileLog.e("Dictation: tinyasr: unreadable words (" + (piece != null ? piece.length() : 0) + " chars): " + e.getClass().getSimpleName());
+                            }
+                            post(listener, cancelled, text.toString(), timings, false);
+                        }
+                        FileLog.d("Dictation: tinyasr: file part " + route + " in " + nativeFileLang(f) + ", " + text.length() + " chars");
+                    } finally {
+                        nativeFileFree(f);
+                    }
+                }
+                start = end;
             }
-            FileLog.d("Dictation: tinyasr: file " + route + " in " + nativeFileLang(f) + ", " + text.length() + " chars in " + (SystemClock.elapsedRealtime() - t0) + " ms");
+            FileLog.d("Dictation: tinyasr: file " + route + ", " + text.length() + " chars in " + (SystemClock.elapsedRealtime() - t0) + " ms");
         } finally {
-            nativeFileFree(f);
             release(model);
         }
-        post(listener, cancelled, text.toString(), timings, true);
+        final TranscribeOutcome out = new TranscribeOutcome();
+        out.text = text.toString();
+        final int[] words = new int[timings.size()];
+        for (int i = 0; i < words.length; i++) {
+            words[i] = timings.get(i);
+        }
+        out.timings = words;
+        return out;
+    }
+
+    /** Самая тихая точка (минимум энергии окна 0.25 с) в \u00b15 с от границы куска: резать по паузе между фразами. */
+    private static int quietestCut(float[] pcm, int around, int min) {
+        final int step = 1600; // 0.1 s
+        final int win = 4000;  // 0.25 s
+        final int lo = Math.max(min, around - 5 * 16000);
+        final int hi = Math.min(pcm.length - win, around + 5 * 16000);
+        int best = around;
+        double bestEnergy = Double.MAX_VALUE;
+        for (int i = lo; i <= hi; i += step) {
+            double energy = 0;
+            for (int j = i; j < i + win; j++) {
+                final float v = pcm[j];
+                energy += (double) v * v;
+            }
+            if (energy < bestEnergy) {
+                bestEnergy = energy;
+                best = i + win / 2;
+            }
+        }
+        return best;
     }
 
     private static void post(FileListener listener, boolean[] cancelled, String text, ArrayList<Integer> timings, boolean done) {
         final int[] words = new int[timings.size()];
         for (int i = 0; i < words.length; i++) words[i] = timings.get(i);
+        post(listener, cancelled, text, words, done);
+    }
+
+    private static void post(FileListener listener, boolean[] cancelled, String text, int[] words, boolean done) {
         AndroidUtilities.runOnUIThread(() -> {
             if (!cancelled[0]) listener.onText(text, words, done);
         });

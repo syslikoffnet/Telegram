@@ -17,6 +17,17 @@ Fork Telegram Android с собственными фичами (Pengram). Это
 - Новый тест ничего подключать не нужно: preflight гоняет цикл по всем
   `scripts/test-pengram-*.py` и падает на первом провале.
 
+## Документация
+
+- Новая функция или файл `Pengram*.java` = обязательное обновление документации
+  **в том же коммите**: описание в `README.md` («Что уже есть» и, если изменился
+  список исходников, — раздел «Исходники»), счётчики в `docs/pengram-search-coverage.md`
+  и `docs/pengram-visual-editor-coverage.md` после `gen-search-index.py`, статус в
+  `docs/ROADMAP.md` §0.
+- Сторожевой тест `scripts/test-pengram-docs.py` падает, если в README нет ключевых
+  маркеров свежих фич, если какой-то `Pengram*.java` не записан в «Исходники» или
+  если счётчики в docs разошлись с генератором поискового индекса.
+
 ## CI
 
 - `preflight-android.yml` — компиляция + python-suite + JVM-тесты.

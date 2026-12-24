@@ -76,13 +76,14 @@ public class StealthModeAlert extends BottomSheet {
 
         ImageView imageView = new ImageView(getContext());
         imageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(AndroidUtilities.dp(80), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
+        // Pengram: компактный вариант окна — меньше иконка и отступы, одна кнопка по делу
+        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(AndroidUtilities.dp(56), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
         imageView.setImageResource(R.drawable.large_stealth);
-        frameLayout.addView(imageView, LayoutHelper.createFrame(80, 80, Gravity.CENTER_HORIZONTAL, 0, 18, 0, 0));
+        frameLayout.addView(imageView, LayoutHelper.createFrame(56, 56, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
 
         LinearLayout linearLayout = new LinearLayout(getContext());
         linearLayout.setOrientation(LinearLayout.VERTICAL);
-        frameLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 116, 0, 0));
+        frameLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 84, 0, 0));
 
         TextView title = new TextView(getContext());
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -92,23 +93,20 @@ public class StealthModeAlert extends BottomSheet {
         linearLayout.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         SimpleTextView subtitle = new SimpleTextView(getContext());
-        subtitle.setTextSize(14);
+        subtitle.setTextSize(13);
         subtitle.setAlignment(Layout.Alignment.ALIGN_CENTER);
         subtitle.setMaxLines(100);
         ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-        if (UserConfig.getInstance(currentAccount).isPremium()) {
-            subtitle.setText(LocaleController.getString(R.string.StealthModeHint));
-        } else {
-            subtitle.setText(LocaleController.getString(R.string.StealthModePremiumHint));
-        }
-        linearLayout.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 36, 10, 36, 0));
+        // Pengram: призрак для историй бесплатен (клиентский), пейволл не показываем
+        subtitle.setText(LocaleController.getString(R.string.StealthModeHint));
+        linearLayout.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 28, 8, 28, 0));
 
         ItemCell itemCell = new ItemCell(getContext());
         itemCell.imageView.setImageResource(R.drawable.msg_stealth_5min);
         itemCell.textView.setText(LocaleController.getString(R.string.HideRecentViews));
         itemCell.description.setText(LocaleController.getString(R.string.HideRecentViewsDescription));
 
-        linearLayout.addView(itemCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,0, 0, 20, 0, 0));
+        linearLayout.addView(itemCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,0, 0, 12, 0, 0));
 
 
         ItemCell itemCell2 = new ItemCell(getContext());
@@ -116,7 +114,7 @@ public class StealthModeAlert extends BottomSheet {
         itemCell2.textView.setText(LocaleController.getString(R.string.HideNextViews));
         itemCell2.description.setText(LocaleController.getString(R.string.HideNextViewsDescription));
 
-        linearLayout.addView(itemCell2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,0, 0, 10, 0, 0));
+        linearLayout.addView(itemCell2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,0, 0, 8, 0, 0));
 
         button = new PremiumButtonView(context, AndroidUtilities.dp(8), true, resourcesProvider);
         button.drawGradient = false;
@@ -126,7 +124,7 @@ public class StealthModeAlert extends BottomSheet {
         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
         if (!user.premium) {
             button.setIcon(R.raw.unlock_icon);
-            button.setButton(LocaleController.getString(R.string.UnlockStealthMode), v -> {
+            button.setButton(LocaleController.getString(R.string.EnableStealthMode), v -> {
                 dismiss();
                 BaseFragment baseFragment = LaunchActivity.getLastFragment();
                 if (baseFragment != null) {
@@ -137,12 +135,37 @@ public class StealthModeAlert extends BottomSheet {
         } else {
             updateButton(false);
         }
-        linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 14, 24, 14, 16));
+        linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 14, 14, 14, 12));
 
 
         setCustomView(frameLayout);
 
         button.setOnClickListener(v -> {
+            if (org.telegram.messenger.PengramConfig.isNotSendingStoryViews()) {
+                // Pengram: призрак уже включён — серверу о просмотре не сообщаем вообще,
+                // историю можно смотреть сразу (раньше здесь активировался серверный
+                // stealth с кулдаунами, а без него просмотр протекал)
+                dismiss();
+                if (listener != null) {
+                    listener.onButtonClicked(true);
+                } else if (type == TYPE_FROM_STORIES) {
+                    showStealthModeEnabledBulletin();
+                }
+                return;
+            }
+            if (!user.premium) {
+                // Pengram: вместо пейволла включаем клиентский призрак для историй —
+                // кнопка реально работает у всех, а не только у премиума
+                org.telegram.messenger.PengramConfig.setGhostMode(true);
+                org.telegram.messenger.PengramConfig.setDontSendStoryViews(true);
+                dismiss();
+                if (listener != null) {
+                    listener.onButtonClicked(true);
+                } else if (type == TYPE_FROM_STORIES) {
+                    showStealthModeEnabledBulletin();
+                }
+                return;
+            }
             if (!user.premium) {
                 dismiss();
                 BaseFragment baseFragment = LaunchActivity.getLastFragment();

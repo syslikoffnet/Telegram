@@ -18579,9 +18579,24 @@ public class ChatActivity extends BaseFragment implements
                 final ArrayList<Integer> ids = new ArrayList<>();
                 ids.add(id);
                 // если отправитель следом снесёт сообщение — копия останется у нас
-                org.telegram.messenger.PengramHistory.guardSaveForMyself(getCurrentAccount(), getDialogId(), ids);
+                org.telegram.messenger.PengramHistory.guardSaveForMyself(getCurrentAccount(), messageObject.getDialogId(), ids);
+                getMessagesStorage().pengramPreserveOnceMedia(messageObject.getDialogId(), messageObject.messageOwner);
+                // локально помечаем содержимое прочитанным (сам файл не трогаем — копия сохранена)
+                getMessagesStorage().markMessagesContentAsRead(messageObject.getDialogId(), ids, 0, 0);
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, messageObject.getDialogId(), ids);
                 // серверу сообщаем о просмотре: у отправителя медиа «сгорает»
-                getMessagesController().markMessageAsRead2(dialog_id, id, null, 0, 0, false);
+                final long burnDialogId = messageObject.getDialogId();
+                TLRPC.InputChannel burnChannel = null;
+                if (org.telegram.messenger.DialogObject.isChatDialog(burnDialogId)) {
+                    burnChannel = getMessagesController().getInputChannel(burnDialogId);
+                }
+                getMessagesController().markMessageAsRead2(burnDialogId, id, burnChannel, 0, 0, false);
+                if (burnChannel == null && org.telegram.messenger.DialogObject.isChatDialog(burnDialogId)) {
+                    // базовая группа: markMessageAsRead2 без канала выходит молча — шлём напрямую
+                    final TLRPC.TL_messages_readMessageContents req = new TLRPC.TL_messages_readMessageContents();
+                    req.id.add(id);
+                    getConnectionsManager().sendRequest(req, (response, error) -> {});
+                }
                 // локально ничего не чистим — emptyMessagesMedia специально не вызываем
                 BulletinFactory.of(ChatActivity.this)
                         .createSimpleBulletin(R.raw.fire_on, LocaleController.getString(R.string.PengramBurnedDone))

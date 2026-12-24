@@ -2000,6 +2000,12 @@ public class PengramConfig {
         putBoolean("dontSendTyping", dontSendTyping);
     }
 
+    public static void setDontSendStoryViews(boolean value) {
+        init();
+        dontSendStoryViews = value;
+        putBoolean("dontSendStoryViews", dontSendStoryViews);
+    }
+
     public static void toggleDontSendStoryViews() {
         init();
         dontSendStoryViews = !dontSendStoryViews;

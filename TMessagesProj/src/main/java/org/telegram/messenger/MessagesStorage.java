@@ -5556,9 +5556,10 @@ public class MessagesStorage extends BaseController {
     }
 
     public void emptyMessagesMedia(long dialogId, ArrayList<Integer> mids) {
-        if (PengramConfig.isKeepingOnceMedia()) {
-            return;
-        }
+        // Pengram: keepOnceMedia защищает только ВХОДЯЩИЕ одноразовые медиа (их копию
+        // уже сохранили при просмотре/удалении). Исходящие — свои отправленные once —
+        // сервер/получатель сжигает штатно: у отправителя они обязаны исчезать.
+        final boolean pengramKeepOnce = PengramConfig.isKeepingOnceMedia();
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
@@ -5576,6 +5577,9 @@ public class MessagesStorage extends BaseController {
                         TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                         message.readAttachPath(data, getUserConfig().clientUserId);
                         data.reuse();
+                        if (pengramKeepOnce && !message.out) {
+                            continue; // входящее одноразовое у нас не сгорает никогда
+                        }
                         if (message.media != null) {
                             if (!addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, true)) {
                                 continue;
@@ -15694,8 +15698,20 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    /**
+     * Pengram: немедленная durable-копия одноразового медиа в момент просмотра
+     * (отправитель может снести сообщение в любую секунду после этого).
+     */
+    public void pengramPreserveOnceMedia(long dialogId, TLRPC.Message message) {
+        if (message == null) {
+            return;
+        }
+        storageQueue.postRunnable(() -> pengramSaveDeletedMedia(dialogId, message));
+    }
+
     private ArrayList<Integer> pengramSaveDeleted(long dialogId, ArrayList<Integer> messages) {
         final ArrayList<Integer> retainable = new ArrayList<>();
+        final boolean keepOnceMedia = PengramConfig.isKeepingOnceMedia();
         final boolean saveArchive = PengramConfig.isSavingDeleted(currentAccount);
         final boolean keepVisible = PengramLocalKeep.keepDeletedMessages();
         if (messages == null || messages.isEmpty()) {
@@ -15710,7 +15726,7 @@ public class MessagesStorage extends BaseController {
                 }
             }
         }
-        if (!saveArchive && !keepVisible && !hasSaveForMyself) {
+        if (!saveArchive && !keepVisible && !hasSaveForMyself && !keepOnceMedia) {
             return retainable;
         }
         SQLiteCursor cursor = null;
@@ -15741,11 +15757,22 @@ public class MessagesStorage extends BaseController {
                         final boolean archived = archivable && (forceSave || saveArchive
                                 && !(!PengramConfig.isSavingInBots(currentAccount) && pengramIsBotDialog(did))
                                 && !(message.out && !PengramConfig.isSavingOutgoing(currentAccount)));
+                        // Одноразовое входящее медиа обязано сохраниться при ЛЮБОМ раскладе,
+                        // если сохранение включено в настройках (keepOnceMedia / сохранение
+                        // удалённых / «сохранить у себя»): отправитель удалил сообщение —
+                        // копия уже у нас. Снимок в архив ему не положен (TTL), поэтому раньше
+                        // файл просто умирал вместе с сообщением.
+                        final boolean onceMedia = PengramHistory.isOnceMedia(message) && !message.out
+                                && !DialogObject.isEncryptedDialog(did);
+                        final boolean preserveOnce = onceMedia && (forceSave || keepOnceMedia
+                                || saveArchive && (PengramConfig.isSavingInBots(currentAccount) || !pengramIsBotDialog(did)));
                         // First preserve eligible media and its updated attachPath, then serialize.
-                        if (archivable && archived) {
+                        if ((archivable && archived) || preserveOnce) {
                             pengramSaveDeletedMedia(did, message);
                         }
-                        final byte[] snapshot = archivable ? PengramHistory.serialize(message) : null;
+                        final boolean retainableOnce = onceMedia
+                                && PengramHistory.canRetainDeletedMessage(currentAccount, did, message);
+                        final byte[] snapshot = (archivable || retainableOnce) ? PengramHistory.serialize(message) : null;
                         if (snapshot != null && (archived || keepVisible)) {
                             final long fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : did;
                             final String text = PengramHistory.describe(message);

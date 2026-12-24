@@ -353,6 +353,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private SparseBooleanArray loadingDialogs = new SparseBooleanArray();
     private SparseIntArray dialogLoadRetryCount = new SparseIntArray();
     private SparseIntArray dialogLoadRequestGeneration = new SparseIntArray();
+    private SparseBooleanArray pengramHealedDialogOffset = new SparseBooleanArray();
     private SparseBooleanArray dialogsEndReached = new SparseBooleanArray();
     private SparseBooleanArray serverDialogsEndReached = new SparseBooleanArray();
 
@@ -10879,6 +10880,17 @@ public class MessagesController extends BaseController implements NotificationCe
                 req.folder_id = folderId;
             }
             long[] dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(folderId);
+            if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] == Integer.MAX_VALUE
+                    && !pengramHealedDialogOffset.get(folderId)
+                    && getDialogs(folderId).size() < count) {
+                // Pengram: заклинивший offset «конец списка» при неполном кэше (прерванная
+                // первая синхронизация / переустановка): старые чаты никогда не догрузятся,
+                // потому что серверу больше нечего ответить. Один раз за процесс сбрасываем
+                // offset — первая страница сольётся с кэшем без дублей.
+                pengramHealedDialogOffset.put(folderId, true);
+                getUserConfig().setDialogsLoadOffset(folderId, 0, 0, 0, 0, 0, 0);
+                dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(folderId);
+            }
             if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1) {
                 if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] == Integer.MAX_VALUE) {
                     dialogsEndReached.put(folderId, true);
@@ -12839,7 +12851,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (PengramConfig.isKeepingOnceMedia() && messageObject.messageOwner != null && messageObject.messageOwner.media != null
                 && messageObject.messageOwner.media.ttl_seconds != 0 && !messageObject.isOutOwner()) {
-            // одноразовое медиа: не сообщаем серверу о просмотре, чтобы оно не «сгорело»
+            // одноразовое медиа: не сообщаем серверу о просмотре, чтобы оно не «сгорело»;
+            // копию при этом сохраняем сразу — отправитель может удалить сообщение следом
+            getMessagesStorage().pengramPreserveOnceMedia(messageObject.getDialogId(), messageObject.messageOwner);
             return;
         }
         ArrayList<Integer> arrayList = new ArrayList<>();
@@ -12923,9 +12937,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void doDeleteShowOnceTask(long taskId, long dialogId, int mid) {
         getMessagesStorage().removePendingTask(taskId);
-        if (PengramConfig.isKeepingOnceMedia()) {
-            return;
-        }
+        // emptyMessagesMedia сам решает по направлению: входящие once при keepOnceMedia не трогает
         ArrayList<Integer> mids = new ArrayList<>();
         mids.add(mid);
         getMessagesStorage().emptyMessagesMedia(dialogId, mids);
