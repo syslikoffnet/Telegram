@@ -270,7 +270,7 @@ public class PengramPdfActivity extends BaseFragment {
     }
 
     private void startOpen() {
-        Utilities.globalQueue.post(() -> {
+        Utilities.globalQueue.postRunnable(() -> {
             String error = null;
             PdfRenderer opened = null;
             ParcelFileDescriptor openedFd = null;
@@ -433,7 +433,7 @@ public class PengramPdfActivity extends BaseFragment {
             zoomBitmap = null;
         }
         final int targetWidth = listWidthPx() * 2;
-        Utilities.globalQueue.post(() -> {
+        Utilities.globalQueue.postRunnable(() -> {
             Bitmap bitmap = renderPageBitmap(position, targetWidth);
             if (bitmap == null) {
                 return;
@@ -569,7 +569,7 @@ public class PengramPdfActivity extends BaseFragment {
             }
             holder.imageView.setImageBitmap(null);
             final int page = position;
-            Utilities.globalQueue.post(() -> {
+            Utilities.globalQueue.postRunnable(() -> {
                 Bitmap bitmap = renderPageBitmap(page, listWidthPx());
                 if (bitmap == null) {
                     return;

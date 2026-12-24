@@ -32,9 +32,10 @@ def chk(cond, msg):
 
 chk("public static Typeface typeface(int font, int weight, boolean italic)" in fonts,
     "weighted entry point exists")
-chk("Typeface.create(family(font), weight, italic)" in fonts, "weighted create used")
+chk("Typeface.create(base, weight, italic)" in fonts, "weighted create used")
+chk("Typeface.create(family(font), Typeface.NORMAL)" in fonts, "family base created first")
 chk("if (weight < 1)" in fonts and "weight > 1000" in fonts, "weight clamped 1..1000")
-chk("Build.VERSION.SDK_INT < 26" in fonts, "pre-26 falls back to style bits")
+chk("Build.VERSION.SDK_INT < 28" in fonts, "pre-28 falls back to style bits")
 chk("font == PIXEL ||" in fonts, "PIXEL keeps the style path")
 chk('font + "#w" + weight + "#" + (italic ? 1 : 0)' in fonts, "cache key carries the weight")
 chk("private static int styleWeight(int style)" in fonts, "style->weight mapping helper")

@@ -186,7 +186,7 @@ public final class PengramFonts {
         } else if (weight > 1000) {
             weight = 1000;
         }
-        if (font == PIXEL || Build.VERSION.SDK_INT < 26) {
+        if (font == PIXEL || Build.VERSION.SDK_INT < 28) {
             final int style = (weight >= 600 ? Typeface.BOLD : Typeface.NORMAL) | (italic ? Typeface.ITALIC : 0);
             return typeface(font, style);
         }
@@ -199,7 +199,11 @@ public final class PengramFonts {
         }
         Typeface typeface = null;
         try {
-            typeface = Typeface.create(family(font), weight, italic);
+            // взвешенный create бывает только от экземпляра Typeface (API 28+):
+            // сначала лицо семейства в обычном весе, затем настоящий вес поверх
+            final Typeface base = font == DEFAULT ? Typeface.DEFAULT
+                    : Typeface.create(family(font), Typeface.NORMAL);
+            typeface = Typeface.create(base, weight, italic);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -218,7 +222,7 @@ public final class PengramFonts {
     public static Typeface typeface(int font, int style) {
         if (font == DEFAULT) {
             // настоящий вес вместо бит стиля: 700 для BOLD, 400 иначе
-            if (Build.VERSION.SDK_INT >= 26) {
+            if (Build.VERSION.SDK_INT >= 28) {
                 final Typeface weighted = typeface(font, styleWeight(style), (style & Typeface.ITALIC) != 0);
                 if (weighted != null) {
                     return weighted;
@@ -260,7 +264,7 @@ public final class PengramFonts {
             }
         }
         // настоящий вес и для семейств: BOLD-бит -> 700 через weighted create
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= 28) {
             final Typeface weighted = typeface(font, styleWeight(style), (style & Typeface.ITALIC) != 0);
             if (weighted != null) {
                 return weighted;
