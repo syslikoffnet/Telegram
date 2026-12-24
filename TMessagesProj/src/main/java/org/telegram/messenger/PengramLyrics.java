@@ -809,8 +809,33 @@ public class PengramLyrics {
         return android.text.TextUtils.join(",", sorted);
     }
 
+    /** Вырезать группы в скобках/квадратах целиком: переводы и транслитерации
+     *  («мои песни опопсели (my songs have gone pop)», «артист (artist)») — не часть
+     *  названия. Издание (live/remix/…) при этом не теряется: editionTokens
+     *  работает по полному названию независимо. */
+    private static String stripParenGroups(String value) {
+        if (value == null) {
+            return "";
+        }
+        final StringBuilder out = new StringBuilder(value.length());
+        int depth = 0;
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (c == '(' || c == '[') {
+                depth++;
+            } else if (c == ')' || c == ']') {
+                if (depth > 0) {
+                    depth--;
+                }
+            } else if (depth == 0) {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
     private static String coreTitle(String value) {
-        final ArrayList<String> all = tokens(value);
+        final ArrayList<String> all = tokens(stripParenGroups(value));
         final ArrayList<String> core = new ArrayList<>();
         final int remixAt = firstEditionWord(all, "remix");
         final int liveAt = firstEditionWord(all, "live");
@@ -948,8 +973,8 @@ public class PengramLyrics {
         final String wantNorm = norm(wantLead);
         final String gotNorm = norm(gotLead);
         if (wantNorm.equals(gotNorm)) return true;
-        final ArrayList<String> want = tokens(wantLead);
-        final ArrayList<String> got = tokens(gotLead);
+        final ArrayList<String> want = tokens(stripParenGroups(wantLead));
+        final ArrayList<String> got = tokens(stripParenGroups(gotLead));
         if (want.isEmpty() || got.isEmpty()) return false;
         final int common = commonTokens(want, got);
         final int min = Math.min(want.size(), got.size());
@@ -1567,7 +1592,7 @@ public class PengramLyrics {
 
         // 2. до двух поисков по вариантам написания
         final ArrayList<String[]> variants = queryVariants(artist, title);
-        for (int a = 0; a < variants.size() && requests < 4; ++a) {
+        for (int a = 0; a < variants.size() && requests < 6; ++a) {
             final String[] variant = variants.get(a);
             if (variant[0].equalsIgnoreCase(artist) && variant[1].equalsIgnoreCase(title)) {
                 continue;
@@ -1616,6 +1641,10 @@ public class PengramLyrics {
         addVariant(out, artist, title);
         addVariant(out, stripFeat(artist), stripPresentationNoise(title));
         addVariant(out, norm(stripFeat(artist)), norm(stripPresentationNoise(title)));
+        // поиск только по названию: кандидат всё равно обязан пройти artistGate,
+        // ложных срабатываний это не добавляет, а треки с иным написанием исполнителя находит
+        addVariant(out, "", stripPresentationNoise(title));
+        addVariant(out, "", title);
         return out;
     }
 
@@ -1658,10 +1687,18 @@ public class PengramLyrics {
             return "нет текста";
         }
         if (!durationGate(duration, candidate.duration)) {
-            return "длительность расходится на " + Math.abs(duration - candidate.duration) + " с";
+            // полное тождество по названию и исполнителю: несколькосекундная разница
+            // рипов текста не опровергает (внутри того же допуска выбирается ближайший)
+            final boolean exactIdentity = norm(title).equals(norm(candidate.title))
+                    && norm(stripFeat(artist)).equals(norm(stripFeat(candidate.artist)));
+            final int diff = Math.abs(duration - candidate.duration);
+            if (!(exactIdentity && duration > 0 && candidate.duration > 0 && diff <= Math.max(12, duration * 0.12))) {
+                return "длительность расходится на " + diff + " с";
+            }
         }
         if ((duration <= 0 || candidate.duration <= 0)
-                && (!norm(title).equals(norm(candidate.title)) || !norm(stripFeat(artist)).equals(norm(stripFeat(candidate.artist))))) {
+                && (!norm(title).equals(norm(candidate.title)) || !norm(stripFeat(artist)).equals(norm(stripFeat(candidate.artist))))
+                && !(titleGate(title, candidate.title) && artistGate(artist, candidate.artist))) {
             return "нет длительности для уверенной проверки совпадения";
         }
         if (!titleGate(title, candidate.title)) {
@@ -1875,7 +1912,38 @@ public class PengramLyrics {
     /** тексты от пользователей Genius: таймкодов нет, зато есть почти всё */
     private static String fetchGenius(String artist, String title) {
         try {
-            final String query = (TextUtils.isEmpty(artist) ? "" : artist + " ") + title;
+            // Запасной запрос только по названию: композиция artist+title иногда не находит
+            // (лишний feat., транслитерация), а гейты ниже те же — ложных текстов не прибавляется.
+            final ArrayList<String> queries = new ArrayList<>();
+            final String fullQuery = (TextUtils.isEmpty(artist) ? "" : artist + " ") + title;
+            queries.add(fullQuery);
+            final String coreQuery = stripParenGroups(title).trim();
+            if (!coreQuery.equalsIgnoreCase(title) && !coreQuery.isEmpty()) {
+                queries.add((TextUtils.isEmpty(artist) ? "" : artist + " ") + coreQuery);
+            }
+            if (!TextUtils.isEmpty(artist)) {
+                queries.add(title);
+            }
+            for (String query : queries) {
+                final String path = geniusHitPath(query, artist, title);
+                if (path == null) {
+                    continue;
+                }
+                final String html = getUrl(path);
+                final String lyrics = html == null ? null : geniusLyrics(html);
+                if (!TextUtils.isEmpty(lyrics)) {
+                    return lyrics;
+                }
+            }
+            return null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** Первый хит секции song, прошедший те же гейты названия и исполнителя; null — нет такого. */
+    private static String geniusHitPath(String query, String artist, String title) {
+        try {
             final String json = getUrl("https://genius.com/api/search/multi?q=" + enc(query));
             if (TextUtils.isEmpty(json)) {
                 return null;
@@ -1885,14 +1953,13 @@ public class PengramLyrics {
             if (sections == null) {
                 return null;
             }
-            String path = null;
-            for (int a = 0; a < sections.length() && path == null; ++a) {
+            for (int a = 0; a < sections.length(); ++a) {
                 final JSONObject section = sections.optJSONObject(a);
                 if (section == null || !"song".equals(section.optString("type"))) {
                     continue;
                 }
                 final JSONArray hits = section.optJSONArray("hits");
-                for (int b = 0; hits != null && b < hits.length() && b < 3; ++b) {
+                for (int b = 0; hits != null && b < hits.length() && b < 5; ++b) {
                     final JSONObject hit = hits.optJSONObject(b);
                     final JSONObject result = hit == null ? null : hit.optJSONObject("result");
                     if (result == null) {
@@ -1914,15 +1981,10 @@ public class PengramLyrics {
                         continue;
                     }
                     log("genius: подходит «" + gotArtist + " — " + gotTitle + "»");
-                    path = url;
-                    break;
+                    return url;
                 }
             }
-            if (path == null) {
-                return null;
-            }
-            final String html = getUrl(path);
-            return html == null ? null : geniusLyrics(html);
+            return null;
         } catch (Throwable e) {
             return null;
         }
@@ -1942,7 +2004,29 @@ public class PengramLyrics {
                 if (open < 0) {
                     break;
                 }
-                final int close = html.indexOf("</div>", open);
+                // вложенные div внутри контейнера (аннотации) — закрытие ищем по глубине,
+                // иначе первый </div> обрезал текст на полуслове
+                int depth = 1;
+                int cursor = open + 1;
+                int close = -1;
+                while (cursor < html.length()) {
+                    final int nextOpen = html.indexOf("<div", cursor);
+                    final int nextClose = html.indexOf("</div>", cursor);
+                    if (nextClose < 0) {
+                        break;
+                    }
+                    if (nextOpen >= 0 && nextOpen < nextClose) {
+                        depth++;
+                        cursor = nextOpen + 4;
+                    } else {
+                        depth--;
+                        if (depth == 0) {
+                            close = nextClose;
+                            break;
+                        }
+                        cursor = nextClose + 6;
+                    }
+                }
                 if (close < 0) {
                     break;
                 }
