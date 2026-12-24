@@ -105,7 +105,7 @@ public final class PengramFontRuntime {
                 final boolean wasAppliedByPengram = previousFont != null
                         && matches(PengramFonts.typeface(previousFont, style), current);
                 if (isTelegramTextTypeface(current, style, wasAppliedByPengram)) {
-                    final Typeface selected = PengramFonts.typeface(font, style);
+                    final Typeface selected = weightedTypeface(font, current, style);
                     if (view instanceof TextView) {
                         ((TextView) view).setTypeface(selected);
                     } else {
@@ -125,6 +125,23 @@ public final class PengramFontRuntime {
                 apply(group.getChildAt(i), font);
             }
         }
+    }
+
+    /** Настоящий вес текущего лица (250…900), а не бит BOLD: смена семейства
+     *  не должна превращать medium-500 в bold-700 и наоборот. getWeight —
+     *  API 28+, ниже остаёмся на стиль-битах. */
+    private static Typeface weightedTypeface(int font, Typeface current, int style) {
+        if (current != null && android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                final Typeface weighted = PengramFonts.typeface(font, current.getWeight(), current.isItalic());
+                if (weighted != null) {
+                    return weighted;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        return PengramFonts.typeface(font, style);
     }
 
     private static boolean matches(Typeface expected, Typeface actual) {

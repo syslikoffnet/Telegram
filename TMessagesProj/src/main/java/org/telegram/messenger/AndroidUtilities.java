@@ -2580,8 +2580,16 @@ public class AndroidUtilities {
     }
 
     private static Typeface pengramTypeface(int pengramFont, String assetPath) {
-        final boolean bold = assetPath.contains("bold") || assetPath.contains("medium");
         final boolean italic = assetPath.contains("italic");
+        // те же настоящие веса, что getTypefaceOriginal ставит билдером:
+        // rextrabold — 800, medium/rbold — 700, condensedbold — 700
+        final int weight = assetPath.contains("rextrabold") ? 800
+                : assetPath.contains("medium") || assetPath.contains("bold") ? 700 : 400;
+        final Typeface weighted = PengramFonts.typeface(pengramFont, weight, italic);
+        if (weighted != null) {
+            return weighted;
+        }
+        final boolean bold = weight >= 700;
         final int style = bold && italic ? Typeface.BOLD_ITALIC : bold ? Typeface.BOLD : italic ? Typeface.ITALIC : Typeface.NORMAL;
         return PengramFonts.typeface(pengramFont, style);
     }

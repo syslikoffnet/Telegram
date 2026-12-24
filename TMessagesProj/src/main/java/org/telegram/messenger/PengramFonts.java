@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import android.graphics.Typeface;
+import android.os.Build;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -177,8 +178,52 @@ public final class PengramFonts {
         }
     }
 
+    /** Настоящие веса: стиль-биты (NORMAL/BOLD) не различают 500/700/800,
+     *  а create(family, weight, italic) на API 26+ — различает. */
+    public static Typeface typeface(int font, int weight, boolean italic) {
+        if (weight < 1) {
+            weight = 1;
+        } else if (weight > 1000) {
+            weight = 1000;
+        }
+        if (font == PIXEL || Build.VERSION.SDK_INT < 26) {
+            final int style = (weight >= 600 ? Typeface.BOLD : Typeface.NORMAL) | (italic ? Typeface.ITALIC : 0);
+            return typeface(font, style);
+        }
+        final String key = font + "#w" + weight + "#" + (italic ? 1 : 0);
+        synchronized (cache) {
+            final Typeface cached = cache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        Typeface typeface = null;
+        try {
+            typeface = Typeface.create(family(font), weight, italic);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        if (typeface != null) {
+            synchronized (cache) {
+                cache.put(key, typeface);
+            }
+        }
+        return typeface;
+    }
+
+    private static int styleWeight(int style) {
+        return (style & Typeface.BOLD) != 0 ? 700 : 400;
+    }
+
     public static Typeface typeface(int font, int style) {
         if (font == DEFAULT) {
+            // настоящий вес вместо бит стиля: 700 для BOLD, 400 иначе
+            if (Build.VERSION.SDK_INT >= 26) {
+                final Typeface weighted = typeface(font, styleWeight(style), (style & Typeface.ITALIC) != 0);
+                if (weighted != null) {
+                    return weighted;
+                }
+            }
             try {
                 return Typeface.create(Typeface.DEFAULT, style);
             } catch (Throwable ignore) {
@@ -212,6 +257,13 @@ public final class PengramFonts {
             final Typeface cached = cache.get(key);
             if (cached != null) {
                 return cached;
+            }
+        }
+        // настоящий вес и для семейств: BOLD-бит -> 700 через weighted create
+        if (Build.VERSION.SDK_INT >= 26) {
+            final Typeface weighted = typeface(font, styleWeight(style), (style & Typeface.ITALIC) != 0);
+            if (weighted != null) {
+                return weighted;
             }
         }
         Typeface typeface = null;
