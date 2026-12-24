@@ -11749,7 +11749,9 @@
     <string name="PengramExternalTranslatorTelegram">Telegram (stock)</string>
     <string name="PengramExternalTranslatorGoogle">Google (unofficial)</string>
     <string name="PengramExternalTranslatorYandex">Yandex (unofficial)</string>
-    <string name="PengramExternalTranslatorInfo">Translate chats without Premium via Google or Yandex instead of Telegram. Message text is sent to the servers of the provider you selected, so keep this off for sensitive chats. Secret chats are never sent. If the provider is unavailable, the stock Telegram translator is used as fallback.</string>
+    <string name="PengramExternalTranslatorMicrosoft">Microsoft (unofficial)</string>
+    <string name="PengramExternalTranslatorAuto">Auto (Microsoft, Yandex, Google)</string>
+    <string name="PengramExternalTranslatorInfo">Translate chats without Premium via Google, Yandex or Microsoft instead of Telegram; Auto tries Microsoft, then Yandex, then Google until one answers. Message text is sent to the servers of the provider that handles it, so keep this off for sensitive chats. Secret chats are never sent. If every provider is unavailable, the stock Telegram translator is used as fallback.</string>
     <string name="PengramGhostToggle">Ghost mode</string>
     <string name="PengramGhostOn">Ghost mode is on</string>
     <string name="PengramGhostOff">Ghost mode is off</string>
@@ -11780,6 +11782,9 @@
     <string name="PengramBackupImportConfirm">Current Pengram settings will be replaced with the ones from the clipboard. Continue?</string>
     <string name="PengramBackupImported">Settings applied</string>
     <string name="PengramBackupImportConfirmCount">This backup will change settings: %d. Continue?</string>
+    <string name="PengramBackupImportAiChanged">AI services changing: %d (API keys inside are never shown).</string>
+    <string name="PengramBackupImportSecretChanged">Service API keys will be replaced.</string>
+    <string name="PengramBackupImportSkipped">Skipped (unknown or incompatible): %d.</string>
     <string name="PengramBackupSameSettings">Settings are already the same</string>
     <string name="PengramBackupOpenTitle">Pengram settings</string>
     <string name="PengramBackupOpenMessage">This file contains saved Pengram settings. Apply them? Your current settings will be replaced.</string>

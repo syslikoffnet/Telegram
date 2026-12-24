@@ -2942,10 +2942,12 @@ public class PengramConfig {
             MSG_ACTION_SAVE, MSG_ACTION_ARCHIVE, MSG_ACTION_TRANSLATE
     };
 
-    /** внешний переводчик чатов: 0 — только Telegram (нужен Premium), 1 — Google без Premium, 2 — Yandex без Premium */
+    /** внешний переводчик чатов: 0 — только Telegram (нужен Premium), 1 — Google без Premium, 2 — Yandex без Premium, 3 — Microsoft без Premium, 4 — авто: цепочка Microsoft → Yandex → Google до первого успеха */
     public static final int EXTERNAL_TRANSLATOR_TELEGRAM = 0;
     public static final int EXTERNAL_TRANSLATOR_GOOGLE = 1;
     public static final int EXTERNAL_TRANSLATOR_YANDEX = 2;
+    public static final int EXTERNAL_TRANSLATOR_MICROSOFT = 3;
+    public static final int EXTERNAL_TRANSLATOR_AUTO = 4;
     public static final String KEY_EXTERNAL_TRANSLATOR = "externalTranslator";
 
     /** больше шести кнопок в одной полосе уже не читаются — и не попадают пальцем */
@@ -3016,12 +3018,14 @@ public class PengramConfig {
     public static int getExternalTranslator() {
         int value = getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_TELEGRAM);
         return value == EXTERNAL_TRANSLATOR_GOOGLE || value == EXTERNAL_TRANSLATOR_YANDEX
+                || value == EXTERNAL_TRANSLATOR_MICROSOFT || value == EXTERNAL_TRANSLATOR_AUTO
                 ? value : EXTERNAL_TRANSLATOR_TELEGRAM;
     }
 
     public static void setExternalTranslator(int value) {
         setIntValue(KEY_EXTERNAL_TRANSLATOR,
                 value == EXTERNAL_TRANSLATOR_GOOGLE || value == EXTERNAL_TRANSLATOR_YANDEX
+                        || value == EXTERNAL_TRANSLATOR_MICROSOFT || value == EXTERNAL_TRANSLATOR_AUTO
                         ? value : EXTERNAL_TRANSLATOR_TELEGRAM);
     }
 
@@ -4577,6 +4581,89 @@ public class PengramConfig {
         return false;
     }
 
+    /** Сводка импорта для диалога подтверждения: группы изменений и пропуски.
+     *  Значения целиком не отдаём наружу: секреты (ключи ИИ-сервисов внутри
+     *  "services") показываем только флагом secretChanged. */
+    public static class ImportPreview {
+        public boolean valid;
+        public int changed;
+        public int aiChanged;
+        public int skipped;
+        public boolean secretChanged;
+    }
+
+    public static ImportPreview importPreview(String json) {
+        final ImportPreview preview = new ImportPreview();
+        if (json == null) {
+            return preview;
+        }
+        final SharedPreferences p = prefs();
+        if (p == null) {
+            return preview;
+        }
+        try {
+            final org.json.JSONObject root = new org.json.JSONObject(json.trim());
+            if (!root.has("pengram") || !root.has("values")) {
+                return preview;
+            }
+            final org.json.JSONObject values = root.getJSONObject("values");
+            if (values.length() > MAX_IMPORT_KEYS) {
+                return preview;
+            }
+            final org.json.JSONObject types = root.optJSONObject("types");
+            final java.util.Map<String, ?> currentValues = p.getAll();
+            final java.util.Iterator<String> keys = values.keys();
+            while (keys.hasNext()) {
+                final String key = keys.next();
+                if (!isExportableKey(key)) {
+                    preview.skipped++;
+                    continue;
+                }
+                final String declaredType = types != null ? types.optString(key, null) : null;
+                final Object importedValue = values.get(key);
+                if (!isCompatibleImportValue(currentValues.get(key), importedValue, declaredType)) {
+                    preview.skipped++;
+                    continue;
+                }
+                if (!importedValueEqualsCurrent(currentValues.get(key), importedValue, declaredType)) {
+                    preview.changed++;
+                }
+            }
+            if (ApplicationLoader.applicationContext != null) {
+                final org.json.JSONObject aiObj = root.optJSONObject("ai");
+                if (aiObj != null && aiObj.length() <= 64) {
+                    final org.json.JSONObject aiTypes = root.optJSONObject("aiTypes");
+                    final java.util.Map<String, ?> currentAiValues = ApplicationLoader.applicationContext
+                            .getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> aiKeys = aiObj.keys();
+                    while (aiKeys.hasNext()) {
+                        final String k = aiKeys.next();
+                        if (!EXPORTABLE_AI_KEYS.contains(k)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        final String dt = aiTypes != null ? aiTypes.optString(k, null) : null;
+                        final Object importedAiValue = aiObj.get(k);
+                        if (!isCompatibleImportValue(currentAiValues.get(k), importedAiValue, dt)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentAiValues.get(k), importedAiValue, dt)) {
+                            preview.aiChanged++;
+                            if (k.equals("services") || k.toLowerCase(java.util.Locale.ROOT).contains("key")) {
+                                preview.secretChanged = true;
+                            }
+                        }
+                    }
+                }
+            }
+            preview.valid = true;
+            return preview;
+        } catch (Throwable e) {
+            return new ImportPreview();
+        }
+    }
+
     /**
      * Сколько настроек реально изменится при импорте этого JSON — для честного
      * диалога подтверждения (как diff у exteraGram, но поверх нашего белого
@@ -4685,7 +4772,9 @@ public class PengramConfig {
         return String.valueOf(current).equals(String.valueOf(imported));
     }
 
-    /** принимает JSON из exportToJson() / .pen; false — если это не наши настройки */
+    /** принимает JSON из exportToJson() / .pen; false — если это не наши настройки.
+     *  Сбой посреди применения откатывает главные и ИИ-настройки по снапшоту,
+     *  сделанному до правок: импорт либо проходит целиком, либо не трогает ничего. */
     public static boolean importFromJson(String json) {
         if (json == null) {
             return false;
@@ -4694,6 +4783,10 @@ public class PengramConfig {
         if (p == null) {
             return false;
         }
+        java.util.Map<String, Object> importMainSnapshot = null;
+        java.util.ArrayList<String> importMainRemovable = null;
+        java.util.Map<String, Object> importAiSnapshot = null;
+        SharedPreferences importAiPrefs = null;
         try {
             final org.json.JSONObject root = new org.json.JSONObject(json.trim());
             if (!root.has("pengram") || !root.has("values")) {
@@ -4711,6 +4804,14 @@ public class PengramConfig {
                 }
             }
             final java.util.Map<String, ?> currentValues = p.getAll();
+            importMainSnapshot = new java.util.HashMap<>();
+            importMainRemovable = new java.util.ArrayList<>();
+            for (java.util.Map.Entry<String, ?> entry : currentValues.entrySet()) {
+                if (isExportableKey(entry.getKey())) {
+                    importMainSnapshot.put(entry.getKey(), copyPrefValue(entry.getValue()));
+                    importMainRemovable.add(entry.getKey());
+                }
+            }
             final java.util.Iterator<String> keys = values.keys();
             while (keys.hasNext()) {
                 final String key = keys.next();
@@ -4731,6 +4832,13 @@ public class PengramConfig {
                 if (aiObj != null && aiObj.length() <= 64) {
                     final org.json.JSONObject aiTypes = root.optJSONObject("aiTypes");
                     final SharedPreferences aiPrefs = ApplicationLoader.applicationContext.getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE);
+                    importAiPrefs = aiPrefs;
+                    importAiSnapshot = new java.util.HashMap<>();
+                    for (java.util.Map.Entry<String, ?> entry : aiPrefs.getAll().entrySet()) {
+                        if (EXPORTABLE_AI_KEYS.contains(entry.getKey())) {
+                            importAiSnapshot.put(entry.getKey(), copyPrefValue(entry.getValue()));
+                        }
+                    }
                     final SharedPreferences.Editor aiEdit = aiPrefs.edit();
                     for (String k : EXPORTABLE_AI_KEYS) {
                         aiEdit.remove(k);
@@ -4799,7 +4907,62 @@ public class PengramConfig {
             return true;
         } catch (Throwable e) {
             FileLog.e(e);
+            try {
+                if (importMainSnapshot != null) {
+                    restorePrefsSnapshot(p, importMainRemovable, importMainSnapshot);
+                }
+                if (importAiSnapshot != null && importAiPrefs != null) {
+                    restorePrefsSnapshot(importAiPrefs,
+                            new java.util.ArrayList<>(EXPORTABLE_AI_KEYS), importAiSnapshot);
+                }
+                if (importMainSnapshot != null) {
+                    reload();
+                }
+            } catch (Throwable rollbackError) {
+                FileLog.e(rollbackError);
+            }
             return false;
+        }
+    }
+
+    private static Object copyPrefValue(Object value) {
+        if (value instanceof java.util.Set) {
+            return new java.util.HashSet<>((java.util.Set<?>) value);
+        }
+        return value;
+    }
+
+    /** Откат импорта: убрать все подлежащие замене ключи и вернуть снапшот. */
+    private static void restorePrefsSnapshot(SharedPreferences prefs, java.util.List<String> removableKeys,
+                                             java.util.Map<String, ?> snapshot) {
+        if (prefs == null || removableKeys == null || snapshot == null) {
+            return;
+        }
+        final SharedPreferences.Editor editor = prefs.edit();
+        for (String key : removableKeys) {
+            editor.remove(key);
+        }
+        for (java.util.Map.Entry<String, ?> entry : snapshot.entrySet()) {
+            putTypedPrefValue(editor, entry.getKey(), entry.getValue());
+        }
+        editor.apply();
+    }
+
+    private static void putTypedPrefValue(SharedPreferences.Editor editor, String key, Object value) {
+        if (value instanceof Boolean) {
+            editor.putBoolean(key, (Boolean) value);
+        } else if (value instanceof String) {
+            editor.putString(key, (String) value);
+        } else if (value instanceof Integer) {
+            editor.putInt(key, (Integer) value);
+        } else if (value instanceof Long) {
+            editor.putLong(key, (Long) value);
+        } else if (value instanceof Float) {
+            editor.putFloat(key, (Float) value);
+        } else if (value instanceof java.util.Set) {
+            @SuppressWarnings("unchecked")
+            final java.util.Set<String> strings = (java.util.Set<String>) value;
+            editor.putStringSet(key, strings);
         }
     }
 

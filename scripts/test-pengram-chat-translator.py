@@ -52,7 +52,10 @@ for token in [
     "translateRichMessage",
     "TranslateAlert2.alternativeTranslate",
     "MIN_REQUEST_INTERVAL_MS",
-    "RETRY_DELAY_MS",
+    # retry policy replaced the single fixed delay: bounded attempts with backoff
+    "MAX_ATTEMPTS = 3",
+    "RETRY_BASE_MS",
+    "RETRY_CAP_MS",
     "CACHE_LIMIT",
     "public void cancelAll()",
     "public void cancelForDialog(long dialogId)",

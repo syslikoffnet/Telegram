@@ -466,7 +466,9 @@
     <string name="PengramExternalTranslatorTelegram">Telegram (стоковый)</string>
     <string name="PengramExternalTranslatorGoogle">Google (неофициальный)</string>
     <string name="PengramExternalTranslatorYandex">Yandex (неофициальный)</string>
-    <string name="PengramExternalTranslatorInfo">Переводить чаты без Premium через Google или Yandex вместо Telegram. Текст сообщений отправляется на серверы выбранного провайдера, поэтому не включайте для чувствительных чатов. Секретные чаты никогда не отправляются. Если провайдер недоступен, используется стоковый переводчик Telegram.</string>
+    <string name="PengramExternalTranslatorMicrosoft">Microsoft (неофициальный)</string>
+    <string name="PengramExternalTranslatorAuto">Авто (Microsoft, Yandex, Google)</string>
+    <string name="PengramExternalTranslatorInfo">Переводить чаты без Premium через Google, Yandex или Microsoft вместо Telegram; режим «Авто» пробует Microsoft, потом Yandex, потом Google — до первого ответа. Текст сообщений отправляется на серверы провайдера, который его обработал, поэтому не включайте для чувствительных чатов. Секретные чаты никогда не отправляются. Если все провайдеры недоступны, используется стоковый переводчик Telegram.</string>
     <string name="PengramGhostToggle">Режим призрака</string>
     <string name="PengramGhostOn">Режим призрака включён</string>
     <string name="PengramGhostOff">Режим призрака выключен</string>
@@ -497,6 +499,9 @@
     <string name="PengramBackupImportConfirm">Текущие настройки Pengram будут заменены теми, что лежат в буфере обмена. Продолжить?</string>
     <string name="PengramBackupImported">Настройки применены</string>
     <string name="PengramBackupImportConfirmCount">Этот бэкап изменит настроек: %d. Продолжить?</string>
+    <string name="PengramBackupImportAiChanged">ИИ-сервисы: изменится — %d (ключи API внутри не показываются).</string>
+    <string name="PengramBackupImportSecretChanged">Ключи API сервисов будут заменены.</string>
+    <string name="PengramBackupImportSkipped">Пропущено (неизвестные или несовместимые): %d.</string>
     <string name="PengramBackupSameSettings">Настройки уже совпадают</string>
     <string name="PengramBackupOpenTitle">Настройки Pengram</string>
     <string name="PengramBackupOpenMessage">Этот файл — сохранённые настройки Pengram. Применить их? Текущие настройки будут заменены.</string>

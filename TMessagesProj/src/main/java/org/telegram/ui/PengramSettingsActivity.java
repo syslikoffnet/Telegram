@@ -2951,12 +2951,15 @@ public class PengramSettingsActivity extends UniversalFragment {
         confirmBackupApply(json);
     }
 
-    /** подтверждение импорта с честным счётчиком изменений; совпадение — без диалога */
+    /** подтверждение импорта с предпросмотром: группы изменений, пропуски и
+     *  замаскированные секреты; совпадение — без диалога */
     private void confirmBackupApply(String json) {
         if (getParentActivity() == null) {
             return;
         }
-        final int diff = org.telegram.messenger.PengramBackup.countDifferences(json);
+        final org.telegram.messenger.PengramConfig.ImportPreview preview =
+                org.telegram.messenger.PengramConfig.importPreview(json);
+        final int diff = preview.valid ? preview.changed + preview.aiChanged : -1;
         if (diff == 0) {
             BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check,
                     getString(R.string.PengramBackupSameSettings)).show();
@@ -2964,9 +2967,22 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
         final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         builder.setTitle(getString(R.string.PengramBackupImport));
-        builder.setMessage(diff > 0
-                ? LocaleController.formatString(R.string.PengramBackupImportConfirmCount, diff)
-                : getString(R.string.PengramBackupImportConfirm));
+        String message = getString(R.string.PengramBackupImportConfirm);
+        if (diff > 0) {
+            message = LocaleController.formatString(R.string.PengramBackupImportConfirmCount, diff);
+            if (preview.aiChanged > 0) {
+                message += "\n" + LocaleController.formatString(
+                        R.string.PengramBackupImportAiChanged, preview.aiChanged);
+            }
+            if (preview.secretChanged) {
+                message += "\n" + getString(R.string.PengramBackupImportSecretChanged);
+            }
+            if (preview.skipped > 0) {
+                message += "\n" + LocaleController.formatString(
+                        R.string.PengramBackupImportSkipped, preview.skipped);
+            }
+        }
+        builder.setMessage(message);
         builder.setPositiveButton(getString(R.string.PengramBackupApply), (d, w) -> {
             if (org.telegram.messenger.PengramBackup.apply(json)) {
                 afterSettingsReplaced(getString(R.string.PengramBackupImported));
@@ -4592,6 +4608,8 @@ public class PengramSettingsActivity extends UniversalFragment {
         switch (provider) {
             case PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE: return R.string.PengramExternalTranslatorGoogle;
             case PengramConfig.EXTERNAL_TRANSLATOR_YANDEX: return R.string.PengramExternalTranslatorYandex;
+            case PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT: return R.string.PengramExternalTranslatorMicrosoft;
+            case PengramConfig.EXTERNAL_TRANSLATOR_AUTO: return R.string.PengramExternalTranslatorAuto;
             default: return R.string.PengramExternalTranslatorTelegram;
         }
     }
@@ -5751,18 +5769,21 @@ public class PengramSettingsActivity extends UniversalFragment {
                 final CharSequence[] options = new CharSequence[]{
                         getString(R.string.PengramExternalTranslatorTelegram),
                         getString(R.string.PengramExternalTranslatorGoogle),
-                        getString(R.string.PengramExternalTranslatorYandex)
+                        getString(R.string.PengramExternalTranslatorYandex),
+                        getString(R.string.PengramExternalTranslatorMicrosoft),
+                        getString(R.string.PengramExternalTranslatorAuto)
                 };
                 final int provider = PengramConfig.getExternalTranslator();
                 final int selectedIdx = provider == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE ? 1
-                        : provider == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX ? 2 : 0;
+                        : provider == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX ? 2
+                        : provider == PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT ? 3
+                        : provider == PengramConfig.EXTERNAL_TRANSLATOR_AUTO ? 4 : 0;
                 showChoicePicker(getString(R.string.PengramExternalTranslator), options, selectedIdx, value -> {
-                    if (value < 0 || value > 2) {
+                    if (value < 0 || value > 4) {
                         return;
                     }
-                    PengramConfig.setExternalTranslator(value == 1 ? PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE
-                            : value == 2 ? PengramConfig.EXTERNAL_TRANSLATOR_YANDEX
-                            : PengramConfig.EXTERNAL_TRANSLATOR_TELEGRAM);
+                    // индекс в пикере совпадает со значением EXTERNAL_TRANSLATOR_*
+                    PengramConfig.setExternalTranslator(value);
                     if (value == 0) {
                         getMessagesController().getTranslateController().cancelAllExternalTranslations();
                     }

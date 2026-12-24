@@ -2,6 +2,7 @@ package org.telegram.messenger;
 
 import android.net.Uri;
 import android.text.TextUtils;
+import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -12,10 +13,12 @@ import org.telegram.tgnet.tl.TL_iv;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.lang.reflect.Field;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.ArrayList;
@@ -26,11 +29,15 @@ import java.util.LinkedHashMap;
 /**
  * Pengram: очередь внешних переводов чата без Premium.
  *
- * Провайдеры — неофициальные эндпоинты Google Translate (client=gtx, через
- * существующий {@link org.telegram.ui.Components.TranslateAlert2#alternativeTranslate})
- * и Yandex Translate (srv=android, без ключа): поверх любого — последовательная
- * очередь с минимальным интервалом между запросами, кэш, один повтор при лимите
- * (429) и отмена по поколению (глобальная и по диалогу).
+ * Провайдеры: Google (client=gtx, через существующий
+ * {@link org.telegram.ui.Components.TranslateAlert2#alternativeTranslate}),
+ * Yandex (srv=android, без ключа) и Microsoft (опубликованная схема подписи
+ * приложения MSTranslatorAndroidApp); режим Auto идёт по цепочке
+ * Microsoft → Yandex → Google до первого успеха. Поверх любого — последовательная
+ * очередь с минимальным интервалом между запросами, кэш с учётом провайдера и
+ * языков, до трёх попыток с экспоненциальной паузой при 429/5xx/сетевых
+ * сбоях, защита URL/упоминаний/кода плейсхолдерами и отмена по поколению
+ * (глобальная и по диалогу; активный HTTP-запрос при этом обрывается).
  *
  * Текст сообщений уходит третьей стороне (серверы выбранного провайдера). Секретные чаты сюда не
  * допускаются: {@link #isEnabledForDialog(long)} возвращает false для
@@ -45,7 +52,23 @@ public class PengramChatTranslator {
     private static final int CACHE_LIMIT = 256;
     private static final int CACHE_TEXT_LIMIT = 4096;
     private static final long MIN_REQUEST_INTERVAL_MS = 150;
-    private static final long RETRY_DELAY_MS = 1000;
+    /** всего попыток на запрос (первая + повторы) при 429/5xx/сетевом сбое */
+    private static final int MAX_ATTEMPTS = 3;
+    private static final long RETRY_BASE_MS = 700;
+    private static final long RETRY_CAP_MS = 8000;
+
+    // исходы провайдеров: повторы и цепочка Auto принимают решения по ним
+    private static final int KIND_OK = 0;
+    private static final int KIND_RATE_LIMIT = 1;
+    private static final int KIND_TRANSIENT = 2;
+    private static final int KIND_FATAL = 3;
+
+    private interface ProviderCallback {
+        void onResult(String result, int kind);
+    }
+
+    /** активный HTTP-запрос провайдера (очередь последовательная — он один) */
+    private static volatile HttpURLConnection activeConnection;
     private static final int RICH_LEAF_LIMIT = 300;
     private static final int RICH_CHARS_LIMIT = 60000;
 
@@ -413,6 +436,13 @@ public class PengramChatTranslator {
             drained = new ArrayList<>(queue);
             queue.clear();
         }
+        final HttpURLConnection connection = activeConnection;
+        if (connection != null) {
+            try {
+                connection.disconnect();
+            } catch (Throwable ignore) {
+            }
+        }
         for (Request request : drained) {
             finish(request, null, false, true);
         }
@@ -489,36 +519,112 @@ public class PengramChatTranslator {
             pump();
             return;
         }
-        dispatchTranslate(request.text, request.fromLng, request.toLng, (result, rateLimit) -> {
-            synchronized (lock) {
-                pumping = false;
-            }
-            if (result != null) {
-                if (request.fromLng != null && request.text.length() <= CACHE_TEXT_LIMIT) {
-                    synchronized (lock) {
-                        cache.put(cacheKeyFor(request.fromLng, request.toLng, request.text), result);
-                    }
+        final PengramTranslatorTokens.Protected protectedText = PengramTranslatorTokens.protect(request.text);
+        final boolean[] retriedPlain = new boolean[]{protectedText.tokens.isEmpty()};
+        dispatchTranslate(protectedText.text, request.fromLng, request.toLng, (result, kind) -> {
+            String restored = result;
+            if (result != null && !protectedText.tokens.isEmpty()) {
+                restored = PengramTranslatorTokens.restore(result, protectedText.tokens);
+                if (restored == null && !retriedPlain[0]) {
+                    // сервис потерял плейсхолдер — повторяем тем же провайдером без защиты
+                    retriedPlain[0] = true;
+                    dispatchTranslate(request.text, request.fromLng, request.toLng,
+                            (plainResult, plainKind) -> onDispatchDone(request, plainResult, plainKind));
+                    return;
                 }
-                finish(request, result, false, isStale(request));
-            } else if (Boolean.TRUE.equals(rateLimit) && request.attempts == 0 && !isStale(request)) {
-                request.attempts++;
-                request.notBefore = System.currentTimeMillis() + RETRY_DELAY_MS;
-                synchronized (lock) {
-                    queue.add(0, request);
-                }
-            } else {
-                finish(request, null, Boolean.TRUE.equals(rateLimit), isStale(request));
             }
-            pump();
+            onDispatchDone(request, restored, kind);
         });
     }
 
-    private void dispatchTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
-        if (PengramConfig.getExternalTranslator() == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX) {
-            translateWithYandex(text, fromLng, toLng, done);
-        } else {
-            org.telegram.ui.Components.TranslateAlert2.alternativeTranslate(text, fromLng, toLng, done);
+    private void onDispatchDone(Request request, String result, int kind) {
+        synchronized (lock) {
+            pumping = false;
         }
+        if (result != null) {
+            if (request.fromLng != null && request.text.length() <= CACHE_TEXT_LIMIT) {
+                String key;
+                synchronized (lock) {
+                    key = cacheKeyFor(request.fromLng, request.toLng, request.text);
+                    cache.put(key, result);
+                }
+            }
+            finish(request, result, false, isStale(request));
+        } else if ((kind == KIND_RATE_LIMIT || kind == KIND_TRANSIENT)
+                && request.attempts < MAX_ATTEMPTS - 1 && !isStale(request)) {
+            request.attempts++;
+            long backoff = Math.min(RETRY_CAP_MS, RETRY_BASE_MS << (request.attempts - 1));
+            if (kind == KIND_RATE_LIMIT) {
+                backoff = Math.max(backoff, 1500);
+            }
+            request.notBefore = System.currentTimeMillis() + backoff;
+            synchronized (lock) {
+                queue.add(0, request);
+            }
+        } else {
+            finish(request, null, kind == KIND_RATE_LIMIT, isStale(request));
+        }
+        pump();
+    }
+
+    private void dispatchTranslate(String text, String fromLng, String toLng, ProviderCallback done) {
+        final int mode = PengramConfig.getExternalTranslator();
+        if (mode == PengramConfig.EXTERNAL_TRANSLATOR_AUTO) {
+            translateChain(text, fromLng, toLng,
+                    new int[]{PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT,
+                            PengramConfig.EXTERNAL_TRANSLATOR_YANDEX,
+                            PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE},
+                    0, false, done);
+        } else {
+            dispatchSingle(mode, text, fromLng, toLng, done);
+        }
+    }
+
+    private static void dispatchSingle(int mode, String text, String fromLng, String toLng, ProviderCallback done) {
+        if (mode == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX) {
+            translateWithYandex(text, fromLng, toLng, done);
+        } else if (mode == PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT) {
+            translateWithMicrosoft(text, fromLng, toLng, done);
+        } else {
+            org.telegram.ui.Components.TranslateAlert2.alternativeTranslate(text, fromLng, toLng,
+                    (result, rateLimit) -> done.onResult(result,
+                            result != null ? KIND_OK
+                                    : Boolean.TRUE.equals(rateLimit) ? KIND_RATE_LIMIT : KIND_TRANSIENT));
+        }
+    }
+
+    /** Auto: провайдеры по очереди до первого успеха; итоговая ошибка — RATE, если хоть один упёрся в лимит. */
+    private static void translateChain(String text, String fromLng, String toLng, int[] order, int index,
+                                       boolean sawRateLimit, ProviderCallback done) {
+        if (index >= order.length) {
+            done.onResult(null, sawRateLimit ? KIND_RATE_LIMIT : KIND_TRANSIENT);
+            return;
+        }
+        dispatchSingle(order[index], text, fromLng, toLng, (result, kind) -> {
+            if (result != null) {
+                done.onResult(result, KIND_OK);
+            } else {
+                translateChain(text, fromLng, toLng, order, index + 1,
+                        sawRateLimit || kind == KIND_RATE_LIMIT, done);
+            }
+        });
+    }
+
+    /** Граница следующего куска: по последнему пробелу до лимита, не разрезая суррогатную пару. */
+    private static int chunkEnd(String text, int start, int limit) {
+        int end = Math.min(text.length(), start + limit);
+        if (end < text.length()) {
+            int cut = end;
+            while (cut > start + 1024 && !Character.isWhitespace(text.charAt(cut - 1))) {
+                cut--;
+            }
+            if (cut > start && Character.isWhitespace(text.charAt(cut - 1))) {
+                end = cut;
+            } else if (Character.isHighSurrogate(text.charAt(end - 1))) {
+                end--;
+            }
+        }
+        return end;
     }
 
     // --- Yandex Translate: keyless srv=android endpoint (POST form, JSON reply) ---
@@ -549,11 +655,11 @@ public class PengramChatTranslator {
         return code.substring(0, cut);
     }
 
-    private static void translateWithYandex(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
+    private static void translateWithYandex(String text, String fromLng, String toLng, ProviderCallback done) {
         new Thread(() -> {
             final String to = yandexLang(toLng);
             if (to == null || to.isEmpty()) {
-                done.run(null, false);
+                done.onResult(null, KIND_FATAL);
                 return;
             }
             final String from = yandexLang(fromLng);
@@ -562,39 +668,30 @@ public class PengramChatTranslator {
                 final StringBuilder out = new StringBuilder();
                 int start = 0;
                 while (start < text.length()) {
-                    int end = Math.min(text.length(), start + YANDEX_CHUNK_CHARS);
-                    if (end < text.length()) {
-                        int cut = end;
-                        while (cut > start + 1024 && !Character.isWhitespace(text.charAt(cut - 1))) {
-                            cut--;
-                        }
-                        if (cut > start && Character.isWhitespace(text.charAt(cut - 1))) {
-                            end = cut;
-                        } else if (Character.isHighSurrogate(text.charAt(end - 1))) {
-                            end--;
-                        }
-                    }
-                    final boolean[] rateLimit = new boolean[1];
-                    final String piece = yandexTranslateOnce(text.substring(start, end), lang, rateLimit);
+                    final int end = chunkEnd(text, start, YANDEX_CHUNK_CHARS);
+                    final int[] kind = new int[]{KIND_TRANSIENT};
+                    final String piece = yandexTranslateOnce(text.substring(start, end), lang, kind);
                     if (piece == null) {
-                        done.run(null, rateLimit[0]);
+                        done.onResult(null, kind[0]);
                         return;
                     }
                     out.append(piece);
                     start = end;
                 }
-                done.run(out.toString(), false);
+                done.onResult(out.toString(), KIND_OK);
             } catch (Throwable e) {
-                done.run(null, false);
+                done.onResult(null, KIND_TRANSIENT);
             }
         }).start();
     }
 
-    private static String yandexTranslateOnce(String text, String lang, boolean[] rateLimit) {
+    private static String yandexTranslateOnce(String text, String lang, int[] kind) {
+        kind[0] = KIND_TRANSIENT;
         HttpURLConnection connection = null;
         try {
             final URL url = new URL("https://translate.yandex.net/api/v1/tr.json/translate?&srv=android&id=" + YANDEX_UUID + "-0-0");
             connection = (HttpURLConnection) url.openConnection();
+            activeConnection = connection;
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(YANDEX_TIMEOUT_MS);
             connection.setReadTimeout(YANDEX_TIMEOUT_MS);
@@ -622,39 +719,206 @@ public class PengramChatTranslator {
                     response = sb.toString();
                 }
             }
-            return parseYandexResponse(response, status, rateLimit);
+            return parseYandexResponse(response, status, kind);
         } catch (Throwable e) {
             return null;
         } finally {
+            if (activeConnection == connection) {
+                activeConnection = null;
+            }
             if (connection != null) {
                 connection.disconnect();
             }
         }
     }
 
-    private static String parseYandexResponse(String body, int httpStatus, boolean[] rateLimit) {
+    private static String parseYandexResponse(String body, int httpStatus, int[] kind) {
         if (TextUtils.isEmpty(body)) {
-            if (httpStatus == 429) {
-                rateLimit[0] = true;
-            }
+            kind[0] = httpStatus == 429 ? KIND_RATE_LIMIT : KIND_TRANSIENT;
             return null;
         }
         try {
             final JSONObject json = new JSONObject(body);
             final int code = json.optInt("code", httpStatus >= 200 && httpStatus < 300 ? 200 : httpStatus);
             if (code == 429 || code == 1052 || httpStatus == 429) {
-                rateLimit[0] = true;
+                kind[0] = KIND_RATE_LIMIT;
                 return null;
             }
             if (code != 200 || !json.has("text")) {
+                kind[0] = code >= 500 || httpStatus >= 500 ? KIND_TRANSIENT : KIND_FATAL;
                 return null;
             }
             final JSONArray array = json.getJSONArray("text");
             if (array.length() == 0) {
+                kind[0] = KIND_TRANSIENT;
                 return null;
             }
             return array.optString(0);
         } catch (Throwable e) {
+            kind[0] = KIND_TRANSIENT;
+            return null;
+        }
+    }
+
+    // --- Microsoft Translator: опубликованная схема подписи MSTranslatorAndroidApp ---
+
+    // Ключ подписи официального Android-приложения Microsoft Translator —
+    // публичный параметр опубликованных клиентов (HMAC-ключ, не секрет учётки).
+    private static final String MICROSOFT_SIGNING_KEY = "oik6PdDdMnOXemTbwvMn9de/h9lFnfBaCWbGMMZqqoSaQaqUOqjVGm5NqsmjcBI1x+sS9ugjB55HEJWRiFXYFw";
+    private static final int MICROSOFT_CHUNK_CHARS = 4500;
+    private static final int MICROSOFT_TIMEOUT_MS = 10000;
+    private static final int MICROSOFT_MAX_RESPONSE_CHARS = 1 << 20;
+
+    private static void translateWithMicrosoft(String text, String fromLng, String toLng, ProviderCallback done) {
+        new Thread(() -> {
+            final String to = toLng == null ? "" : toLng.trim();
+            if (to.isEmpty()) {
+                done.onResult(null, KIND_FATAL);
+                return;
+            }
+            String from = fromLng == null ? "" : fromLng.trim();
+            if (from.equalsIgnoreCase("auto")) {
+                from = "";
+            }
+            try {
+                final StringBuilder out = new StringBuilder();
+                int start = 0;
+                while (start < text.length()) {
+                    final int end = chunkEnd(text, start, MICROSOFT_CHUNK_CHARS);
+                    final int[] kind = new int[]{KIND_TRANSIENT};
+                    final String piece = microsoftTranslateOnce(text.substring(start, end), from, to, kind);
+                    if (piece == null) {
+                        done.onResult(null, kind[0]);
+                        return;
+                    }
+                    out.append(piece);
+                    start = end;
+                }
+                done.onResult(out.toString(), KIND_OK);
+            } catch (Throwable e) {
+                done.onResult(null, KIND_TRANSIENT);
+            }
+        }).start();
+    }
+
+    private static String microsoftTranslateOnce(String text, String from, String to, int[] kind) {
+        kind[0] = KIND_TRANSIENT;
+        final String signature;
+        try {
+            signature = microsoftSignature(microsoftPath(from, to));
+        } catch (Throwable e) {
+            kind[0] = KIND_FATAL;
+            return null;
+        }
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL("https://" + microsoftPath(from, to));
+            connection = (HttpURLConnection) url.openConnection();
+            activeConnection = connection;
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(MICROSOFT_TIMEOUT_MS);
+            connection.setReadTimeout(MICROSOFT_TIMEOUT_MS);
+            connection.setRequestProperty("X-Mt-Signature", signature);
+            connection.setRequestProperty("User-Agent", "okhttp/4.5.0");
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            connection.setDoOutput(true);
+            final JSONArray bodyArray = new JSONArray();
+            bodyArray.put(new JSONObject().put("Text", text));
+            final byte[] requestBytes = bodyArray.toString().getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = connection.getOutputStream()) {
+                os.write(requestBytes);
+            }
+            final int status = connection.getResponseCode();
+            final java.io.InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String response = null;
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    final StringBuilder sb = new StringBuilder();
+                    final char[] buf = new char[4096];
+                    int n;
+                    while ((n = reader.read(buf)) != -1) {
+                        sb.append(buf, 0, n);
+                        if (sb.length() > MICROSOFT_MAX_RESPONSE_CHARS) {
+                            break;
+                        }
+                    }
+                    response = sb.toString();
+                }
+            }
+            return parseMicrosoftResponse(response, status, kind);
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            if (activeConnection == connection) {
+                activeConnection = null;
+            }
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static String microsoftPath(String from, String to) {
+        return "api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=" + from
+                + "&to=" + to + "&textType=plain";
+    }
+
+    /** Подпись X-Mt-Signature: HMAC-SHA256 по нижнему регистру (схема + закодированный путь + дата + nonce). */
+    private static String microsoftSignature(String path) throws Exception {
+        final String nonce = UUID.randomUUID().toString().replace("-", "");
+        final java.text.SimpleDateFormat format =
+                new java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss", java.util.Locale.US);
+        format.setTimeZone(java.util.TimeZone.getTimeZone("GMT"));
+        final String date = format.format(new java.util.Date()).toLowerCase(java.util.Locale.US) + "GMT";
+        final String payload = ("MSTranslatorAndroidApp" + URLEncoder.encode(path, "UTF-8") + date + nonce)
+                .toLowerCase(java.util.Locale.US);
+        final javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(Base64.decode(MICROSOFT_SIGNING_KEY, Base64.NO_WRAP), "HmacSHA256"));
+        final String hmac = Base64.encodeToString(
+                mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
+        return "MSTranslatorAndroidApp::" + hmac + "::" + date + "::" + nonce;
+    }
+
+    private static String parseMicrosoftResponse(String body, int httpStatus, int[] kind) {
+        if (TextUtils.isEmpty(body)) {
+            kind[0] = httpStatus == 429 ? KIND_RATE_LIMIT : KIND_TRANSIENT;
+            return null;
+        }
+        try {
+            if (!body.startsWith("[")) {
+                int code = 0;
+                try {
+                    final JSONObject error = new JSONObject(body).optJSONObject("error");
+                    if (error != null) {
+                        code = error.optInt("code");
+                    }
+                } catch (Throwable ignore) {
+                }
+                if (httpStatus == 429 || code == 429001) {
+                    kind[0] = KIND_RATE_LIMIT;
+                } else if (httpStatus == 401 || code / 1000 == 401) {
+                    kind[0] = KIND_FATAL;
+                } else if (httpStatus >= 500 && httpStatus < 600) {
+                    kind[0] = KIND_TRANSIENT;
+                } else {
+                    kind[0] = KIND_FATAL;
+                }
+                return null;
+            }
+            final JSONArray array = new JSONArray(body);
+            if (array.length() == 0) {
+                kind[0] = KIND_TRANSIENT;
+                return null;
+            }
+            final String translated = array.getJSONObject(0).getJSONArray("translations")
+                    .getJSONObject(0).optString("text", null);
+            if (TextUtils.isEmpty(translated)) {
+                kind[0] = KIND_TRANSIENT;
+                return null;
+            }
+            return translated;
+        } catch (Throwable e) {
+            kind[0] = KIND_TRANSIENT;
             return null;
         }
     }
