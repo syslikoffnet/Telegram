@@ -45,4 +45,12 @@ check("arrow navigation walks the merged list",
 check("local auto-open on Enter kept for deleted-only queries",
       "if (localSearchHitMessageId == 0) {\n                pengramOpenLocalSearchResult(0);" in ca)
 
+check("no stale-index suppression left in handler",
+      "localDeletedSearchIndex >= 0" not in handler)
+check("jump is not gated on the pending local query",
+      "pendingDeletedSearchQuery != null" not in handler)
+check("arrow handler does not depend on searchingQuery",
+      "searchingQuery" not in ca[ca.index("private void goToNextOrPrevSearchMessage"):
+                                 ca.index("private void loadLastUnreadMention")])
+
 print("\nALL PASSED")
