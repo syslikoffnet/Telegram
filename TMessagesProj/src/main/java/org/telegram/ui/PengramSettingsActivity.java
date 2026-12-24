@@ -2946,12 +2946,25 @@ public class PengramSettingsActivity extends UniversalFragment {
             BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramBackupWrongPassword)).show();
             return;
         }
+        confirmBackupApply(json);
+    }
+
+    /** подтверждение импорта с честным счётчиком изменений; совпадение — без диалога */
+    private void confirmBackupApply(String json) {
         if (getParentActivity() == null) {
+            return;
+        }
+        final int diff = org.telegram.messenger.PengramBackup.countDifferences(json);
+        if (diff == 0) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check,
+                    getString(R.string.PengramBackupSameSettings)).show();
             return;
         }
         final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         builder.setTitle(getString(R.string.PengramBackupImport));
-        builder.setMessage(getString(R.string.PengramBackupImportConfirm));
+        builder.setMessage(diff > 0
+                ? LocaleController.formatString(R.string.PengramBackupImportConfirmCount, diff)
+                : getString(R.string.PengramBackupImportConfirm));
         builder.setPositiveButton(getString(R.string.PengramBackupApply), (d, w) -> {
             if (org.telegram.messenger.PengramBackup.apply(json)) {
                 afterSettingsReplaced(getString(R.string.PengramBackupImported));
@@ -2980,22 +2993,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramBackupNothing)).show();
             return;
         }
-        final String json = clip;
-        if (getParentActivity() == null) {
-            return;
-        }
-        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(getString(R.string.PengramBackupImport));
-        builder.setMessage(getString(R.string.PengramBackupImportConfirm));
-        builder.setPositiveButton(getString(R.string.PengramBackupApply), (d, w) -> {
-            if (PengramConfig.importFromJson(json)) {
-                afterSettingsReplaced(getString(R.string.PengramBackupImported));
-            } else {
-                BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramBackupFailed)).show();
-            }
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
+        confirmBackupApply(clip);
     }
 
     /** один и тот же диалог пароля на экспорт и импорт */

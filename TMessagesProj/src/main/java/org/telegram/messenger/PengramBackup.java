@@ -298,6 +298,11 @@ public final class PengramBackup {
         return PengramConfig.importFromJson(json);
     }
 
+    /** сколько настроек изменится при импорте; -1 — не наш бэкап, 0 — уже совпадает */
+    public static int countDifferences(String json) {
+        return PengramConfig.countImportDifferences(json);
+    }
+
     // ------------------------------- мелочи -------------------------------
 
     private static boolean hasPassword(String password) {

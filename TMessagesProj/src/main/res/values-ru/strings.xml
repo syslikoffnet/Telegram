@@ -496,6 +496,8 @@
     <string name="PengramBackupApply">Применить</string>
     <string name="PengramBackupImportConfirm">Текущие настройки Pengram будут заменены теми, что лежат в буфере обмена. Продолжить?</string>
     <string name="PengramBackupImported">Настройки применены</string>
+    <string name="PengramBackupImportConfirmCount">Этот бэкап изменит настроек: %d. Продолжить?</string>
+    <string name="PengramBackupSameSettings">Настройки уже совпадают</string>
     <string name="PengramBackupOpenTitle">Настройки Pengram</string>
     <string name="PengramBackupOpenMessage">Этот файл — сохранённые настройки Pengram. Применить их? Текущие настройки будут заменены.</string>
     <string name="PengramBackupOpenDone">Настройки применены. Часть изменений появится после перезапуска приложения.</string>

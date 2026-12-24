@@ -11779,6 +11779,8 @@
     <string name="PengramBackupApply">Apply</string>
     <string name="PengramBackupImportConfirm">Current Pengram settings will be replaced with the ones from the clipboard. Continue?</string>
     <string name="PengramBackupImported">Settings applied</string>
+    <string name="PengramBackupImportConfirmCount">This backup will change settings: %d. Continue?</string>
+    <string name="PengramBackupSameSettings">Settings are already the same</string>
     <string name="PengramBackupOpenTitle">Pengram settings</string>
     <string name="PengramBackupOpenMessage">This file contains saved Pengram settings. Apply them? Your current settings will be replaced.</string>
     <string name="PengramBackupOpenDone">Settings applied. Some changes will appear after restarting the app.</string>

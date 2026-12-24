@@ -4569,6 +4569,114 @@ public class PengramConfig {
         return false;
     }
 
+    /**
+     * Сколько настроек реально изменится при импорте этого JSON — для честного
+     * диалога подтверждения (как diff у exteraGram, но поверх нашего белого
+     * списка и проверки типов). -1 — не наш бэкап / битый JSON; 0 — совпадает.
+     * AI ключи тоже считаются: они перезапишутся, если есть в файле.
+     */
+    public static int countImportDifferences(String json) {
+        if (json == null) {
+            return -1;
+        }
+        final SharedPreferences p = prefs();
+        if (p == null) {
+            return -1;
+        }
+        try {
+            final org.json.JSONObject root = new org.json.JSONObject(json.trim());
+            if (!root.has("pengram") || !root.has("values")) {
+                return -1;
+            }
+            final org.json.JSONObject values = root.getJSONObject("values");
+            if (values.length() > MAX_IMPORT_KEYS) {
+                return -1;
+            }
+            final org.json.JSONObject types = root.optJSONObject("types");
+            final java.util.Map<String, ?> currentValues = p.getAll();
+            int diff = 0;
+            final java.util.Iterator<String> keys = values.keys();
+            while (keys.hasNext()) {
+                final String key = keys.next();
+                if (!isExportableKey(key)) {
+                    continue;
+                }
+                final String declaredType = types != null ? types.optString(key, null) : null;
+                final Object importedValue = values.get(key);
+                if (!isCompatibleImportValue(currentValues.get(key), importedValue, declaredType)) {
+                    continue;
+                }
+                if (!importedValueEqualsCurrent(currentValues.get(key), importedValue, declaredType)) {
+                    diff++;
+                }
+            }
+            if (ApplicationLoader.applicationContext != null) {
+                final org.json.JSONObject aiObj = root.optJSONObject("ai");
+                if (aiObj != null && aiObj.length() <= 64) {
+                    final org.json.JSONObject aiTypes = root.optJSONObject("aiTypes");
+                    final java.util.Map<String, ?> currentAiValues = ApplicationLoader.applicationContext
+                            .getSharedPreferences(PengramAI.PREFS, Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> aiKeys = aiObj.keys();
+                    while (aiKeys.hasNext()) {
+                        final String k = aiKeys.next();
+                        if (!EXPORTABLE_AI_KEYS.contains(k)) {
+                            continue;
+                        }
+                        final String dt = aiTypes != null ? aiTypes.optString(k, null) : null;
+                        final Object importedAiValue = aiObj.get(k);
+                        if (!isCompatibleImportValue(currentAiValues.get(k), importedAiValue, dt)) {
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentAiValues.get(k), importedAiValue, dt)) {
+                            diff++;
+                        }
+                    }
+                }
+            }
+            return diff;
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    private static boolean importedValueEqualsCurrent(Object current, Object imported, String declaredType) {
+        if (current == null || imported == null || imported == org.json.JSONObject.NULL) {
+            return false;
+        }
+        if (current instanceof Boolean) {
+            return imported instanceof Boolean && current.equals(imported);
+        }
+        if (current instanceof String) {
+            return imported instanceof String && current.equals(imported);
+        }
+        if (current instanceof Float) {
+            return imported instanceof Number
+                    && Float.compare((Float) current, ((Number) imported).floatValue()) == 0;
+        }
+        if (current instanceof Long || current instanceof Integer) {
+            return imported instanceof Number
+                    && ((Number) current).longValue() == ((Number) imported).longValue();
+        }
+        if (current instanceof java.util.Set) {
+            if (!(imported instanceof org.json.JSONArray)) {
+                return false;
+            }
+            final org.json.JSONArray arr = (org.json.JSONArray) imported;
+            final java.util.Set<?> currentSet = (java.util.Set<?>) current;
+            if (arr.length() != currentSet.size()) {
+                return false;
+            }
+            for (int i = 0; i < arr.length(); i++) {
+                final String item = arr.optString(i, null);
+                if (item == null || !currentSet.contains(item)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return String.valueOf(current).equals(String.valueOf(imported));
+    }
+
     /** принимает JSON из exportToJson() / .pen; false — если это не наши настройки */
     public static boolean importFromJson(String json) {
         if (json == null) {
