@@ -1,7 +1,25 @@
 package org.telegram.messenger;
 
+import android.content.Context;
 import android.text.TextUtils;
 
+import androidx.core.util.Consumer;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 
 /**
@@ -402,4 +420,204 @@ public final class PengramMusicMeta {
         }
         return false;
     }
+    // --- Живые обложки без чужих API-ключей ---------------------------------
+    // Источник — keyless iTunes Search API (только HttpURLConnection).
+    // Spotify намеренно пропущен: ему нужны ключи приложения.
+    private static final Object liveArtworkLock = new Object();
+    private static final HashMap<String, String> liveArtworkMemory = new HashMap<>();
+    private static final HashSet<String> liveArtworkMisses = new HashSet<>();
+    private static final HashMap<String, ArrayList<Consumer<String>>> liveArtworkWaiters = new HashMap<>();
+    private static final int LIVE_ARTWORK_MAX_CACHE = 512;
+    private static final int LIVE_ARTWORK_MAX_DISK_FILES = 300;
+
+    /**
+     * Запрашивает живую обложку трека по автору/названию. Колбэк всегда
+     * приходит на UI-потоке; {@code null} — обложки нет (или она уже в кэше
+     * пустых результатов). Повторные запросы того же трека дедуплицируются.
+     */
+    public static void fetchLiveArtwork(Context context, String author, String title, Consumer<String> callback) {
+        if (callback == null) {
+            return;
+        }
+        final String query = liveArtworkQuery(author, title);
+        if (query == null || context == null) {
+            AndroidUtilities.runOnUIThread(() -> callback.accept(null));
+            return;
+        }
+        synchronized (liveArtworkLock) {
+            final String cached = liveArtworkMemory.get(query);
+            if (cached != null) {
+                AndroidUtilities.runOnUIThread(() -> callback.accept(cached));
+                return;
+            }
+            if (liveArtworkMisses.contains(query)) {
+                AndroidUtilities.runOnUIThread(() -> callback.accept(null));
+                return;
+            }
+        }
+        final String disk = readLiveArtworkDisk(context, query);
+        if (disk != null) {
+            synchronized (liveArtworkLock) {
+                liveArtworkMemory.put(query, disk);
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.accept(disk));
+            return;
+        }
+        final boolean startFetch;
+        synchronized (liveArtworkLock) {
+            ArrayList<Consumer<String>> waiters = liveArtworkWaiters.get(query);
+            if (waiters == null) {
+                waiters = new ArrayList<>();
+                liveArtworkWaiters.put(query, waiters);
+                startFetch = true;
+            } else {
+                startFetch = false;
+            }
+            waiters.add(callback);
+        }
+        if (!startFetch) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            final String url = fetchLiveArtworkFromNetwork(query);
+            final ArrayList<Consumer<String>> waiters;
+            synchronized (liveArtworkLock) {
+                waiters = liveArtworkWaiters.remove(query);
+                if (url != null) {
+                    if (liveArtworkMemory.size() >= LIVE_ARTWORK_MAX_CACHE) {
+                        liveArtworkMemory.clear();
+                    }
+                    liveArtworkMemory.put(query, url);
+                } else {
+                    if (liveArtworkMisses.size() >= LIVE_ARTWORK_MAX_CACHE) {
+                        liveArtworkMisses.clear();
+                    }
+                    liveArtworkMisses.add(query);
+                }
+            }
+            if (url != null) {
+                writeLiveArtworkDisk(context, query, url);
+            }
+            if (waiters != null && !waiters.isEmpty()) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (Consumer<String> waiter : waiters) {
+                        waiter.accept(url);
+                    }
+                });
+            }
+        });
+    }
+
+    private static String liveArtworkQuery(String author, String title) {
+        if (TextUtils.isEmpty(title) || title.trim().isEmpty()) {
+            return null;
+        }
+        String query = (author == null ? "" : author.trim()) + " " + title.trim();
+        query = query.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        if (query.length() > 120) {
+            query = query.substring(0, 120).trim();
+        }
+        return query.isEmpty() ? null : query;
+    }
+
+    private static String fetchLiveArtworkFromNetwork(String query) {
+        HttpURLConnection conn = null;
+        try {
+            final String urlStr = "https://itunes.apple.com/search?term="
+                    + URLEncoder.encode(query, "UTF-8") + "&media=music&entity=song&limit=1&lang=ru_ru";
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android; Pengram)");
+            if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                return null;
+            }
+            final StringBuilder sb = new StringBuilder(2048);
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                final char[] buf = new char[2048];
+                int n;
+                while ((n = br.read(buf)) != -1) {
+                    sb.append(buf, 0, n);
+                    if (sb.length() > 256 * 1024) {
+                        break;
+                    }
+                }
+            }
+            final JSONArray results = new JSONObject(sb.toString()).optJSONArray("results");
+            if (results == null || results.length() == 0) {
+                return null;
+            }
+            final String artwork = results.optJSONObject(0).optString("artworkUrl100", "");
+            if (artwork.isEmpty()) {
+                return null;
+            }
+            return artwork.replace("100x100bb", "600x600bb");
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignore) {
+                }
+            }
+        }
+    }
+
+    private static File liveArtworkFile(Context context, String query) {
+        try {
+            final MessageDigest digest = MessageDigest.getInstance("MD5");
+            final byte[] hash = digest.digest(query.getBytes(StandardCharsets.UTF_8));
+            final StringBuilder name = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                name.append(Character.forDigit((b >> 4) & 0xF, 16));
+                name.append(Character.forDigit(b & 0xF, 16));
+            }
+            return new File(new File(context.getCacheDir(), "pengram-live-artwork"), name.toString() + ".url");
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    private static String readLiveArtworkDisk(Context context, String query) {
+        final File file = liveArtworkFile(context, query);
+        if (file == null || !file.isFile() || file.length() == 0 || file.length() > 4096) {
+            return null;
+        }
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
+            final String url = br.readLine();
+            return !TextUtils.isEmpty(url) && url.startsWith("http") ? url.trim() : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static void writeLiveArtworkDisk(Context context, String query, String url) {
+        final File file = liveArtworkFile(context, query);
+        if (file == null) {
+            return;
+        }
+        try {
+            final File dir = file.getParentFile();
+            if (dir != null && !dir.exists()) {
+                dir.mkdirs();
+            }
+            final File[] existing = dir == null ? null : dir.listFiles();
+            if (existing != null && existing.length >= LIVE_ARTWORK_MAX_DISK_FILES) {
+                return;
+            }
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(url.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
 }

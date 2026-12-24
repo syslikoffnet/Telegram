@@ -22,6 +22,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -29,6 +30,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
@@ -67,8 +71,9 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     private final FrameLayout rootLayout;
     private final FrameLayout cardLayout;
     private FrameLayout queueContainer;
-    private LinearLayout queueList;
-    private android.widget.ScrollView queueScroll;
+    private RecyclerView queueRecyclerView;
+    private QueueAdapter queueAdapter;
+    private int queueLayoutMode = -1;
     private ImageView queueButton;
     private boolean queueShown;
     /** что показываем в панели: очередь (0) или музыку этого чата (1) */
@@ -84,7 +89,6 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     private boolean chatTracksLoadError;
     private int chatTracksMinLoadedId;
     private int chatTracksRequestIndex;
-    private int chatTracksWindowStart;
     private int chatTracksGuid;
     private Runnable chatTracksTimeout;
     private PengramTrackButton prevTrackButton;
@@ -714,12 +718,14 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                 this::cyclePanelView);
         rightActions.addView(viewModeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34));
 
-        queueScroll = new android.widget.ScrollView(context);
-        queueList = new LinearLayout(context);
-        queueList.setOrientation(LinearLayout.VERTICAL);
-        queueList.setPadding(0, 0, 0, dp(10));
-        queueScroll.addView(queueList, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-        panel.addView(queueScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
+        queueAdapter = new QueueAdapter();
+        queueRecyclerView = new RecyclerView(context);
+        queueRecyclerView.setLayoutManager(new LinearLayoutManager(context));
+        queueRecyclerView.setAdapter(queueAdapter);
+        queueRecyclerView.setItemAnimator(null);
+        queueRecyclerView.setClipToPadding(false);
+        queueRecyclerView.setPadding(0, 0, 0, dp(10));
+        panel.addView(queueRecyclerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
                 Gravity.FILL, 0, 52, 0, 0));
 
         cardLayout.addView(queueContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -885,7 +891,6 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             chatTracks.clear();
             chatTrackIds.clear();
             chatTracksMinLoadedId = 0;
-            chatTracksWindowStart = 0;
             chatTracksEndReached = false;
             chatTracksLoadError = false;
             chatTracksLoading = false;
@@ -940,7 +945,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     }
 
     private void updateQueue() {
-        if (queueList == null) {
+        if (queueRecyclerView == null || queueAdapter == null) {
             return;
         }
         if (panelTab == 1) {
@@ -951,23 +956,20 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
         if (playlist == null || playlist.isEmpty()) {
             final long emptySig = computePlaylistSignature(0, PengramConfig.getTracksView(), accentColor, false, null, null, 0, 0, false);
-            if (emptySig == lastQueueSignature && queueList.getChildCount() > 0) {
+            if (emptySig == lastQueueSignature && queueAdapter.getItemCount() > 0) {
                 return;
             }
             lastQueueSignature = emptySig;
-            queueList.removeAllViews();
-            final TextView empty = new TextView(getContext());
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            empty.setTextColor(0x99FFFFFF);
-            empty.setGravity(Gravity.CENTER);
-            empty.setText(getString(R.string.PengramPlayerTracksEmpty));
-            queueList.addView(empty, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 80));
+            applyQueueLayoutManager();
+            queueAdapter.setEmpty(getString(R.string.PengramPlayerTracksEmpty), false);
             return;
         }
         // MediaController advances toward lower indices by default. Display
         // that order in reverse so the next song is below the active row.
+        // RecyclerView перерабатывает строки, поэтому окно в 120 треков не нужно:
+        // вся очередь отдаётся адаптеру целиком.
         final boolean reverse = !SharedConfig.playOrderReversed;
-        int current = 0;
+        int current = -1;
         for (int a = 0; a < playlist.size(); ++a) {
             if (playing != null && playlist.get(a).getId() == playing.getId()
                     && playlist.get(a).getDialogId() == playing.getDialogId()) {
@@ -975,36 +977,23 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                 break;
             }
         }
-        // очень длинные плейлисты не строим целиком — берём окно вокруг текущего трека
-        final int max = 120;
-        int from = 0, to = playlist.size();
-        if (playlist.size() > max) {
-            from = Math.max(0, current - max / 3);
-            to = Math.min(playlist.size(), from + max);
-            from = Math.max(0, to - max);
-        }
-        final long sig = computePlaylistSignature(0, PengramConfig.getTracksView(), accentColor, reverse, playing, playlist, from, to, false);
-        if (sig == lastQueueSignature && queueList.getChildCount() > 0) {
+        final long sig = computePlaylistSignature(0, PengramConfig.getTracksView(), accentColor, reverse, playing, playlist, 0, playlist.size(), false);
+        if (sig == lastQueueSignature && queueAdapter.getItemCount() > 0) {
             return;
         }
         lastQueueSignature = sig;
-        queueList.removeAllViews();
-        View activeRow = null;
-        for (int a = from; a < to; ++a) {
-            final MessageObject messageObject = playlist.get(reverse ? playlist.size() - 1 - a : a);
-            final boolean active = playing != null && messageObject.getId() == playing.getId()
-                    && messageObject.getDialogId() == playing.getDialogId();
-            addTrackView(messageObject, active, null);
-            if (active) {
-                // In grid/card mode multiple tracks share one actual row.
-                activeRow = queueList.getChildAt(queueList.getChildCount() - 1);
-            }
+        applyQueueLayoutManager();
+        final java.util.ArrayList<MessageObject> display = new java.util.ArrayList<>(playlist.size());
+        for (int a = 0; a < playlist.size(); ++a) {
+            display.add(playlist.get(reverse ? playlist.size() - 1 - a : a));
         }
-        if (queueScroll != null && activeRow != null) {
-            final View row = activeRow;
-            queueScroll.post(() -> {
-                if (row.getParent() == queueList) {
-                    queueScroll.scrollTo(0, Math.max(0, row.getTop() - dp(120)));
+        queueAdapter.setTracks(display, current, null, false);
+        if (current >= 0) {
+            final int pos = current;
+            queueRecyclerView.post(() -> {
+                final RecyclerView.LayoutManager lm = queueRecyclerView.getLayoutManager();
+                if (lm instanceof LinearLayoutManager && queueAdapter.getActiveIndex() == pos) {
+                    ((LinearLayoutManager) lm).scrollToPositionWithOffset(pos, -dp(120));
                 }
             });
         }
@@ -1015,28 +1004,16 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
         if (chatTracks.isEmpty()) {
             final long emptySig = computePlaylistSignature(1, PengramConfig.getTracksView(), accentColor, false, null, null, 0, 0, chatTracksLoading || chatTracksLoadError);
-            if (emptySig == lastQueueSignature && queueList.getChildCount() > 0) {
+            if (emptySig == lastQueueSignature && queueAdapter.getItemCount() > 0) {
                 return;
             }
             lastQueueSignature = emptySig;
-            queueList.removeAllViews();
-            final TextView empty = new TextView(getContext());
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            empty.setTextColor(0x99FFFFFF);
-            empty.setGravity(Gravity.CENTER);
-            empty.setText(getString(chatTracksLoading ? R.string.Loading : chatTracksLoadError ? R.string.TryAgain : R.string.PengramChatMusicEmpty));
-            if (chatTracksLoadError) {
-                empty.setOnClickListener(v -> {
-                    chatTracksLoadError = false;
-                    loadChatTracks();
-                    updateQueue();
-                });
-            }
-            queueList.addView(empty, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 80));
+            applyQueueLayoutManager();
+            queueAdapter.setEmpty(getString(chatTracksLoading ? R.string.Loading : chatTracksLoadError ? R.string.TryAgain : R.string.PengramChatMusicEmpty), chatTracksLoadError);
             return;
         }
         final java.util.ArrayList<MessageObject> list = new java.util.ArrayList<>(chatTracks);
-        int current = 0;
+        int current = -1;
         for (int a = 0; a < list.size(); ++a) {
             final MessageObject track = list.get(a);
             if (playing != null && track.getId() == playing.getId()
@@ -1045,52 +1022,44 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                 break;
             }
         }
-        final int max = 120;
-        if (current < chatTracksWindowStart || current >= chatTracksWindowStart + max) {
-            chatTracksWindowStart = Math.max(0, current - max / 3);
-        }
-        final int from = Math.min(chatTracksWindowStart, Math.max(0, list.size() - 1));
-        final int to = Math.min(list.size(), from + max);
-        final long sig = computePlaylistSignature(1, PengramConfig.getTracksView(), accentColor, false, playing, list, from, to,
-                chatTracksLoading || chatTracksLoadError || !chatTracksEndReached || to < list.size());
-        if (sig == lastQueueSignature && queueList.getChildCount() > 0) {
+        final boolean footer = chatTracksLoadError || chatTracksLoading || !chatTracksEndReached;
+        final long sig = computePlaylistSignature(1, PengramConfig.getTracksView(), accentColor, false, playing, list, 0, list.size(), footer);
+        if (sig == lastQueueSignature && queueAdapter.getItemCount() > 0) {
             return;
         }
         lastQueueSignature = sig;
-        queueList.removeAllViews();
-        for (int a = from; a < to; ++a) {
-            final MessageObject track = list.get(a);
-            final boolean active = playing != null && track.getId() == playing.getId()
-                    && track.getDialogId() == playing.getDialogId();
-            addTrackView(track, active, list);
-        }
-        if (from > 0 || to < list.size() || !chatTracksEndReached || chatTracksLoading || chatTracksLoadError) {
-            final LinearLayout footer = new LinearLayout(getContext());
-            footer.setOrientation(LinearLayout.HORIZONTAL);
-            if (from > 0) {
-                final int newerStart = Math.max(0, from - max);
-                footer.addView(createChatTracksFooterButton(getString(R.string.PengramChatMusicShowNewer),
-                        () -> { chatTracksWindowStart = newerStart; updateQueue(); }),
-                        new LinearLayout.LayoutParams(0, dp(46), 1f));
-            }
-            if (to < list.size()) {
-                footer.addView(createChatTracksFooterButton(getString(R.string.PengramChatMusicShowOlder),
-                        () -> { chatTracksWindowStart = to; updateQueue(); }),
-                        new LinearLayout.LayoutParams(0, dp(46), 1f));
-            }
-            if (chatTracksLoadError || (to >= list.size() && (!chatTracksEndReached || chatTracksLoading))) {
-                final String label = chatTracksLoading ? getString(R.string.Loading)
-                        : chatTracksLoadError ? getString(R.string.TryAgain)
-                        : getString(R.string.PengramChatMusicLoadMore);
-                footer.addView(createChatTracksFooterButton(label, () -> {
-                    if (chatTracksLoading) return;
+        applyQueueLayoutManager();
+        queueAdapter.setTracks(list, current, list, footer);
+    }
+
+    private View createChatTracksFooter() {
+        final LinearLayout footer = new LinearLayout(getContext());
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        final String label;
+        final Runnable action;
+        if (chatTracksLoadError) {
+            label = getString(R.string.TryAgain);
+            action = () -> {
+                chatTracksLoadError = false;
+                loadChatTracks();
+                updateQueue();
+            };
+        } else if (chatTracksLoading) {
+            label = getString(R.string.Loading);
+            action = null;
+        } else {
+            label = getString(R.string.PengramChatMusicLoadMore);
+            action = () -> {
+                if (!chatTracksLoading) {
                     chatTracksLoadError = false;
                     loadChatTracks();
                     updateQueue();
-                }), new LinearLayout.LayoutParams(0, dp(46), 1f));
-            }
-            queueList.addView(footer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46));
+                }
+            };
         }
+        footer.addView(createChatTracksFooterButton(label, action),
+                new LinearLayout.LayoutParams(0, dp(46), 1f));
+        return footer;
     }
 
     private TextView createChatTracksFooterButton(CharSequence title, Runnable action) {
@@ -1100,48 +1069,153 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         button.setGravity(Gravity.CENTER);
         button.setTextColor(0xFF5FD0A0);
         button.setText(title);
-        button.setOnClickListener(v -> action.run());
+        if (action != null) {
+            button.setOnClickListener(v -> action.run());
+        }
         return button;
     }
 
-    /**
-     * Одна строка списка в выбранном виде.
-     *
-     * Сетка и карточки складываются по две-три штуки в ряд, поэтому последний
-     * ряд достраивается на лету: так не нужен отдельный адаптер ради красоты.
-     */
-    private void addTrackView(MessageObject messageObject, boolean active, java.util.ArrayList<MessageObject> playlist) {
+    private void applyQueueLayoutManager() {
         final int mode = PengramConfig.getTracksView();
-        if (mode == PengramConfig.TRACKS_VIEW_GRID || mode == PengramConfig.TRACKS_VIEW_CARDS) {
-            final int columns = mode == PengramConfig.TRACKS_VIEW_GRID ? 3 : 2;
-            LinearLayout row = null;
-            if (queueList.getChildCount() > 0) {
-                final View last = queueList.getChildAt(queueList.getChildCount() - 1);
-                if (last instanceof LinearLayout && last.getTag() instanceof Integer
-                        && (Integer) last.getTag() < columns) {
-                    row = (LinearLayout) last;
-                }
-            }
-            if (row == null) {
-                row = new LinearLayout(getContext());
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setTag(0);
-                queueList.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
-                        LayoutHelper.WRAP_CONTENT, 6, 4, 6, 0));
-            }
-            final View cell = createTrackCard(messageObject, active, playlist, mode == PengramConfig.TRACKS_VIEW_CARDS);
-            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            lp.leftMargin = dp(3);
-            lp.rightMargin = dp(3);
-            row.addView(cell, lp);
-            row.setTag((Integer) row.getTag() + 1);
+        if (mode == queueLayoutMode || queueRecyclerView == null) {
             return;
         }
-        final int height = mode == PengramConfig.TRACKS_VIEW_TITLES ? 38
-                : (mode == PengramConfig.TRACKS_VIEW_COMPACT ? 46 : 58);
-        queueList.addView(createTrackRow(messageObject, active, playlist, mode),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, height, 8, 2, 8, 0));
+        queueLayoutMode = mode;
+        final RecyclerView.LayoutManager manager;
+        if (mode == PengramConfig.TRACKS_VIEW_GRID) {
+            manager = new GridLayoutManager(getContext(), 3);
+        } else if (mode == PengramConfig.TRACKS_VIEW_CARDS) {
+            manager = new GridLayoutManager(getContext(), 2);
+        } else {
+            manager = new LinearLayoutManager(getContext());
+        }
+        queueRecyclerView.setLayoutManager(manager);
+    }
+
+    /**
+     * Адаптер очереди/музыки чата: строки перерабатываются RecyclerView,
+     * поэтому показывается вся очередь без окна в 120 треков. Каждый холдер
+     * держит контейнер, в который при бинде ставится готовая строка/плитка.
+     */
+    private final class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private static final int TYPE_TRACK = 0;
+        private static final int TYPE_FOOTER = 1;
+        private static final int TYPE_EMPTY = 2;
+
+        private ArrayList<MessageObject> items = new ArrayList<>();
+        private ArrayList<MessageObject> clickPlaylist;
+        private int activeIndex = -1;
+        private boolean showFooter;
+        private String emptyText;
+        private boolean emptyRetry;
+
+        void setEmpty(String text, boolean retry) {
+            items = new ArrayList<>();
+            clickPlaylist = null;
+            activeIndex = -1;
+            showFooter = false;
+            emptyText = text;
+            emptyRetry = retry;
+            notifyDataSetChanged();
+        }
+
+        void setTracks(ArrayList<MessageObject> newItems, int newActiveIndex,
+                       ArrayList<MessageObject> newClickPlaylist, boolean footer) {
+            items = newItems != null ? newItems : new ArrayList<>();
+            activeIndex = newActiveIndex;
+            clickPlaylist = newClickPlaylist;
+            showFooter = footer;
+            emptyText = null;
+            emptyRetry = false;
+            notifyDataSetChanged();
+        }
+
+        int getActiveIndex() {
+            return activeIndex;
+        }
+
+        @Override
+        public int getItemCount() {
+            if (emptyText != null) {
+                return 1;
+            }
+            return items.size() + (showFooter ? 1 : 0);
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            if (emptyText != null) {
+                return TYPE_EMPTY;
+            }
+            return position < items.size() ? TYPE_TRACK : TYPE_FOOTER;
+        }
+
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            final FrameLayout container = new FrameLayout(parent.getContext());
+            container.setLayoutParams(new RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            return new RecyclerView.ViewHolder(container) {
+            };
+        }
+
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+            final FrameLayout container = (FrameLayout) holder.itemView;
+            container.removeAllViews();
+            final int type = getItemViewType(position);
+            if (type == TYPE_EMPTY) {
+                final TextView empty = new TextView(container.getContext());
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                empty.setTextColor(0x99FFFFFF);
+                empty.setGravity(Gravity.CENTER);
+                empty.setText(emptyText);
+                if (emptyRetry) {
+                    empty.setOnClickListener(v -> {
+                        chatTracksLoadError = false;
+                        loadChatTracks();
+                        updateQueue();
+                    });
+                }
+                container.addView(empty, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, dp(80)));
+                return;
+            }
+            if (type == TYPE_FOOTER) {
+                container.addView(createChatTracksFooter(), new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, dp(46)));
+                return;
+            }
+            final MessageObject messageObject = items.get(position);
+            final boolean active = position == activeIndex;
+            final int mode = PengramConfig.getTracksView();
+            final View row;
+            final RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
+            if (mode == PengramConfig.TRACKS_VIEW_GRID || mode == PengramConfig.TRACKS_VIEW_CARDS) {
+                row = createTrackCard(messageObject, active, clickPlaylist,
+                        mode == PengramConfig.TRACKS_VIEW_CARDS);
+                lp.leftMargin = dp(3);
+                lp.rightMargin = dp(3);
+                lp.bottomMargin = dp(6);
+            } else {
+                row = createTrackRow(messageObject, active, clickPlaylist, mode);
+                lp.height = dp(mode == PengramConfig.TRACKS_VIEW_TITLES ? 38
+                        : (mode == PengramConfig.TRACKS_VIEW_COMPACT ? 46 : 58));
+                lp.leftMargin = dp(8);
+                lp.rightMargin = dp(8);
+                lp.bottomMargin = dp(2);
+            }
+            container.addView(row, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            container.setLayoutParams(lp);
+        }
+
+        @Override
+        public void onViewRecycled(RecyclerView.ViewHolder holder) {
+            ((FrameLayout) holder.itemView).removeAllViews();
+            super.onViewRecycled(holder);
+        }
     }
 
     /** плитка с обложкой: мелкая сеткой или крупной карточкой */
@@ -1249,6 +1323,8 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     }
 
     private void loadTrackCover(BackupImageView cover, MessageObject messageObject) {
+        // Метка против устаревших асинхронных обложек после переиспользования ряда
+        cover.setTag(messageObject);
         final TLRPC.Document document = messageObject.getDocument();
         final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
         final ImageLocation thumbLocation = thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive
@@ -1256,10 +1332,18 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final String artworkUrl = messageObject.getArtworkUrl(false);
         if (!TextUtils.isEmpty(artworkUrl)) {
             cover.setImage(ImageLocation.getForPath(artworkUrl), "200_200", thumbLocation, null, null, 0, 1, messageObject);
-        } else if (thumbLocation != null) {
-            cover.setImage(null, null, thumbLocation, null, null, 0, 1, messageObject);
         } else {
             cover.setImageDrawable(createTrackPlaceholder(messageObject));
+            // Живая обложка без чужих ключей: сначала плейсхолдер, затем keyless-источник
+            final String[] pair = PengramConfig.isSmartTrackRecognition()
+                    ? org.telegram.messenger.PengramMusicMeta.resolveDisplayPair(messageObject)
+                    : new String[]{messageObject.getMusicAuthor(false), messageObject.getMusicTitle(false)};
+            org.telegram.messenger.PengramMusicMeta.fetchLiveArtwork(getContext(), pair[0], pair[1], url -> {
+                if (TextUtils.isEmpty(url) || cover.getTag() != messageObject) {
+                    return;
+                }
+                cover.setImage(ImageLocation.getForPath(url), "200_200", null, null, null, 0, 1, messageObject);
+            });
         }
     }
 

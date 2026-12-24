@@ -39,8 +39,11 @@ assert 'backgroundView.setCover(null);' in sheet.split('private void updateCover
 # the dialog ID as well as the message ID / request class GUID.
 queue = sheet.split('private void updateQueue()', 1)[1].split('private void updateChatTracks()', 1)[0]
 assert 'playlist.get(a).getDialogId() == playing.getDialogId()' in queue
-assert 'messageObject.getDialogId() == playing.getDialogId()' in queue
-assert 'row.getTop() - dp(120)' in queue  # actual row height in every layout
+# Task 13: the queue is a RecyclerView now — the active row is the position
+# resolved above (message id AND dialog id), applied by the adapter.
+assert 'queueAdapter.setTracks(display, current, null, false);' in queue
+assert 'position == activeIndex' in sheet
+assert 'scrollToPositionWithOffset(pos, -dp(120))' in queue  # active row offset in every layout
 assert 'getPlaybackPlaylist()' in queue
 assert 'reverse ? playlist.size() - 1 - a : a' in queue  # next track follows active row
 assert 'args[0] instanceof Long && (Long) args[0] == chatTracksDialogId' in sheet
