@@ -656,6 +656,11 @@
             android:foregroundServiceType="dataSync"
         />
         <service
+            android:name="org.telegram.ui.Components.PengramChatExportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+        />
+        <service
             android:name=".LocationSharingService"
             android:enabled="true"
             android:exported="true"

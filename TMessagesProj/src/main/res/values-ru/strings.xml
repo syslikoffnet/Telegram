@@ -2167,13 +2167,15 @@
     <string name="PengramExportChat">Экспортировать чат</string>
     <string name="PengramExportDescription">Один HTML-файл со всеми доступными с сервера сообщениями и отдельным разделом локально сохранённых удалённых. Доступные медиа можно встроить для просмотра без сети. Большой чат создаст очень большой файл; храните его в безопасности.</string>
     <string name="PengramExportHtml">Один HTML-файл</string>
+    <string name="PengramExportJson">JSON</string>
+    <string name="PengramExportAlreadyRunning">Экспорт уже идёт. Дождитесь его завершения или отмените из уведомления.</string>
     <string name="PengramExportWithMedia">встроить доступные медиа</string>
     <string name="PengramExportWithoutMedia">только текст</string>
     <string name="PengramExportWriting">Запись HTML и вложений</string>
     <string name="PengramExportLoading">Загрузка истории</string>
     <string name="PengramExportFailed">Экспорт не завершён. Неполный файл по возможности удалён. Проверьте соединение и свободное место, затем повторите.</string>
     <string name="PengramExportCancelled">Экспорт отменён. Неполный файл по возможности удалён.</string>
-    <string name="PengramExportDone">HTML сохранён. Откройте файл в браузере. Числа: сервер / старая группа / локальные удалённые / встроенные файлы / недоступные файлы</string>
+    <string name="PengramExportDone">Экспорт сохранён. Числа: сервер / старая группа / локальные удалённые / встроенные файлы / недоступные файлы</string>
     <string name="PengramExportLimitations">В основной истории только доступные с сервера сообщения. Локально сохранённые удалённые снимки, если есть, показаны отдельно: это не серверная история. Исчезнувшие, секретные, недоступные и не выданные Telegram старые данные нельзя восстановить. Недоступные файлы отмечены. Это не гарантия полноты переписки.</string>
     <string name="PengramExportMissing">Недоступные файлы</string>
     <string name="PengramExportSkipped">Файл не включён по выбору</string>

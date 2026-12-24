@@ -3004,7 +3004,6 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private final static int pengram_export_chat = 907;
-    private org.telegram.ui.Components.PengramChatExport pengramChatExport;
     private int pengramSavedExportFormat = -1;
     private boolean pengramSavedExportMedia;
 
@@ -4759,7 +4758,8 @@ public class ChatActivity extends BaseFragment implements
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         org.telegram.messenger.PengramHistory.removeChangeListener(pengramMarksListener);
-        if (pengramChatExport != null) pengramChatExport.cancel();
+        // Pengram: running chat export is NOT cancelled here - it continues
+        // in PengramChatExportService after this chat is closed.
         pengramCancelPendingGhost();
         getMessagesController().getTranslateController().cancelExternalTranslationsForDialog(dialog_id);
         super.onFragmentDestroy();
@@ -5181,9 +5181,36 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (id == pengram_export_chat) {
                     if (org.telegram.messenger.PengramConfig.getBool(org.telegram.messenger.PengramConfig.KEY_EXPORT_CHAT, false) && pengramCanExportChat()) {
-                        final String name = currentChat != null ? currentChat.title : (currentUser != null ? org.telegram.messenger.UserObject.getUserName(currentUser) : String.valueOf(dialog_id));
-                        pengramChatExport = new org.telegram.ui.Components.PengramChatExport(ChatActivity.this, currentAccount, dialog_id, isComments ? getThreadId() : getTopicId(), pengramExportMergeId(), name);
-                        pengramChatExport.choose();
+                        if (org.telegram.ui.Components.PengramChatExportService.isBusy()) {
+                            new AlertDialog.Builder(ChatActivity.this.getParentActivity())
+                                    .setTitle(LocaleController.getString(R.string.PengramExportChat))
+                                    .setMessage(LocaleController.getString(R.string.PengramExportAlreadyRunning))
+                                    .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                                    .show();
+                        } else {
+                            final String html = LocaleController.getString(R.string.PengramExportHtml);
+                            final String json = LocaleController.getString(R.string.PengramExportJson);
+                            final String withMedia = LocaleController.getString(R.string.PengramExportWithMedia);
+                            final String withoutMedia = LocaleController.getString(R.string.PengramExportWithoutMedia);
+                            new AlertDialog.Builder(ChatActivity.this.getParentActivity())
+                                    .setTitle(LocaleController.getString(R.string.PengramExportChat))
+                                    .setMessage(LocaleController.getString(R.string.PengramExportDescription))
+                                    .setItems(new CharSequence[]{html + " \u00B7 " + withMedia, html + " \u00B7 " + withoutMedia, json + " \u00B7 " + withMedia, json + " \u00B7 " + withoutMedia}, (dialog, which) -> {
+                                        pengramSavedExportFormat = which >= 2 ? 1 : 0;
+                                        pengramSavedExportMedia = which % 2 == 0;
+                                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                                        intent.setType(pengramSavedExportFormat == 1 ? "application/json" : "text/html");
+                                        intent.putExtra(Intent.EXTRA_TITLE, "Pengram_chat_" + Math.abs(dialog_id) + "_" + System.currentTimeMillis() / 1000 + (pengramSavedExportFormat == 1 ? ".json" : ".html"));
+                                        try {
+                                            ChatActivity.this.startActivityForResult(intent, org.telegram.ui.Components.PengramChatExport.REQUEST_CODE);
+                                        } catch (Exception e) {
+                                            pengramSavedExportFormat = -1;
+                                        }
+                                    })
+                                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                                    .show();
+                        }
                     }
                     return;
                 } else if (id == pengram_deleted) {
@@ -23734,15 +23761,29 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (requestCode == org.telegram.ui.Components.PengramChatExport.REQUEST_CODE) {
-            if (pengramChatExport == null && pengramSavedExportFormat >= 0) {
-                final String name = currentChat != null ? currentChat.title : (currentUser != null ? org.telegram.messenger.UserObject.getUserName(currentUser) : String.valueOf(dialog_id));
-                pengramChatExport = new org.telegram.ui.Components.PengramChatExport(this, currentAccount, dialog_id, isComments ? getThreadId() : getTopicId(), pengramExportMergeId(), name);
-                pengramChatExport.restoreSelection(pengramSavedExportFormat, pengramSavedExportMedia);
-            }
-            if (pengramChatExport != null) {
-                pengramChatExport.onPickerResult(resultCode, data);
-            } else if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-                try { getContext().getContentResolver().delete(data.getData(), null, null); } catch (Exception e) { FileLog.e(e); }
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                boolean canExport = pengramSavedExportFormat >= 0
+                        && org.telegram.messenger.PengramConfig.getBool(org.telegram.messenger.PengramConfig.KEY_EXPORT_CHAT, false)
+                        && pengramCanExportChat();
+                if (canExport && !org.telegram.ui.Components.PengramChatExportService.isBusy()) {
+                    final String name = currentChat != null ? currentChat.title : (currentUser != null ? org.telegram.messenger.UserObject.getUserName(currentUser) : String.valueOf(dialog_id));
+                    try {
+                        org.telegram.ui.Components.PengramChatExportService.start(getContext(),
+                                org.telegram.ui.Components.PengramChatExportService.createIntent(getContext(), currentAccount, dialog_id, isComments ? getThreadId() : getTopicId(), pengramExportMergeId(), name, pengramSavedExportMedia, pengramSavedExportFormat, data.getData()));
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        try { getContext().getContentResolver().delete(data.getData(), null, null); } catch (Exception ignored) { FileLog.e(ignored); }
+                    }
+                } else {
+                    if (canExport) {
+                        new AlertDialog.Builder(getParentActivity())
+                                .setTitle(LocaleController.getString(R.string.PengramExportChat))
+                                .setMessage(LocaleController.getString(R.string.PengramExportAlreadyRunning))
+                                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                                .show();
+                    }
+                    try { getContext().getContentResolver().delete(data.getData(), null, null); } catch (Exception e) { FileLog.e(e); }
+                }
             }
             pengramSavedExportFormat = -1;
             return;
@@ -23850,9 +23891,9 @@ public class ChatActivity extends BaseFragment implements
         if (currentPicturePath != null) {
             args.putString("path", currentPicturePath);
         }
-        if (pengramChatExport != null) {
-            args.putInt("pengramExportFormat", pengramChatExport.selectedFormat());
-            args.putBoolean("pengramExportMedia", pengramChatExport.includesMedia());
+        if (pengramSavedExportFormat >= 0) {
+            args.putInt("pengramExportFormat", pengramSavedExportFormat);
+            args.putBoolean("pengramExportMedia", pengramSavedExportMedia);
         }
     }
 

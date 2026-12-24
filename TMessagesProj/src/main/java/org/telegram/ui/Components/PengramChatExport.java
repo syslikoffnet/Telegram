@@ -1,7 +1,6 @@
 package org.telegram.ui.Components;
 
-import android.app.Activity;
-import android.content.Intent;
+import android.content.Context;
 import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -22,8 +21,6 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ChatActivity;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedWriter;
@@ -31,7 +28,9 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -52,7 +51,14 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class PengramChatExport {
     public static final int REQUEST_CODE = 6503;
     private static final int PAGE_SIZE = 100;
-    private final ChatActivity fragment;
+
+    /** Progress/finish callbacks; the background service turns them into notifications. */
+    public interface ProgressListener {
+        void onProgress(String message);
+        void onFinished(PengramChatExport exporter, boolean success);
+    }
+
+    private final Context context;
     private final int account;
     private final long dialogId;
     private final long legacyDialogId;
@@ -60,22 +66,25 @@ public final class PengramChatExport {
     private final int topicId;
     private final String title;
     private final TLRPC.InputPeer inputPeer;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private ExecutorService executor = Executors.newSingleThreadExecutor();
+    private ProgressListener listener;
+    /** 0 = HTML, 1 = JSON. */
+    private int format;
     private final HashMap<Long, String> peers = new HashMap<>();
-    // Temporary fragments contain only HTML and small markers; binary files are
+    // Temporary fragments contain only markup and small markers; binary files are
     // streamed into the final document once, in chronological order.
     private final HashMap<Integer, InlineMedia> inlineMedia = new HashMap<>();
     private int nextMediaId, writtenMedia;
     private volatile boolean cancelled;
     private volatile int requestId;
-    private AlertDialog progress;
     private boolean media;
+    private int jsonWritten;
     private int count, legacyCount, missing, exportedFiles, deletedCount;
     private boolean rootSeen, rootMissing;
     private boolean running;
 
-    public PengramChatExport(ChatActivity fragment, int account, long dialogId, long topicId, long mergeDialogId, String title) {
-        this.fragment = fragment;
+    public PengramChatExport(Context context, int account, long dialogId, long topicId, long mergeDialogId, String title) {
+        this.context = context == null ? ApplicationLoader.applicationContext : context.getApplicationContext();
         this.account = account;
         this.dialogId = dialogId;
         this.legacyDialogId = topicId == 0 && mergeDialogId != dialogId ? mergeDialogId : 0;
@@ -85,67 +94,42 @@ public final class PengramChatExport {
         this.inputPeer = MessagesController.getInstance(account).getInputPeer(dialogId);
     }
 
-    public void choose() {
-        if (running || fragment.getParentActivity() == null) return;
-        new AlertDialog.Builder(fragment.getParentActivity())
-                .setTitle(s(R.string.PengramExportChat))
-                .setMessage(s(R.string.PengramExportDescription))
-                .setItems(new CharSequence[]{
-                        s(R.string.PengramExportHtml) + " · " + s(R.string.PengramExportWithMedia),
-                        s(R.string.PengramExportHtml) + " · " + s(R.string.PengramExportWithoutMedia)
-                }, (d, which) -> {
-                    media = which == 0;
-                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("text/html");
-                    intent.putExtra(Intent.EXTRA_TITLE, "Pengram_chat_" + Math.abs(dialogId) + "_" + System.currentTimeMillis() / 1000 + ".html");
-                    try {
-                        fragment.startActivityForResult(intent, REQUEST_CODE);
-                    } catch (Exception e) {
-                        showResult(s(R.string.PengramExportFailed));
-                    }
-                }).setNegativeButton(s(R.string.Cancel), null).show();
-    }
-
-    public int selectedFormat() { return 0; }
-    public boolean includesMedia() { return media; }
-    public void restoreSelection(int savedFormat, boolean savedMedia) {
-        media = savedMedia;
-    }
-
-    public void onPickerResult(int resultCode, Intent data) {
-        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || running) return;
-        if (fragment.getParentActivity() == null || !PengramConfig.getBool(PengramConfig.KEY_EXPORT_CHAT, false) || !fragment.pengramCanExportChat()) {
-            try { ApplicationLoader.applicationContext.getContentResolver().delete(data.getData(), null, null); } catch (Exception e) { FileLog.e(e); }
-            return;
-        }
-        final Uri destination = data.getData();
+    /**
+     * Starts the export to a user-picked destination. Runs on this exporter's
+     * own thread and reports through the listener, so callers (the background
+     * service) are free to go away - closing the chat does not cancel it.
+     */
+    public void start(Uri destination, boolean media, int format, ProgressListener listener) {
+        if (running || destination == null) return;
+        this.media = media;
+        this.format = format == 1 ? 1 : 0;
+        this.listener = listener;
         running = true;
         cancelled = false;
         count = legacyCount = missing = exportedFiles = deletedCount = 0;
         rootSeen = rootMissing = false;
         nextMediaId = writtenMedia = 0;
+        jsonWritten = 0;
         inlineMedia.clear();
-        progress = new AlertDialog.Builder(fragment.getParentActivity())
-                .setTitle(s(R.string.PengramExportChat))
-                .setMessage(s(R.string.PengramExportLoading))
-                .setNegativeButton(s(R.string.Cancel), (d, w) -> cancel())
-                .create();
-        progress.setOnCancelListener(d -> cancel());
-        try {
-            if (fragment.showDialog(progress) == null) throw new IOException("Export progress dialog unavailable");
-            // BaseFragment.showDialog sets outside-touch cancellation back to true.
-            progress.setCanceledOnTouchOutside(false);
-            executor.execute(() -> export(destination));
-        } catch (Exception e) {
-            FileLog.e(e);
-            running = false;
-            progress = null;
-            executor.shutdown();
-            try { ApplicationLoader.applicationContext.getContentResolver().delete(destination, null, null); } catch (Exception ignored) { FileLog.e(ignored); }
-            showResult(s(R.string.PengramExportFailed));
+        if (executor.isShutdown()) {
+            executor = Executors.newSingleThreadExecutor();
         }
+        executor.execute(() -> export(destination));
     }
+
+    public int selectedFormat() { return format; }
+    public boolean includesMedia() { return media; }
+    public void restoreSelection(int savedFormat, boolean savedMedia) {
+        format = savedFormat == 1 ? 1 : 0;
+        media = savedMedia;
+    }
+
+    public int getCount() { return count; }
+    public int getLegacyCount() { return legacyCount; }
+    public int getDeletedCount() { return deletedCount; }
+    public int getExportedFiles() { return exportedFiles; }
+    public int getMissing() { return missing; }
+    public boolean isCancelled() { return cancelled; }
 
     public void cancel() {
         cancelled = true;
@@ -166,8 +150,10 @@ public final class PengramChatExport {
     }
 
     private void status(String message) {
+        ProgressListener current = listener;
+        if (current == null) return;
         AndroidUtilities.runOnUIThread(() -> {
-            if (progress != null && !cancelled) progress.setMessage(message);
+            if (!cancelled) current.onProgress(message);
         });
     }
 
@@ -235,7 +221,7 @@ public final class PengramChatExport {
     }
 
     private void export(Uri destination) {
-        File directory = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram-chat-export-" + System.nanoTime());
+        File directory = new File(context.getCacheDir(), "pengram-chat-export-" + System.nanoTime());
         boolean success = false;
         try {
             if (!directory.mkdirs()) throw new IOException("Cannot create temporary directory");
@@ -255,7 +241,7 @@ public final class PengramChatExport {
                 Collections.sort(messages, Comparator.comparingInt(m -> m.id));
                 int next = messages.get(0).id;
                 if (next <= 0 || offset != 0 && next >= offset) throw new IOException("History pagination stalled");
-                try (BufferedWriter hw = writer(new File(directory, pages + ".html"))) {
+                try (BufferedWriter hw = writer(new File(directory, pages + stageSuffix()))) {
                     for (TLRPC.Message message : messages) {
                         check();
                         if (message == null || message.id <= 0 || pages > 0 && message.id >= offset
@@ -263,7 +249,7 @@ public final class PengramChatExport {
                         if (message.noforwards) throw new IOException("Protected message");
                         if (topicId != 0 && message.id == topicId) rootSeen = true;
                         Attachment a = attachment(message);
-                        hw.write(render(message, a));
+                        hw.write(format == 1 ? renderJson(message, a, "main") : render(message, a));
                         count++;
                     }
                 }
@@ -287,8 +273,8 @@ public final class PengramChatExport {
                         for (TLRPC.User u : rootBatch.users) peers.put(u.id, UserObject.getUserName(u));
                         for (TLRPC.Chat c : rootBatch.chats) peers.put(-c.id, c.title);
                         Attachment a = attachment(root);
-                        try (BufferedWriter w = writer(new File(directory, pages + ".html"))) {
-                            w.write(render(root, a));
+                        try (BufferedWriter w = writer(new File(directory, pages + stageSuffix()))) {
+                            w.write(format == 1 ? renderJson(root, a, "main") : render(root, a));
                         }
                         count++;
                         pages++;
@@ -318,14 +304,15 @@ public final class PengramChatExport {
                     peers.clear();
                     for (TLRPC.User u : batch.users) peers.put(u.id, UserObject.getUserName(u));
                     for (TLRPC.Chat c : batch.chats) peers.put(-c.id, c.title);
-                    try (BufferedWriter lh = writer(new File(directory, "legacy_" + legacyPages + ".html"))) {
+                    try (BufferedWriter lh = writer(new File(directory, "legacy_" + legacyPages + stageSuffix()))) {
                         for (TLRPC.Message message : batch.messages) {
                             check();
                             if (message == null || message.id <= 0 || legacyOffset != 0 && message.id >= legacyOffset
                                     || message instanceof TLRPC.TL_messageEmpty) continue;
                             if (message.noforwards) throw new IOException("Protected migrated message");
                             Attachment a = attachment(message);
-                            lh.write(render(message, a, "legacy-m" + message.id));
+                            lh.write(format == 1 ? renderJson(message, a, "legacy")
+                                    : render(message, a, "legacy-m" + message.id));
                             legacyCount++;
                         }
                     }
@@ -334,8 +321,8 @@ public final class PengramChatExport {
                 }
             }
             check();
-            File localHtml = new File(directory, "local.html");
-            try (BufferedWriter lh = writer(localHtml)) {
+            File localStage = new File(directory, "local" + stageSuffix());
+            try (BufferedWriter lh = writer(localStage)) {
                 PengramHistory.DeletedVisitor visitor = entry -> {
                     check();
                     if (entry.messageId <= 0) return;
@@ -356,8 +343,9 @@ public final class PengramChatExport {
                     message.date = entry.date != 0 ? entry.date : entry.savedAt;
                     message.out = entry.out;
                     Attachment a = attachment(message);
-                    lh.write(render(message, a,
-                            (entry.dialogId == legacyDialogId ? "legacy-d" : "d") + entry.rowId));
+                    lh.write(format == 1 ? renderJson(message, a, "local_deleted")
+                            : render(message, a,
+                                    (entry.dialogId == legacyDialogId ? "legacy-d" : "d") + entry.rowId));
                     deletedCount++;
                     if (deletedCount % PAGE_SIZE == 0) status(s(R.string.PengramExportLocalLoading) + " · " + deletedCount);
                 };
@@ -366,27 +354,16 @@ public final class PengramChatExport {
             }
             check();
             status(s(R.string.PengramExportWriting));
-            // Only open the user's destination after successfully collecting all
-            // history. No ZIP, companion files, or local file:// references.
-            try (OutputStream out = ApplicationLoader.applicationContext.getContentResolver().openOutputStream(destination, "w")) {
-                if (out == null) throw new IOException("Cannot open destination");
-                String note = s(R.string.PengramExportLimitations) + (rootMissing ? " " + s(R.string.PengramExportRootMissing) : "");
-                write(out, "<!doctype html><html lang=\"" + esc(Locale.getDefault().getLanguage()) + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><title>" + esc(title) + "</title>" +
-                        "<style>:root{color-scheme:light dark}*{box-sizing:border-box}body{font:15px system-ui,sans-serif;margin:0;background:#d9e7e8;color:#172d39}.wrap{max-width:780px;margin:auto;padding:16px}header{background:#326f92;color:white;padding:22px;border-radius:14px;margin-bottom:16px}h1{margin:0 0 8px;font-size:23px}header small{opacity:.85}.notice{background:#fff3d6;color:#543e1b;border-radius:12px;padding:12px;margin:14px 0}.msg{background:#fff;color:#182932;border-radius:14px;padding:12px 16px;margin:10px 0;box-shadow:0 2px 8px #15344816;overflow-wrap:anywhere}.msg.out{background:#ddf4df;margin-left:10%}.head{display:flex;gap:8px;justify-content:space-between;align-items:baseline;margin-bottom:7px}.name{font-weight:700;color:#266d93}.date{font-size:12px;color:#657c85;white-space:nowrap}.text{white-space:pre-wrap;line-height:1.5}.reply{border-left:3px solid #51aaca;padding-left:9px;color:#527888;margin:7px 0}.media{display:block;max-width:100%;max-height:540px;border-radius:9px;margin-top:9px}a{color:#21769c}.tag{font-size:12px;color:#956037}.reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.reaction{background:#e6f1f5;color:#245a75;padding:3px 9px;border-radius:24px;font-size:13px}</style></head><body><div class=\"wrap\"><header><h1>" + esc(title) + "</h1><small>" + count + " · " + date((int)(System.currentTimeMillis()/1000)) + "</small></header><div class=\"notice\">" + esc(note) + " " + (missing > 0 ? esc(s(R.string.PengramExportMissing)) + ": " + missing : "") + "</div>");
-                if (legacyDialogId != 0) {
-                    write(out, "<section><h2>" + esc(s(R.string.PengramExportLegacyTitle)) + " · " + legacyCount + "</h2><p class=\"notice\">" + esc(s(R.string.PengramExportLegacyNote)) + "</p>");
-                    for (int i = legacyPages - 1; i >= 0; --i) copyHtml(new File(directory, "legacy_" + i + ".html"), out);
-                    write(out, "</section>");
-                }
-                for (int i = pages - 1; i >= 0; --i) copyHtml(new File(directory, i + ".html"), out);
-                if (deletedCount > 0) {
-                    write(out, "<section><h2>" + esc(s(R.string.PengramExportLocalTitle)) + " · " + deletedCount + "</h2><p class=\"notice\">" + esc(s(R.string.PengramExportLocalNote)) + "</p>");
-                    copyHtml(localHtml, out);
-                    write(out, "</section>");
-                }
-                write(out, "</div></body></html>");
+            // Assemble into a temporary file first; only a complete document
+            // is copied to the user's destination (no ZIP, no companion
+            // files, no local file:// references).
+            File assembled = new File(directory, "export" + stageSuffix());
+            try (OutputStream out = new FileOutputStream(assembled)) {
+                writeFinalDocument(out, directory, pages, legacyPages, localStage);
                 out.flush();
             }
+            check();
+            copyToDestination(assembled, destination);
             check();
             success = true;
         } catch (InterruptedException e) {
@@ -394,9 +371,9 @@ public final class PengramChatExport {
         } catch (Exception e) {
             FileLog.e(e);
         } finally {
-            // An interrupted/failed export must never masquerade as a complete HTML.
+            // An interrupted/failed export must never masquerade as a complete document.
             if (!success) {
-                try { ApplicationLoader.applicationContext.getContentResolver().delete(destination, null, null); } catch (Exception e) { FileLog.e(e); }
+                try { context.getContentResolver().delete(destination, null, null); } catch (Exception e) { FileLog.e(e); }
             }
             inlineMedia.clear();
             File[] files = directory.listFiles();
@@ -405,14 +382,73 @@ public final class PengramChatExport {
             final boolean done = success;
             AndroidUtilities.runOnUIThread(() -> {
                 running = false;
-                if (progress != null) {
-                    progress.dismiss();
-                    progress = null;
-                }
-                showResult(done ? s(R.string.PengramExportDone) + " · " + count + " / " + legacyCount + " / " + deletedCount + " / " + exportedFiles + " / " + missing :
-                        cancelled ? s(R.string.PengramExportCancelled) : s(R.string.PengramExportFailed));
+                ProgressListener current = listener;
+                if (current != null) current.onFinished(this, done);
                 executor.shutdown();
             });
+        }
+    }
+
+    private String stageSuffix() {
+        return format == 1 ? ".json" : ".html";
+    }
+
+    private void writeFinalDocument(OutputStream out, File directory, int stagedPages,
+                                    int stagedLegacyPages, File localStage) throws Exception {
+        if (format == 1) {
+            jsonWritten = 0;
+            String note = s(R.string.PengramExportLimitations) + (rootMissing ? " " + s(R.string.PengramExportRootMissing) : "");
+            write(out, "{\"chat\":{\"title\":" + jsonString(title)
+                    + ",\"dialog_id\":" + dialogId
+                    + ",\"exported_at\":" + jsonString(dateIso((int) (System.currentTimeMillis() / 1000)))
+                    + ",\"messages_count\":" + (count + legacyCount + deletedCount)
+                    + ",\"note\":" + jsonString(note)
+                    + "},\"messages\":[");
+            if (legacyDialogId != 0) {
+                for (int i = stagedLegacyPages - 1; i >= 0; --i) copyJson(new File(directory, "legacy_" + i + ".json"), out);
+            }
+            for (int i = stagedPages - 1; i >= 0; --i) copyJson(new File(directory, i + ".json"), out);
+            if (deletedCount > 0) copyJson(localStage, out);
+            write(out, "]}");
+            return;
+        }
+                String note = s(R.string.PengramExportLimitations) + (rootMissing ? " " + s(R.string.PengramExportRootMissing) : "");
+                write(out, "<!doctype html><html lang=\"" + esc(Locale.getDefault().getLanguage()) + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><title>" + esc(title) + "</title>" +
+                        "<style>:root{color-scheme:light dark}*{box-sizing:border-box}body{font:15px system-ui,sans-serif;margin:0;background:#d9e7e8;color:#172d39}.wrap{max-width:780px;margin:auto;padding:16px}header{background:#326f92;color:white;padding:22px;border-radius:14px;margin-bottom:16px}h1{margin:0 0 8px;font-size:23px}header small{opacity:.85}.notice{background:#fff3d6;color:#543e1b;border-radius:12px;padding:12px;margin:14px 0}.msg{background:#fff;color:#182932;border-radius:14px;padding:12px 16px;margin:10px 0;box-shadow:0 2px 8px #15344816;overflow-wrap:anywhere}.msg.out{background:#ddf4df;margin-left:10%}.head{display:flex;gap:8px;justify-content:space-between;align-items:baseline;margin-bottom:7px}.name{font-weight:700;color:#266d93}.date{font-size:12px;color:#657c85;white-space:nowrap}.text{white-space:pre-wrap;line-height:1.5}.reply{border-left:3px solid #51aaca;padding-left:9px;color:#527888;margin:7px 0}.media{display:block;max-width:100%;max-height:540px;border-radius:9px;margin-top:9px}a{color:#21769c}.tag{font-size:12px;color:#956037}.reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.reaction{background:#e6f1f5;color:#245a75;padding:3px 9px;border-radius:24px;font-size:13px}</style></head><body><div class=\"wrap\"><header><h1>" + esc(title) + "</h1><small>" + count + " · " + date((int)(System.currentTimeMillis()/1000)) + "</small></header><div class=\"notice\">" + esc(note) + " " + (missing > 0 ? esc(s(R.string.PengramExportMissing)) + ": " + missing : "") + "</div>");
+                if (legacyDialogId != 0) {
+                    write(out, "<section><h2>" + esc(s(R.string.PengramExportLegacyTitle)) + " · " + legacyCount + "</h2><p class=\"notice\">" + esc(s(R.string.PengramExportLegacyNote)) + "</p>");
+                    for (int i = stagedLegacyPages - 1; i >= 0; --i) copyHtml(new File(directory, "legacy_" + i + ".html"), out);
+                    write(out, "</section>");
+                }
+                for (int i = stagedPages - 1; i >= 0; --i) copyHtml(new File(directory, i + ".html"), out);
+                if (deletedCount > 0) {
+                    write(out, "<section><h2>" + esc(s(R.string.PengramExportLocalTitle)) + " · " + deletedCount + "</h2><p class=\"notice\">" + esc(s(R.string.PengramExportLocalNote)) + "</p>");
+                    copyHtml(localStage, out);
+                    write(out, "</section>");
+                }
+                write(out, "</div></body></html>");
+                out.flush();
+    }
+
+    /** Stream the assembled temp file to the destination; cancel deletes the destination (finally). */
+    private void copyToDestination(File assembled, Uri destination) throws Exception {
+        try (OutputStream out = context.getContentResolver().openOutputStream(destination, "w");
+             InputStream in = new FileInputStream(assembled)) {
+            if (out == null) throw new IOException("Cannot open destination");
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            long total = 0;
+            long lastStatusAt = 0;
+            while ((read = in.read(buffer)) != -1) {
+                check();
+                out.write(buffer, 0, read);
+                total += read;
+                if (total - lastStatusAt >= 1024 * 1024) {
+                    lastStatusAt = total;
+                    status(s(R.string.PengramExportWriting) + " \u00B7 " + total / 1024 + " KB");
+                }
+            }
+            out.flush();
         }
     }
 
@@ -675,6 +711,137 @@ public final class PengramChatExport {
         return out.toString();
     }
 
+    /** One JSON object per line, so staged pages stream into the final document. */
+    private String renderJson(TLRPC.Message msg, Attachment a, String section) {
+        StringBuilder b = new StringBuilder(384);
+        long fromId = msg.from_id == null
+                ? (msg.out ? UserConfig.getInstance(account).getClientUserId() : dialogId)
+                : DialogObject.getPeerDialogId(msg.from_id);
+        b.append('{');
+        b.append("\"id\":").append(msg.id);
+        b.append(",\"date\":").append(msg.date);
+        b.append(",\"date_iso\":").append(jsonString(dateIso(msg.date)));
+        b.append(",\"from_id\":").append(fromId);
+        b.append(",\"from\":").append(jsonString(sender(msg)));
+        b.append(",\"out\":").append(msg.out);
+        b.append(",\"section\":").append(jsonString(section));
+        if (!TextUtils.isEmpty(msg.message)) {
+            b.append(",\"text\":").append(jsonString(msg.message));
+        }
+        if (msg.entities != null && !msg.entities.isEmpty()) {
+            b.append(",\"entities\":[");
+            boolean firstEntity = true;
+            for (TLRPC.MessageEntity entity : msg.entities) {
+                if (entity == null) continue;
+                if (!firstEntity) b.append(',');
+                firstEntity = false;
+                String type = entity.getClass().getSimpleName().replace("TL_messageEntity", "");
+                b.append('{');
+                b.append("\"type\":").append(jsonString(type));
+                b.append(",\"offset\":").append(entity.offset);
+                b.append(",\"length\":").append(entity.length);
+                String url = entity instanceof TLRPC.TL_messageEntityTextUrl
+                        ? ((TLRPC.TL_messageEntityTextUrl) entity).url
+                        : entity instanceof TLRPC.TL_messageEntityUrl && msg.message != null
+                                && entity.offset >= 0 && entity.length > 0
+                                && (long) entity.offset + entity.length <= msg.message.length()
+                                ? msg.message.substring(entity.offset, entity.offset + entity.length)
+                                : null;
+                if (url != null) {
+                    b.append(",\"url\":").append(jsonString(url));
+                }
+                b.append('}');
+            }
+            b.append(']');
+        }
+        if (msg.reply_to != null && msg.reply_to.reply_to_msg_id > 0) {
+            b.append(",\"reply_to_msg_id\":").append(msg.reply_to.reply_to_msg_id);
+        }
+        if (msg.fwd_from != null) {
+            String forwardedFrom = !TextUtils.isEmpty(msg.fwd_from.from_name)
+                    ? msg.fwd_from.from_name
+                    : msg.fwd_from.from_id == null ? null
+                            : String.valueOf(DialogObject.getPeerDialogId(msg.fwd_from.from_id));
+            if (forwardedFrom != null) {
+                b.append(",\"forward_from\":").append(jsonString(forwardedFrom));
+            }
+        }
+        if (msg.action != null) {
+            b.append(",\"action\":").append(jsonString(service(msg.action)));
+        }
+        if (msg.views > 0) {
+            b.append(",\"views\":").append(msg.views);
+        }
+        if (msg.edit_date > 0) {
+            b.append(",\"edit_date\":").append(msg.edit_date);
+        }
+        if (msg.reactions != null && msg.reactions.results != null && !msg.reactions.results.isEmpty()) {
+            b.append(",\"reactions\":[");
+            boolean firstReaction = true;
+            for (TLRPC.ReactionCount reaction : msg.reactions.results) {
+                if (reaction == null) continue;
+                if (!firstReaction) b.append(',');
+                firstReaction = false;
+                b.append('{');
+                b.append("\"emoji\":").append(jsonString(reactionName(reaction.reaction)));
+                b.append(",\"count\":").append(reaction.count);
+                b.append('}');
+            }
+            b.append(']');
+        }
+        if (a != null) {
+            b.append(",\"attachment\":{");
+            b.append("\"type\":").append(jsonString(a.type));
+            b.append(",\"name\":").append(jsonString(a.name));
+            if (a.mime != null) {
+                b.append(",\"mime\":").append(jsonString(a.mime));
+            }
+            if (a.path != null) {
+                // Replaced with a data URL by copyJson, like the HTML markers.
+                b.append(",\"data\":").append(jsonString(a.path));
+            }
+            if (a.status != null) {
+                b.append(",\"status\":").append(jsonString(a.status));
+            }
+            b.append('}');
+        }
+        b.append("}\n");
+        return b.toString();
+    }
+
+    private static String jsonString(String value) {
+        if (value == null) return "\"\"";
+        StringBuilder b = new StringBuilder(value.length() + 2);
+        b.append('"');
+        for (int i = 0; i < value.length(); ++i) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"': b.append("\\\""); break;
+                case '\\': b.append("\\\\"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case '\t': b.append("\\t"); break;
+                case '\b': b.append("\\b"); break;
+                case '\f': b.append("\\f"); break;
+                default:
+                    if (c < 0x20) {
+                        b.append(String.format(Locale.US, "\\u%04x", (int) c));
+                    } else {
+                        b.append(c);
+                    }
+                    break;
+            }
+        }
+        b.append('"');
+        return b.toString();
+    }
+
+    private static String dateIso(int seconds) {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+        format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return format.format(new Date(seconds * 1000L));
+    }
+
     private static String esc(String value) {
         if (value == null) return "";
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
@@ -724,6 +891,41 @@ public final class PengramChatExport {
         }
     }
 
+    /** Stream one staged JSON page, inserting separators and expanding media markers. */
+    private void copyJson(File source, OutputStream out) throws Exception {
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(source), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = in.readLine()) != null) {
+                check();
+                if (line.isEmpty()) continue;
+                if (jsonWritten > 0) write(out, ",");
+                int at = 0;
+                while (true) {
+                    int begin = line.indexOf("pengram-inline:", at);
+                    if (begin < 0) break;
+                    int end = begin + "pengram-inline:".length();
+                    while (end < line.length() && line.charAt(end) >= '0' && line.charAt(end) <= '9') end++;
+                    if (end == begin + "pengram-inline:".length() || end >= line.length() || line.charAt(end) != '"')
+                        throw new IOException("Invalid media marker");
+                    int id;
+                    try { id = Integer.parseInt(line.substring(begin + "pengram-inline:".length(), end)); }
+                    catch (NumberFormatException e) { throw new IOException("Invalid media identifier", e); }
+                    InlineMedia item = inlineMedia.remove(id);
+                    if (item == null) throw new IOException("Missing media reference");
+                    write(out, line.substring(at, begin));
+                    write(out, "data:" + item.mime + ";base64,");
+                    copyBase64(item.file, out);
+                    writtenMedia++;
+                    if (writtenMedia % 10 == 0 || writtenMedia == exportedFiles)
+                        status(s(R.string.PengramExportWriting) + " \u00B7 " + writtenMedia + " / " + exportedFiles);
+                    at = end;
+                }
+                write(out, line.substring(at));
+                jsonWritten++;
+            }
+        }
+    }
+
     private void copyBase64(File source, OutputStream out) throws Exception {
         if (!source.isFile() || source.length() == 0) throw new IOException("Media disappeared during export");
         try (BufferedInputStream in = new BufferedInputStream(new FileInputStream(source))) {
@@ -743,10 +945,4 @@ public final class PengramChatExport {
 
     private static String s(int id) { return org.telegram.messenger.LocaleController.getString(id); }
 
-    private void showResult(String message) {
-        Activity activity = fragment.getParentActivity();
-        if (activity != null && !activity.isFinishing()) new AlertDialog.Builder(activity)
-                .setTitle(s(R.string.PengramExportChat)).setMessage(message)
-                .setPositiveButton(s(R.string.OK), null).show();
-    }
 }
