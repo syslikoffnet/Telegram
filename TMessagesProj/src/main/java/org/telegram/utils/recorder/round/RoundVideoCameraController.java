@@ -2044,8 +2044,8 @@ final class RoundVideoCameraController {
                 final float t = (warmth - 50) / 50f;
                 final float rGain = 1f + Math.max(0f, t) * 0.6f;
                 final float bGain = 1f + Math.max(0f, -t) * 0.6f;
-                final float[] gains = {rGain, 1f, 1f, bGain};
-                builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, CameraCharacteristics.INSTANCE.convert(gains, Rational.class));
+                builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, CameraCharacteristics.convert(
+                        new float[]{rGain, 1f, 1f, bGain}, Rational[].class));
             }
         }
     }
