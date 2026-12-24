@@ -465,7 +465,8 @@
     <string name="PengramExternalTranslator">Переводчик чатов</string>
     <string name="PengramExternalTranslatorTelegram">Telegram (стоковый)</string>
     <string name="PengramExternalTranslatorGoogle">Google (неофициальный)</string>
-    <string name="PengramExternalTranslatorInfo">Переводить чаты через Google вместо Telegram — Premium не нужен. Текст сообщений отправляется на серверы Google, поэтому не включайте для чувствительных чатов. Секретные чаты никогда не отправляются. Если Google недоступен, используется стоковый переводчик Telegram.</string>
+    <string name="PengramExternalTranslatorYandex">Yandex (неофициальный)</string>
+    <string name="PengramExternalTranslatorInfo">Переводить чаты без Premium через Google или Yandex вместо Telegram. Текст сообщений отправляется на серверы выбранного провайдера, поэтому не включайте для чувствительных чатов. Секретные чаты никогда не отправляются. Если провайдер недоступен, используется стоковый переводчик Telegram.</string>
     <string name="PengramGhostToggle">Режим призрака</string>
     <string name="PengramGhostOn">Режим призрака включён</string>
     <string name="PengramGhostOff">Режим призрака выключен</string>

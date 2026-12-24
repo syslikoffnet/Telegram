@@ -4591,6 +4591,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static int externalTranslatorNameRes(int provider) {
         switch (provider) {
             case PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE: return R.string.PengramExternalTranslatorGoogle;
+            case PengramConfig.EXTERNAL_TRANSLATOR_YANDEX: return R.string.PengramExternalTranslatorYandex;
             default: return R.string.PengramExternalTranslatorTelegram;
         }
     }
@@ -5749,14 +5750,19 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_EXTERNAL_TRANSLATOR: {
                 final CharSequence[] options = new CharSequence[]{
                         getString(R.string.PengramExternalTranslatorTelegram),
-                        getString(R.string.PengramExternalTranslatorGoogle)
+                        getString(R.string.PengramExternalTranslatorGoogle),
+                        getString(R.string.PengramExternalTranslatorYandex)
                 };
-                final int selectedIdx = PengramConfig.getExternalTranslator() == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE ? 1 : 0;
+                final int provider = PengramConfig.getExternalTranslator();
+                final int selectedIdx = provider == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE ? 1
+                        : provider == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX ? 2 : 0;
                 showChoicePicker(getString(R.string.PengramExternalTranslator), options, selectedIdx, value -> {
-                    if (value < 0 || value > 1) {
+                    if (value < 0 || value > 2) {
                         return;
                     }
-                    PengramConfig.setExternalTranslator(value == 1 ? PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE : PengramConfig.EXTERNAL_TRANSLATOR_TELEGRAM);
+                    PengramConfig.setExternalTranslator(value == 1 ? PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE
+                            : value == 2 ? PengramConfig.EXTERNAL_TRANSLATOR_YANDEX
+                            : PengramConfig.EXTERNAL_TRANSLATOR_TELEGRAM);
                     if (value == 0) {
                         getMessagesController().getTranslateController().cancelAllExternalTranslations();
                     }

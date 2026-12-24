@@ -11748,7 +11748,8 @@
     <string name="PengramExternalTranslator">Chat translator</string>
     <string name="PengramExternalTranslatorTelegram">Telegram (stock)</string>
     <string name="PengramExternalTranslatorGoogle">Google (unofficial)</string>
-    <string name="PengramExternalTranslatorInfo">Translate chats with Google instead of Telegram — no Premium needed. Message text is sent to Google servers, so keep this off for sensitive chats. Secret chats are never sent. If Google is unavailable, the stock Telegram translator is used as fallback.</string>
+    <string name="PengramExternalTranslatorYandex">Yandex (unofficial)</string>
+    <string name="PengramExternalTranslatorInfo">Translate chats without Premium via Google or Yandex instead of Telegram. Message text is sent to the selected provider's servers, so keep this off for sensitive chats. Secret chats are never sent. If the provider is unavailable, the stock Telegram translator is used as fallback.</string>
     <string name="PengramGhostToggle">Ghost mode</string>
     <string name="PengramGhostOn">Ghost mode is on</string>
     <string name="PengramGhostOff">Ghost mode is off</string>

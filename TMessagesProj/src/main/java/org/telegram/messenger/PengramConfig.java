@@ -2934,9 +2934,10 @@ public class PengramConfig {
             MSG_ACTION_SAVE, MSG_ACTION_ARCHIVE, MSG_ACTION_TRANSLATE
     };
 
-    /** внешний переводчик чатов: 0 — только Telegram (нужен Premium), 1 — Google без Premium */
+    /** внешний переводчик чатов: 0 — только Telegram (нужен Premium), 1 — Google без Premium, 2 — Yandex без Premium */
     public static final int EXTERNAL_TRANSLATOR_TELEGRAM = 0;
     public static final int EXTERNAL_TRANSLATOR_GOOGLE = 1;
+    public static final int EXTERNAL_TRANSLATOR_YANDEX = 2;
     public static final String KEY_EXTERNAL_TRANSLATOR = "externalTranslator";
 
     /** больше шести кнопок в одной полосе уже не читаются — и не попадают пальцем */
@@ -3006,11 +3007,14 @@ public class PengramConfig {
     /** внешний переводчик чатов; по умолчанию — только Telegram */
     public static int getExternalTranslator() {
         int value = getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_TELEGRAM);
-        return value == EXTERNAL_TRANSLATOR_GOOGLE ? EXTERNAL_TRANSLATOR_GOOGLE : EXTERNAL_TRANSLATOR_TELEGRAM;
+        return value == EXTERNAL_TRANSLATOR_GOOGLE || value == EXTERNAL_TRANSLATOR_YANDEX
+                ? value : EXTERNAL_TRANSLATOR_TELEGRAM;
     }
 
     public static void setExternalTranslator(int value) {
-        setIntValue(KEY_EXTERNAL_TRANSLATOR, value == EXTERNAL_TRANSLATOR_GOOGLE ? EXTERNAL_TRANSLATOR_GOOGLE : EXTERNAL_TRANSLATOR_TELEGRAM);
+        setIntValue(KEY_EXTERNAL_TRANSLATOR,
+                value == EXTERNAL_TRANSLATOR_GOOGLE || value == EXTERNAL_TRANSLATOR_YANDEX
+                        ? value : EXTERNAL_TRANSLATOR_TELEGRAM);
     }
 
     public static boolean isGestureMessageAction(int action) {

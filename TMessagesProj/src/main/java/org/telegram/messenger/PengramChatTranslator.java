@@ -1,12 +1,23 @@
 package org.telegram.messenger;
 
+import android.net.Uri;
 import android.text.TextUtils;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.lang.reflect.Field;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,12 +26,13 @@ import java.util.LinkedHashMap;
 /**
  * Pengram: очередь внешних переводов чата без Premium.
  *
- * Провайдер — неофициальный эндпоинт Google Translate (client=gtx) через
- * существующий {@link org.telegram.ui.Components.TranslateAlert2#alternativeTranslate}:
- * поверх него — последовательная очередь с минимальным интервалом между запросами,
- * кэш, один повтор при лимите (429) и отмена по поколению (глобальная и по диалогу).
+ * Провайдеры — неофициальные эндпоинты Google Translate (client=gtx, через
+ * существующий {@link org.telegram.ui.Components.TranslateAlert2#alternativeTranslate})
+ * и Yandex Translate (srv=android, без ключа): поверх любого — последовательная
+ * очередь с минимальным интервалом между запросами, кэш, один повтор при лимите
+ * (429) и отмена по поколению (глобальная и по диалогу).
  *
- * Текст сообщений уходит третьей стороне (Google). Секретные чаты сюда не
+ * Текст сообщений уходит третьей стороне (серверы выбранного провайдера). Секретные чаты сюда не
  * допускаются: {@link #isEnabledForDialog(long)} возвращает false для
  * зашифрованных диалогов, вызывающий код обязан это учитывать.
  */
@@ -50,7 +62,11 @@ public class PengramChatTranslator {
     }
 
     public static boolean isEnabled() {
-        return PengramConfig.getExternalTranslator() == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE;
+        return PengramConfig.getExternalTranslator() != PengramConfig.EXTERNAL_TRANSLATOR_TELEGRAM;
+    }
+
+    private static String cacheKeyFor(String fromLng, String toLng, String text) {
+        return PengramConfig.getExternalTranslator() + "|" + fromLng + "|" + toLng + "|" + text;
     }
 
     /** Внешний переводчик разрешён только для этого диалога: включённая настройка и не секретный чат. */
@@ -98,7 +114,7 @@ public class PengramChatTranslator {
             }
             return;
         }
-        final String cacheKey = fromLng != null ? fromLng + "|" + toLng + "|" + text : null;
+        final String cacheKey = fromLng != null ? cacheKeyFor(fromLng, toLng, text) : null;
         if (cacheKey != null && text.length() <= CACHE_TEXT_LIMIT) {
             String cached;
             synchronized (lock) {
@@ -473,14 +489,14 @@ public class PengramChatTranslator {
             pump();
             return;
         }
-        org.telegram.ui.Components.TranslateAlert2.alternativeTranslate(request.text, request.fromLng, request.toLng, (result, rateLimit) -> {
+        dispatchTranslate(request.text, request.fromLng, request.toLng, (result, rateLimit) -> {
             synchronized (lock) {
                 pumping = false;
             }
             if (result != null) {
                 if (request.fromLng != null && request.text.length() <= CACHE_TEXT_LIMIT) {
                     synchronized (lock) {
-                        cache.put(request.fromLng + "|" + request.toLng + "|" + request.text, result);
+                        cache.put(cacheKeyFor(request.fromLng, request.toLng, request.text), result);
                     }
                 }
                 finish(request, result, false, isStale(request));
@@ -495,6 +511,152 @@ public class PengramChatTranslator {
             }
             pump();
         });
+    }
+
+    private void dispatchTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
+        if (PengramConfig.getExternalTranslator() == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX) {
+            translateWithYandex(text, fromLng, toLng, done);
+        } else {
+            org.telegram.ui.Components.TranslateAlert2.alternativeTranslate(text, fromLng, toLng, done);
+        }
+    }
+
+    // --- Yandex Translate: keyless srv=android endpoint (POST form, JSON reply) ---
+
+    private static final String YANDEX_UUID = UUID.randomUUID().toString().replace("-", "");
+    private static final int YANDEX_CHUNK_CHARS = 4500;
+    private static final int YANDEX_TIMEOUT_MS = 10000;
+    private static final int YANDEX_MAX_RESPONSE_CHARS = 1 << 20;
+
+    /** Нормализация кода языка под Yandex: iw->he, срезаем регион (pt-BR->pt, zh-CN->zh). */
+    private static String yandexLang(String lng) {
+        if (lng == null) {
+            return null;
+        }
+        String code = lng.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("iw".equals(code)) {
+            code = "he";
+        }
+        int cut = code.length();
+        final int dash = code.indexOf('-');
+        if (dash > 0) {
+            cut = Math.min(cut, dash);
+        }
+        final int underscore = code.indexOf('_');
+        if (underscore > 0) {
+            cut = Math.min(cut, underscore);
+        }
+        return code.substring(0, cut);
+    }
+
+    private static void translateWithYandex(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
+        new Thread(() -> {
+            final String to = yandexLang(toLng);
+            if (to == null || to.isEmpty()) {
+                done.run(null, false);
+                return;
+            }
+            final String from = yandexLang(fromLng);
+            final String lang = from == null || from.isEmpty() || from.equals(to) ? to : from + "-" + to;
+            try {
+                final StringBuilder out = new StringBuilder();
+                int start = 0;
+                while (start < text.length()) {
+                    int end = Math.min(text.length(), start + YANDEX_CHUNK_CHARS);
+                    if (end < text.length()) {
+                        int cut = end;
+                        while (cut > start + 1024 && !Character.isWhitespace(text.charAt(cut - 1))) {
+                            cut--;
+                        }
+                        if (cut > start && Character.isWhitespace(text.charAt(cut - 1))) {
+                            end = cut;
+                        } else if (Character.isHighSurrogate(text.charAt(end - 1))) {
+                            end--;
+                        }
+                    }
+                    final boolean[] rateLimit = new boolean[1];
+                    final String piece = yandexTranslateOnce(text.substring(start, end), lang, rateLimit);
+                    if (piece == null) {
+                        done.run(null, rateLimit[0]);
+                        return;
+                    }
+                    out.append(piece);
+                    start = end;
+                }
+                done.run(out.toString(), false);
+            } catch (Throwable e) {
+                done.run(null, false);
+            }
+        }).start();
+    }
+
+    private static String yandexTranslateOnce(String text, String lang, boolean[] rateLimit) {
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL("https://translate.yandex.net/api/v1/tr.json/translate?&srv=android&id=" + YANDEX_UUID + "-0-0");
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(YANDEX_TIMEOUT_MS);
+            connection.setReadTimeout(YANDEX_TIMEOUT_MS);
+            connection.setRequestProperty("User-Agent", "ru.yandex.translate/21.15.4.21402814 (Xiaomi Redmi K20 Pro; Android 11)");
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            connection.setDoOutput(true);
+            final String body = "lang=" + Uri.encode(lang) + "&format=plain&text=" + Uri.encode(text);
+            try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(connection.getOutputStream(), StandardCharsets.UTF_8))) {
+                writer.write(body);
+            }
+            final int status = connection.getResponseCode();
+            final java.io.InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String response = null;
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    final StringBuilder sb = new StringBuilder();
+                    final char[] buf = new char[4096];
+                    int n;
+                    while ((n = reader.read(buf)) != -1) {
+                        sb.append(buf, 0, n);
+                        if (sb.length() > YANDEX_MAX_RESPONSE_CHARS) {
+                            break;
+                        }
+                    }
+                    response = sb.toString();
+                }
+            }
+            return parseYandexResponse(response, status, rateLimit);
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static String parseYandexResponse(String body, int httpStatus, boolean[] rateLimit) {
+        if (TextUtils.isEmpty(body)) {
+            if (httpStatus == 429) {
+                rateLimit[0] = true;
+            }
+            return null;
+        }
+        try {
+            final JSONObject json = new JSONObject(body);
+            final int code = json.optInt("code", httpStatus >= 200 && httpStatus < 300 ? 200 : httpStatus);
+            if (code == 429 || code == 1052 || httpStatus == 429) {
+                rateLimit[0] = true;
+                return null;
+            }
+            if (code != 200 || !json.has("text")) {
+                return null;
+            }
+            final JSONArray array = json.getJSONArray("text");
+            if (array.length() == 0) {
+                return null;
+            }
+            return array.optString(0);
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     private static boolean isProtectedEntity(TLRPC.MessageEntity entity) {
