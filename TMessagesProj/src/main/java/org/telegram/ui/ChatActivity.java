@@ -8534,6 +8534,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 scrollUp = dy < 0;
                 int firstVisibleItem = chatLayoutManager.findFirstVisibleItemPosition();
+                updatePengramHeaderGlassIntensity(firstVisibleItem);
                 if (dy != 0 && (scrollByTouch && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_SETTLING) || recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING) {
                     if (forceNextPinnedMessageId != 0) {
                         if ((!scrollUp || forceScrollToFirst)) {
@@ -30768,6 +30769,27 @@ public class ChatActivity extends BaseFragment implements
 
     private int pengramInputGlassSignature = Integer.MIN_VALUE;
     private int pengramHeaderGlassSignature = Integer.MIN_VALUE;
+    private float pengramHeaderGlassIntensity = 1f;
+
+    /** Pengram: доля силы линзы шапки по прокрутке — пока первый видимый
+     *  элемент проходит под шапку, размытие нарастает плавно (лерп по кадрам). */
+    private void updatePengramHeaderGlassIntensity(int firstVisibleItem) {
+        if (!PengramConfig.isChatHeaderGlass() || actionBar == null || firstVisibleItem < 0 || chatLayoutManager == null) {
+            return;
+        }
+        final View firstView = chatLayoutManager.findViewByPosition(firstVisibleItem);
+        if (firstView == null) {
+            return;
+        }
+        final float zone = chatListView.getPaddingTop();
+        float target = (zone - firstView.getY()) / (float) dp(64);
+        target = target < 0f ? 0f : (target > 1f ? 1f : target);
+        final float next = pengramHeaderGlassIntensity + (target - pengramHeaderGlassIntensity) * 0.35f;
+        if (Math.abs(next - pengramHeaderGlassIntensity) > 0.002f) {
+            pengramHeaderGlassIntensity = next;
+            actionBar.setGlassIntensity(next);
+        }
+    }
     private final Runnable pengramGlassRefresh = this::refreshPengramSurfaces;
 
     private void resetPengramSurfaceSignatures() {
@@ -30817,6 +30839,7 @@ public class ChatActivity extends BaseFragment implements
                                 org.telegram.ui.Components.PengramGlassSkin.SURFACE_HEADER, themeDelegate),
                         ChatObject.isForum(currentChat));
                 actionBar.applyPengramGlassLens();
+                pengramHeaderGlassIntensity = 1f;
             } else {
                 actionBar.clearGlass();
                 actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));

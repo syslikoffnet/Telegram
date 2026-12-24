@@ -424,6 +424,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         invalidate();
     }
 
+    /** Pengram: сила линзы шапки долей от базовой (настройка скина).
+     *  0 — плоский тинт, 1 — полная линза; чат ведёт долю по прокрутке,
+     *  чтобы размытие нарастало плавно, а не включалось скачком. */
+    public void setGlassIntensity(float fraction) {
+        final float base = org.telegram.ui.Components.PengramTabBarGlass.intensity();
+        final float clamped = fraction < 0f ? 0f : (fraction > 1f ? 1f : fraction);
+        final float value = base * clamped;
+        if (glassDrawable != null) glassDrawable.setIntensity(value);
+        if (glassDrawableBack != null) glassDrawableBack.setIntensity(value);
+        if (glassDrawableMenu != null) glassDrawableMenu.setIntensity(value);
+    }
+
     public void clearGlass() {
         if (!glassMode) return;
         // setupGlass меняет не только фон: без возврата геометрии меню и клипа
