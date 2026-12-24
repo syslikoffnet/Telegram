@@ -64,6 +64,13 @@ for token in [
 ]:
     check(token in ctrl, f"RoundVideoCameraController: {token}")
 
+# gains key type: CaptureRequest.COLOR_CORRECTION_GAINS is Key<RggbChannelVector>
+# in the real SDK; Rational[] / Rational.of() / Key.create() do not compile there.
+check("new RggbChannelVector(rGain, 1f, 1f, bGain)" in ctrl, "RggbChannelVector gains")
+check("Rational.of(" not in ctrl, "no Rational.of (not in SDK)")
+check("CaptureRequest.Key.create" not in ctrl, "no Key.create (not in SDK)")
+check("COLOR_CORRECTION_GAINS, new Rational" not in ctrl, "no Rational[] gains (wrong key type)")
+
 # stock paths preserved
 check("CaptureRequest.FLASH_MODE_TORCH" in ctrl, "stock torch mode preserved")
 check("applyStabilization(builder, selection.characteristics)" in ctrl, "stabilization (6.2) preserved")
