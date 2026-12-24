@@ -2044,8 +2044,13 @@ final class RoundVideoCameraController {
                 final float t = (warmth - 50) / 50f;
                 final float rGain = 1f + Math.max(0f, t) * 0.6f;
                 final float bGain = 1f + Math.max(0f, -t) * 0.6f;
-                builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, CameraCharacteristics.convert(
-                        new float[]{rGain, 1f, 1f, bGain}, Rational[].class));
+                CaptureRequest.Key<Rational[]> gainsKey = CaptureRequest.Key.create("android.colorCorrection.gains", Rational[].class);
+                builder.set(gainsKey, new Rational[]{
+                        new Rational(Math.round(rGain * 100), 100),
+                        Rational.of(1, 1),
+                        Rational.of(1, 1),
+                        new Rational(Math.round(bGain * 100), 100)
+                });
             }
         }
     }
