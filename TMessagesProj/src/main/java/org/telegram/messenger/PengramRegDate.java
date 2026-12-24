@@ -120,13 +120,17 @@ public class PengramRegDate {
     private static final long[][] POINTS = smooth(POINTS_RAW);
 
     private static long[][] smooth(long[][] src) {
-        final long[][] pts = new long[src.length][];
-        for (int i = 0; i < src.length; i++) {
-            pts[i] = new long[]{src[i][0], src[i][1]};
-        }
         final java.util.HashSet<Long> fixed = new java.util.HashSet<>();
         for (long id : FIXED_POINTS) {
             fixed.add(id);
+        }
+        return smoothWithFixed(src, fixed);
+    }
+
+    private static long[][] smoothWithFixed(long[][] src, java.util.HashSet<Long> fixed) {
+        final long[][] pts = new long[src.length][];
+        for (int i = 0; i < src.length; i++) {
+            pts[i] = new long[]{src[i][0], src[i][1]};
         }
         for (int i = pts.length - 2; i >= 0; i--) {
             if (!fixed.contains(pts[i][0]) && pts[i][1] > pts[i + 1][1]) {
@@ -195,6 +199,7 @@ public class PengramRegDate {
         }
         exactMonths.put(userId, value);
         estimateCache.remove(userId);
+        mergedDirty = true; // точная пара — новый якорь калибровки для всех остальных
         try {
             final SharedPreferences prefs = regDatePrefs();
             if (prefs != null) {
@@ -306,21 +311,124 @@ public class PengramRegDate {
         return result;
     }
 
-    /** ядро: кусочно-линейная интерполяция с продолжением за последнюю точку */
+    // ---- самообучающаяся калибровка -------------------------------------------------
+    // Точный месяц от Telegram известен для каждого когда-либо открытого профиля.
+    // Эти пары (id -> середина месяца) — настоящие якоря: когда их много, интерполяция
+    // между ближайшими настоящими якорями куда точнее выдуманной табличной шкалы,
+    // особенно в 64-битном пространстве, где статических якорей почти нет.
+    // Таблица пересобирается лениво, как только появляется новая точная пара.
+
+    private static volatile long[][] mergedCache;
+    private static volatile boolean mergedDirty = true;
+    private static volatile int mergedFirstNew = -1;
+
+    private static long monthMid(String ym) {
+        try {
+            final int year = Integer.parseInt(ym.substring(0, 4));
+            final int month = Integer.parseInt(ym.substring(5, 7));
+            if (month < 1 || month > 12) {
+                return 0;
+            }
+            final Calendar c = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+            c.clear();
+            c.set(Calendar.YEAR, year);
+            c.set(Calendar.MONTH, month - 1);
+            c.set(Calendar.DAY_OF_MONTH, 1);
+            final long start = c.getTimeInMillis() / 1000L;
+            c.add(Calendar.MONTH, 1);
+            final long end = c.getTimeInMillis() / 1000L;
+            return start + (end - start) / 2;
+        } catch (Throwable ignore) {
+            return 0;
+        }
+    }
+
+    private static long[][] mergedPoints() {
+        final long[][] cached = mergedCache;
+        if (cached != null && !mergedDirty) {
+            return cached;
+        }
+        synchronized (PengramRegDate.class) {
+            if (mergedCache != null && !mergedDirty) {
+                return mergedCache;
+            }
+            // подтянуть сохранённые месяцы, ещё не загруженные в память
+            try {
+                final SharedPreferences prefs = regDatePrefs();
+                if (prefs != null) {
+                    for (java.util.Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                        if (e.getKey().startsWith("rm_") && e.getValue() instanceof String) {
+                            try {
+                                final long id = Long.parseLong(e.getKey().substring(3));
+                                exactMonths.putIfAbsent(id, (String) e.getValue());
+                            } catch (Throwable ignore) {
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+            final java.util.TreeMap<Long, Long> byId = new java.util.TreeMap<>();
+            for (long[] pt : POINTS) {
+                byId.put(pt[0], pt[1]);
+            }
+            final java.util.HashSet<Long> fixed = new java.util.HashSet<>();
+            for (long id : FIXED_POINTS) {
+                fixed.add(id);
+            }
+            for (java.util.Map.Entry<Long, String> e : exactMonths.entrySet()) {
+                final long mid = monthMid(e.getValue());
+                if (mid > 0) {
+                    byId.put(e.getKey(), mid); // точная пара старше табличной точки с тем же id
+                    fixed.add(e.getKey());
+                }
+            }
+            final long[][] src = new long[byId.size()][];
+            int i = 0;
+            int firstNew = byId.size();
+            for (java.util.Map.Entry<Long, Long> e : byId.entrySet()) {
+                src[i] = new long[]{e.getKey(), e.getValue()};
+                if (firstNew == byId.size() && e.getKey() >= NEW_SPACE) {
+                    firstNew = i;
+                }
+                i++;
+            }
+            mergedCache = smoothWithFixed(src, fixed);
+            mergedFirstNew = firstNew;
+            mergedDirty = false;
+            estimateCache.clear(); // калибровка изменила шкалу — старые оценки протухли
+            return mergedCache;
+        }
+    }
+
+    private static boolean isRealAnchor(long id) {
+        if (exactMonths.containsKey(id)) {
+            return true;
+        }
+        for (long fixedId : FIXED_POINTS) {
+            if (fixedId == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** ядро: кусочно-линейная интерполяция по слитой (статика + точные пары) таблице */
     private static long interpolate(long userId) {
+        final long[][] pts = mergedPoints();
         final boolean newSpace = userId >= NEW_SPACE;
-        final int from = newSpace ? firstNewIndex() : 0;
-        final int to = newSpace ? POINTS.length : firstNewIndex();
+        final int from = newSpace ? mergedFirstNew : 0;
+        final int to = newSpace ? pts.length : mergedFirstNew;
         if (to - from < 2) {
             return 0;
         }
-        if (userId <= POINTS[from][0]) {
-            return POINTS[from][1];
+        if (userId <= pts[from][0]) {
+            return pts[from][1];
         }
-        if (userId >= POINTS[to - 1][0]) {
+        if (userId >= pts[to - 1][0]) {
             // за последней точкой продолжаем тем же темпом, каким шли в конце
-            final long[] a = POINTS[to - 2];
-            final long[] b = POINTS[to - 1];
+            final long[] a = pts[to - 2];
+            final long[] b = pts[to - 1];
             final double speed = (double) (b[1] - a[1]) / (double) (b[0] - a[0]);
             return (long) (b[1] + (userId - b[0]) * speed);
         }
@@ -328,32 +436,16 @@ public class PengramRegDate {
         int lo = from, hi = to - 1;
         while (hi - lo > 1) {
             final int mid = (lo + hi) >>> 1;
-            if (POINTS[mid][0] <= userId) {
+            if (pts[mid][0] <= userId) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
-        final long[] prev = POINTS[lo];
-        final long[] next = POINTS[hi];
+        final long[] prev = pts[lo];
+        final long[] next = pts[hi];
         final double k = (double) (userId - prev[0]) / (double) (next[0] - prev[0]);
         return (long) (prev[1] + k * (next[1] - prev[1]));
-    }
-
-    private static int newSpaceIndex = -1;
-
-    private static int firstNewIndex() {
-        if (newSpaceIndex < 0) {
-            int index = POINTS.length;
-            for (int a = 0; a < POINTS.length; ++a) {
-                if (POINTS[a][0] >= NEW_SPACE) {
-                    index = a;
-                    break;
-                }
-            }
-            newSpaceIndex = index;
-        }
-        return newSpaceIndex;
     }
 
     /**
@@ -369,26 +461,48 @@ public class PengramRegDate {
             // месяц известен точно — коридор полмесяца, формат месяц+год уместен
             return 16;
         }
+        final long[][] pts = mergedPoints();
         final boolean newSpace = userId >= NEW_SPACE;
-        final int from = newSpace ? firstNewIndex() : 0;
-        final int to = newSpace ? POINTS.length : firstNewIndex();
+        final int from = newSpace ? mergedFirstNew : 0;
+        final int to = newSpace ? pts.length : mergedFirstNew;
         if (to - from < 2) {
             return Integer.MAX_VALUE;
         }
-        if (userId >= POINTS[to - 1][0]) {
+        if (userId >= pts[to - 1][0]) {
             // за таблицей точность падает тем сильнее, чем дальше ушли
             return 365;
         }
         int lo = from, hi = to - 1;
         while (hi - lo > 1) {
             final int mid = (lo + hi) >>> 1;
-            if (POINTS[mid][0] <= userId) {
+            if (pts[mid][0] <= userId) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
-        return (int) Math.max(1, (POINTS[hi][1] - POINTS[lo][1]) / (24 * 3600) / 2);
+        // Pengram: коридор честнее считать от настоящих якорей (точные месяцы
+        // сервера и закреплённые пары), а не от выдуманных табличных точек:
+        // между двумя настоящими якорями ошибка не больше половины их разброса
+        int prevReal = -1;
+        for (int i = lo; i >= from; i--) {
+            if (isRealAnchor(pts[i][0])) {
+                prevReal = i;
+                break;
+            }
+        }
+        int nextReal = -1;
+        for (int i = hi; i < to; i++) {
+            if (isRealAnchor(pts[i][0])) {
+                nextReal = i;
+                break;
+            }
+        }
+        if (prevReal >= 0 && nextReal >= 0) {
+            final long spanDays = (pts[nextReal][1] - pts[prevReal][1]) / (24 * 3600);
+            return (int) Math.max(16, Math.min(365L, spanDays / 2));
+        }
+        return (int) Math.max(31, (pts[hi][1] - pts[lo][1]) / (24 * 3600) / 2);
     }
 
     /** Оценка в виде коридора: {не раньше, не позже}. */
