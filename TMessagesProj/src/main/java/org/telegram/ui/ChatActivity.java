@@ -1323,6 +1323,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_PENGRAM_COPY_PHOTO = 926;
     public final static int OPTION_PENGRAM_TARGET = 927;
     public final static int OPTION_PENGRAM_EDIT_HISTORY = 928;
+    public final static int OPTION_PENGRAM_DETAILS = 929;
     private static final int TARGET_FIXED = 1, TARGET_LATEST = 2, TARGET_MENTION = 3;
     private int targetMode, targetMessageId;
     private long targetSenderId;
@@ -2688,6 +2689,135 @@ public class ChatActivity extends BaseFragment implements
         if (message != null) {
             pengramShowAI(pengramAIText(message), message, null);
         }
+    }
+
+    /** Pengram: подробности одного сообщения — диалог с копированием полей. */
+    private void pengramShowMessageDetails(MessageObject message) {
+        if (message == null || message.messageOwner == null || getParentActivity() == null) {
+            return;
+        }
+        final TLRPC.Message owner = message.messageOwner;
+        final StringBuilder sb = new StringBuilder();
+        sb.append(getString(R.string.PengramDetailsId)).append(": ").append(message.getId()).append('\n');
+        sb.append(getString(R.string.PengramDetailsDialog)).append(": ").append(message.getDialogId()).append('\n');
+        final long fromId = message.getFromChatId();
+        if (fromId != 0) {
+            String senderName = null;
+            final TLObject sender = getMessagesController().getUserOrChat(fromId);
+            if (sender instanceof TLRPC.User) {
+                senderName = UserObject.getUserName((TLRPC.User) sender);
+            } else if (sender instanceof TLRPC.Chat) {
+                senderName = ((TLRPC.Chat) sender).title;
+            }
+            sb.append(getString(R.string.PengramDetailsSender)).append(": ");
+            if (!TextUtils.isEmpty(senderName)) {
+                sb.append(senderName).append(" (").append(fromId).append(")\n");
+            } else {
+                sb.append(fromId).append('\n');
+            }
+        }
+        sb.append(message.isOut() ? getString(R.string.PengramDetailsOutgoing) : getString(R.string.PengramDetailsIncoming)).append('\n');
+        final java.text.SimpleDateFormat dateFormat = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault());
+        if (owner.date > 0) {
+            sb.append(getString(R.string.PengramDetailsDate)).append(": ").append(dateFormat.format(new java.util.Date(owner.date * 1000L))).append('\n');
+        }
+        if (owner.edit_date > 0) {
+            sb.append(getString(R.string.PengramDetailsEdited)).append(": ").append(dateFormat.format(new java.util.Date(owner.edit_date * 1000L))).append('\n');
+        }
+        if (owner.views > 0) {
+            sb.append(getString(R.string.PengramDetailsViews)).append(": ").append(owner.views).append('\n');
+        }
+        if (owner.forwards > 0) {
+            sb.append(getString(R.string.PengramDetailsForwards)).append(": ").append(owner.forwards).append('\n');
+        }
+        if (owner.fwd_from != null) {
+            String fromName = owner.fwd_from.from_name;
+            if (TextUtils.isEmpty(fromName) && owner.fwd_from.from_id != null) {
+                final TLRPC.Peer peer = owner.fwd_from.from_id;
+                final long peerId = peer.user_id != 0 ? peer.user_id : peer.channel_id != 0 ? -peer.channel_id : -peer.chat_id;
+                final TLObject fwdSender = peerId != 0 ? getMessagesController().getUserOrChat(peerId) : null;
+                if (fwdSender instanceof TLRPC.User) {
+                    fromName = UserObject.getUserName((TLRPC.User) fwdSender);
+                } else if (fwdSender instanceof TLRPC.Chat) {
+                    fromName = ((TLRPC.Chat) fwdSender).title;
+                }
+                if (TextUtils.isEmpty(fromName) && peerId != 0) {
+                    fromName = String.valueOf(peerId);
+                }
+            }
+            if (!TextUtils.isEmpty(fromName)) {
+                sb.append(getString(R.string.PengramDetailsForwardFrom)).append(": ").append(fromName).append('\n');
+            }
+        }
+        if (owner.reply_to != null && owner.reply_to.reply_to_msg_id > 0) {
+            sb.append(getString(R.string.PengramDetailsReplyTo)).append(": ").append(owner.reply_to.reply_to_msg_id).append('\n');
+        }
+        if (owner.grouped_id != 0) {
+            sb.append(getString(R.string.PengramDetailsAlbum)).append(": ").append(owner.grouped_id).append('\n');
+        }
+        if (owner.ttl_period > 0) {
+            sb.append(getString(R.string.PengramDetailsTtl)).append(": ").append(owner.ttl_period).append(" s\n");
+        }
+        if (!TextUtils.isEmpty(owner.post_author)) {
+            sb.append(getString(R.string.PengramDetailsPostAuthor)).append(": ").append(owner.post_author).append('\n');
+        }
+        final TLRPC.Document document = message.getDocument();
+        if (document != null) {
+            sb.append(getString(R.string.PengramDetailsMedia)).append(": ");
+            final String docName = message.getDocumentName();
+            if (!TextUtils.isEmpty(docName)) {
+                sb.append(docName);
+            }
+            if (!TextUtils.isEmpty(document.mime_type)) {
+                sb.append(" (").append(document.mime_type).append(")");
+            }
+            sb.append(", ").append(AndroidUtilities.formatFileSize(document.size));
+            if (document.dc_id != 0) {
+                sb.append(", DC").append(document.dc_id);
+            }
+            sb.append('\n');
+        } else if (message.photoThumbs != null && !message.photoThumbs.isEmpty()) {
+            int maxW = 0, maxH = 0;
+            for (TLRPC.PhotoSize size : message.photoThumbs) {
+                if (size != null && size.w > maxW) {
+                    maxW = size.w;
+                    maxH = size.h;
+                }
+            }
+            if (maxW > 0) {
+                sb.append(getString(R.string.PengramDetailsMedia)).append(": ").append(maxW).append("x").append(maxH).append('\n');
+            }
+        } else if (owner.media instanceof TLRPC.TL_messageMediaWebPage && ((TLRPC.TL_messageMediaWebPage) owner.media).webpage != null
+                && !TextUtils.isEmpty(((TLRPC.TL_messageMediaWebPage) owner.media).webpage.url)) {
+            sb.append(getString(R.string.PengramDetailsMedia)).append(": ").append(((TLRPC.TL_messageMediaWebPage) owner.media).webpage.url).append('\n');
+        }
+        final String detailsText = sb.toString();
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PengramDetailsTitle));
+        builder.setMessage(detailsText);
+        builder.setNegativeButton(getString(R.string.PengramDetailsCopyId), (dialog, which) -> {
+            try {
+                AndroidUtilities.addToClipboard(String.valueOf(message.getId()));
+                BulletinFactory.of(this)
+                        .createCopyBulletin(LocaleController.getString(R.string.PengramIdCopiedMessage))
+                        .show();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+        builder.setNeutralButton(getString(R.string.PengramDetailsCopyAll), (dialog, which) -> {
+            try {
+                AndroidUtilities.addToClipboard(detailsText);
+                BulletinFactory.of(this)
+                        .createCopyBulletin(LocaleController.getString(R.string.PengramDetailsCopied))
+                        .show();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+        builder.setPositiveButton(getString(R.string.OK), null);
+        showDialog(builder.create());
     }
 
     /** Invoked from the send-button long-press menu; never sends the draft automatically. */
@@ -38712,6 +38842,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_PENGRAM_DETAILS: {
+                pengramShowMessageDetails(selectedObject);
+                break;
+            }
             case OPTION_PENGRAM_RESEND_TO: {
                 pengramResendToChat(selectedObject);
                 break;
@@ -51415,6 +51549,12 @@ public class ChatActivity extends BaseFragment implements
             items.add(LocaleController.getString(R.string.PengramMenuCopyMessageId));
             options.add(OPTION_PENGRAM_COPY_ID);
             icons.add(R.drawable.msg_copy);
+        }
+        // Pengram: подробности сообщения (id, диалог, дата, отправитель, медиа)
+        if (!message.isSponsored() && message.getId() != 0) {
+            items.add(LocaleController.getString(R.string.PengramMenuDetails));
+            options.add(OPTION_PENGRAM_DETAILS);
+            icons.add(R.drawable.msg_info);
         }
         // Pengram: отдать текст сообщения своей нейросети
         if (PengramConfig.getBool("messageMenuAskAI", false) && !message.isSponsored() && !TextUtils.isEmpty(pengramAIText(message))) {
