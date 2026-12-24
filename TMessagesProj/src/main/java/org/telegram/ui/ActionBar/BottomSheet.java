@@ -216,6 +216,23 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     public int openDuration = 400;
     public Interpolator openInterpolator = CubicBezierInterpolator.EASE_OUT_QUINT;
 
+    /** Pengram Material motion: пока шит не задал свою кривую, открытие идёт
+     *  по emphasized-decelerate, а закрытие — по emphasized-accelerate. */
+    private Interpolator resolveOpenInterpolator() {
+        if (openInterpolator == CubicBezierInterpolator.EASE_OUT_QUINT
+                && org.telegram.messenger.PengramConfig.isMaterialMotion()) {
+            return CubicBezierInterpolator.EmphasizedDecelerate;
+        }
+        return openInterpolator;
+    }
+
+    private Interpolator resolveCloseInterpolator() {
+        if (org.telegram.messenger.PengramConfig.isMaterialMotion()) {
+            return CubicBezierInterpolator.EmphasizedAccelerate;
+        }
+        return CubicBezierInterpolator.EASE_OUT;
+    }
+
     private TextView titleView;
 
     private boolean focusable;
@@ -1970,10 +1987,10 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
             } else {
                 currentSheetAnimation.setDuration(openDuration);
-                currentSheetAnimation.setInterpolator(openInterpolator);
+                currentSheetAnimation.setInterpolator(resolveOpenInterpolator());
             }
             currentSheetAnimation.setStartDelay(waitingKeyboard ? 0 : 20);
-            currentSheetAnimation.setInterpolator(openInterpolator);
+            currentSheetAnimation.setInterpolator(resolveOpenInterpolator());
             int finalAccount = currentAccount;
             notificationsLocker.lock();
             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
@@ -2098,7 +2115,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, 0)
         );
         currentSheetAnimation.setDuration(cellType == Builder.CELL_TYPE_CALL ? 330 : 180);
-        currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+        currentSheetAnimation.setInterpolator(resolveCloseInterpolator());
         currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
@@ -2263,7 +2280,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
                 } else {
                     currentSheetAnimation.setDuration(duration = 250);
-                    currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+                    currentSheetAnimation.setInterpolator(resolveCloseInterpolator());
                 }
                 currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                     @Override

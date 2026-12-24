@@ -2262,6 +2262,11 @@ public class PengramConfig {
         org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
     }
 
+    /** Анимации в стиле Material 3: emphasized-кривые открытия/закрытия шитов. */
+    public static final String KEY_MATERIAL_MOTION = "materialMotion";
+    public static boolean isMaterialMotion() { return getBool(KEY_MATERIAL_MOTION, true); }
+    public static void setMaterialMotion(boolean value) { setBool(KEY_MATERIAL_MOTION, value); }
+
     /** Шапка «сейчас играет» в чате (плеер свёрнут): жидкое стекло. */
     public static final String KEY_PLAYER_HEADER_GLASS = "playerHeaderLiquidGlass";
     public static boolean isPlayerHeaderGlass() { return getBool(KEY_PLAYER_HEADER_GLASS, false); }
@@ -4029,7 +4034,7 @@ public class PengramConfig {
             "copyIdOnTap", "copySignAuthor", "copyToClipboard", "coverShape", "cylinderScrollStrength",
             "deleteEffect", "deleteEffectIncoming", "deletedMark", "deletedReplyQuote", "deletedReplySign",
             "deviceNameSpoof", "deviceNameValue", "deviceVersionSpoof", "deviceVersionValue",
-            "dialogAvatarShape", "dialogSenderAvatarPosition", "dialogSenderAvatars",
+            "dialogAvatarShape", "dialogSenderAvatarPosition", "dialogSenderAvatars", "materialMotion",
             "dontSendRead", "dontSendStoryViews", "dontSendTyping",
             "editHistoryOpenMark", "editHistoryOpenMenu", "editedMark", "exportChatEnabled",
             "fadeDeleted", "forceDeleteForAll", "forceSnow", "forwardDoneAlert", "forwardLockInput",

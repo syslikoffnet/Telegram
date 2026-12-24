@@ -3761,6 +3761,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(check(PengramConfig.KEY_INPUT_GLASS, false, getString(R.string.PengramInputGlass)));
         items.add(check(PengramConfig.KEY_HEADER_GLASS, false, getString(R.string.PengramHeaderGlass)));
         items.add(check(PengramConfig.KEY_CHAT_HEADER_GLASS, true, getString(R.string.PengramChatHeaderGlass)));
+        items.add(check(PengramConfig.KEY_MATERIAL_MOTION, true, getString(R.string.PengramMaterialMotion)));
         items.add(check(PengramConfig.KEY_PLAYER_HEADER_GLASS, false, getString(R.string.PengramPlayerHeaderGlass)));
         items.add(check(PengramConfig.KEY_CHAT_PINNED_GLASS, false, getString(R.string.PengramChatPinnedGlass)));
         if (PengramConfig.isSettingsSurfaceGlass() || PengramConfig.isTabBarLiquidGlass() || PengramConfig.isInputGlass()
