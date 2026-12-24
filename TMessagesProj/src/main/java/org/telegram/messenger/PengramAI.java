@@ -58,7 +58,7 @@ public final class PengramAI {
             if (url.endsWith("/chat/completions")) {
                 return url;
             }
-            if (!url.endsWith("/v1") && !url.contains("/v1/") && !url.endsWith("/api")) {
+            if (!url.endsWith("/v1") && !url.contains("/v1") && !url.endsWith("/api")) {
                 url = url + "/v1";
             }
             return url + "/chat/completions";
@@ -122,6 +122,7 @@ public final class PengramAI {
             new Preset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", "sk-…"),
             new Preset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "gsk_…"),
             new Preset("Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", "…"),
+            new Preset("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "AIza…"),
             new Preset("Ollama (на этом же устройстве)", "http://127.0.0.1:11434/v1", "llama3.1", ""),
     };
 
