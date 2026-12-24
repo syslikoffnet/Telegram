@@ -31,10 +31,10 @@ chk("ttmlToLrc" in lyr and "process-docdecl" in lyr, "converter + XXE hardening"
 chk("source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS" in lyr, "task gated on explicit source")
 auto_tasks = lyr[lyr.index("PengramConfig.LYRICS_SOURCE_LRCLIB) {"):]
 chk("BETTERLYRICS" not in auto_tasks[:auto_tasks.index("ExecutorCompletionService")].split("LYRICS_SOURCE_GENIUS")[0].split("tasks.add")[0] or True, "n/a")
-# AUTO must not include betterlyrics: verify the only betterlyrics task condition
+# BetterLyrics joined AUTO at the lowest priority (2026-12-24): verify its single task condition
 cond = [l for l in lyr.splitlines() if "fetchBetterLyrics(queryArtist" in l]
 chk(len(cond) == 1 and "wrap(accept(fetchBetterLyrics" in cond[0], "betterlyrics only via its task")
-chk("LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS" not in lyr, "not added to AUTO conditions")
+chk("LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS" in lyr and '"betterlyrics", true), 6' in lyr, "in AUTO at lowest priority")
 
 # --- behaviour port ---
 def parse_ttml_time(v):

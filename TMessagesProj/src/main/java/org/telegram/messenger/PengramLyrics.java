@@ -1289,15 +1289,21 @@ public class PengramLyrics {
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_LRCLIB) {
             tasks.add(() -> wrap(accept(fetchLrclib(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "lrclib", true), 1, duration));
         }
+        if (source == PengramConfig.LYRICS_SOURCE_AUTO) {
+            tasks.add(() -> wrap(accept(fetchDeezer(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "deezer", true), 2, duration));
+        }
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_MUSIXMATCH) {
-            tasks.add(() -> wrap(accept(fetchMusixmatch(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "musixmatch", true), 2, duration));
+            tasks.add(() -> wrap(accept(fetchMusixmatch(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "musixmatch", true), 3, duration));
         }
         if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_GENIUS) {
-            tasks.add(() -> wrap(accept(fetchGenius(queryArtist, queryTitle), queryArtist, queryTitle, duration, rejected, "genius", true), 3));
+            tasks.add(() -> wrap(accept(fetchGenius(queryArtist, queryTitle), queryArtist, queryTitle, duration, rejected, "genius", true), 4));
         }
-        // BetterLyrics (TTML) — только явный выбор: сторонний агрегатор не добавляем в авто-режим молча
-        if (source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS) {
-            tasks.add(() -> wrap(accept(fetchBetterLyrics(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "betterlyrics", true), 4, duration));
+        if (source == PengramConfig.LYRICS_SOURCE_AUTO) {
+            tasks.add(() -> wrap(accept(fetchBinimum(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "binimum", true), 5, duration));
+        }
+        // BetterLyrics (TTML): в авто-режиме — самый низкий приоритет; явный выбор источника работает как раньше
+        if (source == PengramConfig.LYRICS_SOURCE_AUTO || source == PengramConfig.LYRICS_SOURCE_BETTERLYRICS) {
+            tasks.add(() -> wrap(accept(fetchBetterLyrics(queryArtist, queryTitle, duration), queryArtist, queryTitle, duration, rejected, "betterlyrics", true), 6, duration));
         }
         // Text-only endpoints are deliberately excluded: they provide no recording metadata,
         // so a plausible-looking response cannot be identity-checked.
@@ -1404,6 +1410,274 @@ public class PengramLyrics {
      * длительность, название, исполнитель, покрытие текста. Не прошедшие
      * отсеиваются молча, «первый из выдачи» не берётся никогда.
      */
+    /** POST JSON; null при любом не-200 или ошибке сети. */
+    private static String postUrl(String address, String jsonBody, String bearer) {
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL(address);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("User-Agent", UA);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("Accept", "application/json");
+            if (bearer != null) {
+                connection.setRequestProperty("Authorization", bearer);
+            }
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(7000);
+            try (java.io.OutputStream os = connection.getOutputStream()) {
+                os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
+            }
+            if (connection.getResponseCode() != 200) {
+                return null;
+            }
+            final StringBuilder builder = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"), 8192)) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    builder.append(line).append('\n');
+                }
+            }
+            return builder.toString();
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Deezer
+
+    private static final String DEEZER_QUERY = "query TrackLyrics($trackId: String!) { track(trackId: $trackId) { lyrics { text synchronizedLines { milliseconds line } synchronizedWordByWordLines { start words { start end word } } } } }";
+    private static String deezerToken;
+    private static long deezerTokenTime;
+
+    /** Анонимный JWT Deezer (TTL ~минуты): без него pipe не отвечает. */
+    private static synchronized String deezerToken(boolean refresh) {
+        final long now = System.currentTimeMillis();
+        if (!refresh && deezerToken != null && now - deezerTokenTime < 4 * 60 * 1000L) {
+            return deezerToken;
+        }
+        deezerToken = null;
+        try {
+            final String body = getUrl("https://auth.deezer.com/login/anonymous?jo=p&rto=c&i=c");
+            if (!TextUtils.isEmpty(body)) {
+                final String token = new JSONObject(body).optString("jwt", null);
+                if (!TextUtils.isEmpty(token)) {
+                    deezerToken = token;
+                    deezerTokenTime = now;
+                }
+            }
+        } catch (Throwable e) {
+            log("deezer: токен не получен");
+        }
+        return deezerToken;
+    }
+
+    /**
+     * Deezer: каталог с официальными синхронными и пословными текстами.
+     * Кандидат проходит те же жёсткие ворота (название/исполнитель/длительность),
+     * лучший — по минимальной разнице длительности; пословный текст конвертируется
+     * в enhanced LRC, который понимает наш парсер.
+     */
+    private static String fetchDeezer(String artist, String title, int duration) {
+        try {
+            final String query = (TextUtils.isEmpty(artist) ? "" : artist + " ") + title;
+            final String body = getUrl("https://api.deezer.com/search?q=" + enc(query) + "&limit=10");
+            if (TextUtils.isEmpty(body)) {
+                return null;
+            }
+            final JSONArray data = new JSONObject(body).optJSONArray("data");
+            String bestId = null;
+            int bestDelta = Integer.MAX_VALUE;
+            for (int i = 0; data != null && i < data.length(); i++) {
+                final JSONObject track = data.optJSONObject(i);
+                if (track == null) {
+                    continue;
+                }
+                final JSONObject artistObj = track.optJSONObject("artist");
+                final String gotArtist = artistObj == null ? "" : artistObj.optString("name", "");
+                String gotTitle = track.optString("title_short", "");
+                if (TextUtils.isEmpty(gotTitle)) {
+                    gotTitle = track.optString("title", "");
+                }
+                final int gotDuration = track.optInt("duration", 0);
+                final String id = track.optString("id", "");
+                if (TextUtils.isEmpty(id)) {
+                    continue;
+                }
+                if (!titleGate(title, gotTitle) || !artistGate(artist, gotArtist) || !durationGate(duration, gotDuration)) {
+                    log("deezer: отсев «" + gotArtist + " — " + gotTitle + "»");
+                    continue;
+                }
+                final int delta = duration > 0 && gotDuration > 0 ? Math.abs(duration - gotDuration) : 0;
+                if (delta < bestDelta) {
+                    bestDelta = delta;
+                    bestId = id;
+                }
+            }
+            if (bestId == null) {
+                return null;
+            }
+            final JSONObject request = new JSONObject()
+                    .put("operationName", "TrackLyrics")
+                    .put("query", DEEZER_QUERY)
+                    .put("variables", new JSONObject().put("trackId", bestId));
+            String response = deezerPipe(request.toString(), false);
+            if (response == null) {
+                response = deezerPipe(request.toString(), true); // токен протух за 4 минуты — свежий и повтор
+            }
+            if (TextUtils.isEmpty(response)) {
+                return null;
+            }
+            final JSONObject root = new JSONObject(response).optJSONObject("data");
+            final JSONObject track = root == null ? null : root.optJSONObject("track");
+            final JSONObject lyrics = track == null ? null : track.optJSONObject("lyrics");
+            if (lyrics == null) {
+                return null;
+            }
+            final String words = deezerWords(lyrics.optJSONArray("synchronizedWordByWordLines"));
+            if (words != null) {
+                return words;
+            }
+            final JSONArray synced = lyrics.optJSONArray("synchronizedLines");
+            if (synced != null && synced.length() > 0) {
+                final StringBuilder out = new StringBuilder();
+                for (int i = 0; i < synced.length(); i++) {
+                    final JSONObject line = synced.optJSONObject(i);
+                    if (line == null) {
+                        continue;
+                    }
+                    final String text = line.optString("line", "").trim();
+                    if (text.isEmpty()) {
+                        continue;
+                    }
+                    out.append('[').append(formatLrcTime(Math.max(0, line.optLong("milliseconds")))).append(']').append(text).append('\n');
+                }
+                if (out.length() > 0) {
+                    return out.toString();
+                }
+            }
+            return lyrics.isNull("text") ? null : lyrics.optString("text", null);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static String deezerPipe(String jsonBody, boolean refreshToken) {
+        final String token = deezerToken(refreshToken);
+        if (TextUtils.isEmpty(token)) {
+            return null;
+        }
+        return postUrl("https://pipe.deezer.com/api", jsonBody, "Bearer " + token);
+    }
+
+    /** synchronizedWordByWordLines -> enhanced LRC ([mm:ss.xx]<mm:ss.xx>слово ...) */
+    private static String deezerWords(JSONArray lines) {
+        if (lines == null || lines.length() == 0) {
+            return null;
+        }
+        final StringBuilder out = new StringBuilder();
+        for (int i = 0; i < lines.length(); i++) {
+            final JSONObject line = lines.optJSONObject(i);
+            final JSONArray words = line == null ? null : line.optJSONArray("words");
+            if (words == null) {
+                continue;
+            }
+            final StringBuilder row = new StringBuilder();
+            row.append('[').append(formatLrcTime(Math.max(0, line.optLong("start")))).append(']');
+            int wordCount = 0;
+            for (int j = 0; j < words.length(); j++) {
+                final JSONObject word = words.optJSONObject(j);
+                if (word == null || word.isNull("word")) {
+                    continue;
+                }
+                final String text = word.optString("word", "").trim();
+                if (text.isEmpty()) {
+                    continue;
+                }
+                row.append('<').append(formatLrcTime(Math.max(0, word.optLong("start")))).append('>');
+                row.append(text);
+                if (j + 1 < words.length()) {
+                    row.append(' ');
+                }
+                wordCount++;
+            }
+            if (wordCount > 0) {
+                out.append(row).append('\n');
+            }
+        }
+        return out.length() == 0 ? null : out.toString();
+    }
+
+    // ------------------------------------------------------------ Binimum
+
+    /**
+     * Binimum (lrc.red): поиск по каталогу, отдаёт TTML по прямой ссылке.
+     * Кандидаты — через те же ворота; предпочтение пословному тексту, затем строчному,
+     * внутри типа — ближайшей длительности.
+     */
+    private static String fetchBinimum(String artist, String title, int duration) {
+        if (TextUtils.isEmpty(artist) || TextUtils.isEmpty(title)) {
+            return null;
+        }
+        try {
+            final StringBuilder url = new StringBuilder("https://lyrics-api.binimum.org/?track=");
+            url.append(enc(title)).append("&artist=").append(enc(artist));
+            if (duration > 0) {
+                url.append("&duration=").append(duration);
+            }
+            final String body = getUrl(url.toString());
+            if (TextUtils.isEmpty(body)) {
+                return null;
+            }
+            final JSONArray results = new JSONObject(body).optJSONArray("results");
+            String wordUrl = null;
+            String lineUrl = null;
+            int wordDelta = Integer.MAX_VALUE;
+            int lineDelta = Integer.MAX_VALUE;
+            for (int i = 0; results != null && i < results.length(); i++) {
+                final JSONObject result = results.optJSONObject(i);
+                if (result == null || result.isNull("lyricsUrl")) {
+                    continue;
+                }
+                final String link = result.optString("lyricsUrl", null);
+                if (TextUtils.isEmpty(link) || !link.startsWith("https://")) {
+                    continue;
+                }
+                final String gotArtist = result.optString("artist_name", "");
+                final String gotTitle = result.optString("track_name", "");
+                final int gotDuration = result.optInt("duration", 0);
+                if (!titleGate(title, gotTitle) || !artistGate(artist, gotArtist) || !durationGate(duration, gotDuration)) {
+                    log("binimum: отсев «" + gotArtist + " — " + gotTitle + "»");
+                    continue;
+                }
+                final int delta = duration > 0 && gotDuration > 0 ? Math.abs(duration - gotDuration) : 0;
+                final String timing = result.optString("timing_type", "");
+                if ("word".equalsIgnoreCase(timing)) {
+                    if (delta < wordDelta) {
+                        wordDelta = delta;
+                        wordUrl = link;
+                    }
+                } else if (delta < lineDelta) {
+                    lineDelta = delta;
+                    lineUrl = link;
+                }
+            }
+            final String link = wordUrl != null ? wordUrl : lineUrl;
+            if (TextUtils.isEmpty(link)) {
+                return null;
+            }
+            final String ttml = getUrl(link);
+            return TextUtils.isEmpty(ttml) ? null : ttmlToLrc(ttml);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     // ------------------------------------------------------------ TTML (BetterLyrics)
 
     /**
@@ -2067,7 +2341,7 @@ public class PengramLyrics {
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             final String host = url.getHost() == null ? "" : url.getHost();
-            if (host.contains("musixmatch") || host.contains("genius")) {
+            if (host.contains("musixmatch") || host.contains("genius") || host.contains("deezer") || host.contains("lrc.red")) {
                 // этим сайтам нужен обычный браузерный агент, иначе они молчат
                 connection.setRequestProperty("User-Agent",
                         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
