@@ -26,10 +26,10 @@ check("uncertainty floored at month resolution", "Math.max(16, Math.min(365L, sp
 check("dead static firstNewIndex removed", "firstNewIndex()" not in s)
 check("exact server month still wins for its own user", "if (exact > 0) {" in s)
 
-check("extera anchor pairs embedded (250)", "private static final long[] EXTERA_PAIRS = {" in s and s.count("L, ") >= 490)
-check("extera pairs credited", "exteraGram (assets/extera/registration_dates.bin" in s)
-check("extera pairs overlaid as fixed anchors", "byId.put(EXTERA_PAIRS[i], EXTERA_PAIRS[i + 1]); // настоящая пара старше табличной точки" in s)
-check("extera ids count as real anchors", "EXTERA_ID_SET.contains(id)" in s)
+check("anchor pairs embedded (250)", "private static final long[] ANCHOR_PAIRS = {" in s and s.count("L, ") >= 490)
+check("no third-party client mentions in regdate code", "extera" not in s.lower())
+check("anchor pairs overlaid as fixed anchors", "byId.put(ANCHOR_PAIRS[i], ANCHOR_PAIRS[i + 1]); // настоящая пара старше табличной точки" in s)
+check("anchor ids count as real anchors", "ANCHOR_ID_SET.contains(id)" in s)
 check("smoothing never moves a fixed predecessor", "!fixed.contains(pts[i - 1][0]) && pts[i][1] < pts[i - 1][1]" in s)
 
 print("\nALL PASSED")

@@ -329,7 +329,7 @@ public class FileUploadOperation {
                     maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFilePartsPremium.get();
                 }
                 // Pengram: при включённом ускорении загрузки — крупный чанк для всех файлов
-                // (как uploadSpeedBoost у exteraGram): меньше частей, меньше серверных накладных расходов.
+                // (uploadSpeedBoost): меньше частей, меньше серверных накладных расходов.
                 // maxRequestsCount ниже уже домножается на тот же множитель.
                 uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : (isBigFile || PengramConfig.getSpeedBoostMultiplier() > 1) ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {

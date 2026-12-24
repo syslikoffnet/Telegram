@@ -118,13 +118,12 @@ public class PengramRegDate {
     private static final long[] FIXED_POINTS = {101260938L, 148670295L, 222021233L, 278941742L, 5015082244L};
 
     /**
-     * Настоящие пары id -> дата регистрации (середина месяца, если точнее неизвестно),
-     * портированные из локальной таблицы exteraGram (assets/extera/registration_dates.bin,
-     * GPLv3, exteraSquad) — 250 аккаунтов, 167 из них в 64-битном пространстве, где
-     * статическая шкала выше была по большей части выдумана. Пары старше табличных
-     * точек с теми же id и не двигаются сглаживанием (фиксированные якоря).
+     * Настоящие пары id -> дата регистрации известных аккаунтов (середина месяца,
+     * если точнее неизвестно) — 250 аккаунтов, 167 из них в 64-битном пространстве,
+     * где статическая шкала выше была по большей части выдумана. Пары старше
+     * табличных точек с теми же id и не двигаются сглаживанием (фиксированные якоря).
      */
-    private static final long[] EXTERA_PAIRS = {
+    private static final long[] ANCHOR_PAIRS = {
             50L, 1384473600L, 3682227L, 1390891886L, 7292263L, 1392422400L, 25215399L, 1393344000L, 48090808L, 1402769829L, 56819867L, 1412096914L,
             61682931L, 1413458743L, 67887963L, 1420140343L, 83103846L, 1429549714L, 122225049L, 1439724343L, 135010916L, 1447150629L, 202697602L, 1460526171L,
             220214639L, 1467429943L, 273188989L, 1475753143L, 321982193L, 1487376000L, 332464668L, 1492214400L, 363919143L, 1494806400L, 410389898L, 1505433600L,
@@ -169,11 +168,11 @@ public class PengramRegDate {
             8992933657L, 1784073600L, 8997560980L, 1785518836L, 8999436795L, 1789372800L, 9167961862L, 1792022400L,
     };
 
-    private static final java.util.HashSet<Long> EXTERA_ID_SET = new java.util.HashSet<>();
+    private static final java.util.HashSet<Long> ANCHOR_ID_SET = new java.util.HashSet<>();
 
     static {
-        for (int i = 0; i + 1 < EXTERA_PAIRS.length; i += 2) {
-            EXTERA_ID_SET.add(EXTERA_PAIRS[i]);
+        for (int i = 0; i + 1 < ANCHOR_PAIRS.length; i += 2) {
+            ANCHOR_ID_SET.add(ANCHOR_PAIRS[i]);
         }
     }
 
@@ -436,9 +435,9 @@ public class PengramRegDate {
             for (long id : FIXED_POINTS) {
                 fixed.add(id);
             }
-            for (int i = 0; i + 1 < EXTERA_PAIRS.length; i += 2) {
-                byId.put(EXTERA_PAIRS[i], EXTERA_PAIRS[i + 1]); // настоящая пара старше табличной точки
-                fixed.add(EXTERA_PAIRS[i]);
+            for (int i = 0; i + 1 < ANCHOR_PAIRS.length; i += 2) {
+                byId.put(ANCHOR_PAIRS[i], ANCHOR_PAIRS[i + 1]); // настоящая пара старше табличной точки
+                fixed.add(ANCHOR_PAIRS[i]);
             }
             for (java.util.Map.Entry<Long, String> e : exactMonths.entrySet()) {
                 final long mid = monthMid(e.getValue());
@@ -466,7 +465,7 @@ public class PengramRegDate {
     }
 
     private static boolean isRealAnchor(long id) {
-        if (exactMonths.containsKey(id) || EXTERA_ID_SET.contains(id)) {
+        if (exactMonths.containsKey(id) || ANCHOR_ID_SET.contains(id)) {
             return true;
         }
         for (long fixedId : FIXED_POINTS) {

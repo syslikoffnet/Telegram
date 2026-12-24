@@ -437,7 +437,7 @@ public class PengramConfig {
     public static final String KEY_VIBRATION = "inAppVibration";
     /** фильтр Zalgo-символов */
     public static final String KEY_ZALGO = "zalgoFilter";
-    /** прятать рекламные (sponsored) сообщения в каналах и ботах; у exteraGram такого переключателя нет */
+    /** прятать рекламные (sponsored) сообщения в каналах и ботах */
     public static final String KEY_HIDE_SPONSORED = "hideSponsoredMessages";
 
     // --- вкладки главного экрана ---
@@ -938,7 +938,7 @@ public class PengramConfig {
         return getBool(KEY_INLINE_CALC, true);
     }
 
-    /** Единица углов инлайн-калькулятора; extera по умолчанию градусы — и мы так же. */
+    /** Единица углов инлайн-калькулятора; по умолчанию градусы. */
     public static boolean isInlineAngleDegrees() {
         return getIntCached(KEY_INLINE_ANGLE, ANGLE_DEGREES) == ANGLE_DEGREES;
     }
@@ -4684,8 +4684,8 @@ public class PengramConfig {
 
     /**
      * Сколько настроек реально изменится при импорте этого JSON — для честного
-     * диалога подтверждения (как diff у exteraGram, но поверх нашего белого
-     * списка и проверки типов). -1 — не наш бэкап / битый JSON; 0 — совпадает.
+     * диалога подтверждения — поверх нашего белого списка и проверки типов.
+     * -1 — не наш бэкап / битый JSON; 0 — совпадает.
      * AI ключи тоже считаются: они перезапишутся, если есть в файле.
      */
     public static int countImportDifferences(String json) {
