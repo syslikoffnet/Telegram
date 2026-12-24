@@ -11732,6 +11732,11 @@
     <string name="PengramHideChatCall">Hide call button</string>
     <string name="PengramHideChatAutoDelete">Hide “Auto-delete”</string>
     <string name="PengramHideChatInfo">Applies to private chats, groups, channels and bots.</string>
+    <string name="PengramExternalTranslatorHeader">External translator</string>
+    <string name="PengramExternalTranslator">Chat translator</string>
+    <string name="PengramExternalTranslatorTelegram">Telegram (stock)</string>
+    <string name="PengramExternalTranslatorGoogle">Google (unofficial)</string>
+    <string name="PengramExternalTranslatorInfo">Translate chats with Google instead of Telegram — no Premium needed. Message text is sent to Google servers, so keep this off for sensitive chats. Secret chats are never sent. If Google is unavailable, the stock Telegram translator is used as fallback.</string>
     <string name="PengramGhostToggle">Ghost mode</string>
     <string name="PengramGhostOn">Ghost mode is on</string>
     <string name="PengramGhostOff">Ghost mode is off</string>

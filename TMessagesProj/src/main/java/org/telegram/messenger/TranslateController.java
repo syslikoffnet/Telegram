@@ -91,12 +91,17 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable() {
-        return isChatTranslateEnabled() && UserConfig.getInstance(currentAccount).isPremium();
+        // Pengram: внешний переводчик работает без Premium
+        return isChatTranslateEnabled() && (UserConfig.getInstance(currentAccount).isPremium() || PengramChatTranslator.isEnabled());
     }
 
     public boolean isFeatureAvailable(long dialogId) {
         if (!isChatTranslateEnabled()) {
             return false;
+        }
+        // Pengram: свой переводчик без Premium; секретные чаты исключены в isEnabledForDialog
+        if (PengramChatTranslator.isEnabledForDialog(dialogId)) {
+            return true;
         }
         final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
         return (
@@ -1118,6 +1123,375 @@ public class TranslateController extends BaseController {
         int reqId = -1;
     }
 
+    /** Pengram: запрос перевода сообщений в Telegram (откат для внешнего переводчика). */
+    private void pengramSendTelegramMessagesRequest(final PendingTranslation pendingTranslation1, final boolean isTranscription, final long dialogId) {
+        final TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
+        if (isTranscription) {
+            req.flags |= 2;
+            req.text.addAll(pendingTranslation1.messageTexts);
+        } else {
+            req.flags |= 1;
+            req.peer = getMessagesController().getInputPeer(dialogId);
+            req.id = pendingTranslation1.messageIds;
+        }
+        req.to_lang = normalizeLanguage(pendingTranslation1.language);
+
+        final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            final ArrayList<Integer> ids;
+            final ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> callbacks;
+            final ArrayList<TLRPC.TL_textWithEntities> texts;
+            final String toLanguage;
+            synchronized (TranslateController.this) {
+                ids = pendingTranslation1.messageIds;
+                callbacks = pendingTranslation1.callbacks;
+                texts = pendingTranslation1.messageTexts;
+                toLanguage = pendingTranslation1.language;
+            }
+            if (res instanceof TLRPC.TL_messages_translateResult) {
+                ArrayList<TLRPC.TL_textWithEntities> translated = ((TLRPC.TL_messages_translateResult) res).result;
+                final int count = Math.min(callbacks.size(), translated.size());
+                for (int i = 0; i < count; ++i) {
+                    callbacks.get(i).run(isTranscription, ids.get(i), TranslateAlert2.preprocess(texts.get(i), translated.get(i)), toLanguage);
+                }
+            } else if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
+                for (int i = 0; i < ids.size(); ++i) {
+                    final int id = ids.get(i);
+                    final Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String> _callback = callbacks.get(i);
+                    final String _text = texts.get(i).text;
+                    TranslateAlert2.alternativeTranslate(_text, null, toLanguage, (result, rateLimit) -> {
+                        if (result != null) {
+                            final TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
+                            resultWithEntities.text = result;
+                            _callback.run(isTranscription, id, resultWithEntities, toLanguage);
+                        } else {
+                            toggleTranslatingDialog(dialogId, false);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(rateLimit ? R.string.TranslationFailedAlert1 : R.string.TranslationFailedAlert2));
+                        }
+                    });
+                }
+            } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
+                toggleTranslatingDialog(dialogId, false);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
+            } else {
+                if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
+                }
+                for (int i = 0; i < callbacks.size(); ++i) {
+                    callbacks.get(i).run(isTranscription, ids.get(i), null, pendingTranslation1.language);
+                }
+            }
+            synchronized (TranslateController.this) {
+                for (int i = 0; i < ids.size(); ++i) {
+                    loadingTranslations.remove(ids.get(i));
+                }
+            }
+        }));
+        synchronized (TranslateController.this) {
+            pendingTranslation1.reqId = reqId;
+        }
+    }
+
+    /** Pengram: запрос перевода опросов в Telegram (откат для внешнего переводчика). */
+    private void pengramSendTelegramPollsRequest(final PendingPollTranslation pendingTranslation1, final long dialogId) {
+        final TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
+        req.flags |= 2;
+        for (Pair<PollText, PollText> pair : pendingTranslation1.messageTexts) {
+            final PollText src = pair.first;
+            final PollText alreadyTranslated = pair.second;
+            if (src.question != null && (alreadyTranslated == null || alreadyTranslated.question == null)) {
+                req.text.add(src.question);
+            }
+            if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
+                for (TLRPC.PollAnswer answer : src.answers) {
+                    req.text.add(answer.text);
+                }
+            }
+            if (src.solution != null && (alreadyTranslated == null || alreadyTranslated.solution == null)) {
+                req.text.add(src.solution);
+            }
+        }
+        req.to_lang = normalizeLanguage(pendingTranslation1.language);
+
+        final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            final ArrayList<Integer> ids;
+            final ArrayList<Utilities.Callback3<Integer, PollText, String>> callbacks;
+            final ArrayList<Pair<PollText, PollText>> texts;
+            synchronized (TranslateController.this) {
+                ids = pendingTranslation1.messageIds;
+                callbacks = pendingTranslation1.callbacks;
+                texts = pendingTranslation1.messageTexts;
+            }
+            if (res instanceof TLRPC.TL_messages_translateResult) {
+                final ArrayList<TLRPC.TL_textWithEntities> translated = ((TLRPC.TL_messages_translateResult) res).result;
+                final ArrayList<PollText> result = new ArrayList<>();
+                int i = 0;
+                for (Pair<PollText, PollText> pair : texts) {
+                    final PollText src = pair.first;
+                    final PollText alreadyTranslated = pair.second;
+
+                    final PollText dst = new PollText();
+                    if (alreadyTranslated != null && alreadyTranslated.question != null) {
+                        dst.question = alreadyTranslated.question;
+                    } else if (src.question != null) {
+                        final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
+                        dst.question = TranslateAlert2.preprocess(src.question, text);
+                    }
+                    if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
+                        for (TLRPC.PollAnswer answer : src.answers) {
+                            final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
+                            TLRPC.PollAnswer dstAnswer = new TLRPC.TL_pollAnswer();
+                            dstAnswer.text = text;
+                            dstAnswer.option = answer.option;
+                            dst.answers.add(dstAnswer);
+                        }
+                    } else if (alreadyTranslated != null) {
+                        dst.answers = alreadyTranslated.answers;
+                    }
+                    if (alreadyTranslated != null && alreadyTranslated.solution != null) {
+                        dst.solution = alreadyTranslated.solution;
+                    } else if (src.solution != null) {
+                        final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
+                        dst.solution = TranslateAlert2.preprocess(src.solution, text);
+                    }
+                    result.add(dst);
+                }
+                final int count = Math.min(callbacks.size(), result.size());
+                for (int j = 0; j < count; ++j) {
+                    callbacks.get(j).run(ids.get(j), result.get(j), pendingTranslation1.language);
+                }
+            } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
+                toggleTranslatingDialog(dialogId, false);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
+            } else {
+                if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
+                }
+                for (int i = 0; i < callbacks.size(); ++i) {
+                    callbacks.get(i).run(ids.get(i), null, pendingTranslation1.language);
+                }
+            }
+            synchronized (TranslateController.this) {
+                for (int i = 0; i < ids.size(); ++i) {
+                    loadingTranslations.remove(ids.get(i));
+                }
+            }
+        }));
+        synchronized (TranslateController.this) {
+            pendingTranslation1.reqId = reqId;
+        }
+    }
+
+    /** Pengram: запрос перевода rich-сообщений в Telegram (откат для внешнего переводчика). */
+    private void pengramSendTelegramRichRequest(final PendingRichTranslation pendingTranslation1, final long dialogId) {
+        final TLRPC.TL_messages_translateRichMessage req = new TLRPC.TL_messages_translateRichMessage();
+        req.flags |= TLObject.FLAG_0;
+        req.peer = getMessagesController().getInputPeer(dialogId);
+        req.id = pendingTranslation1.messageIds;
+        req.to_lang = normalizeLanguage(pendingTranslation1.language);
+
+        final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            final ArrayList<Integer> ids;
+            final ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks;
+            synchronized (TranslateController.this) {
+                ids = pendingTranslation1.messageIds;
+                callbacks = pendingTranslation1.callbacks;
+            }
+            if (res instanceof TLRPC.TL_messages_translatedRichMessage) {
+                final ArrayList<TL_iv.RichMessage> translated = ((TLRPC.TL_messages_translatedRichMessage) res).result;
+                final int count = Math.min(callbacks.size(), translated.size());
+                for (int i = 0; i < count; ++i) {
+                    callbacks.get(i).run(ids.get(i), translated.get(i), pendingTranslation1.language);
+                }
+            } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
+                toggleTranslatingDialog(dialogId, false);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
+            } else {
+                if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
+                }
+                for (int i = 0; i < callbacks.size(); ++i) {
+                    callbacks.get(i).run(ids.get(i), null, pendingTranslation1.language);
+                }
+            }
+            synchronized (TranslateController.this) {
+                for (int i = 0; i < ids.size(); ++i) {
+                    loadingTranslations.remove(ids.get(i));
+                }
+            }
+        }));
+        synchronized (TranslateController.this) {
+            pendingTranslation1.reqId = reqId;
+        }
+    }
+
+    // Pengram: внешний переводчик для батча сообщений; при ошибке любого — откат на Telegram, при отмене — молча выходим.
+    private void pengramTranslateMessagesExternal(final PendingTranslation pendingTranslation1, final long dialogId) {
+        final int total = pendingTranslation1.messageIds.size();
+        if (total == 0) {
+            pengramSendTelegramMessagesRequest(pendingTranslation1, false, dialogId);
+            return;
+        }
+        final ArrayList<TLRPC.TL_textWithEntities> results = new ArrayList<>();
+        for (int i = 0; i < total; i++) {
+            results.add(null);
+        }
+        final boolean[] failed = new boolean[1];
+        final boolean[] cancelled = new boolean[1];
+        final int[] remaining = new int[]{total};
+        for (int i = 0; i < total; i++) {
+            final int index = i;
+            PengramChatTranslator.getInstance(currentAccount).translateFormatted(
+                    pendingTranslation1.messageTexts.get(i), null, pendingTranslation1.language, dialogId,
+                    (result, rateLimit, isCancelled) -> {
+                        if (isCancelled) {
+                            cancelled[0] = true;
+                        } else if (result != null) {
+                            results.set(index, result);
+                        } else {
+                            failed[0] = true;
+                        }
+                        if (--remaining[0] > 0) {
+                            return;
+                        }
+                        synchronized (TranslateController.this) {
+                            for (Integer id : pendingTranslation1.messageIds) {
+                                loadingTranslations.remove(id);
+                            }
+                        }
+                        if (cancelled[0]) {
+                            return;
+                        }
+                        if (failed[0]) {
+                            pengramSendTelegramMessagesRequest(pendingTranslation1, false, dialogId);
+                            return;
+                        }
+                        for (int j = 0; j < total; j++) {
+                            pendingTranslation1.callbacks.get(j).run(false, pendingTranslation1.messageIds.get(j), results.get(j), pendingTranslation1.language);
+                        }
+                    });
+        }
+    }
+
+    private static TLRPC.TL_textWithEntities pengramTextWithTextOnly(String text) {
+        final TLRPC.TL_textWithEntities result = new TLRPC.TL_textWithEntities();
+        result.text = text != null ? text : "";
+        return result;
+    }
+
+    // Pengram: внешний переводчик для опросов; при ошибке — откат на Telegram тем же батчем.
+    private void pengramTranslatePollsExternal(final PendingPollTranslation pendingTranslation1, final long dialogId) {
+        final ArrayList<String> texts = new ArrayList<>();
+        for (Pair<PollText, PollText> pair : pendingTranslation1.messageTexts) {
+            final PollText src = pair.first;
+            final PollText alreadyTranslated = pair.second;
+            if (src.question != null && (alreadyTranslated == null || alreadyTranslated.question == null)) {
+                texts.add(src.question.text != null ? src.question.text : "");
+            }
+            if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
+                for (TLRPC.PollAnswer answer : src.answers) {
+                    texts.add(answer.text != null && answer.text.text != null ? answer.text.text : "");
+                }
+            }
+            if (src.solution != null && (alreadyTranslated == null || alreadyTranslated.solution == null)) {
+                texts.add(src.solution.text != null ? src.solution.text : "");
+            }
+        }
+        PengramChatTranslator.getInstance(currentAccount).translateStrings(texts, null, pendingTranslation1.language, dialogId, (results, rateLimit, cancelled) -> {
+            synchronized (TranslateController.this) {
+                for (Integer id : pendingTranslation1.messageIds) {
+                    loadingTranslations.remove(id);
+                }
+            }
+            if (cancelled) {
+                return;
+            }
+            if (results == null) {
+                pengramSendTelegramPollsRequest(pendingTranslation1, dialogId);
+                return;
+            }
+            final ArrayList<PollText> pollResults = new ArrayList<>();
+            int i = 0;
+            for (Pair<PollText, PollText> pair : pendingTranslation1.messageTexts) {
+                final PollText src = pair.first;
+                final PollText alreadyTranslated = pair.second;
+                final PollText dst = new PollText();
+                if (alreadyTranslated != null && alreadyTranslated.question != null) {
+                    dst.question = alreadyTranslated.question;
+                } else if (src.question != null) {
+                    dst.question = pengramTextWithTextOnly(i < results.size() ? results.get(i++) : null);
+                }
+                if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
+                    for (TLRPC.PollAnswer answer : src.answers) {
+                        final TLRPC.TL_pollAnswer dstAnswer = new TLRPC.TL_pollAnswer();
+                        dstAnswer.text = pengramTextWithTextOnly(i < results.size() ? results.get(i++) : null);
+                        dstAnswer.option = answer.option;
+                        dst.answers.add(dstAnswer);
+                    }
+                } else if (alreadyTranslated != null) {
+                    dst.answers = alreadyTranslated.answers;
+                }
+                if (alreadyTranslated != null && alreadyTranslated.solution != null) {
+                    dst.solution = alreadyTranslated.solution;
+                } else if (src.solution != null) {
+                    dst.solution = pengramTextWithTextOnly(i < results.size() ? results.get(i++) : null);
+                }
+                pollResults.add(dst);
+            }
+            final int count = Math.min(pendingTranslation1.callbacks.size(), pollResults.size());
+            for (int j = 0; j < count; j++) {
+                pendingTranslation1.callbacks.get(j).run(pendingTranslation1.messageIds.get(j), pollResults.get(j), pendingTranslation1.language);
+            }
+        });
+    }
+
+    // Pengram: внешний переводчик для rich-сообщений; при ошибке — откат на Telegram тем же батчем.
+    private void pengramTranslateRichExternal(final PendingRichTranslation pendingTranslation1, final long dialogId) {
+        final int total = pendingTranslation1.messageIds.size();
+        if (total == 0 || pendingTranslation1.richMessages.size() != total) {
+            pengramSendTelegramRichRequest(pendingTranslation1, dialogId);
+            return;
+        }
+        final ArrayList<TL_iv.RichMessage> results = new ArrayList<>();
+        for (int i = 0; i < total; i++) {
+            results.add(null);
+        }
+        final boolean[] failed = new boolean[1];
+        final boolean[] cancelled = new boolean[1];
+        final int[] remaining = new int[]{total};
+        for (int i = 0; i < total; i++) {
+            final int index = i;
+            PengramChatTranslator.getInstance(currentAccount).translateRichMessage(
+                    pendingTranslation1.richMessages.get(i), null, pendingTranslation1.language, dialogId,
+                    (result, rateLimit, isCancelled) -> {
+                        if (isCancelled) {
+                            cancelled[0] = true;
+                        } else if (result != null) {
+                            results.set(index, result);
+                        } else {
+                            failed[0] = true;
+                        }
+                        if (--remaining[0] > 0) {
+                            return;
+                        }
+                        synchronized (TranslateController.this) {
+                            for (Integer id : pendingTranslation1.messageIds) {
+                                loadingTranslations.remove(id);
+                            }
+                        }
+                        if (cancelled[0]) {
+                            return;
+                        }
+                        if (failed[0]) {
+                            pengramSendTelegramRichRequest(pendingTranslation1, dialogId);
+                            return;
+                        }
+                        for (int j = 0; j < total; j++) {
+                            pendingTranslation1.callbacks.get(j).run(pendingTranslation1.messageIds.get(j), results.get(j), pendingTranslation1.language);
+                        }
+                    });
+        }
+    }
+
     private void pushToTranslate(
         MessageObject message,
         String language,
@@ -1199,6 +1573,10 @@ public class TranslateController extends BaseController {
                     }
                 }
 
+                if (!isTranscription && PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                    pengramTranslateMessagesExternal(pendingTranslation1, dialogId);
+                    return;
+                }
                 final String method = getMessagesController().config.translationsAutoEnabled.get();
                 if ("alternative".equals(method) || "system".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
@@ -1238,70 +1616,7 @@ public class TranslateController extends BaseController {
                     return;
                 }*/
 
-                final TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
-                if (isTranscription) {
-                    req.flags |= 2;
-                    req.text.addAll(pendingTranslation1.messageTexts);
-                } else {
-                    req.flags |= 1;
-                    req.peer = getMessagesController().getInputPeer(dialogId);
-                    req.id = pendingTranslation1.messageIds;
-                }
-                req.to_lang = normalizeLanguage(pendingTranslation1.language);
-
-                final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    final ArrayList<Integer> ids;
-                    final ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> callbacks;
-                    final ArrayList<TLRPC.TL_textWithEntities> texts;
-                    final String toLanguage;
-                    synchronized (TranslateController.this) {
-                        ids = pendingTranslation1.messageIds;
-                        callbacks = pendingTranslation1.callbacks;
-                        texts = pendingTranslation1.messageTexts;
-                        toLanguage = pendingTranslation1.language;
-                    }
-                    if (res instanceof TLRPC.TL_messages_translateResult) {
-                        ArrayList<TLRPC.TL_textWithEntities> translated = ((TLRPC.TL_messages_translateResult) res).result;
-                        final int count = Math.min(callbacks.size(), translated.size());
-                        for (int i = 0; i < count; ++i) {
-                            callbacks.get(i).run(isTranscription, ids.get(i), TranslateAlert2.preprocess(texts.get(i), translated.get(i)), toLanguage);
-                        }
-                    } else if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
-                        for (int i = 0; i < ids.size(); ++i) {
-                            final int id = ids.get(i);
-                            final Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String> _callback = callbacks.get(i);
-                            final String _text = texts.get(i).text;
-                            TranslateAlert2.alternativeTranslate(_text, null, toLanguage, (result, rateLimit) -> {
-                                if (result != null) {
-                                    final TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
-                                    resultWithEntities.text = result;
-                                    _callback.run(isTranscription, id, resultWithEntities, toLanguage);
-                                } else {
-                                    toggleTranslatingDialog(dialogId, false);
-                                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(rateLimit ? R.string.TranslationFailedAlert1 : R.string.TranslationFailedAlert2));
-                                }
-                            });
-                        }
-                    } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
-                        toggleTranslatingDialog(dialogId, false);
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
-                    } else {
-                        if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
-                        }
-                        for (int i = 0; i < callbacks.size(); ++i) {
-                            callbacks.get(i).run(isTranscription, ids.get(i), null, pendingTranslation1.language);
-                        }
-                    }
-                    synchronized (TranslateController.this) {
-                        for (int i = 0; i < ids.size(); ++i) {
-                            loadingTranslations.remove(ids.get(i));
-                        }
-                    }
-                }));
-                synchronized (TranslateController.this) {
-                    pendingTranslation1.reqId = reqId;
-                }
+                pengramSendTelegramMessagesRequest(pendingTranslation1, isTranscription, dialogId);
             };
             AndroidUtilities.runOnUIThread(pendingTranslation.runnable, pendingTranslation.delay);
             pendingTranslation.delay /= 2;
@@ -1486,92 +1801,11 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                final TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
-                req.flags |= 2;
-                for (Pair<PollText, PollText> pair : pendingTranslation1.messageTexts) {
-                    final PollText src = pair.first;
-                    final PollText alreadyTranslated = pair.second;
-                    if (src.question != null && (alreadyTranslated == null || alreadyTranslated.question == null)) {
-                        req.text.add(src.question);
-                    }
-                    if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
-                        for (TLRPC.PollAnswer answer : src.answers) {
-                            req.text.add(answer.text);
-                        }
-                    }
-                    if (src.solution != null && (alreadyTranslated == null || alreadyTranslated.solution == null)) {
-                        req.text.add(src.solution);
-                    }
+                if (PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                    pengramTranslatePollsExternal(pendingTranslation1, dialogId);
+                    return;
                 }
-                req.to_lang = normalizeLanguage(pendingTranslation1.language);
-
-                final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    final ArrayList<Integer> ids;
-                    final ArrayList<Utilities.Callback3<Integer, PollText, String>> callbacks;
-                    final ArrayList<Pair<PollText, PollText>> texts;
-                    synchronized (TranslateController.this) {
-                        ids = pendingTranslation1.messageIds;
-                        callbacks = pendingTranslation1.callbacks;
-                        texts = pendingTranslation1.messageTexts;
-                    }
-                    if (res instanceof TLRPC.TL_messages_translateResult) {
-                        final ArrayList<TLRPC.TL_textWithEntities> translated = ((TLRPC.TL_messages_translateResult) res).result;
-                        final ArrayList<PollText> result = new ArrayList<>();
-                        int i = 0;
-                        for (Pair<PollText, PollText> pair : texts) {
-                            final PollText src = pair.first;
-                            final PollText alreadyTranslated = pair.second;
-
-                            final PollText dst = new PollText();
-                            if (alreadyTranslated != null && alreadyTranslated.question != null) {
-                                dst.question = alreadyTranslated.question;
-                            } else if (src.question != null) {
-                                final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
-                                dst.question = TranslateAlert2.preprocess(src.question, text);
-                            }
-                            if (src.answers.size() != (alreadyTranslated == null ? 0 : alreadyTranslated.answers.size())) {
-                                for (TLRPC.PollAnswer answer : src.answers) {
-                                    final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
-                                    TLRPC.PollAnswer dstAnswer = new TLRPC.TL_pollAnswer();
-                                    dstAnswer.text = text;
-                                    dstAnswer.option = answer.option;
-                                    dst.answers.add(dstAnswer);
-                                }
-                            } else if (alreadyTranslated != null) {
-                                dst.answers = alreadyTranslated.answers;
-                            }
-                            if (alreadyTranslated != null && alreadyTranslated.solution != null) {
-                                dst.solution = alreadyTranslated.solution;
-                            } else if (src.solution != null) {
-                                final TLRPC.TL_textWithEntities text = i >= translated.size() ? new TLRPC.TL_textWithEntities() : translated.get(i++);
-                                dst.solution = TranslateAlert2.preprocess(src.solution, text);
-                            }
-                            result.add(dst);
-                        }
-                        final int count = Math.min(callbacks.size(), result.size());
-                        for (int j = 0; j < count; ++j) {
-                            callbacks.get(j).run(ids.get(j), result.get(j), pendingTranslation1.language);
-                        }
-                    } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
-                        toggleTranslatingDialog(dialogId, false);
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
-                    } else {
-                        if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
-                        }
-                        for (int i = 0; i < callbacks.size(); ++i) {
-                            callbacks.get(i).run(ids.get(i), null, pendingTranslation1.language);
-                        }
-                    }
-                    synchronized (TranslateController.this) {
-                        for (int i = 0; i < ids.size(); ++i) {
-                            loadingTranslations.remove(ids.get(i));
-                        }
-                    }
-                }));
-                synchronized (TranslateController.this) {
-                    pendingTranslation1.reqId = reqId;
-                }
+                pengramSendTelegramPollsRequest(pendingTranslation1, dialogId);
             };
             AndroidUtilities.runOnUIThread(pendingTranslation.runnable, pendingTranslation.delay);
             pendingTranslation.delay /= 2;
@@ -1584,6 +1818,7 @@ public class TranslateController extends BaseController {
         Runnable runnable;
         ArrayList<Integer> messageIds = new ArrayList<>();
         ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks = new ArrayList<>();
+        ArrayList<TL_iv.RichMessage> richMessages = new ArrayList<>();
         String language;
 
         int delay = GROUPING_TRANSLATIONS_TIMEOUT;
@@ -1635,6 +1870,7 @@ public class TranslateController extends BaseController {
             pendingTranslation.messageIds.add(message.getId());
             FileLog.d("pending translation +" + message.getId() + " rich message");
             pendingTranslation.callbacks.add(callback);
+            pendingTranslation.richMessages.add(message.messageOwner.rich_message);
             pendingTranslation.language = language;
             final PendingRichTranslation pendingTranslation1 = pendingTranslation;
             pendingTranslation.runnable = () -> {
@@ -1648,45 +1884,11 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                final TLRPC.TL_messages_translateRichMessage req = new TLRPC.TL_messages_translateRichMessage();
-                req.flags |= TLObject.FLAG_0;
-                req.peer = getMessagesController().getInputPeer(dialogId);
-                req.id = pendingTranslation1.messageIds;
-                req.to_lang = normalizeLanguage(pendingTranslation1.language);
-
-                final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    final ArrayList<Integer> ids;
-                    final ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks;
-                    synchronized (TranslateController.this) {
-                        ids = pendingTranslation1.messageIds;
-                        callbacks = pendingTranslation1.callbacks;
-                    }
-                    if (res instanceof TLRPC.TL_messages_translatedRichMessage) {
-                        final ArrayList<TL_iv.RichMessage> translated = ((TLRPC.TL_messages_translatedRichMessage) res).result;
-                        final int count = Math.min(callbacks.size(), translated.size());
-                        for (int i = 0; i < count; ++i) {
-                            callbacks.get(i).run(ids.get(i), translated.get(i), pendingTranslation1.language);
-                        }
-                    } else if (err != null && "TO_LANG_INVALID".equals(err.text)) {
-                        toggleTranslatingDialog(dialogId, false);
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert2));
-                    } else {
-                        if (err != null && "QUOTA_EXCEEDED".equals(err.text)) {
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
-                        }
-                        for (int i = 0; i < callbacks.size(); ++i) {
-                            callbacks.get(i).run(ids.get(i), null, pendingTranslation1.language);
-                        }
-                    }
-                    synchronized (TranslateController.this) {
-                        for (int i = 0; i < ids.size(); ++i) {
-                            loadingTranslations.remove(ids.get(i));
-                        }
-                    }
-                }));
-                synchronized (TranslateController.this) {
-                    pendingTranslation1.reqId = reqId;
+                if (PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                    pengramTranslateRichExternal(pendingTranslation1, dialogId);
+                    return;
                 }
+                pengramSendTelegramRichRequest(pendingTranslation1, dialogId);
             };
             AndroidUtilities.runOnUIThread(pendingTranslation.runnable, pendingTranslation.delay);
             pendingTranslation.delay /= 2;
@@ -1731,7 +1933,17 @@ public class TranslateController extends BaseController {
         return false;
     }
 
+    /** Pengram: отмена внешних переводов (настройка выключена или чат закрыт). */
+    public void cancelAllExternalTranslations() {
+        PengramChatTranslator.getInstance(currentAccount).cancelAll();
+    }
+
+    public void cancelExternalTranslationsForDialog(long dialogId) {
+        PengramChatTranslator.getInstance(currentAccount).cancelForDialog(dialogId);
+    }
+
     public void cancelAllTranslations() {
+        PengramChatTranslator.getInstance(currentAccount).cancelAll();
         synchronized (this) {
             for (ArrayList<PendingTranslation> translations : pendingTranslations.values()) {
                 if (translations != null) {

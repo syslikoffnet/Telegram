@@ -2895,6 +2895,11 @@ public class PengramConfig {
             MSG_ACTION_SAVE, MSG_ACTION_ARCHIVE, MSG_ACTION_TRANSLATE
     };
 
+    /** внешний переводчик чатов: 0 — только Telegram (нужен Premium), 1 — Google без Premium */
+    public static final int EXTERNAL_TRANSLATOR_TELEGRAM = 0;
+    public static final int EXTERNAL_TRANSLATOR_GOOGLE = 1;
+    public static final String KEY_EXTERNAL_TRANSLATOR = "externalTranslator";
+
     /** больше шести кнопок в одной полосе уже не читаются — и не попадают пальцем */
     public static final int MESSAGE_ISLAND_LIMIT = 6;
 
@@ -2957,6 +2962,16 @@ public class PengramConfig {
 
     public static void setDoubleTapMessageAction(int value) {
         setIntValue(KEY_DOUBLE_TAP_MESSAGE_ACTION, isGestureMessageAction(value) ? value : MSG_ACTION_REACTION);
+    }
+
+    /** внешний переводчик чатов; по умолчанию — только Telegram */
+    public static int getExternalTranslator() {
+        int value = getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_TELEGRAM);
+        return value == EXTERNAL_TRANSLATOR_GOOGLE ? EXTERNAL_TRANSLATOR_GOOGLE : EXTERNAL_TRANSLATOR_TELEGRAM;
+    }
+
+    public static void setExternalTranslator(int value) {
+        setIntValue(KEY_EXTERNAL_TRANSLATOR, value == EXTERNAL_TRANSLATOR_GOOGLE ? EXTERNAL_TRANSLATOR_GOOGLE : EXTERNAL_TRANSLATOR_TELEGRAM);
     }
 
     public static boolean isGestureMessageAction(int action) {
@@ -4060,7 +4075,7 @@ public class PengramConfig {
             "messageIslandOrder", "messageIslandPosition", "messageIslandTint",
             "messageMenuAskAI", "messageMenuResendHere", "messageMenuResendTo",
             "musicForwardClean", "musicSmartArtist",
-            "swipeMessageAction", "doubleTapMessageAction", "netBypass", "netDelay", "netFake", "netFakeTtl", "netFirstPackets",
+            "externalTranslator", "swipeMessageAction", "doubleTapMessageAction", "netBypass", "netDelay", "netFake", "netFakeTtl", "netFirstPackets",
             "netIpStrategy", "netNoDelay", "netOob", "netProfile",
             "netSplit1", "netSplit2", "netSplit3", "netSplitRandom",
             "newPlayer", "noNumberRounding", "noScreenshotNotify", "notificationIconStyle",

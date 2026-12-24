@@ -390,6 +390,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_PLAYER_FAV_OPEN = 1074;
     private static final int BTN_SWIPE_MESSAGE_ACTION = 1075;
     private static final int BTN_DOUBLE_TAP_MESSAGE_ACTION = 1076;
+    private static final int BTN_EXTERNAL_TRANSLATOR = 1077;
     private static final int REQUEST_PICK_QUOTE_LOGO = 4712;
     private static final int REQUEST_PICK_VOICE_PROFILE = 4713;
     private static final int GROUP_VOICE = 1;
@@ -4585,6 +4586,13 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
     }
 
+    private static int externalTranslatorNameRes(int provider) {
+        switch (provider) {
+            case PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE: return R.string.PengramExternalTranslatorGoogle;
+            default: return R.string.PengramExternalTranslatorTelegram;
+        }
+    }
+
     private static int pengramGestureActionNameRes(int action) {
         switch (action) {
             case PengramConfig.MSG_ACTION_NONE: return R.string.PengramGestureNone;
@@ -5310,6 +5318,11 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
         items.add(moreButton(GROUP_MENU_CHAT));
         items.add(UItem.asShadow(getString(R.string.PengramHideChatInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.PengramExternalTranslatorHeader)));
+        items.add(UItem.asSettingsCell(BTN_EXTERNAL_TRANSLATOR, R.drawable.msg_translate,
+                getString(R.string.PengramExternalTranslator), getString(externalTranslatorNameRes(PengramConfig.getExternalTranslator()))));
+        items.add(UItem.asShadow(getString(R.string.PengramExternalTranslatorInfo)));
     }
 
     private void editQuickAction(final int index, final boolean isNew) {
@@ -5726,6 +5739,23 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_SEND_STYLE:
                 showSendStylePicker();
                 return;
+            case BTN_EXTERNAL_TRANSLATOR: {
+                final CharSequence[] options = new CharSequence[]{
+                        getString(R.string.PengramExternalTranslatorTelegram),
+                        getString(R.string.PengramExternalTranslatorGoogle)
+                };
+                final int selectedIdx = PengramConfig.getExternalTranslator() == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE ? 1 : 0;
+                showChoicePicker(getString(R.string.PengramExternalTranslator), options, selectedIdx, value -> {
+                    if (value < 0 || value > 1) {
+                        return;
+                    }
+                    PengramConfig.setExternalTranslator(value == 1 ? PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE : PengramConfig.EXTERNAL_TRANSLATOR_TELEGRAM);
+                    if (value == 0) {
+                        getMessagesController().getTranslateController().cancelAllExternalTranslations();
+                    }
+                });
+                return;
+            }
             case BTN_SWIPE_MESSAGE_ACTION: {
                 showMessageGestureActionPicker(true);
                 return;

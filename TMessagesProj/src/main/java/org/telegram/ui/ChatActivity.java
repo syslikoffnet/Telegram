@@ -4761,6 +4761,7 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.PengramHistory.removeChangeListener(pengramMarksListener);
         if (pengramChatExport != null) pengramChatExport.cancel();
         pengramCancelPendingGhost();
+        getMessagesController().getTranslateController().cancelExternalTranslationsForDialog(dialog_id);
         super.onFragmentDestroy();
         org.telegram.messenger.PengramCopySender.removeProgressListener(pengramCopyListener);
         if (messageMetricsView != null) {

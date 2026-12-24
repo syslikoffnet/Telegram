@@ -321,7 +321,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();
-        if ("alternative".equalsIgnoreCase(method)) {
+        if ("alternative".equalsIgnoreCase(method) || org.telegram.messenger.PengramChatTranslator.isEnabled()) {
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {
@@ -474,7 +474,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
         final String toLng = _toLng;
 
-        alternativeTranslate(text, fromLng, toLng, (res, rateLimit) -> {
+        final Utilities.Callback2<String, Boolean> altDone = (res, rateLimit) -> {
             if (res != null) {
                 firstTranslation = false;
                 textView.setText(preprocessText(res));
@@ -494,7 +494,12 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     adapter.updateMainView(textViewContainer);
                 }
             }
-        });
+        };
+        if (org.telegram.messenger.PengramChatTranslator.isEnabled()) {
+            org.telegram.messenger.PengramChatTranslator.getInstance(currentAccount).translate(text, fromLng, toLng, 0, (res2, rateLimit2, cancelled) -> altDone.run(res2, rateLimit2));
+        } else {
+            alternativeTranslate(text, fromLng, toLng, altDone);
+        }
     }
 
     private static int lastIndexOfSafe(String text, String target, int start, int end) {

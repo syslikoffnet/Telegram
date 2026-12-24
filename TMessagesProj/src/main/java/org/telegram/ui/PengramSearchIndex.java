@@ -461,6 +461,7 @@ public final class PengramSearchIndex {
             {R.string.PengramHideChatCall, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
             {R.string.PengramHideChatAutoDelete, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
             {R.string.PengramHideChatShareNumber, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramExternalTranslator, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramExternalTranslatorHeader, 0, R.string.PengramExternalTranslatorInfo},
             {R.string.PengramAIAutoJump, PengramSettingsActivity.SECTION_AI, 0, 0, 0},
             {R.string.PengramAIServices, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, R.string.PengramAIServicesInfo},
             {R.string.PengramAIEditService, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
@@ -949,6 +950,7 @@ public final class PengramSearchIndex {
             0x1f9e66ef, // PengramHideChatCall (SECTION_CHAT_MENUS)
             0x34797da0, // PengramHideChatAutoDelete (SECTION_CHAT_MENUS)
             0x1c143a49, // PengramHideChatShareNumber (SECTION_CHAT_MENUS)
+            0x1a977345, // PengramExternalTranslator (SECTION_CHAT_MENUS)
             0x3fed4013, // PengramAIAutoJump (SECTION_AI)
             0x10106019, // PengramAIServices (SECTION_AI)
             0x1fe643c5, // PengramAIEditService (SECTION_AI)
