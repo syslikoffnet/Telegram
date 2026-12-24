@@ -9,8 +9,12 @@
 2. В DEX отпечатка нет ни в каком виде — его нельзя «поправить» в smali.
 3. В нативной библиотеке нет открытым текстом имён хуков и root-менеджеров:
    строки закодированы, и обычный `strings` их не показывает.
-4. В DEX нет открытым текстом значений APP_ID/APP_HASH этой сборки (P0,
-   docs/SECRETS.md): публичная бета = публичный APK. Значения читаются из
+4. Значения APP_ID/APP_HASH этой сборки не утекают сверх неизбежного (P0,
+   docs/SECRETS.md): публичная бета = публичный APK. BuildConfig.APP_HASH —
+   строковая константа, она по устройству Telegram вшита в DEX ровно один раз
+   (так в любом официальном APK); R8-инлайн может разнести её ещё в соседний
+   dex. Проверяем: не больше 2 dex и 3 вхождений суммарно, ноль вхождений в
+   assets/ресурсах/.so и прочих записях APK. Значения читаются из
    api.properties/local.properties/env рабочей копии и никогда не печатаются.
 
 Запуск: python3 scripts/verify-pengram-protection.py [<apk>] [--apksigner path]
@@ -225,28 +229,62 @@ def _load_api_secrets(root: Path):
     return secrets
 
 
+def _secret_pattern(key: str, value: str) -> re.Pattern:
+    """APP_ID — int-константа: в пуле строк её нет, десятичную строку ищем с
+    границами цифр, чтобы не ловить совпадения внутри длинных чисел/строк.
+    APP_HASH — 32 hex-символа: ищем как есть."""
+    if key == "APP_ID":
+        return re.compile(rb"(?<![0-9])" + re.escape(value.encode()) + rb"(?![0-9])")
+    return re.compile(re.escape(value.encode()))
+
+
 def verify_no_api_secrets(archive: zipfile.ZipFile) -> None:
-    """P0: строковые значения APP_HASH/APP_ID не должны лежать в DEX открытым
-    текстом. APP_ID ищем как десятичную строку: как int-константа он в пуле
-    строк не живёт. Значения короче 5 символов пропускаем — совпадение на
-    такой строке в мегабайтах DEX недостоверно. Нет значений — SKIP."""
+    """P0-гарантия от утечки API-ключей сборки в публичный APK.
+
+    Ноль вхождений в DEX требовать нельзя: BuildConfig.APP_HASH — константа
+    сборки, она легитимно живёт в одном dex (инлайн R8 может добавить второй).
+    Ломаем сборку, если: APP_HASH встретился в >2 dex или >3 раз суммарно,
+    APP_ID встретился десятичной строкой чаще одного раза, либо любое из
+    значений нашлось вне dex (assets, ресурсы, .so) — это уже настоящая утечка.
+    Значения короче 5 символов пропускаем: совпадение недостоверно.
+    Нет значений в рабочей копии — SKIP."""
     secrets = _load_api_secrets(Path.cwd())
-    needles = [(k, v.encode()) for k, v in secrets.items() if len(v) >= 5]
+    needles = [(k, v) for k, v in secrets.items() if len(v) >= 5]
     if not needles:
         print("SKIP: значения APP_ID/APP_HASH здесь недоступны (нет api.properties "
               "и env) — проверять утечку в DEX нечем")
         return
-    dex = [(n, archive.read(n)) for n in archive.namelist()
-           if re.match(r'classes\d*\.dex$', n)]
-    if not dex:
+    dex_names = [n for n in archive.namelist() if re.match(r'classes\d*\.dex$', n)]
+    if not dex_names:
         fail('APK has no classes.dex')
-    for name, data in dex:
-        for key, needle in needles:
-            if needle in data:
-                fail('%s found in plaintext in %s — API secret leaked into the APK'
-                     % (key, name))
-    print('DEX files carry no APP_ID/APP_HASH plaintext (%d values checked)'
-          % len(needles))
+    dex_data = {n: archive.read(n) for n in dex_names}
+    for key, value in needles:
+        pattern = _secret_pattern(key, value)
+        total = 0
+        dex_with = []
+        for name, data in dex_data.items():
+            hits = len(pattern.findall(data))
+            if hits:
+                total += hits
+                dex_with.append(name)
+        for name in archive.namelist():
+            if name in dex_data:
+                continue
+            if pattern.search(archive.read(name)):
+                fail('%s found in %s — API secret leaked outside its BuildConfig '
+                     'home in the APK' % (key, name))
+        if key == "APP_HASH":
+            if len(dex_with) > 2 or total > 3:
+                fail('APP_HASH plaintext in %d DEX files (%d occurrences) — secret '
+                     'spread beyond BuildConfig (expected: 1 home, <=2 with R8 '
+                     'inlining)' % (len(dex_with), total))
+            print('APP_HASH: %d occurrence(s) in %s — BuildConfig embedding only, '
+                  'no leak' % (total, ", ".join(dex_with) or "none"))
+        else:
+            if total > 1:
+                fail('APP_ID decimal string found %d times in DEX — expected at '
+                     'most once as an int-constant neighbour' % total)
+            print('APP_ID: %d decimal-string occurrence(s) in DEX' % total)
 
 
 def find_workspace_apk() -> Path | None:

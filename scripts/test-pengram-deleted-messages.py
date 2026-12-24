@@ -44,7 +44,7 @@ def require_base():
     res = subprocess.run(['git', 'cat-file', '-e', BASE], cwd=ROOT, capture_output=True)
     if res.returncode != 0:
         print(f'SKIP: база {BASE} недоступна в этом клоне, нужен fetch-depth: 0 '
-              f'(git fetch --depth=1000000 origin {BASE} или полный клон)', file=sys.stderr)
+              f'(git fetch --depth=1 origin {BASE} или fetch-depth: 0)', file=sys.stderr)
         sys.exit(77)
 
 def read(path):

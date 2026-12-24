@@ -26,9 +26,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          # Полная история: исторические тесты сверяются с мастер-базой 4a0740dc
-          # (в shallow-клоне они теперь честно скипаются с кодом 77).
-          fetch-depth: 0
+          # Неглубокий клон: полная история этого репозитория забивала диск
+          # раннера. Мастер-базу для исторических тестов дотягиваем одним
+          # точечным fetch перед тестами (см. шаг Fetch master base).
+          fetch-depth: 1
+
+      # Раннер GitHub несколько раз умирал от «No space left on device» ещё до
+      # компиляции — освобождаем место сразу после клона, как в ARM64-сборке.
+      - name: Free disk space
+        run: |
+          echo "=== before ==="; df -h /
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/powershell /usr/local/share/chromium \
+                      /usr/local/lib/node_modules "/usr/local/share/boost" || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          echo "=== after ==="; df -h /
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -127,6 +139,12 @@ jobs:
 
       - name: Test artwork queue
         run: python3 scripts/test-cover-cache.py
+
+      # Исторические тесты сверяются с мастер-базой 4a0740dc: дотягиваем её
+      # одним точечным fetch (depth=1), не таская всю историю в клон.
+      # Не получилось — тесты сами завершатся SKIP (77), а не упадут.
+      - name: Fetch master base for historical tests
+        run: git fetch --depth=1 origin 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 || true
 
       - name: Install Python test dependencies
         run: python3 -m pip install -r scripts/requirements.txt
