@@ -49,10 +49,14 @@ public class RoundVideoSettingsActivity extends BaseFragment {
     private static final int ROW_FLASH_BRIGHTNESS = 8;
     private static final int ROW_FLASH_WARMTH = 9;
     private static final int ROW_CAMERA_INFO = 10;
-    private static final int ROW_COMPOSITION_HEADER = 11;
-    private static final int ROW_COMPOSITION = 12;
-    private static final int ROW_COMPOSITION_INFO = 13;
-    private static final int ROW_COUNT = BuildConfig.DEBUG_PRIVATE_VERSION ? 14 : 11;
+    private static final int ROW_ZOOM_HEADER = 11;
+    private static final int ROW_ZOOM_SLIDER = 12;
+    private static final int ROW_LENSES = 13;
+    private static final int ROW_ZOOM_INFO = 14;
+    private static final int ROW_COMPOSITION_HEADER = 15;
+    private static final int ROW_COMPOSITION = 16;
+    private static final int ROW_COMPOSITION_INFO = 17;
+    private static final int ROW_COUNT = BuildConfig.DEBUG_PRIVATE_VERSION ? 18 : 15;
 
     private static final int[] BITRATES = {
             750_000,
@@ -152,6 +156,12 @@ public class RoundVideoSettingsActivity extends BaseFragment {
             );
         } else if (position == ROW_COMPOSITION) {
             SharedSettings.roundVideoComposition.set(!SharedSettings.roundVideoComposition.get());
+            adapter.notifyItemChanged(position);
+        } else if (position == ROW_ZOOM_SLIDER) {
+            SharedSettings.roundVideoZoomSlider.set(!SharedSettings.roundVideoZoomSlider.get());
+            adapter.notifyItemChanged(position);
+        } else if (position == ROW_LENSES) {
+            SharedSettings.roundVideoLenses.set(!SharedSettings.roundVideoLenses.get());
             adapter.notifyItemChanged(position);
         } else if (position == ROW_DEFAULT_CAMERA) {
             showChoice(
@@ -287,7 +297,9 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                     || position == ROW_COMPOSITION
                     || position == ROW_DEFAULT_CAMERA
                     || position == ROW_FLASH_BRIGHTNESS
-                    || position == ROW_FLASH_WARMTH;
+                    || position == ROW_FLASH_WARMTH
+                    || position == ROW_ZOOM_SLIDER
+                    || position == ROW_LENSES;
         }
 
         @NonNull
@@ -320,14 +332,30 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                         ? LocaleController.getString(R.string.RoundVideoGeneral)
                         : position == ROW_CAMERA_HEADER
                         ? LocaleController.getString(R.string.RoundVideoCameraHeader)
+                        : position == ROW_ZOOM_HEADER
+                        ? LocaleController.getString(R.string.RoundVideoZoomHeader)
                         : LocaleController.getString(R.string.RoundVideoComposition));
             } else if (holder.getItemViewType() == TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
-                cell.setTextAndCheck(
-                        LocaleController.getString(R.string.RoundVideoCompositionEnabled),
-                        SharedSettings.roundVideoComposition.get(),
-                        false
-                );
+                if (position == ROW_ZOOM_SLIDER) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.RoundVideoZoomSlider),
+                            SharedSettings.roundVideoZoomSlider.get(),
+                            false
+                    );
+                } else if (position == ROW_LENSES) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.RoundVideoLenses),
+                            SharedSettings.roundVideoLenses.get(),
+                            false
+                    );
+                } else {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.RoundVideoCompositionEnabled),
+                            SharedSettings.roundVideoComposition.get(),
+                            false
+                    );
+                }
             } else if (holder.getItemViewType() == TYPE_VALUE) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                 if (position == ROW_OUTPUT_RESOLUTION) {
@@ -379,19 +407,21 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                         ? LocaleController.getString(R.string.RoundVideoGeneralInfo)
                         : position == ROW_CAMERA_INFO
                         ? LocaleController.getString(R.string.RoundVideoCameraInfo)
+                        : position == ROW_ZOOM_INFO
+                        ? LocaleController.getString(R.string.RoundVideoZoomInfo)
                         : LocaleController.getString(R.string.RoundVideoCompositionInfo));
             }
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == ROW_GENERAL_HEADER || position == ROW_CAMERA_HEADER || position == ROW_COMPOSITION_HEADER) {
+            if (position == ROW_GENERAL_HEADER || position == ROW_CAMERA_HEADER || position == ROW_ZOOM_HEADER || position == ROW_COMPOSITION_HEADER) {
                 return TYPE_HEADER;
             }
-            if (position == ROW_COMPOSITION) {
+            if (position == ROW_COMPOSITION || position == ROW_ZOOM_SLIDER || position == ROW_LENSES) {
                 return TYPE_CHECK;
             }
-            if (position == ROW_GENERAL_INFO || position == ROW_CAMERA_INFO || position == ROW_COMPOSITION_INFO) {
+            if (position == ROW_GENERAL_INFO || position == ROW_CAMERA_INFO || position == ROW_ZOOM_INFO || position == ROW_COMPOSITION_INFO) {
                 return TYPE_INFO;
             }
             return TYPE_VALUE;

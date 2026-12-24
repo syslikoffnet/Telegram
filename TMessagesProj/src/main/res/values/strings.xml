@@ -11574,6 +11574,10 @@
     <string name="RoundVideoFlashBrightness">Flash brightness</string>
     <string name="RoundVideoFlashWarmth">Flash warmth</string>
     <string name="RoundVideoCameraInfo">Flash brightness and warmth apply while the torch is on. Brightness uses the torch strength on Android 13+, otherwise exposure compensation. Warmth disables auto white balance while the torch is on.</string>
+    <string name="RoundVideoZoomHeader">Zoom</string>
+    <string name="RoundVideoZoomSlider">Zoom slider</string>
+    <string name="RoundVideoLenses">Lens buttons</string>
+    <string name="RoundVideoZoomInfo">While recording, a zoom slider and lens buttons appear next to the round preview. Lens buttons jump to the focal lengths this phone reports (for example 0.5x ultra-wide or 2x telephoto); the slider covers the full zoom range of the active camera. Pinch zoom still springs back to the slider value when you lift your fingers.</string>
     <string name="PengramSettings">Pengram</string>
     <string name="PengramIdHeader">User ID</string>
     <string name="PengramIdPreviewInfo">This is how the profile card will look.</string>

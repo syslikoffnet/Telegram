@@ -37,6 +37,8 @@ import org.telegram.utils.settings.SharedSettings;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -65,6 +67,8 @@ final class RoundVideoCameraController {
         final RoundVideoSession.FrameRate frameRate;
         final Size recordingSize;
         final float maximumZoomRatio;
+        final float minimumZoomRatio;
+        final List<RoundVideoSession.LensPreset> zoomLenses;
         final boolean torchAvailable;
 
         CameraInfo(
@@ -73,6 +77,8 @@ final class RoundVideoCameraController {
                 RoundVideoSession.FrameRate frameRate,
                 Size recordingSize,
                 float maximumZoomRatio,
+                float minimumZoomRatio,
+                @NonNull List<RoundVideoSession.LensPreset> zoomLenses,
                 boolean torchAvailable
         ) {
             this.facing = facing;
@@ -80,6 +86,8 @@ final class RoundVideoCameraController {
             this.frameRate = frameRate;
             this.recordingSize = recordingSize;
             this.maximumZoomRatio = maximumZoomRatio;
+            this.minimumZoomRatio = minimumZoomRatio;
+            this.zoomLenses = zoomLenses;
             this.torchAvailable = torchAvailable;
         }
     }
@@ -108,6 +116,8 @@ final class RoundVideoCameraController {
         final Range<Integer> fpsRange;
         final OutputPair regularFallbackPair;
         final float maximumZoomRatio;
+        final float minimumZoomRatio;
+        final List<RoundVideoSession.LensPreset> zoomLenses;
 
         CameraSelection(
                 String id,
@@ -119,7 +129,9 @@ final class RoundVideoCameraController {
                 RoundVideoSession.FrameRate frameRate,
                 Range<Integer> fpsRange,
                 OutputPair regularFallbackPair,
-                float maximumZoomRatio
+                float maximumZoomRatio,
+                float minimumZoomRatio,
+                List<RoundVideoSession.LensPreset> zoomLenses
         ) {
             this.id = id;
             this.facing = facing;
@@ -131,6 +143,8 @@ final class RoundVideoCameraController {
             this.fpsRange = fpsRange;
             this.regularFallbackPair = regularFallbackPair;
             this.maximumZoomRatio = maximumZoomRatio;
+            this.minimumZoomRatio = minimumZoomRatio;
+            this.zoomLenses = zoomLenses;
         }
     }
 
@@ -188,6 +202,8 @@ final class RoundVideoCameraController {
     private long timelineOffsetUs;
     private volatile float zoomProgress;
     private float maximumZoomRatio = 1f;
+    private float minimumZoomRatio = 1f;
+    private List<RoundVideoSession.LensPreset> zoomLenses = Collections.emptyList();
     private boolean torchEnabled;
     private boolean torchVerificationPending;
     private int torchVerificationFrames;
@@ -385,6 +401,20 @@ final class RoundVideoCameraController {
         handler.removeCallbacks(applyZoomRunnable);
         handler.post(applyZoomRunnable);
         return true;
+    }
+
+    /** Returns normalized zoom to the 1x anchor of the currently selected camera. */
+    void resetZoom() {
+        Handler handler = cameraHandler;
+        if (!active || handler == null) {
+            zoomProgress = oneZoomProgress();
+            return;
+        }
+        handler.removeCallbacks(applyZoomRunnable);
+        handler.post(() -> {
+            zoomProgress = oneZoomProgress();
+            applyZoomRequest();
+        });
     }
 
     boolean setTorchEnabled(boolean enabled) {
@@ -593,7 +623,7 @@ final class RoundVideoCameraController {
      * concurrently, so the first zoom ends dual-active and is applied once the standby closed.
      */
     private void applyZoomRequest() {
-        if (dualActiveMode && zoomProgress > 0f) {
+        if (dualActiveMode && Math.abs(currentZoomRatio() - 1f) > 0.001f) {
             if (!active || switchingCamera || captureSession == null
                     || !activeDualSessionConfigured) {
                 return;
@@ -853,7 +883,7 @@ final class RoundVideoCameraController {
         notifySwitchCompletion = true;
         torchEnabled = false;
         torchVerificationPending = false;
-        zoomProgress = 0f;
+        zoomProgress = oneZoomProgress();
         callback.onCameraSwitchStarted(facing);
         cameraSwitchStartedNs = SystemClock.elapsedRealtimeNanos();
         diagnostics.log("camera device switch started: from=" + activeFacing + ", to=" + facing);
@@ -966,6 +996,8 @@ final class RoundVideoCameraController {
                         activeFrameRate,
                         recordingSize,
                         maximumZoomRatio,
+                        minimumZoomRatio,
+                        zoomLenses,
                         isTorchAvailable()
                 ),
                 true
@@ -1510,6 +1542,8 @@ final class RoundVideoCameraController {
                                         activeFrameRate,
                                         recordingSize,
                                         maximumZoomRatio,
+                                        minimumZoomRatio,
+                                        zoomLenses,
                                         isTorchAvailable()
                                 ),
                                 wasSwitch
@@ -1961,7 +1995,7 @@ final class RoundVideoCameraController {
 
     private void applyZoom(@NonNull CaptureRequest.Builder builder) {
         // Zoom is applied only after dual-active ended, see applyZoomRequest().
-        float ratio = dualActiveMode ? 1f : 1f + zoomProgress * (maximumZoomRatio - 1f);
+        float ratio = dualActiveMode ? 1f : currentZoomRatio();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Range<Float> range = characteristics == null
                     ? null
@@ -1971,6 +2005,9 @@ final class RoundVideoCameraController {
                 return;
             }
         }
+        // The crop fallback below cannot zoom out; a ratio below 1x exists only
+        // where CONTROL_ZOOM_RATIO_RANGE is reported, handled above.
+        if (ratio < 1f) ratio = 1f;
         Rect activeArray = characteristics == null
                 ? null
                 : characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
@@ -2177,6 +2214,17 @@ final class RoundVideoCameraController {
         sourceCropSize = pair.cropSize;
         activeCameraResolution = pair.cameraResolution;
         maximumZoomRatio = readMaximumZoomRatio(selectedCharacteristics);
+        minimumZoomRatio = readMinimumZoomRatio(selectedCharacteristics);
+        if (minimumZoomRatio > maximumZoomRatio) minimumZoomRatio = maximumZoomRatio;
+        zoomLenses = readLensPresets(selectedCharacteristics, minimumZoomRatio, maximumZoomRatio);
+        StringBuilder lensLog = new StringBuilder();
+        for (RoundVideoSession.LensPreset lens : zoomLenses) {
+            if (lensLog.length() > 0) lensLog.append(',');
+            lensLog.append(lens.getRatio());
+        }
+        diagnostics.log("camera zoom: minRatio=" + minimumZoomRatio
+                + ", maxRatio=" + maximumZoomRatio
+                + ", lenses=[" + lensLog + "]");
         long recordingMinFrameDurationNs = getMinimumFrameDurationNs(
                 selectedCharacteristics,
                 recordingSize
@@ -2227,7 +2275,9 @@ final class RoundVideoCameraController {
                 activeFrameRate,
                 activeFpsRange,
                 regularFallbackPair,
-                maximumZoomRatio
+                maximumZoomRatio,
+                minimumZoomRatio,
+                zoomLenses
         );
     }
 
@@ -2242,6 +2292,11 @@ final class RoundVideoCameraController {
         activeFpsRange = selection.fpsRange;
         regularFallbackPair = selection.regularFallbackPair;
         maximumZoomRatio = selection.maximumZoomRatio;
+        minimumZoomRatio = selection.minimumZoomRatio;
+        zoomLenses = selection.zoomLenses;
+        // A newly active camera starts at its own 1x anchor (also covers the
+        // dual-active probe, which restores the initial selection afterwards).
+        zoomProgress = oneZoomProgress();
         frameRateFallbackAttempted = false;
         resetCaptureFpsMeasurement();
     }
@@ -2386,6 +2441,96 @@ final class RoundVideoCameraController {
             if (value != null) maximum = value;
         }
         return clamp(maximum, 1f, MAXIMUM_UI_ZOOM_RATIO);
+    }
+
+    private float readMinimumZoomRatio(@NonNull CameraCharacteristics cameraCharacteristics) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Range<Float> range = cameraCharacteristics.get(
+                    CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            if (range != null) {
+                return clamp(range.getLower(), 0.3f, 1f);
+            }
+        }
+        return 1f;
+    }
+
+    private float currentZoomRatio() {
+        return RoundVideoSession.CameraCapabilities.zoomRatioForProgress(
+                minimumZoomRatio, maximumZoomRatio, zoomProgress);
+    }
+
+    private float oneZoomProgress() {
+        return RoundVideoSession.CameraCapabilities.progressForZoomRatio(
+                minimumZoomRatio, maximumZoomRatio, 1f);
+    }
+
+    /**
+     * Lens presets of the selected logical camera: one entry per physical
+     * camera whose focal length, relative to the active physical lens, falls
+     * inside the zoom-ratio range — plus the 1x entry itself. Switching a
+     * preset only changes CONTROL_ZOOM_RATIO on the same logical camera; the
+     * HAL performs the physical lens switch, so no camera device is reopened.
+     */
+    @NonNull
+    private List<RoundVideoSession.LensPreset> readLensPresets(
+            @NonNull CameraCharacteristics selectedCharacteristics,
+            float minRatio,
+            float maxRatio
+    ) {
+        float baseFocalLength = 0f;
+        List<RoundVideoSession.LensPreset> presets = new ArrayList<>();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                String activePhysicalId = selectedCharacteristics.get(
+                        CameraCharacteristics.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID);
+                baseFocalLength = focalLengthOfPhysical(activePhysicalId);
+                if (baseFocalLength <= 0f) {
+                    baseFocalLength = firstFocalLength(selectedCharacteristics);
+                }
+                if (baseFocalLength > 0f) {
+                    for (String physicalId : selectedCharacteristics.getPhysicalCameraIds()) {
+                        if (physicalId.equals(activePhysicalId)) continue;
+                        float focalLength = focalLengthOfPhysical(physicalId);
+                        if (focalLength <= 0f) continue;
+                        float ratio = focalLength / baseFocalLength;
+                        if (ratio < minRatio * 0.99f || ratio > maxRatio * 1.01f) continue;
+                        boolean duplicate = Math.abs(ratio - 1f) < 0.05f;
+                        for (RoundVideoSession.LensPreset preset : presets) {
+                            if (Math.abs(preset.getRatio() - ratio) < 0.05f) {
+                                duplicate = true;
+                                break;
+                            }
+                        }
+                        if (!duplicate) {
+                            presets.add(new RoundVideoSession.LensPreset(ratio, focalLength));
+                        }
+                    }
+                }
+            } else {
+                baseFocalLength = firstFocalLength(selectedCharacteristics);
+            }
+        } catch (Throwable ignore) {
+        }
+        presets.add(new RoundVideoSession.LensPreset(1f, baseFocalLength));
+        Collections.sort(presets, (left, right) ->
+                Float.compare(left.getRatio(), right.getRatio()));
+        return Collections.unmodifiableList(presets);
+    }
+
+    private float focalLengthOfPhysical(@Nullable String physicalId) {
+        if (physicalId == null || cameraManager == null) return 0f;
+        try {
+            return firstFocalLength(cameraManager.getCameraCharacteristics(physicalId));
+        } catch (Throwable ignore) {
+            return 0f;
+        }
+    }
+
+    private static float firstFocalLength(@Nullable CameraCharacteristics characteristics) {
+        if (characteristics == null) return 0f;
+        float[] focalLengths = characteristics.get(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        return focalLengths != null && focalLengths.length > 0 ? focalLengths[0] : 0f;
     }
 
     private boolean isTorchAvailable() {

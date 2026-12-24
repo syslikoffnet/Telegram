@@ -457,6 +457,10 @@
     <string name="RoundVideoFlashBrightness">Яркость вспышки</string>
     <string name="RoundVideoFlashWarmth">Теплота вспышки</string>
     <string name="RoundVideoCameraInfo">Яркость и теплота вспышки действуют, пока включён фонарь. Яркость использует силу фонаря на Android 13+, иначе — компенсацию экспозиции. Теплота отключает авто-баланс белого при включённом фонаре.</string>
+    <string name="RoundVideoZoomHeader">Зум</string>
+    <string name="RoundVideoZoomSlider">Слайдер зума</string>
+    <string name="RoundVideoLenses">Кнопки линз</string>
+    <string name="RoundVideoZoomInfo">Во время записи рядом с кружком появляются слайдер зума и кнопки линз. Кнопки линз прыгают на фокусные расстояния, которые сообщает телефон (например, 0.5x сверхширокая или 2x телеобъектив); слайдер охватывает весь диапазон зума активной камеры. Зум щипком по-прежнему откатывается к значению слайдера, когда вы отпускаете пальцы.</string>
     <string name="PengramExternalTranslatorHeader">Внешний переводчик</string>
     <string name="PengramExternalTranslator">Переводчик чатов</string>
     <string name="PengramExternalTranslatorTelegram">Telegram (стоковый)</string>

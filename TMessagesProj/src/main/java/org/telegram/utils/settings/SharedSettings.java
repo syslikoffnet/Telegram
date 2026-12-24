@@ -42,6 +42,14 @@ public final class SharedSettings {
     public static final IntSetting roundVideoFlashWarmth =
         IntSetting.of("round_video_flash_warmth", 50);
 
+    /** вертикальный зум-слайдер рядом с кружком во время записи */
+    public static final BooleanSetting roundVideoZoomSlider =
+        BooleanSetting.of("round_video_zoom_slider", true);
+
+    /** кнопки физических линз (0.5x / 1x / 2x) рядом с кружком во время записи */
+    public static final BooleanSetting roundVideoLenses =
+        BooleanSetting.of("round_video_lenses", true);
+
     public static final EnumSetting<SimpleActionBarDoneButton.Style> headerDoneButtonStyle =
         EnumSetting.of("header_done_button_style", SimpleActionBarDoneButton.Style.GLASS);
 

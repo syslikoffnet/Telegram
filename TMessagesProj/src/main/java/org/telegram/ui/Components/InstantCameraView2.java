@@ -17,6 +17,7 @@ import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -28,6 +29,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
@@ -55,6 +57,7 @@ import org.telegram.utils.recorder.round.RoundVideoSession;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.Locale;
 
 /** Telegram UI adapter for the standalone Camera2 round-video session. */
 public final class InstantCameraView2 extends InstantCameraViewBase {
@@ -79,6 +82,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private final LinearLayout buttonsLayout;
     private final FlashViews.ImageViewInvertable switchCameraButton;
     private final FlashViews.ImageViewInvertable flashButton;
+    private final LinearLayout zoomControlsLayout;
+    private final ZoomSliderView zoomSliderView;
+    private final TextView zoomRatioLabel;
+    private final LinearLayout lensLayout;
     private final ImageView muteImageView;
     private final FlashViews flashViews;
     private final int[] screenPosition = new int[2];
@@ -126,6 +133,11 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private float animationTranslationY;
     private float pinchStartDistance;
     private float zoomProgress;
+    /** Persistent zoom set by the slider or a lens button; pinch springs back to it. */
+    private float zoomBaselineProgress;
+    private float pinchBaselineProgress;
+    private float pinchStartRatio = 1f;
+    private boolean zoomSliderDragging;
     private int zoomPointerId1 = -1;
     private int zoomPointerId2 = -1;
 
@@ -276,6 +288,53 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             switchCameraButton.setInvert(0.6f);
             flashButton.setInvert(0.6f);
         }
+
+        zoomRatioLabel = new TextView(context);
+        zoomRatioLabel.setTextSize(12);
+        zoomRatioLabel.setTypeface(AndroidUtilities.bold());
+        zoomRatioLabel.setTextColor(Color.WHITE);
+        zoomRatioLabel.setGravity(Gravity.CENTER);
+        zoomRatioLabel.setPadding(dp(8), dp(3), dp(8), dp(4));
+        zoomRatioLabel.setBackground(pillBackground(Color.argb(150, 0, 0, 0)));
+        zoomRatioLabel.setText("1\u00D7");
+
+        zoomSliderView = new ZoomSliderView(context);
+        zoomControlsLayout = new LinearLayout(context);
+        zoomControlsLayout.setOrientation(LinearLayout.VERTICAL);
+        zoomControlsLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        zoomControlsLayout.addView(zoomRatioLabel, LayoutHelper.createLinear(
+                LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.WRAP_CONTENT
+        ));
+        zoomSliderView.setLayoutParams(new LinearLayout.LayoutParams(
+                dp(40),
+                dp(150)
+        ));
+        zoomControlsLayout.addView(zoomSliderView);
+        zoomControlsLayout.setVisibility(GONE);
+        addView(zoomControlsLayout, LayoutHelper.createFrame(
+                LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.WRAP_CONTENT,
+                Gravity.RIGHT | Gravity.CENTER_VERTICAL,
+                0,
+                0,
+                10,
+                0
+        ));
+
+        lensLayout = new LinearLayout(context);
+        lensLayout.setOrientation(LinearLayout.HORIZONTAL);
+        lensLayout.setGravity(Gravity.CENTER_VERTICAL);
+        lensLayout.setVisibility(GONE);
+        addView(lensLayout, LayoutHelper.createFrame(
+                LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.WRAP_CONTENT,
+                Gravity.RIGHT | Gravity.BOTTOM,
+                0,
+                0,
+                10,
+                12
+        ));
 
         muteImageView = new ImageView(context);
         muteImageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -773,6 +832,14 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             if (cameraCapabilities.getActiveFacing() != null) {
                 SharedSettings.roundVideoLastCamera.set(cameraCapabilities.getActiveFacing());
             }
+            // A (re)configured camera starts its zoom at 1x; the slider and
+            // lens chips follow the capabilities of the camera now in use.
+            if (zoomResetAnimator != null) zoomResetAnimator.cancel();
+            zoomSliderDragging = false;
+            zoomBaselineProgress = cameraCapabilities.progressForZoomRatio(1f);
+            zoomProgress = zoomBaselineProgress;
+            pinchBaselineProgress = zoomBaselineProgress;
+            rebuildLensChips();
             updateButtons();
         }
 
@@ -1043,6 +1110,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 && capabilities != null
                 && capabilities.getFlashType() != RoundVideoSession.FlashType.NONE);
         updateFlashIcon();
+        updateZoomControls();
     }
 
     private void togglePreviewMuted() {
@@ -1089,7 +1157,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             zoomPointerId2 = event.getPointerId(1);
             pinchStartDistance = pointerDistance(event, 0, 1);
             pinchZoomActive = pinchStartDistance > 0f;
-            zoomProgress = 0f;
+            pinchBaselineProgress = zoomProgress;
+            pinchStartRatio = capabilities == null
+                    ? 1f
+                    : capabilities.zoomRatioForProgress(zoomProgress);
             return true;
         }
         if (event.getActionMasked() == MotionEvent.ACTION_MOVE && pinchZoomActive) {
@@ -1100,19 +1171,15 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 return true;
             }
             float scale = pointerDistance(event, index1, index2) / pinchStartDistance;
-            float maximumZoomRatio = capabilities == null
-                    ? 1f
-                    : capabilities.getMaximumZoomRatio();
-            float requestedZoomRatio = 1f
-                    + Math.max(0f, scale - 1f) / ZOOM_GESTURE_EFFORT;
-            zoomProgress = maximumZoomRatio <= 1f
+            float requestedZoomRatio = pinchStartRatio
+                    * (1f + (scale - 1f) / ZOOM_GESTURE_EFFORT);
+            zoomProgress = capabilities == null
                     ? 0f
-                    : clamp(
-                            (requestedZoomRatio - 1f) / (maximumZoomRatio - 1f),
-                            0f,
-                            1f
-                    );
+                    : capabilities.progressForZoomRatio(requestedZoomRatio);
             session.setZoom(zoomProgress);
+            zoomSliderView.setSliderProgress(zoomProgress);
+            updateZoomLabel();
+            updateLensChipsSelection();
             return true;
         }
         if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP && pinchZoomActive) {
@@ -1142,19 +1209,233 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         pinchZoomActive = false;
         zoomPointerId1 = -1;
         zoomPointerId2 = -1;
-        animateZoomReset();
+        // Pinch is a temporary preview: spring back to the value the slider
+        // or a lens button had when the gesture started.
+        animateZoomToProgress(pinchBaselineProgress, 350L);
     }
 
-    private void animateZoomReset() {
+    private void animateZoomToProgress(float targetProgress, long durationMs) {
         if (session == null) return;
         if (zoomResetAnimator != null) zoomResetAnimator.cancel();
-        zoomResetAnimator = ValueAnimator.ofFloat(zoomProgress, 0f);
-        zoomResetAnimator.setDuration(350L);
+        zoomResetAnimator = ValueAnimator.ofFloat(zoomProgress, targetProgress);
+        zoomResetAnimator.setDuration(durationMs);
         zoomResetAnimator.addUpdateListener(animation -> {
             zoomProgress = (float) animation.getAnimatedValue();
             if (session != null) session.setZoom(zoomProgress);
+            zoomSliderView.setSliderProgress(zoomProgress);
+            updateZoomLabel();
+            updateLensChipsSelection();
         });
         zoomResetAnimator.start();
+    }
+
+    private void applyZoomPreset(float ratio) {
+        if (capabilities == null || session == null || zoomSliderDragging) return;
+        float target = capabilities.progressForZoomRatio(ratio);
+        zoomBaselineProgress = target;
+        animateZoomToProgress(target, 220L);
+    }
+
+    private void onZoomSliderDragStarted() {
+        if (zoomResetAnimator != null) zoomResetAnimator.cancel();
+        zoomSliderDragging = true;
+    }
+
+    private void onZoomSliderChanged(float progress) {
+        zoomProgress = progress;
+        if (session != null) session.setZoom(progress);
+        zoomSliderView.setSliderProgress(progress);
+        updateZoomLabel();
+        updateLensChipsSelection();
+    }
+
+    private void onZoomSliderDragEnded() {
+        zoomSliderDragging = false;
+        zoomBaselineProgress = zoomProgress;
+    }
+
+    private void updateZoomControls() {
+        boolean controls = capabilities != null && capabilities.isZoomSupported()
+                && stateInfo != null && stateInfo.canControlCamera()
+                && !cameraFlipInProgress;
+        boolean showSlider = controls && SharedSettings.roundVideoZoomSlider.get();
+        boolean showLenses = controls && SharedSettings.roundVideoLenses.get()
+                && capabilities.getZoomLenses().size() > 1;
+        zoomControlsLayout.setVisibility(showSlider ? VISIBLE : GONE);
+        lensLayout.setVisibility(showLenses ? VISIBLE : GONE);
+        if (showSlider) {
+            zoomSliderView.setSliderProgress(zoomProgress);
+            updateZoomLabel();
+        }
+        if (showLenses) {
+            updateLensChipsSelection();
+        }
+    }
+
+    private void updateZoomLabel() {
+        float ratio = capabilities == null
+                ? 1f
+                : capabilities.zoomRatioForProgress(zoomProgress);
+        zoomRatioLabel.setText(formatZoomRatio(ratio));
+    }
+
+    private void rebuildLensChips() {
+        lensLayout.removeAllViews();
+        if (capabilities == null) return;
+        for (RoundVideoSession.LensPreset preset : capabilities.getZoomLenses()) {
+            TextView chip = new TextView(getContext());
+            chip.setText(formatZoomRatio(preset.getRatio()));
+            chip.setTextSize(13);
+            chip.setTypeface(AndroidUtilities.bold());
+            chip.setTextColor(Color.WHITE);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(10), dp(6), dp(10), dp(7));
+            chip.setTag(preset);
+            chip.setBackground(pillBackground(Color.argb(150, 0, 0, 0)));
+            chip.setContentDescription(preset.getFocalLengthMm() > 0f
+                    ? formatZoomRatio(preset.getRatio()) + ", "
+                            + Math.round(preset.getFocalLengthMm()) + " mm"
+                    : formatZoomRatio(preset.getRatio()));
+            chip.setOnClickListener(view -> applyZoomPreset(preset.getRatio()));
+            LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(
+                    LayoutHelper.WRAP_CONTENT,
+                    LayoutHelper.WRAP_CONTENT
+            );
+            layoutParams.leftMargin = dp(6);
+            chip.setLayoutParams(layoutParams);
+            lensLayout.addView(chip);
+        }
+        updateLensChipsSelection();
+    }
+
+    private void updateLensChipsSelection() {
+        if (capabilities == null) return;
+        float currentRatio = capabilities.zoomRatioForProgress(zoomProgress);
+        for (int i = 0; i < lensLayout.getChildCount(); ++i) {
+            View child = lensLayout.getChildAt(i);
+            Object tag = child.getTag();
+            boolean selected = tag instanceof RoundVideoSession.LensPreset
+                    && Math.abs(((RoundVideoSession.LensPreset) tag).getRatio() - currentRatio) < 0.031f;
+            child.setBackground(pillBackground(selected
+                    ? Color.argb(235, 80, 165, 255)
+                    : Color.argb(150, 0, 0, 0)));
+        }
+    }
+
+    private static String formatZoomRatio(float ratio) {
+        if (Math.abs(ratio - 1f) < 0.005f) return "1\u00D7";
+        String formatted;
+        if (ratio < 1f) {
+            formatted = String.format(Locale.US, "%.2f", ratio);
+            while (formatted.endsWith("0")) {
+                formatted = formatted.substring(0, formatted.length() - 1);
+            }
+            if (formatted.endsWith(".")) {
+                formatted = formatted.substring(0, formatted.length() - 1);
+            }
+        } else {
+            formatted = String.format(Locale.US, "%.1f", ratio);
+            if (formatted.endsWith(".0")) {
+                formatted = formatted.substring(0, formatted.length() - 2);
+            }
+        }
+        return formatted + "\u00D7";
+    }
+
+    private static GradientDrawable pillBackground(int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadius(dp(20));
+        drawable.setColor(color);
+        return drawable;
+    }
+
+    /** Vertical zoom slider: drag up to zoom in, down to zoom out; tick at 1x. */
+    private final class ZoomSliderView extends View {
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float progress;
+
+        ZoomSliderView(Context context) {
+            super(context);
+            setFocusable(true);
+            setContentDescription(LocaleController.getString(R.string.RoundVideoZoomSlider));
+            thumbRingPaint.setStyle(Paint.Style.STROKE);
+            thumbRingPaint.setStrokeWidth(dp(2));
+            thumbRingPaint.setColor(Color.argb(235, 80, 165, 255));
+        }
+
+        void setSliderProgress(float newProgress) {
+            float clamped = Math.max(0f, Math.min(1f, newProgress));
+            if (Math.abs(clamped - progress) < 0.0001f) return;
+            progress = clamped;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float centerX = getWidth() / 2f;
+            float padding = dp(18);
+            float top = padding;
+            float bottom = getHeight() - padding;
+            if (bottom <= top) return;
+            float trackHalfWidth = dp(2);
+            trackPaint.setColor(Color.argb(110, 255, 255, 255));
+            canvas.drawRoundRect(centerX - trackHalfWidth, top,
+                    centerX + trackHalfWidth, bottom, trackHalfWidth, trackHalfWidth, trackPaint);
+            float thumbY = bottom - progress * (bottom - top);
+            fillPaint.setColor(Color.argb(235, 80, 165, 255));
+            if (thumbY < bottom) {
+                canvas.drawRoundRect(centerX - trackHalfWidth, thumbY,
+                        centerX + trackHalfWidth, bottom, trackHalfWidth, trackHalfWidth, fillPaint);
+            }
+            if (capabilities != null && capabilities.isZoomSupported()) {
+                float oneY = bottom - capabilities.progressForZoomRatio(1f) * (bottom - top);
+                tickPaint.setColor(Color.WHITE);
+                tickPaint.setStrokeWidth(dp(2));
+                canvas.drawLine(centerX - dp(8), oneY, centerX + dp(8), oneY, tickPaint);
+            }
+            thumbPaint.setColor(Color.WHITE);
+            canvas.drawCircle(centerX, thumbY, dp(9), thumbPaint);
+            canvas.drawCircle(centerX, thumbY, dp(9), thumbRingPaint);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (!isEnabled() || pinchZoomActive || capabilities == null
+                    || !capabilities.isZoomSupported()) {
+                return false;
+            }
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                requestDisallowInterceptTouchEvent(true);
+                onZoomSliderDragStarted();
+                updateProgressFromY(event.getY());
+                return true;
+            }
+            if (action == MotionEvent.ACTION_MOVE && zoomSliderDragging) {
+                updateProgressFromY(event.getY());
+                return true;
+            }
+            if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                    && zoomSliderDragging) {
+                updateProgressFromY(event.getY());
+                onZoomSliderDragEnded();
+                return true;
+            }
+            return false;
+        }
+
+        private void updateProgressFromY(float y) {
+            float padding = dp(18);
+            float trackHeight = getHeight() - padding * 2f;
+            if (trackHeight <= 0f) return;
+            float newProgress = 1f - (y - padding) / trackHeight;
+            onZoomSliderChanged(Math.max(0f, Math.min(1f, newProgress)));
+        }
     }
 
     private void setScreenFlashEnabled(boolean enabled) {

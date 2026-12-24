@@ -20,6 +20,9 @@ import org.telegram.ui.Components.VideoPlayer;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -415,6 +418,23 @@ public final class RoundVideoSession {
         public boolean canFinish() { return state == State.RECORDING || state == State.PREVIEWING; }
     }
 
+    /** One physical lens of the active logical camera, as a zoom-ratio preset. */
+    public static final class LensPreset {
+        private final float ratio;
+        private final float focalLengthMm;
+
+        public LensPreset(float ratio, float focalLengthMm) {
+            this.ratio = ratio;
+            this.focalLengthMm = focalLengthMm;
+        }
+
+        /** Zoom ratio of this lens relative to the active (1x) lens. */
+        public float getRatio() { return ratio; }
+
+        /** Physical focal length in millimetres, or 0 when unknown. */
+        public float getFocalLengthMm() { return focalLengthMm; }
+    }
+
     /** Immutable capabilities of the selected Camera2 device. */
     public static final class CameraCapabilities {
         private final CameraFacing requestedFacing;
@@ -425,6 +445,8 @@ public final class RoundVideoSession {
         private final FrameRate activeFrameRate;
         private final FlashType flashType;
         private final float maximumZoomRatio;
+        private final float minimumZoomRatio;
+        private final List<LensPreset> zoomLenses;
 
         private CameraCapabilities(
                 CameraFacing requestedFacing,
@@ -434,7 +456,9 @@ public final class RoundVideoSession {
                 FrameRate requestedFrameRate,
                 FrameRate activeFrameRate,
                 FlashType flashType,
-                float maximumZoomRatio
+                float maximumZoomRatio,
+                float minimumZoomRatio,
+                @NonNull List<LensPreset> zoomLenses
         ) {
             this.requestedFacing = requestedFacing;
             this.activeFacing = activeFacing;
@@ -444,6 +468,8 @@ public final class RoundVideoSession {
             this.activeFrameRate = activeFrameRate;
             this.flashType = flashType;
             this.maximumZoomRatio = maximumZoomRatio;
+            this.minimumZoomRatio = minimumZoomRatio;
+            this.zoomLenses = Collections.unmodifiableList(new ArrayList<>(zoomLenses));
         }
 
         /** Returns the camera requested for the current or next segment. */
@@ -470,8 +496,36 @@ public final class RoundVideoSession {
         /** Returns the maximum zoom ratio exposed by the normalized zoom control. */
         public float getMaximumZoomRatio() { return maximumZoomRatio; }
 
+        /** Returns the minimum zoom ratio (below 1 on cameras with an ultra-wide lens). */
+        public float getMinimumZoomRatio() { return minimumZoomRatio; }
+
+        /** Returns the physical lens presets of the active camera, sorted by ratio. */
+        public @NonNull List<LensPreset> getZoomLenses() { return zoomLenses; }
+
         /** Returns whether the configured camera supports zoom. */
-        public boolean isZoomSupported() { return maximumZoomRatio > 1f; }
+        public boolean isZoomSupported() { return maximumZoomRatio > minimumZoomRatio; }
+
+        /** Maps normalized zoom progress in [0, 1] to a zoom ratio in [min, max]. */
+        public float zoomRatioForProgress(float progress) {
+            return zoomRatioForProgress(minimumZoomRatio, maximumZoomRatio, progress);
+        }
+
+        /** Maps a zoom ratio back to normalized progress in [0, 1]. */
+        public float progressForZoomRatio(float ratio) {
+            return progressForZoomRatio(minimumZoomRatio, maximumZoomRatio, ratio);
+        }
+
+        public static float zoomRatioForProgress(float minimumRatio, float maximumRatio, float progress) {
+            float clamped = Math.max(0f, Math.min(1f, progress));
+            if (maximumRatio <= minimumRatio) return minimumRatio;
+            return minimumRatio + clamped * (maximumRatio - minimumRatio);
+        }
+
+        public static float progressForZoomRatio(float minimumRatio, float maximumRatio, float ratio) {
+            if (maximumRatio <= minimumRatio) return 0f;
+            float clamped = Math.max(minimumRatio, Math.min(maximumRatio, ratio));
+            return (clamped - minimumRatio) / (maximumRatio - minimumRatio);
+        }
     }
 
     /** Immutable description of the completed output file. */
@@ -548,6 +602,8 @@ public final class RoundVideoSession {
     private FrameRate activeFrameRate;
     private FlashType flashType = FlashType.NONE;
     private float maximumZoomRatio = 1f;
+    private float minimumZoomRatio = 1f;
+    private List<LensPreset> zoomLenses = Collections.emptyList();
     private float zoomProgress;
     private boolean flashEnabled;
     private boolean screenFlashEnabled;
@@ -974,6 +1030,8 @@ public final class RoundVideoSession {
         activeCameraResolution = info.cameraResolution;
         activeFrameRate = info.frameRate;
         maximumZoomRatio = info.maximumZoomRatio;
+        minimumZoomRatio = info.minimumZoomRatio;
+        zoomLenses = info.zoomLenses;
         flashType = info.facing == CameraFacing.FRONT
                 ? screenFlashController == null ? FlashType.NONE : FlashType.SCREEN
                 : info.torchAvailable ? FlashType.TORCH : FlashType.NONE;
@@ -983,6 +1041,8 @@ public final class RoundVideoSession {
                 + ", recording=" + info.recordingSize
                 + ", fps=" + info.frameRate.getValue()
                 + ", maxZoom=" + maximumZoomRatio
+                + ", minZoom=" + minimumZoomRatio
+                + ", lenses=" + zoomLenses.size()
                 + ", flash=" + flashType
                 + ", switch=" + cameraSwitch);
         if (cameraSwitch || cameraSwitching) {
@@ -1459,14 +1519,17 @@ public final class RoundVideoSession {
                 requestedFrameRate,
                 activeFrameRate,
                 flashType,
-                maximumZoomRatio
+                maximumZoomRatio,
+                minimumZoomRatio,
+                zoomLenses
         ));
     }
 
     private void disableCameraEffects() {
-        zoomProgress = 0f;
+        zoomProgress = CameraCapabilities.progressForZoomRatio(
+                minimumZoomRatio, maximumZoomRatio, 1f);
         flashEnabled = false;
-        cameraController.setZoom(0f);
+        cameraController.resetZoom();
         cameraController.setTorchEnabled(false);
         setScreenFlashEnabled(false);
     }
