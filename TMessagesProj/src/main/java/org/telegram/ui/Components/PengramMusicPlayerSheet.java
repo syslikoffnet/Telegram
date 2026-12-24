@@ -1102,15 +1102,15 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         private static final int TYPE_FOOTER = 1;
         private static final int TYPE_EMPTY = 2;
 
-        private ArrayList<MessageObject> items = new ArrayList<>();
-        private ArrayList<MessageObject> clickPlaylist;
+        private java.util.ArrayList<MessageObject> items = new java.util.ArrayList<>();
+        private java.util.ArrayList<MessageObject> clickPlaylist;
         private int activeIndex = -1;
         private boolean showFooter;
         private String emptyText;
         private boolean emptyRetry;
 
         void setEmpty(String text, boolean retry) {
-            items = new ArrayList<>();
+            items = new java.util.ArrayList<>();
             clickPlaylist = null;
             activeIndex = -1;
             showFooter = false;
@@ -1119,9 +1119,9 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             notifyDataSetChanged();
         }
 
-        void setTracks(ArrayList<MessageObject> newItems, int newActiveIndex,
-                       ArrayList<MessageObject> newClickPlaylist, boolean footer) {
-            items = newItems != null ? newItems : new ArrayList<>();
+        void setTracks(java.util.ArrayList<MessageObject> newItems, int newActiveIndex,
+                       java.util.ArrayList<MessageObject> newClickPlaylist, boolean footer) {
+            items = newItems != null ? newItems : new java.util.ArrayList<>();
             activeIndex = newActiveIndex;
             clickPlaylist = newClickPlaylist;
             showFooter = footer;
