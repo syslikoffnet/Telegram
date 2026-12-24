@@ -8271,6 +8271,10 @@ public class MessagesStorage extends BaseController {
         if (info != null && info.settings != null && info.settings.registration_month != null) {
             PengramRegDate.noteExactMonth(info.user != null ? info.user.id : info.id, info.settings.registration_month);
         }
+        if (info != null && info.profile_photo != null && info.profile_photo.date > 0) {
+            // Pengram: аватар загрузили не раньше регистрации — оценка не должна быть позже фото
+            PengramRegDate.noteNotLaterThan(info.user != null ? info.user.id : info.id, info.profile_photo.date);
+        }
         storageQueue.postRunnable(() -> {
             long id = info.user != null ? info.user.id : info.id;
             SQLiteCursor cursor = null;
