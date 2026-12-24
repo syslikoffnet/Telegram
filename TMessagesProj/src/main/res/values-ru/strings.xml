@@ -1404,6 +1404,9 @@
     <string name="PengramQuoteJpegInfo">JPEG экономит место; при прозрачном фоне автоматически используется PNG.</string>
     <string name="PengramQuotePrivacyInfo">Цитаты создаются на устройстве. Текст сообщений может содержать личные данные; перед отправкой проверьте изображение. Недоступное медиа не подменяется незаметно.</string>
     <string name="PengramQuoteTooMany">Выберите не более 12 сообщений.</string>
+    <string name="PengramQuoteTooManyChat">Выберите не более 100 сообщений.</string>
+    <string name="PengramQuoteChatMode">Как в чате</string>
+    <string name="PengramQuoteChatModeInfo">Рисовать сообщения облачками как в чате: фон — обои чата, исходящие справа. До 100 сообщений; высокие PNG записываются построчно, полосами, без гигантского изображения в памяти.</string>
     <string name="PengramQuoteRestricted">Для защищённого содержимого создание цитат недоступно.</string>
     <string name="PengramQuoteUnsupported">Этот тип сообщения нельзя преобразовать в цитату.</string>
     <string name="PengramQuoteUnknown">Неизвестный отправитель</string>

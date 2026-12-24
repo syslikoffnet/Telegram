@@ -87,7 +87,7 @@ for key in ('KEY_AVATAR_SIZE', 'KEY_AVATAR_GAP', 'KEY_AVATAR_ROUNDED'):
 assert 'nameInset = avatar ? avatarSize + avatarGap : 0' in quote
 assert 'final int nameHeight = (int) Math.ceil(showAvatars' in quote
 assert 'cy = inner + nameHeight / 2f' in quote
-assert 'paint.setColor(accent);\n                        paint.setTextSize(25 * fontScale);' in quote
+assert re.search(r'paint\.setColor\(accent\);\s+paint\.setTextSize\(25 \* fontScale\);', quote)
 for key in ('PengramQuoteAvatarSize', 'PengramQuoteAvatarGap', 'PengramQuoteAvatarRounded'):
     assert f'R.string.{key}' in index
     for lang in ('values', 'values-ru'):

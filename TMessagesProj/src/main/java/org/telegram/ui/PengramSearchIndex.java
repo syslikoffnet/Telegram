@@ -358,6 +358,7 @@ public final class PengramSearchIndex {
             {R.string.PengramMentionAllCooldown, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramMentionAllStyle, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramQuoteTapAction, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, 0},
+            {R.string.PengramQuoteChatMode, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, R.string.PengramQuoteChatModeInfo},
             {R.string.PengramQuoteNames, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuotePrivacyHeader, 0, R.string.PengramQuoteNamesInfo},
             {R.string.PengramQuotePeerNameColor, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuotePrivacyHeader, 0, R.string.PengramQuotePeerNameColorInfo},
             {R.string.PengramQuoteShowBadges, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuotePrivacyHeader, 0, 0},
@@ -847,6 +848,7 @@ public final class PengramSearchIndex {
             0x315fab66, // PengramMentionAllCooldown (SECTION_CHAT_MESSAGES)
             0x378c225d, // PengramMentionAllStyle (SECTION_CHAT_MESSAGES)
             0x3dfea57a, // PengramQuoteTapAction (SECTION_QUOTES)
+            0x1e831faa, // PengramQuoteChatMode (SECTION_QUOTES)
             0x3f4aa12a, // PengramQuoteNames (SECTION_QUOTES)
             0x33416e86, // PengramQuotePeerNameColor (SECTION_QUOTES)
             0x39b8c5a1, // PengramQuoteShowBadges (SECTION_QUOTES)

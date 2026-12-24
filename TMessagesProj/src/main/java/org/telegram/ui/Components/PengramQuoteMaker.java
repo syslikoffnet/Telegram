@@ -85,6 +85,9 @@ import java.io.FileOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.CRC32;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
@@ -98,6 +101,8 @@ public final class PengramQuoteMaker {
 
     /** 0: studio preview, 1: render and send photo immediately, 2: render and send sticker immediately. */
     public static final String KEY_ACTION_MODE = "quoteActionMode";
+    /** "Like in chat": full-width chat slice on the chat wallpaper, up to 100 messages. */
+    public static final String KEY_CHAT_MODE = "quoteChatMode";
     public static final String KEY_THEME_STYLE = "quoteFollowChatTheme";
     public static final String KEY_NAME = "quoteShowName";
     public static final String KEY_AVATAR = "quoteShowAvatar";
@@ -141,8 +146,13 @@ public final class PengramQuoteMaker {
         return new File(context.getFilesDir(), "pengram_quote_logo.png");
     }
     public static final int MAX_MESSAGES = 12;
+    /** Chat mode renders a tall chat slice; the PNG is streamed strip by strip. */
+    public static final int MAX_CHAT_MESSAGES = 100;
     private static final int WIDTH = 720;
     private static final long MAX_PIXELS = 7_000_000L;
+    private static final int STRIP_HEIGHT = 1024;
+    private static final int MAX_STREAM_HEIGHT = 262144;
+    private static final long MAX_STREAM_PIXELS = 268_435_456L;
 
     /** Official Telegram 2-tone diagonal avatar gradients (Red, Orange, Violet, Green, Cyan, Blue, Pink). */
     private static final int[][] PEER_AVATAR_GRADIENTS = {
@@ -398,8 +408,9 @@ public final class PengramQuoteMaker {
     public static void show(ChatActivity chat, ArrayList<MessageObject> selected) {
         final Activity activity = chat.getParentActivity();
         if (!active(activity) || selected == null || selected.isEmpty()) return;
-        if (selected.size() > MAX_MESSAGES) {
-            error(chat, R.string.PengramQuoteTooMany);
+        final boolean chatMode = PengramConfig.getBool(KEY_CHAT_MODE, false);
+        if (selected.size() > (chatMode ? MAX_CHAT_MESSAGES : MAX_MESSAGES)) {
+            error(chat, chatMode ? R.string.PengramQuoteTooManyChat : R.string.PengramQuoteTooMany);
             return;
         }
         if (isRestricted(chat, selected)) {
@@ -666,7 +677,7 @@ public final class PengramQuoteMaker {
                 && PengramConfig.getIntCached(KEY_BACKGROUND, 0) != 1;
         final String chatName = chat.getCurrentChat() != null ? chat.getCurrentChat().title
                 : chat.getCurrentUser() != null ? UserObject.getUserName(chat.getCurrentUser()) : "";
-        final QuotePalette palette = capturePalette(chat, PengramConfig.getIntCached(KEY_BACKGROUND, 0) == 0);
+        final QuotePalette palette = capturePalette(chat, chatMode || PengramConfig.getIntCached(KEY_BACKGROUND, 0) == 0);
         final boolean dark = PengramConfig.getBool(KEY_DARK, false);
         final int style = Math.max(0, Math.min(6, PengramConfig.getIntCached(KEY_STYLE, 0)));
         final AlertDialog spinner = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER, chat.getResourceProvider());
@@ -980,7 +991,8 @@ public final class PengramQuoteMaker {
     private static Result render(Activity activity, ArrayList<Entry> entries, ArrayList<File> paths,
                                  boolean dark, int style, boolean jpeg, boolean sticker,
                                  QuotePalette palette, String chatName) throws Exception {
-        final boolean followTheme = PengramConfig.getBool(KEY_THEME_STYLE, true);
+        final boolean chatMode = !sticker && PengramConfig.getBool(KEY_CHAT_MODE, false);
+        final boolean followTheme = chatMode || PengramConfig.getBool(KEY_THEME_STYLE, true);
         final int clampedStyle = Math.max(0, Math.min(6, style));
         final int[] styleAccents = {
                 0xff3b82f6, // Telegram Blue
@@ -1008,6 +1020,7 @@ public final class PengramQuoteMaker {
                 ? (palette.accent != 0 ? palette.accent : 0xff3b82f6)
                 : styleAccents[clampedStyle];
         final int bgType = sticker && PengramConfig.getBool(KEY_STICKER_TRANSPARENT, true) ? 1
+                : chatMode ? 0
                 : Math.max(0, Math.min(7, PengramConfig.getIntCached(KEY_BACKGROUND, 0)));
         final boolean transparentCanvas = bgType == 1 && !jpeg;
         final int background = transparentCanvas ? Color.TRANSPARENT
@@ -1018,7 +1031,7 @@ public final class PengramQuoteMaker {
                 : bgType == 5 ? 0xff1e1b4b
                 : bgType == 6 ? 0xff3b182f
                 : 0xff000000;
-        final int pad = Math.max(0, Math.min(72, PengramConfig.getIntCached(KEY_PADDING, 24)));
+        final int pad = chatMode ? 12 : Math.max(0, Math.min(72, PengramConfig.getIntCached(KEY_PADDING, 24)));
         final int radius = Math.max(0, Math.min(64, PengramConfig.getIntCached(KEY_RADIUS, 28)));
         final float requestedScale = sticker ? 1f : new float[]{1f, 1.5f, 2f}[
                 Math.max(0, Math.min(2, PengramConfig.getIntCached(KEY_SCALE, 0)))];
@@ -1059,7 +1072,7 @@ public final class PengramQuoteMaker {
         final boolean showForward = PengramConfig.getBool(KEY_SHOW_FORWARD, true);
         final boolean showBadges = PengramConfig.getBool(KEY_SHOW_BADGES, true);
         final boolean showReactions = PengramConfig.getBool(KEY_REACTIONS, true);
-        final boolean alignOutgoing = PengramConfig.getBool(KEY_ALIGN_OUTGOING, false) && entries.size() > 1;
+        final boolean alignOutgoing = chatMode || PengramConfig.getBool(KEY_ALIGN_OUTGOING, false) && entries.size() > 1;
         final boolean dateInTime = PengramConfig.getBool(KEY_DATE_IN_TIME, false);
         final boolean includeMedia = PengramConfig.getBool(KEY_MEDIA, true);
         final boolean showTimes = PengramConfig.getBool(KEY_TIME, true);
@@ -1288,309 +1301,455 @@ public final class PengramQuoteMaker {
         }
         total += pad + 8;
 
-        final int canvasWidth = (hasAnyLeft && hasAnyRight)
+        final int canvasWidth = chatMode || (hasAnyLeft && hasAnyRight)
                 ? WIDTH
                 : Math.min(WIDTH, Math.max(Math.round(260 * fontScale), maxUsedBubbleSpan + pad * 2));
 
         // Long albums should still render: reduce only the requested export scale,
-        // never the layout, and stay inside the bitmap memory budget.
-        if (total < 1 || (long) canvasWidth * total > MAX_PIXELS)
+        // never the layout, and stay inside the bitmap memory budget. A PNG that
+        // cannot fit one bitmap is streamed strip by strip instead (chat mode
+        // with many messages), keeping memory bounded by a single strip.
+        final long layoutPixels = (long) canvasWidth * total;
+        final boolean streamedPng = !jpeg && !sticker && layoutPixels > MAX_PIXELS;
+        if (total < 1 || (!streamedPng && layoutPixels > MAX_PIXELS)
+                || (streamedPng && (total > MAX_STREAM_HEIGHT || layoutPixels > MAX_STREAM_PIXELS)))
             throw new IllegalStateException("Quote too large");
-        final float scale = Math.min(requestedScale,
-                (float) Math.sqrt(MAX_PIXELS / ((double) canvasWidth * total)));
+        final float scale = streamedPng ? requestedScale : Math.min(requestedScale,
+                (float) Math.sqrt(MAX_PIXELS / (double) layoutPixels));
         final int outWidth = Math.max(1, (int) Math.round(canvasWidth * scale));
         final int outHeight = Math.max(1, (int) Math.round(total * scale));
-        Bitmap bitmap = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888);
+        File directory = activity.getExternalCacheDir();
+        if (directory == null) directory = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
+        if (directory == null) directory = activity.getCacheDir();
+        // Quotes are temporary and may contain personal data. Clear expired
+        // render files, but keep recent ones until Telegram finishes uploading.
+        File[] old = directory.listFiles((dir, name) -> name.startsWith("pengram-quote-"));
+        if (old != null) {
+            for (File candidate : old) {
+                if (System.currentTimeMillis() - candidate.lastModified() > 86_400_000L) {
+                    candidate.delete();
+                }
+            }
+        }
+        final File file = new File(directory, "pengram-quote-" + System.nanoTime() + (jpeg ? ".jpg" : ".png"));
+        StripPngWriter pngWriter = null;
         try {
-            Canvas canvas = new Canvas(bitmap);
-            if (!transparentCanvas) {
-                drawCanvasBackdrop(canvas, bgType, background, canvasWidth, total, palette, paint);
-            } else {
-                canvas.drawColor(Color.TRANSPARENT);
-            }
-            canvas.scale(scale, scale);
-
-            int y = pad + 8;
-            final float mediaRadius = radius <= 2 ? 0f : Math.max(6f, Math.min(16f, radius * 0.58f));
-            final Path bubblePath = new Path();
-
-            for (int idx = 0; idx < entries.size(); idx++) {
-                final Entry e = entries.get(idx);
-                final boolean isOut = alignOutgoing && e.outgoing;
-                final int surface = isOut ? outSurface : inSurface;
-                final boolean cardDark = luminance(surface) < 0.45;
-                final int muted = isOut ? outMuted : inMuted;
-                final int rawSenderColor = usePeerNameColors
-                        ? (e.peerNameColor != 0 ? e.peerNameColor
-                            : (cardDark ? DEFAULT_PEER_NAME_DARK : DEFAULT_PEER_NAME_LIGHT)[Math.abs(e.peerColorIndex) % 7])
-                        : baseAccent;
-                int accent = readableOn(rawSenderColor, surface);
-
-                final String name = showNames && !e.grouped && !isOut ? e.name : null;
-                final String fwd = showForward && !TextUtils.isEmpty(e.forwardHeader) ? e.forwardHeader : null;
-                String rawTime = showTimes ? (dateInTime ? e.fullTime : e.shortTime) : null;
-                if (rawTime != null && !TextUtils.isEmpty(e.editedLabel)) {
-                    rawTime = e.editedLabel + " " + rawTime;
-                }
-                final String time = rawTime;
-
-                y += e.gapBefore;
-
-                final int bubbleLeft = isOut
-                        ? (canvasWidth - pad - tailReserve - e.width)
-                        : (pad + sideColumnW + (bubbleTail ? Math.round(6 * fontScale) : 0));
-                final int contentLeft = bubbleLeft + innerPadX;
-                final RectF card = new RectF(bubbleLeft, y, bubbleLeft + e.width, y + e.height);
-
-                // Side avatar column: drawn on the LAST message of a consecutive sender group, bottom-aligned with the bubble!
-                if (showSideAvatars && !isOut && e.lastInGroup) {
-                    final float avCx = pad + sideAvatarSize * 0.5f;
-                    final float avCy = card.bottom - sideAvatarSize * 0.5f;
-                    drawSenderAvatar(canvas, paint, e, avCx, avCy, sideAvatarSize, roundedAvatar, accent,
-                            transparentCanvas ? cardDark : luminance(background) < 0.45, fontScale);
-                }
-
-                if (!e.framelessSticker) {
-                    final float rFull = Math.min(radius, Math.min(card.width(), card.height()) * 0.48f);
-                    final float rGrouped = Math.min(rFull, Math.max(4f, 8f * fontScale));
-                    final float rTL = (!isOut && e.grouped) ? rGrouped : rFull;
-                    final float rBL = (!isOut && !e.lastInGroup) ? rGrouped : rFull;
-                    final float rTR = (isOut && e.grouped) ? rGrouped : rFull;
-                    final float rBR = (isOut && !e.lastInGroup) ? rGrouped : rFull;
-                    final boolean drawLeftTail = bubbleTail && !isOut && e.lastInGroup && radius >= 8;
-                    final boolean drawRightTail = bubbleTail && isOut && e.lastInGroup && radius >= 8;
-                    final float tailW = 10.5f * fontScale;
-
-                    buildTelegramBubblePath(bubblePath, card, rTL, rTR, rBR, rBL, drawLeftTail, drawRightTail, tailW);
-                    drawBubbleShadow(canvas, bubblePath, card, rFull, cardDark, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(surface);
-                    canvas.drawPath(bubblePath, paint);
-                    drawBubbleBorder(canvas, bubblePath, cardDark, paint);
-                }
-
-                int inner = y + (e.framelessSticker ? 0 : innerPadTop);
-                if (name != null) {
-                    paint.setTypeface(Typeface.DEFAULT_BOLD);
-                    paint.setTextSize(25 * fontScale);
-                    paint.setColor(accent);
-                    final boolean avatar = showAvatars && !name.isEmpty();
-                    final float nameInset = avatar ? avatarSize + avatarGap : 0;
-                    if (avatar) {
-                        final float cx = contentLeft + avatarSize / 2f;
-                        final float cy = inner + nameHeight / 2f;
-                        drawSenderAvatar(canvas, paint, e, cx, cy, avatarSize, roundedAvatar, accent, cardDark, fontScale);
-                        paint.setStyle(Paint.Style.FILL);
-                        // The face bitmap uses a white paint; restore name color,
-                        // size and alignment for both the cached and fallback path.
-                        paint.setColor(accent);
-                        paint.setTextSize(25 * fontScale);
-                        paint.setTextAlign(Paint.Align.LEFT);
-                    }
-                    paint.setTypeface(Typeface.DEFAULT_BOLD);
-                    float badgeSpace = 0f;
-                    if (showBadges) {
-                        if (e.verified) badgeSpace = 28f * fontScale;
-                        else if (e.scam || e.fake) badgeSpace = 62f * fontScale;
-                    }
-                    Paint.FontMetrics nameMetrics = paint.getFontMetrics();
-                    final float baseline = inner + nameHeight / 2f
-                            - (nameMetrics.ascent + nameMetrics.descent) / 2f;
-                    final float maxNameW = Math.max(24f, e.width - innerPadX * 2 - nameInset - badgeSpace);
-                    final String drawnName = TextUtils.ellipsize(name, new TextPaint(paint),
-                            maxNameW, TextUtils.TruncateAt.END).toString();
-                    canvas.drawText(drawnName, contentLeft + nameInset, baseline, paint);
-                    if (showBadges && (e.verified || e.scam || e.fake)) {
-                        final float badgeLeft = contentLeft + nameInset + paint.measureText(drawnName) + 6f * fontScale;
-                        final float badgeCy = inner + nameHeight / 2f;
-                        if (e.verified) {
-                            drawVerifiedBadge(canvas, paint, badgeLeft + 10f * fontScale, badgeCy, 10.5f * fontScale, accent, surface);
-                        } else {
-                            drawScamOrFakeBadge(canvas, paint, badgeLeft, badgeCy, e.scam ? "SCAM" : "FAKE", accent, fontScale);
-                        }
-                    }
-                    inner += nameHeight;
-                    paint.setTypeface(Typeface.DEFAULT);
-                }
-
-                if (fwd != null) {
-                    paint.setTypeface(Typeface.DEFAULT);
-                    paint.setTextSize(20 * fontScale);
-                    paint.setColor(accent);
-                    Paint.FontMetrics ffm = paint.getFontMetrics();
-                    final float fBase = inner + fwdHeight * 0.5f - (ffm.ascent + ffm.descent) * 0.5f;
-                    final String drawnFwd = TextUtils.ellipsize(fwd, new TextPaint(paint),
-                            Math.max(24f, e.width - innerPadX * 2), TextUtils.TruncateAt.END).toString();
-                    canvas.drawText(drawnFwd, contentLeft, fBase, paint);
-                    inner += fwdHeight;
-                }
-
-                if (e.replyBlockHeight > 0) {
-                    final int replyRawColor = usePeerNameColors && e.replyPeerColor != 0 ? e.replyPeerColor : accent;
-                    final int replyAccent = readableOn(replyRawColor, surface);
-                    final RectF replyRect = new RectF(contentLeft, inner,
-                            card.right - innerPadX, inner + e.replyBlockHeight);
-                    drawReplyBlock(canvas, paint, replyRect, e.replyAuthor, e.replySnippet,
-                            replyAccent, isOut ? outInk : inInk, cardDark, fontScale);
-                    inner += e.replyBlockHeight + Math.round(8 * fontScale);
-                }
-
-                final boolean photoOverlayTime = !e.framelessSticker && time != null
-                        && e.layout == null && e.imageHeight > 0 && !e.sticker && e.reactionsHeight == 0;
-                RectF lastMediaRect = null;
-                if (e.imageHeight > 0) {
-                    final int mediaLeft = e.framelessSticker ? bubbleLeft : contentLeft;
-                    final int availMediaW = e.framelessSticker ? e.width : Math.max(40, e.width - innerPadX * 2);
-                    if (!e.albumEntries.isEmpty()) {
-                        int cell = (availMediaW - 6) / 2;
-                        for (int j = 0; j <= e.albumEntries.size(); j++) {
-                            Entry tile = j == 0 ? e : e.albumEntries.get(j - 1);
-                            Bitmap image = j == 0 ? e.media : e.albumImages.get(j - 1);
-                            int x = mediaLeft + (j % 2) * (cell + 6);
-                            int top = inner + (j / 2) * (cell + 6);
-                            RectF bounds = new RectF(x, top, x + cell, top + cell);
-                            lastMediaRect = bounds;
-                            if (image != null) drawImage(canvas, paint, image, bounds, !tile.sticker, tile.sticker, surface, mediaRadius);
-                            else drawMissingMedia(canvas, paint, bounds, tile.missingMediaLabel + " · " + tile.unavailableLabel, muted, mediaRadius);
-                            if (image != null && tile.motion) drawPlayIcon(canvas, paint, bounds.centerX(), bounds.centerY());
-                        }
+            if (streamedPng) pngWriter = new StripPngWriter(file, outWidth, outHeight);
+            final int stripCount = streamedPng ? (outHeight + STRIP_HEIGHT - 1) / STRIP_HEIGHT : 1;
+            for (int strip = 0; strip < stripCount; strip++) {
+                final int stripTopDev = strip * STRIP_HEIGHT;
+                final int stripDevH = streamedPng ? Math.min(STRIP_HEIGHT, outHeight - stripTopDev) : outHeight;
+                final float stripTop = streamedPng ? stripTopDev / scale : 0f;
+                final float stripBottom = streamedPng ? (stripTopDev + stripDevH) / scale : total;
+                Bitmap bitmap = Bitmap.createBitmap(outWidth, stripDevH, Bitmap.Config.ARGB_8888);
+                try {
+                    Canvas canvas = new Canvas(bitmap);
+                    canvas.scale(scale, scale);
+                    if (streamedPng) canvas.translate(0, -stripTop);
+                    if (!transparentCanvas) {
+                        drawCanvasBackdrop(canvas, bgType, background, canvasWidth, total, palette, paint);
                     } else {
-                        final int mediaWidth = e.framelessSticker ? e.imageWidth : availMediaW;
-                        RectF bounds = new RectF(mediaLeft, inner, mediaLeft + mediaWidth, inner + e.imageHeight);
-                        lastMediaRect = bounds;
-                        if (e.media != null) {
-                            drawImage(canvas, paint, e.media, bounds, !e.sticker, e.sticker, surface, e.sticker ? 0f : mediaRadius);
-                            if (e.motion) drawPlayIcon(canvas, paint, bounds.centerX(), bounds.centerY());
-                        } else {
-                            drawMissingMedia(canvas, paint, bounds, e.missingMediaLabel + " · " + e.unavailableLabel, muted, mediaRadius);
+                        canvas.drawColor(Color.TRANSPARENT);
+                    }
+
+                    int y = pad + 8;
+                    final float mediaRadius = radius <= 2 ? 0f : Math.max(6f, Math.min(16f, radius * 0.58f));
+                    final Path bubblePath = new Path();
+
+                    for (int idx = 0; idx < entries.size(); idx++) {
+                        final Entry e = entries.get(idx);
+                        final boolean isOut = alignOutgoing && e.outgoing;
+                        final int surface = isOut ? outSurface : inSurface;
+                        final boolean cardDark = luminance(surface) < 0.45;
+                        final int muted = isOut ? outMuted : inMuted;
+                        final int rawSenderColor = usePeerNameColors
+                                ? (e.peerNameColor != 0 ? e.peerNameColor
+                                    : (cardDark ? DEFAULT_PEER_NAME_DARK : DEFAULT_PEER_NAME_LIGHT)[Math.abs(e.peerColorIndex) % 7])
+                                : baseAccent;
+                        int accent = readableOn(rawSenderColor, surface);
+
+                        final String name = showNames && !e.grouped && !isOut ? e.name : null;
+                        final String fwd = showForward && !TextUtils.isEmpty(e.forwardHeader) ? e.forwardHeader : null;
+                        String rawTime = showTimes ? (dateInTime ? e.fullTime : e.shortTime) : null;
+                        if (rawTime != null && !TextUtils.isEmpty(e.editedLabel)) {
+                            rawTime = e.editedLabel + " " + rawTime;
+                        }
+                        final String time = rawTime;
+
+                        y += e.gapBefore;
+                        if (streamedPng && (y + e.height < stripTop || y > stripBottom)) {
+                            y += e.height;
+                            continue;
+                        }
+                        if (streamedPng) paint.setTypeface(Typeface.DEFAULT);
+
+                        final int bubbleLeft = isOut
+                                ? (canvasWidth - pad - tailReserve - e.width)
+                                : (pad + sideColumnW + (bubbleTail ? Math.round(6 * fontScale) : 0));
+                        final int contentLeft = bubbleLeft + innerPadX;
+                        final RectF card = new RectF(bubbleLeft, y, bubbleLeft + e.width, y + e.height);
+
+                        // Side avatar column: drawn on the LAST message of a consecutive sender group, bottom-aligned with the bubble!
+                        if (showSideAvatars && !isOut && e.lastInGroup) {
+                            final float avCx = pad + sideAvatarSize * 0.5f;
+                            final float avCy = card.bottom - sideAvatarSize * 0.5f;
+                            drawSenderAvatar(canvas, paint, e, avCx, avCy, sideAvatarSize, roundedAvatar, accent,
+                                    transparentCanvas ? cardDark : luminance(background) < 0.45, fontScale);
+                        }
+
+                        if (!e.framelessSticker) {
+                            final float rFull = Math.min(radius, Math.min(card.width(), card.height()) * 0.48f);
+                            final float rGrouped = Math.min(rFull, Math.max(4f, 8f * fontScale));
+                            final float rTL = (!isOut && e.grouped) ? rGrouped : rFull;
+                            final float rBL = (!isOut && !e.lastInGroup) ? rGrouped : rFull;
+                            final float rTR = (isOut && e.grouped) ? rGrouped : rFull;
+                            final float rBR = (isOut && !e.lastInGroup) ? rGrouped : rFull;
+                            final boolean drawLeftTail = bubbleTail && !isOut && e.lastInGroup && radius >= 8;
+                            final boolean drawRightTail = bubbleTail && isOut && e.lastInGroup && radius >= 8;
+                            final float tailW = 10.5f * fontScale;
+
+                            buildTelegramBubblePath(bubblePath, card, rTL, rTR, rBR, rBL, drawLeftTail, drawRightTail, tailW);
+                            drawBubbleShadow(canvas, bubblePath, card, rFull, cardDark, paint);
+                            paint.setStyle(Paint.Style.FILL);
+                            paint.setColor(surface);
+                            canvas.drawPath(bubblePath, paint);
+                            drawBubbleBorder(canvas, bubblePath, cardDark, paint);
+                        }
+
+                        int inner = y + (e.framelessSticker ? 0 : innerPadTop);
+                        if (name != null) {
+                            paint.setTypeface(Typeface.DEFAULT_BOLD);
+                            paint.setTextSize(25 * fontScale);
+                            paint.setColor(accent);
+                            final boolean avatar = showAvatars && !name.isEmpty();
+                            final float nameInset = avatar ? avatarSize + avatarGap : 0;
+                            if (avatar) {
+                                final float cx = contentLeft + avatarSize / 2f;
+                                final float cy = inner + nameHeight / 2f;
+                                drawSenderAvatar(canvas, paint, e, cx, cy, avatarSize, roundedAvatar, accent, cardDark, fontScale);
+                                paint.setStyle(Paint.Style.FILL);
+                                // The face bitmap uses a white paint; restore name color,
+                                // size and alignment for both the cached and fallback path.
+                                paint.setColor(accent);
+                                paint.setTextSize(25 * fontScale);
+                                paint.setTextAlign(Paint.Align.LEFT);
+                            }
+                            paint.setTypeface(Typeface.DEFAULT_BOLD);
+                            float badgeSpace = 0f;
+                            if (showBadges) {
+                                if (e.verified) badgeSpace = 28f * fontScale;
+                                else if (e.scam || e.fake) badgeSpace = 62f * fontScale;
+                            }
+                            Paint.FontMetrics nameMetrics = paint.getFontMetrics();
+                            final float baseline = inner + nameHeight / 2f
+                                    - (nameMetrics.ascent + nameMetrics.descent) / 2f;
+                            final float maxNameW = Math.max(24f, e.width - innerPadX * 2 - nameInset - badgeSpace);
+                            final String drawnName = TextUtils.ellipsize(name, new TextPaint(paint),
+                                    maxNameW, TextUtils.TruncateAt.END).toString();
+                            canvas.drawText(drawnName, contentLeft + nameInset, baseline, paint);
+                            if (showBadges && (e.verified || e.scam || e.fake)) {
+                                final float badgeLeft = contentLeft + nameInset + paint.measureText(drawnName) + 6f * fontScale;
+                                final float badgeCy = inner + nameHeight / 2f;
+                                if (e.verified) {
+                                    drawVerifiedBadge(canvas, paint, badgeLeft + 10f * fontScale, badgeCy, 10.5f * fontScale, accent, surface);
+                                } else {
+                                    drawScamOrFakeBadge(canvas, paint, badgeLeft, badgeCy, e.scam ? "SCAM" : "FAKE", accent, fontScale);
+                                }
+                            }
+                            inner += nameHeight;
+                            paint.setTypeface(Typeface.DEFAULT);
+                        }
+
+                        if (fwd != null) {
+                            paint.setTypeface(Typeface.DEFAULT);
+                            paint.setTextSize(20 * fontScale);
+                            paint.setColor(accent);
+                            Paint.FontMetrics ffm = paint.getFontMetrics();
+                            final float fBase = inner + fwdHeight * 0.5f - (ffm.ascent + ffm.descent) * 0.5f;
+                            final String drawnFwd = TextUtils.ellipsize(fwd, new TextPaint(paint),
+                                    Math.max(24f, e.width - innerPadX * 2), TextUtils.TruncateAt.END).toString();
+                            canvas.drawText(drawnFwd, contentLeft, fBase, paint);
+                            inner += fwdHeight;
+                        }
+
+                        if (e.replyBlockHeight > 0) {
+                            final int replyRawColor = usePeerNameColors && e.replyPeerColor != 0 ? e.replyPeerColor : accent;
+                            final int replyAccent = readableOn(replyRawColor, surface);
+                            final RectF replyRect = new RectF(contentLeft, inner,
+                                    card.right - innerPadX, inner + e.replyBlockHeight);
+                            drawReplyBlock(canvas, paint, replyRect, e.replyAuthor, e.replySnippet,
+                                    replyAccent, isOut ? outInk : inInk, cardDark, fontScale);
+                            inner += e.replyBlockHeight + Math.round(8 * fontScale);
+                        }
+
+                        final boolean photoOverlayTime = !e.framelessSticker && time != null
+                                && e.layout == null && e.imageHeight > 0 && !e.sticker && e.reactionsHeight == 0;
+                        RectF lastMediaRect = null;
+                        if (e.imageHeight > 0) {
+                            final int mediaLeft = e.framelessSticker ? bubbleLeft : contentLeft;
+                            final int availMediaW = e.framelessSticker ? e.width : Math.max(40, e.width - innerPadX * 2);
+                            if (!e.albumEntries.isEmpty()) {
+                                int cell = (availMediaW - 6) / 2;
+                                for (int j = 0; j <= e.albumEntries.size(); j++) {
+                                    Entry tile = j == 0 ? e : e.albumEntries.get(j - 1);
+                                    Bitmap image = j == 0 ? e.media : e.albumImages.get(j - 1);
+                                    int x = mediaLeft + (j % 2) * (cell + 6);
+                                    int top = inner + (j / 2) * (cell + 6);
+                                    RectF bounds = new RectF(x, top, x + cell, top + cell);
+                                    lastMediaRect = bounds;
+                                    if (image != null) drawImage(canvas, paint, image, bounds, !tile.sticker, tile.sticker, surface, mediaRadius);
+                                    else drawMissingMedia(canvas, paint, bounds, tile.missingMediaLabel + " · " + tile.unavailableLabel, muted, mediaRadius);
+                                    if (image != null && tile.motion) drawPlayIcon(canvas, paint, bounds.centerX(), bounds.centerY());
+                                }
+                            } else {
+                                final int mediaWidth = e.framelessSticker ? e.imageWidth : availMediaW;
+                                RectF bounds = new RectF(mediaLeft, inner, mediaLeft + mediaWidth, inner + e.imageHeight);
+                                lastMediaRect = bounds;
+                                if (e.media != null) {
+                                    drawImage(canvas, paint, e.media, bounds, !e.sticker, e.sticker, surface, e.sticker ? 0f : mediaRadius);
+                                    if (e.motion) drawPlayIcon(canvas, paint, bounds.centerX(), bounds.centerY());
+                                } else {
+                                    drawMissingMedia(canvas, paint, bounds, e.missingMediaLabel + " · " + e.unavailableLabel, muted, mediaRadius);
+                                }
+                            }
+                            inner += e.imageHeight + (e.layout != null || e.reactionsHeight > 0 || (!photoOverlayTime && !e.framelessSticker && time != null)
+                                    ? Math.round(10 * fontScale) : 0);
+                        }
+
+                        if (e.layout != null) {
+                            canvas.save();
+                            canvas.translate(contentLeft, inner);
+                            e.layout.draw(canvas);
+                            canvas.restore();
+                            inner += e.layout.getHeight();
+                        }
+
+                        if (e.reactionsHeight > 0) {
+                            inner += Math.round(8 * fontScale);
+                            drawReactionsBar(canvas, paint, e.reactions, e.framelessSticker ? bubbleLeft : contentLeft,
+                                    inner, e.reactionsHeight, Math.max(80f, e.width - (e.framelessSticker ? 0 : innerPadX * 2)),
+                                    accent, isOut ? outInk : inInk, cardDark, fontScale);
+                            inner += e.reactionsHeight;
+                        }
+
+                        if (time != null) {
+                            paint.setTypeface(Typeface.DEFAULT);
+                            paint.setTextSize(18.5f * fontScale);
+                            final float checksW = isOut ? 25f * fontScale : 0f;
+                            final float timeTextW = paint.measureText(time);
+                            if ((photoOverlayTime || (e.framelessSticker && e.media != null && e.reactionsHeight == 0)) && lastMediaRect != null) {
+                                // Official Telegram translucent time pill at bottom-right of standalone photo/sticker
+                                final float pillPadX = 10f * fontScale;
+                                final float pillH = 26f * fontScale;
+                                final float pillW = timeTextW + checksW + pillPadX * 2;
+                                final RectF pill = new RectF(
+                                        lastMediaRect.right - 8f * fontScale - pillW,
+                                        lastMediaRect.bottom - 8f * fontScale - pillH,
+                                        lastMediaRect.right - 8f * fontScale,
+                                        lastMediaRect.bottom - 8f * fontScale);
+                                paint.setStyle(Paint.Style.FILL);
+                                paint.setColor(0x6E000000);
+                                canvas.drawRoundRect(pill, pillH * 0.5f, pillH * 0.5f, paint);
+                                paint.setColor(Color.WHITE);
+                                Paint.FontMetrics tfm = paint.getFontMetrics();
+                                final float tBase = pill.centerY() - (tfm.ascent + tfm.descent) * 0.5f;
+                                canvas.drawText(time, pill.left + pillPadX, tBase, paint);
+                                if (isOut) {
+                                    drawOutgoingChecks(canvas, paint, pill.left + pillPadX + timeTextW + 5f * fontScale,
+                                            pill.centerY(), Color.WHITE, e.outRead, fontScale);
+                                }
+                            } else {
+                                paint.setColor(muted);
+                                final float rightAnchor = card.right - innerPadX;
+                                final float tx = Math.max(contentLeft, rightAnchor - timeTextW - checksW);
+                                final float tBase;
+                                if (e.timeInline && e.layout != null && e.layout.getLineCount() > 0) {
+                                    final int last = e.layout.getLineCount() - 1;
+                                    tBase = inner - e.layout.getHeight() + e.layout.getLineBaseline(last) + 2f * fontScale;
+                                } else {
+                                    tBase = inner + 19f * fontScale;
+                                }
+                                canvas.drawText(time, tx, tBase, paint);
+                                if (isOut) {
+                                    drawOutgoingChecks(canvas, paint, tx + timeTextW + 5f * fontScale,
+                                            tBase - 6f * fontScale, readableOn(accent, surface), e.outRead, fontScale);
+                                }
+                            }
+                        }
+                        y += e.height;
+                    }
+                    if (PengramConfig.getBool(KEY_WATERMARK, false)) {
+                        drawWatermark(canvas, canvasWidth, total, PengramConfig.getBool(KEY_NAME, true) ? chatName : "",
+                                entries.size(), transparentCanvas ? darkSurface : luminance(background) < 0.45);
+                        File logo = logoFile(activity);
+                        if (logo.isFile()) {
+                            Bitmap mark = decode(logo, true);
+                            if (mark != null) {
+                                try {
+                                    int size = Math.max(16, Math.min(128, PengramConfig.getIntCached(KEY_LOGO_SIZE, 48)));
+                                    int width = Math.max(1, Math.round(size * mark.getWidth() / (float) Math.max(mark.getWidth(), mark.getHeight())));
+                                    int height = Math.max(1, Math.round(size * mark.getHeight() / (float) Math.max(mark.getWidth(), mark.getHeight())));
+                                    int position = Math.max(0, Math.min(5, PengramConfig.getIntCached(KEY_WATERMARK_POSITION, 0)));
+                                    int x = position == 1 || position == 3 ? 24 : Math.max(8, canvasWidth - 24 - width);
+                                    int top = position == 2 || position == 3 ? 20 : Math.max(8, total - 20 - height);
+                                    if (position == 4 || position == 5) { x = (canvasWidth - width) / 2; top = (total - height) / 2; }
+                                    paint.setAlpha(Math.round(255 * Math.max(10, Math.min(100,
+                                            PengramConfig.getIntCached(KEY_WATERMARK_OPACITY, 72))) / 100f));
+                                    canvas.drawBitmap(mark, null, new Rect(x, top, x + width, top + height), paint);
+                                    paint.setAlpha(255);
+                                } finally {
+                                    mark.recycle();
+                                }
+                            }
                         }
                     }
-                    inner += e.imageHeight + (e.layout != null || e.reactionsHeight > 0 || (!photoOverlayTime && !e.framelessSticker && time != null)
-                            ? Math.round(10 * fontScale) : 0);
-                }
-
-                if (e.layout != null) {
-                    canvas.save();
-                    canvas.translate(contentLeft, inner);
-                    e.layout.draw(canvas);
-                    canvas.restore();
-                    inner += e.layout.getHeight();
-                }
-
-                if (e.reactionsHeight > 0) {
-                    inner += Math.round(8 * fontScale);
-                    drawReactionsBar(canvas, paint, e.reactions, e.framelessSticker ? bubbleLeft : contentLeft,
-                            inner, e.reactionsHeight, Math.max(80f, e.width - (e.framelessSticker ? 0 : innerPadX * 2)),
-                            accent, isOut ? outInk : inInk, cardDark, fontScale);
-                    inner += e.reactionsHeight;
-                }
-
-                if (time != null) {
-                    paint.setTypeface(Typeface.DEFAULT);
-                    paint.setTextSize(18.5f * fontScale);
-                    final float checksW = isOut ? 25f * fontScale : 0f;
-                    final float timeTextW = paint.measureText(time);
-                    if ((photoOverlayTime || (e.framelessSticker && e.media != null && e.reactionsHeight == 0)) && lastMediaRect != null) {
-                        // Official Telegram translucent time pill at bottom-right of standalone photo/sticker
-                        final float pillPadX = 10f * fontScale;
-                        final float pillH = 26f * fontScale;
-                        final float pillW = timeTextW + checksW + pillPadX * 2;
-                        final RectF pill = new RectF(
-                                lastMediaRect.right - 8f * fontScale - pillW,
-                                lastMediaRect.bottom - 8f * fontScale - pillH,
-                                lastMediaRect.right - 8f * fontScale,
-                                lastMediaRect.bottom - 8f * fontScale);
-                        paint.setStyle(Paint.Style.FILL);
-                        paint.setColor(0x6E000000);
-                        canvas.drawRoundRect(pill, pillH * 0.5f, pillH * 0.5f, paint);
-                        paint.setColor(Color.WHITE);
-                        Paint.FontMetrics tfm = paint.getFontMetrics();
-                        final float tBase = pill.centerY() - (tfm.ascent + tfm.descent) * 0.5f;
-                        canvas.drawText(time, pill.left + pillPadX, tBase, paint);
-                        if (isOut) {
-                            drawOutgoingChecks(canvas, paint, pill.left + pillPadX + timeTextW + 5f * fontScale,
-                                    pill.centerY(), Color.WHITE, e.outRead, fontScale);
-                        }
+                    if (streamedPng) {
+                        pngWriter.writeStrip(bitmap);
                     } else {
-                        paint.setColor(muted);
-                        final float rightAnchor = card.right - innerPadX;
-                        final float tx = Math.max(contentLeft, rightAnchor - timeTextW - checksW);
-                        final float tBase;
-                        if (e.timeInline && e.layout != null && e.layout.getLineCount() > 0) {
-                            final int last = e.layout.getLineCount() - 1;
-                            tBase = inner - e.layout.getHeight() + e.layout.getLineBaseline(last) + 2f * fontScale;
-                        } else {
-                            tBase = inner + 19f * fontScale;
-                        }
-                        canvas.drawText(time, tx, tBase, paint);
-                        if (isOut) {
-                            drawOutgoingChecks(canvas, paint, tx + timeTextW + 5f * fontScale,
-                                    tBase - 6f * fontScale, readableOn(accent, surface), e.outRead, fontScale);
+                        try (FileOutputStream out = new FileOutputStream(file)) {
+                            if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG,
+                                    Math.max(40, Math.min(100, PengramConfig.getIntCached(KEY_JPEG_QUALITY, 92))), out)) {
+                                throw new IllegalStateException("Image compression failed");
+                            }
                         }
                     }
-                }
-                y += e.height;
-            }
-            if (PengramConfig.getBool(KEY_WATERMARK, false)) {
-                drawWatermark(canvas, canvasWidth, total, PengramConfig.getBool(KEY_NAME, true) ? chatName : "",
-                        entries.size(), transparentCanvas ? darkSurface : luminance(background) < 0.45);
-                File logo = logoFile(activity);
-                if (logo.isFile()) {
-                    Bitmap mark = decode(logo, true);
-                    if (mark != null) {
-                        try {
-                            int size = Math.max(16, Math.min(128, PengramConfig.getIntCached(KEY_LOGO_SIZE, 48)));
-                            int width = Math.max(1, Math.round(size * mark.getWidth() / (float) Math.max(mark.getWidth(), mark.getHeight())));
-                            int height = Math.max(1, Math.round(size * mark.getHeight() / (float) Math.max(mark.getWidth(), mark.getHeight())));
-                            int position = Math.max(0, Math.min(5, PengramConfig.getIntCached(KEY_WATERMARK_POSITION, 0)));
-                            int x = position == 1 || position == 3 ? 24 : Math.max(8, canvasWidth - 24 - width);
-                            int top = position == 2 || position == 3 ? 20 : Math.max(8, total - 20 - height);
-                            if (position == 4 || position == 5) { x = (canvasWidth - width) / 2; top = (total - height) / 2; }
-                            paint.setAlpha(Math.round(255 * Math.max(10, Math.min(100,
-                                    PengramConfig.getIntCached(KEY_WATERMARK_OPACITY, 72))) / 100f));
-                            canvas.drawBitmap(mark, null, new Rect(x, top, x + width, top + height), paint);
-                            paint.setAlpha(255);
-                        } finally {
-                            mark.recycle();
-                        }
-                    }
+                } finally {
+                    bitmap.recycle();
                 }
             }
-            File directory = activity.getExternalCacheDir();
-            if (directory == null) directory = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
-            if (directory == null) directory = activity.getCacheDir();
-            // Quotes are temporary and may contain personal data. Clear expired
-            // render files, but keep recent ones until Telegram finishes uploading.
-            File[] old = directory.listFiles((dir, name) -> name.startsWith("pengram-quote-"));
-            if (old != null) {
-                for (File candidate : old) {
-                    if (System.currentTimeMillis() - candidate.lastModified() > 86_400_000L) {
-                        candidate.delete();
-                    }
+            if (pngWriter != null) pngWriter.finish();
+            BitmapFactory.Options previewOptions = new BitmapFactory.Options();
+            int previewSample = 1;
+            while (outHeight / previewSample > 1500 && previewSample < 64) previewSample *= 2;
+            previewOptions.inSampleSize = previewSample;
+            Result result = new Result();
+            result.file = file;
+            result.jpeg = jpeg;
+            result.preview = BitmapFactory.decodeFile(file.getAbsolutePath(), previewOptions);
+            if (result.preview == null) throw new IllegalStateException("Preview unavailable");
+            return result;
+        } catch (Throwable e) {
+            if (pngWriter != null) pngWriter.closeQuietly();
+            file.delete();
+            throw e;
+        }
+    }
+
+    /**
+     * Streaming PNG writer: strips are compressed as they are drawn and the
+     * zlib stream is split into IDAT chunks on the fly, so arbitrarily tall
+     * quotes (chat mode, up to 100 messages) never need a full-height bitmap.
+     */
+    private static final class StripPngWriter {
+        private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+        private static final int IDAT_CHUNK = 32 * 1024;
+
+        private final FileOutputStream fileOut;
+        private final DeflaterOutputStream deflaterOut;
+        private final ByteArrayOutputStream idatBuffer = new ByteArrayOutputStream(IDAT_CHUNK * 2);
+        private boolean idatWritten;
+        private boolean closed;
+
+        StripPngWriter(File file, int width, int height) throws IOException {
+            fileOut = new FileOutputStream(file);
+            fileOut.write(SIGNATURE);
+            byte[] ihdr = new byte[13];
+            putInt(ihdr, 0, width);
+            putInt(ihdr, 4, height);
+            ihdr[8] = 8; // bit depth
+            ihdr[9] = 6; // color type: truecolor with alpha
+            // compression/filter/interlace stay 0 (zlib stream, per-row filter byte, progressive)
+            writeChunk(fileOut, "IHDR", ihdr, 0, ihdr.length);
+            OutputStream sink = new OutputStream() {
+                @Override
+                public void write(int b) throws IOException {
+                    write(new byte[]{(byte) b}, 0, 1);
                 }
+
+                @Override
+                public void write(byte[] b, int off, int len) throws IOException {
+                    idatBuffer.write(b, off, len);
+                    if (idatBuffer.size() >= IDAT_CHUNK) flushIdat();
+                }
+            };
+            deflaterOut = new DeflaterOutputStream(sink, new Deflater(Deflater.BEST_COMPRESSION));
+        }
+
+        void writeStrip(Bitmap strip) throws IOException {
+            if (closed) throw new IOException("PNG writer already finished");
+            int w = strip.getWidth();
+            int h = strip.getHeight();
+            int[] pixels = new int[w * h];
+            strip.getPixels(pixels, 0, w, 0, 0, w, h);
+            byte[] row = new byte[w * 4 + 1];
+            for (int y = 0; y < h; y++) {
+                row[0] = 0; // filter: none
+                int base = y * w;
+                for (int x = 0; x < w; x++) {
+                    int argb = pixels[base + x];
+                    int i = 1 + x * 4;
+                    row[i] = (byte) (argb >>> 16);
+                    row[i + 1] = (byte) (argb >>> 8);
+                    row[i + 2] = (byte) argb;
+                    row[i + 3] = (byte) (argb >>> 24);
+                }
+                deflaterOut.write(row);
             }
-            final File file = new File(directory, "pengram-quote-" + System.nanoTime() + (jpeg ? ".jpg" : ".png"));
+        }
+
+        void finish() throws IOException {
+            if (closed) return;
+            closed = true;
             try {
-                try (FileOutputStream out = new FileOutputStream(file)) {
-                    if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG,
-                            Math.max(40, Math.min(100, PengramConfig.getIntCached(KEY_JPEG_QUALITY, 92))), out)) {
-                        throw new IllegalStateException("Image compression failed");
-                    }
+                deflaterOut.finish();
+                flushIdat();
+                writeChunk(fileOut, "IEND", null, 0, 0);
+            } finally {
+                try {
+                    fileOut.close();
+                } catch (Throwable ignore) {
                 }
-                BitmapFactory.Options previewOptions = new BitmapFactory.Options();
-                previewOptions.inSampleSize = outHeight > 1500 ? (outHeight > 3000 ? 4 : 2) : 1;
-                Result result = new Result();
-                result.file = file;
-                result.jpeg = jpeg;
-                result.preview = BitmapFactory.decodeFile(file.getAbsolutePath(), previewOptions);
-                if (result.preview == null) throw new IllegalStateException("Preview unavailable");
-                return result;
-            } catch (Throwable e) {
-                file.delete();
-                throw e;
             }
-        } finally {
-            bitmap.recycle();
+        }
+
+        void closeQuietly() {
+            if (closed) return;
+            closed = true;
+            try {
+                fileOut.close();
+            } catch (Throwable ignore) {
+            }
+        }
+
+        private void flushIdat() throws IOException {
+            byte[] data = idatBuffer.toByteArray();
+            idatBuffer.reset();
+            if (data.length == 0 && idatWritten) return;
+            writeChunk(fileOut, "IDAT", data, 0, data.length);
+            idatWritten = true;
+        }
+
+        private static void writeChunk(FileOutputStream out, String type, byte[] data, int off, int len)
+                throws IOException {
+            byte[] typeBytes = type.getBytes(StandardCharsets.US_ASCII);
+            byte[] header = new byte[8];
+            putInt(header, 0, len);
+            System.arraycopy(typeBytes, 0, header, 4, 4);
+            out.write(header);
+            if (len > 0) out.write(data, off, len);
+            CRC32 crc = new CRC32();
+            crc.update(typeBytes, 0, typeBytes.length);
+            if (len > 0) crc.update(data, off, len);
+            byte[] tail = new byte[4];
+            putInt(tail, 0, (int) crc.getValue());
+            out.write(tail);
+        }
+
+        private static void putInt(byte[] b, int off, int value) {
+            b[off] = (byte) (value >>> 24);
+            b[off + 1] = (byte) (value >>> 16);
+            b[off + 2] = (byte) (value >>> 8);
+            b[off + 3] = (byte) value;
         }
     }
 
@@ -2252,6 +2411,9 @@ public final class PengramQuoteMaker {
             Locale currentLocale = org.telegram.messenger.LocaleController.getInstance().getCurrentLocale();
             boolean ru = currentLocale != null && "ru".equals(currentLocale.getLanguage());
             if (resId == R.string.PengramQuoteTooMany) return ru ? "Выберите не более 12 сообщений." : "Select no more than 12 messages.";
+            if (resId == R.string.PengramQuoteTooManyChat) return ru ? "Выберите не более 100 сообщений." : "Select no more than 100 messages.";
+            if (resId == R.string.PengramQuoteChatMode) return ru ? "Как в чате" : "Like in chat";
+            if (resId == R.string.PengramQuoteChatModeInfo) return ru ? "Рисовать сообщения облачками как в чате: фон — обои чата, исходящие справа. До 100 сообщений; высокие PNG записываются построчно, полосами, без гигантского изображения в памяти." : "Draw messages as chat bubbles on the chat background, outgoing on the right. Allows up to 100 messages; tall PNGs are written strip by strip.";
             if (resId == R.string.PengramQuoteUnsupported) return ru ? "Этот тип сообщения нельзя преобразовать в цитату." : "This type of message cannot be quoted.";
             if (resId == R.string.PengramQuoteUnknown) return ru ? "Неизвестный отправитель" : "Unknown sender";
             if (resId == R.string.PengramQuotePhoto) return ru ? "Фото" : "Photo";
@@ -2754,6 +2916,7 @@ public final class PengramQuoteMaker {
                 R.string.PengramQuoteDateInTime,
                 R.string.PengramQuoteMedia,
                 R.string.PengramQuoteAlignOutgoing,
+                R.string.PengramQuoteChatMode,
                 R.string.PengramQuoteAnonMentions,
                 R.string.PengramQuoteWatermark
         };
@@ -2769,11 +2932,12 @@ public final class PengramQuoteMaker {
                 KEY_DATE_IN_TIME,
                 KEY_MEDIA,
                 KEY_ALIGN_OUTGOING,
+                KEY_CHAT_MODE,
                 KEY_ANON_MENTIONS,
                 KEY_WATERMARK
         };
         final boolean[] toggleDefaults = {
-                true, true, true, true, true, true, true, true, false, true, false, false, false
+                true, true, true, true, true, true, true, true, false, true, false, false, false, false
         };
 
         for (int i = 0; i < toggleLabels.length; i++) {

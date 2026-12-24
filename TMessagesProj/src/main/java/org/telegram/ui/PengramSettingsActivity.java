@@ -4896,6 +4896,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                 : actionMode == 1 ? R.string.PengramQuoteTapSend : R.string.PengramQuoteTapPreview;
         items.add(UItem.asSettingsCell(BTN_QUOTE_ACTION_MODE, R.drawable.msg_send,
                 getString(R.string.PengramQuoteTapAction), getString(actionTitleRes)));
+        items.add(checkInfo(org.telegram.ui.Components.PengramQuoteMaker.KEY_CHAT_MODE, false,
+                getString(R.string.PengramQuoteChatMode), getString(R.string.PengramQuoteChatModeInfo)));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramQuotePrivacyHeader)));

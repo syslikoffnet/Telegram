@@ -4092,7 +4092,7 @@ public class PengramConfig {
             "quickActionCount", "quickTiles",
             "quoteAccentStyle", "quoteActionMode", "quoteAlignOutgoing", "quoteAnonMentions",
             "quoteAvatarGap", "quoteAvatarLayout", "quoteAvatarRounded", "quoteAvatarSize",
-            "quoteBackground", "quoteBackgroundColor", "quoteBubbleTail", "quoteDarkCard",
+            "quoteBackground", "quoteBackgroundColor", "quoteChatMode", "quoteBubbleTail", "quoteDarkCard",
             "quoteDateInTime", "quoteFakeName", "quoteFollowChatTheme", "quoteIncludeMedia",
             "quoteJpegQuality", "quoteLogoSize", "quotePadding", "quotePeerNameColor",
             "quoteRadius", "quoteScale", "quoteShowAvatar", "quoteShowBadges",

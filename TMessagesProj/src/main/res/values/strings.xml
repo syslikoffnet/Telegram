@@ -12687,6 +12687,9 @@
     <string name="PengramQuoteJpegInfo">JPEG saves space; transparent background automatically uses PNG.</string>
     <string name="PengramQuotePrivacyInfo">Quotes are created on your device. The image can contain personal information from the message text; check the preview before sharing. Unsupported or unavailable media is not silently replaced.</string>
     <string name="PengramQuoteTooMany">Select no more than 12 messages.</string>
+    <string name="PengramQuoteTooManyChat">Select no more than 100 messages.</string>
+    <string name="PengramQuoteChatMode">Like in chat</string>
+    <string name="PengramQuoteChatModeInfo">Draw messages as chat bubbles on the chat background, outgoing on the right. Allows up to 100 messages; tall PNGs are written strip by strip.</string>
     <string name="PengramQuoteRestricted">Quotes are unavailable for protected content.</string>
     <string name="PengramQuoteUnsupported">This type of message cannot be quoted.</string>
     <string name="PengramQuoteUnknown">Unknown sender</string>
