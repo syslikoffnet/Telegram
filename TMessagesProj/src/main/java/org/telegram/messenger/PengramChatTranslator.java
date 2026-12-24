@@ -2,7 +2,6 @@ package org.telegram.messenger;
 
 import android.text.TextUtils;
 
-import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
@@ -340,8 +339,7 @@ public class PengramChatTranslator {
             final NativeByteBuffer buffer = new NativeByteBuffer(rich.getObjectSize());
             rich.serializeToStream(buffer);
             buffer.reuse();
-            final InputSerializedData stream = new InputSerializedData(buffer);
-            copy = TL_iv.RichMessage.TLdeserialize(stream, stream.readInt32(false), false);
+            copy = TL_iv.RichMessage.TLdeserialize(buffer, buffer.readInt32(false), false);
             buffer.reuse();
         } catch (Throwable e) {
             FileLog.e(e);
@@ -503,7 +501,7 @@ public class PengramChatTranslator {
         return entity instanceof TLRPC.TL_messageEntityTextUrl
                 || entity instanceof TLRPC.TL_messageEntityUrl
                 || entity instanceof TLRPC.TL_messageEntityEmail
-                || entity instanceof TLRPC.TL_messageEntityPhoneNumber
+                || entity instanceof TLRPC.TL_messageEntityPhone
                 || entity instanceof TLRPC.TL_messageEntityMention
                 || entity instanceof TLRPC.TL_messageEntityMentionName
                 || entity instanceof TLRPC.TL_messageEntityBotCommand
