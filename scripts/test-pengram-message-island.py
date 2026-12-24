@@ -37,19 +37,35 @@ assert 'if (result.size() >= MESSAGE_ISLAND_LIMIT) {\n                    break;
 
 # --- action registry ---------------------------------------------------------
 action_ids = [int(v) for v in re.findall(r'public static final int MSG_ACTION_[A-Z_]+ = (\d+);', config)]
-# 14 настраиваемых действий + служебное MSG_ACTION_DELETE = 15
-assert len(action_ids) == len(set(action_ids)) == 15, action_ids
+# 14 настраиваемых действий островка + служебное MSG_ACTION_DELETE = 15,
+# плюс жест-служебные NONE=0 / REACTION=16 / TRANSLATE=17 (Задача 5: свайп и
+# двойной тап; в островок они не входят — у перевода свой ряд меню)
+assert len(action_ids) == len(set(action_ids)) == 18, action_ids
 assert 'public static final int MSG_ACTION_DELETE = 15;' in config
+assert 'public static final int MSG_ACTION_NONE = 0;' in config
+assert 'public static final int MSG_ACTION_REACTION = 16;' in config
+assert 'public static final int MSG_ACTION_TRANSLATE = 17;' in config
 # корзина — не пользовательская кнопка: в редакторе и в наборе по умолчанию
 # её быть не должно, иначе она станет настраиваемой и «известной» меню
-actions_block = config.split('private static final int[] MESSAGE_ISLAND_ACTIONS', 1)[1] \
+actions_block = config.split('private static final int[] MESSAGE_ISLAND_ACTIONS', 1)[1].split('};', 1)[0] \
     if 'private static final int[] MESSAGE_ISLAND_ACTIONS' in config else ''
 default_block = config.split('MESSAGE_ISLAND_DEFAULT = new int[]{', 1)[1].split('};', 1)[0]
 assert 'MSG_ACTION_DELETE' not in default_block
 assert 'MSG_ACTION_DELETE' not in actions_block
+# жест-действия Задачи 5 доступны свайпу/даблтапу, но не выставляются в островок
+for gesture_only in ('MSG_ACTION_NONE', 'MSG_ACTION_REACTION', 'MSG_ACTION_TRANSLATE'):
+    assert gesture_only not in actions_block, gesture_only
+    assert gesture_only not in default_block, gesture_only
+# заголовки жест-действий живут в пикере жестов (PengramSettingsActivity),
+# а не в title/icon-свитчах островка
+assert 'case PengramConfig.MSG_ACTION_NONE: return R.string.PengramGestureNone;' in settings
+assert 'case PengramConfig.MSG_ACTION_REACTION: return R.string.Reactions;' in settings
+assert 'case PengramConfig.MSG_ACTION_TRANSLATE: return R.string.TranslateMessage;' in settings
 titles = config.split('public static int getMessageIslandItemTitle(int id) {', 1)[1].split('public static int getMessageIslandItemIcon(int id) {', 1)[0]
 icons = config.split('public static int getMessageIslandItemIcon(int id) {', 1)[1].split('// ------------------------------- скины пингвина', 1)[0]
-for action in re.findall(r'MSG_ACTION_([A-Z_]+) =', config):
+# title/icon-свитчи островка покрывают только действия островка (+ служебную корзину)
+island_action_names = re.findall(r'MSG_ACTION_([A-Z_]+)', actions_block) + ['DELETE']
+for action in island_action_names:
     assert f'case MSG_ACTION_{action}:' in titles, action
     assert f'case MSG_ACTION_{action}:' in icons, action
 
@@ -60,9 +76,11 @@ assert 'OPTION_COPY_LINK' in mapping and 'OPTION_FORWARD' in mapping and 'OPTION
 assert 'OPTION_SAVE_TO_GALLERY, OPTION_SAVE_TO_GALLERY2, OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC' in mapping
 assert 'PENGRAM_QUOTE' in mapping and 'PENGRAM_SAVE' in mapping and 'PENGRAM_AI' in mapping
 # Translate has row-specific UI (live language detection) and must stay in the
-# menu. Delete is available to the island only as the stand-in for an
+# menu as a menu row, but Task 5 made it a gesture action through the shared
+# mapping; it must still not be a settable island button (see actions_block).
+# Delete is available to the island only as the stand-in for an
 # unavailable "copy link" — a deliberate, documented exception.
-assert 'OPTION_TRANSLATE' not in mapping
+assert 'case org.telegram.messenger.PengramConfig.MSG_ACTION_TRANSLATE: return new int[]{OPTION_TRANSLATE};' in mapping
 assert 'case org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE: return new int[]{OPTION_DELETE};' in mapping
 assert mapping.count('OPTION_DELETE') == 1
 

@@ -6,11 +6,11 @@ public boolean pengramArchived;
 /** Pengram: к какому архивному id относится снимок (для навигации поиска) */
 public long pengramArchiveRowId;
 if (PengramConfig.isZalgoFilter() && messageText != null) {
-// длину не меняем, иначе поедут entity
-messageText = PengramConfig.filterZalgoKeepLength(messageText.toString());
+// длину не меняем и spans не сносим, иначе поедут entity
+messageText = PengramConfig.filterZalgoSpannable(messageText);
 if (PengramConfig.isZalgoFilter() && !TextUtils.isEmpty(text)) {
-// Pengram: подписи чистим так же, как и тексты — длину не меняем, иначе поедут entity
-text = PengramConfig.filterZalgoKeepLength(text.toString());
+// Pengram: подписи чистим так же, как и тексты — длину и spans не меняем, иначе поедут entity
+text = PengramConfig.filterZalgoSpannable(text).toString();
 } else if (messageOwner.noforwards && !PengramConfig.isBypassingForwardRestrictions()) {
 * Pengram: ширина пузыря под строку, которая не влезла.
 * Раньше ширина жёстко обрезалась по лимиту, а текст рисовался настоящей
