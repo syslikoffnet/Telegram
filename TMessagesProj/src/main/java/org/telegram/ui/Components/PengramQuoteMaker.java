@@ -150,7 +150,7 @@ public final class PengramQuoteMaker {
     /** Chat mode renders a tall chat slice; the PNG is streamed strip by strip. */
     public static final int MAX_CHAT_MESSAGES = 100;
     private static final int WIDTH = 720;
-    private static final long MAX_PIXELS = 7_000_000L;
+    private static final long MAX_PIXELS = 4_000_000L; // раньше стриминг начинался позже: один огромный ARGB-битмап давил память/GPU
     private static final int STRIP_HEIGHT = 1024;
     private static final int MAX_STREAM_HEIGHT = 262144;
     private static final long MAX_STREAM_PIXELS = 268_435_456L;
@@ -354,6 +354,36 @@ public final class PengramQuoteMaker {
         return sb.toString();
     }
 
+    /** Подпись музыки так, как её видит пользователь в пузыре: «Исполнитель — Название» */
+    private static String musicLabel(MessageObject message) {
+        try {
+            final TLRPC.Document doc = message != null ? message.getDocument() : null;
+            if (doc != null) {
+                for (int i = 0; i < doc.attributes.size(); i++) {
+                    final TLRPC.DocumentAttribute attr = doc.attributes.get(i);
+                    if (attr instanceof TLRPC.TL_documentAttributeAudio) {
+                        final String title = attr.title;
+                        final String performer = attr.performer;
+                        if (!TextUtils.isEmpty(performer) && !TextUtils.isEmpty(title)) {
+                            return performer + " \u2014 " + title;
+                        }
+                        if (!TextUtils.isEmpty(title)) {
+                            return title;
+                        }
+                        if (!TextUtils.isEmpty(performer)) {
+                            return performer;
+                        }
+                    }
+                }
+                if (!TextUtils.isEmpty(doc.file_name)) {
+                    return doc.file_name;
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return null;
+    }
+
     private static String summarizeReplyMessage(Activity activity, MessageObject reply) {
         if (reply == null || reply.messageOwner == null) return "";
         if (!TextUtils.isEmpty(reply.caption)) return reply.caption.toString().replace('\n', ' ').trim();
@@ -364,7 +394,10 @@ public final class PengramQuoteMaker {
         if (reply.isPhoto()) return safeString(activity, R.string.PengramQuotePhoto);
         if (reply.isVideo() || reply.isRoundVideo() || reply.isGif()) return safeString(activity, R.string.PengramQuoteVideo);
         if (reply.isVoice()) return safeString(activity, R.string.PengramQuoteVoice);
-        if (reply.isMusic()) return safeString(activity, R.string.PengramQuoteMusic);
+        if (reply.isMusic()) {
+            final String label = musicLabel(reply);
+            return label != null ? label : safeString(activity, R.string.PengramQuoteMusic);
+        }
         if (reply.isDocument()) return safeString(activity, R.string.PengramQuoteDocument);
         return reply.messageText != null ? reply.messageText.toString().replace('\n', ' ').trim() : "";
     }
@@ -580,7 +613,10 @@ public final class PengramQuoteMaker {
             }
             if (TextUtils.isEmpty(entry.text) && !entry.visual) {
                 if (message.isVoice()) entry.text = "🎤 " + safeString(activity, R.string.PengramQuoteVoice);
-                else if (message.isMusic()) entry.text = "🎵 " + safeString(activity, R.string.PengramQuoteMusic);
+                else if (message.isMusic()) {
+                    final String label = musicLabel(message);
+                    entry.text = "🎵 " + (label != null ? label : safeString(activity, R.string.PengramQuoteMusic));
+                }
                 else if (message.isDocument()) entry.text = "📎 " + safeString(activity, R.string.PengramQuoteDocument);
                 else if (message.messageText == null) {
                     error(chat, R.string.PengramQuoteUnsupported);

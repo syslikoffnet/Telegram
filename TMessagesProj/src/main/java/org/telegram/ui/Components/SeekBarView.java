@@ -12,6 +12,8 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -42,6 +44,7 @@ import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.PengramConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -95,6 +98,10 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     private int separatorsCount;
     private int lineWidthDp = 3;
     private int pengramProgressStyle;
+    private final Paint pengramGradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient pengramGradient;
+    private int pengramGradientWidth;
+    private int pengramGradientColor;
 
     private boolean twoSided;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -365,7 +372,7 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
     /** Style used by Pengram's full player. Other SeekBarView users stay unchanged by default. */
     public void setPengramProgressStyle(int style) {
-        if (style < 0 || style > 3 || pengramProgressStyle == style) {
+        if (style < 0 || style >= PengramConfig.PLAYER_SEEK_STYLE_COUNT || pengramProgressStyle == style) {
             return;
         }
         pengramProgressStyle = style;
@@ -479,7 +486,13 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
         float centerY = getMeasuredHeight() / 2f;
         float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;
-        final int progressLineWidthDp = pengramProgressStyle == 1 ? 2 : pengramProgressStyle == 2 ? Math.max(lineWidthDp, 4) : pengramProgressStyle == 3 ? Math.max(lineWidthDp, 4) : lineWidthDp;
+        final int progressLineWidthDp = pengramProgressStyle == 1 ? 2
+                : pengramProgressStyle == 2 ? Math.max(lineWidthDp, 4)
+                : pengramProgressStyle == 3 ? Math.max(lineWidthDp, 4)
+                : pengramProgressStyle == 4 ? Math.max(lineWidthDp, 5)
+                : pengramProgressStyle == 5 ? Math.max(lineWidthDp, 6)
+                : pengramProgressStyle == 6 ? Math.max(lineWidthDp, 10)
+                : lineWidthDp;
         float top = centerY - AndroidUtilities.dp(progressLineWidthDp) / 2f, bottom = centerY + AndroidUtilities.dp(progressLineWidthDp) / 2f;
 
         rect.set(left, top, right, bottom);
@@ -518,7 +531,7 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
             hoverDrawable.draw(canvas);
         }
         boolean needInvalidate = false;
-        int newRad = AndroidUtilities.dp(pressed ? 8 : 6);
+        int newRad = AndroidUtilities.dp(pengramProgressStyle == 6 ? (pressed ? 12 : 10) : pressed ? 8 : 6);
         long newUpdateTime = SystemClock.elapsedRealtime();
         long dt = newUpdateTime - lastUpdateTime;
         if (dt > 18) {
@@ -707,6 +720,42 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
             paint.setAlpha(oldAlpha);
         }
         if (timestamps == null || timestamps.isEmpty()) {
+            if (pengramProgressStyle == 4) {
+                // Сегменты: полоса из кусочков с просветами — прогресс виден ступеньками
+                final int segments = 14;
+                final float gap = AndroidUtilities.dp(3);
+                final float trackLeft = selectorWidth / 2f;
+                final float trackRight = getMeasuredWidth() - selectorWidth / 2f;
+                final float segW = Math.max(1f, (trackRight - trackLeft - gap * (segments - 1)) / segments);
+                final float segR = (rect.bottom - rect.top) / 2f;
+                for (int i = 0; i < segments; i++) {
+                    final float sl = trackLeft + i * (segW + gap);
+                    final float sr = sl + segW;
+                    if (sr < rect.left || sl > rect.right) {
+                        continue;
+                    }
+                    canvas.drawRoundRect(sl, rect.top, sr, rect.bottom, segR, segR, paint);
+                }
+                return;
+            }
+            if (pengramProgressStyle == 5 && paint == outerPaint1) {
+                // Градиент: тёмный -> фирменный -> светлый по направлению трека
+                final int color = paint.getColor();
+                final int w = getMeasuredWidth();
+                if (pengramGradient == null || pengramGradientWidth != w || pengramGradientColor != color) {
+                    pengramGradientWidth = w;
+                    pengramGradientColor = color;
+                    pengramGradient = new LinearGradient(0, 0, Math.max(1, w), 0,
+                            new int[]{ColorUtils.blendARGB(color, 0xFF000000, 0.25f), color,
+                                    ColorUtils.blendARGB(color, 0xFFFFFFFF, 0.45f)},
+                            new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+                }
+                pengramGradientPaint.setShader(pengramGradient);
+                pengramGradientPaint.setAlpha(paint.getAlpha());
+                final float gr = (rect.bottom - rect.top) / 2f;
+                canvas.drawRoundRect(rect, gr, gr, pengramGradientPaint);
+                return;
+            }
             canvas.drawRoundRect(rect, radius, radius, paint);
         } else {
             float lineWidth = rect.bottom - rect.top;

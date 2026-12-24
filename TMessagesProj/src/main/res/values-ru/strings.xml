@@ -2584,6 +2584,12 @@
     <string name="PengramPlayerSeekStyleThin">Тонкая</string>
     <string name="PengramPlayerSeekStyleGlow">Мягкое свечение</string>
     <string name="PengramPlayerSeekStyleDots">Точки</string>
+    <string name="PengramPlayerSeekStyleSegmented">Сегменты</string>
+    <string name="PengramPlayerSeekStyleGradient">Градиент</string>
+    <string name="PengramPlayerSeekStylePill">Пилюля</string>
+    <string name="PengramDeleteHeader">Удаление сообщений</string>
+    <string name="PengramDeleteForPeerDefault">По умолчанию также удалять у собеседника</string>
+    <string name="PengramDeleteForPeerDefaultInfo">Когда включено, галочка «также удалить у собеседника» в диалоге удаления стартует включённой. Само удаление по-прежнему требует подтверждения.</string>
     <string name="PengramPlayerFavoritesHeader">Любимые треки (❤️)</string>
     <string name="PengramPlayerFavorites">Кнопка «❤️» в плеере и уведомлении</string>
     <string name="PengramPlayerFavoritesInfo">Добавляет сердечко в плеер, мини-плеер и системное уведомление. По нажатию трек сразу сохраняется в ваш личный музыкальный канал или чат.</string>

@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  */
 public final class PengramLinkResolver {
 
-    public static final int MAX_DURATION_SEC = 600; // 10 минут
+    public static final int MAX_DURATION_SEC = 3600; // 60 минут: длинные ролики тоже должны отправляться
     private static final long RANGE_CHUNK_BYTES = 9_961_472L; // ~9.5 МБ чанки для googlevideo
 
     public static final int KIND_VIDEO = 0;
@@ -264,7 +264,7 @@ public final class PengramLinkResolver {
     private static final Pattern VK = Pattern.compile(
             "(?i)(?:https?://)?(?:www\\.|m\\.)?(?:vk\\.com|vk\\.ru|vkvideo\\.ru)/(?:(?:clip|video)-?\\d+_\\d+|clips/?\\?[^" + URL_STOP + "]*z=(?:clip|video)-?\\d+_\\d+)[^" + URL_STOP + "]*");
     private static final Pattern RUTUBE = Pattern.compile(
-            "(?i)(?:https?://)?(?:www\\.|m\\.)?rutube\\.ru/(?:shorts/[a-f0-9]{16,40}|video/(?:private/)?[a-f0-9]{16,40}|play/embed/[a-f0-9]{16,40}|yappy/[a-f0-9]{16,40})[^" + URL_STOP + "]*");
+            "(?i)(?:https?://)?(?:(?:www\\.|m\\.)?rutube\\.ru/(?:shorts/[a-f0-9]{16,40}|video/(?:private/)?[a-f0-9]{16,40}|play/embed/[a-f0-9]{16,40}|yappy/[a-f0-9]{16,40})|r2be\\.ru/[A-Za-z0-9_-]{4,32}[^" + URL_STOP + "]*/?)[^" + URL_STOP + "]*");
     private static final Pattern REDDIT = Pattern.compile(
             "(?i)(?:https?://)?(?:(?:www\\.|old\\.|new\\.|np\\.|m\\.)?reddit\\.com/(?:r|u|user)/[^/" + URL_STOP + "]+/(?:comments/[A-Za-z0-9]{5,12}|s/[A-Za-z0-9]{6,16})|(?:v\\.|i\\.)?redd\\.it/[A-Za-z0-9]{5,18})[^" + URL_STOP + "]*");
     private static final Pattern SOUNDCLOUD = Pattern.compile(
@@ -2890,7 +2890,12 @@ public final class PengramLinkResolver {
     // ---------------------------------------------------------------- Rutube, Rutube Shorts и Yappy
 
     private static Resolved resolveRutube(String rawUrl, int maxVideoHeight) throws Exception {
-        final Matcher ym = Pattern.compile("(?i)rutube\\.ru/yappy/([a-f0-9]{16,40})").matcher(rawUrl);
+        String url = rawUrl;
+        if (url.toLowerCase(Locale.US).contains("r2be.ru")) {
+            // Короткая фирменная ссылка rutube: редирект ведёт на rutube.ru/video/{id}
+            url = followRedirects(url, new HashMap<>(), UA_DESKTOP);
+        }
+        final Matcher ym = Pattern.compile("(?i)rutube\\.ru/yappy/([a-f0-9]{16,40})").matcher(url);
         if (ym.find()) {
             final String yid = ym.group(1);
             final String json = httpGet("https://rutube.ru/pangolin/api/web/yappy/v4/yappypage/?client=wdp&videoId="
@@ -2912,13 +2917,13 @@ public final class PengramLinkResolver {
             throw new Exception("yappy empty");
         }
 
-        final Matcher m = Pattern.compile("(?i)rutube\\.ru/(?:shorts/|video/(?:private/)?|play/embed/)([a-f0-9]{16,40})").matcher(rawUrl);
+        final Matcher m = Pattern.compile("(?i)rutube\\.ru/(?:shorts/|video/(?:private/)?|play/embed/)([a-f0-9]{16,40})").matcher(url);
         if (!m.find()) {
             throw new Exception("bad rutube url");
         }
         final String videoId = m.group(1);
         String pKey = "";
-        final Matcher pm = Pattern.compile("[?&]p=([A-Za-z0-9_-]+)").matcher(rawUrl);
+        final Matcher pm = Pattern.compile("[?&]p=([A-Za-z0-9_-]+)").matcher(url);
         if (pm.find()) pKey = pm.group(1);
 
         final String apiUrl = "https://rutube.ru/api/play/options/" + videoId
@@ -2938,13 +2943,18 @@ public final class PengramLinkResolver {
         final String author = authorObj != null ? authorObj.optString("name", "").trim() : "";
         final String thumb = cleanGenericUrl(play.optString("thumbnail_url", ""));
 
+        String m3u8Url = "";
         final JSONObject balancer = play.optJSONObject("video_balancer");
-        if (balancer == null) {
-            throw new Exception("no rutube balancer");
+        if (balancer != null) {
+            m3u8Url = cleanGenericUrl(balancer.optString("m3u8", ""));
+            if (m3u8Url.isEmpty()) {
+                m3u8Url = cleanGenericUrl(balancer.optString("default", ""));
+            }
         }
-        String m3u8Url = cleanGenericUrl(balancer.optString("m3u8", ""));
         if (m3u8Url.isEmpty()) {
-            m3u8Url = cleanGenericUrl(balancer.optString("default", ""));
+            // Shorts и часть каталога отдают пустой balancer: поток есть в разметке страницы
+            final String page = httpGet(url, UA_DESKTOP, null, "https://rutube.ru/");
+            m3u8Url = extractFirstHlsUrl(page);
         }
         if (m3u8Url.isEmpty()) {
             throw new Exception("empty rutube stream");
@@ -2963,6 +2973,96 @@ public final class PengramLinkResolver {
 
     private static final String UA_REDDIT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 Pengram/1.0";
+
+
+    /**
+     * Фолбэк Reddit через HTML поста: публичные .json-ручки многим сетям
+     * отдают 403, а v.redd.it-потоки лежат прямо в разметке страницы.
+     */
+    private static Resolved resolveRedditFromHtml(String postId, int maxVideoHeight, Map<String, String> cookies) throws Exception {
+        final String html = httpGet("https://www.reddit.com/comments/" + postId + "/",
+                UA_REDDIT, cookies, "https://www.reddit.com/");
+        String title = "";
+        final Matcher tm = Pattern.compile("(?is)<meta[^>]+property=\"og:title\"[^>]+content=\"([^\"]*)\"").matcher(html);
+        if (tm.find()) {
+            title = htmlUnescape(tm.group(1)).trim();
+        }
+
+        // Видео: все DASH-варианты из разметки, берём лучший по высоте в пределах лимита
+        final Matcher vm = Pattern.compile("(https?://[^\\s\"'<>\\\\]+/DASH_(\\d+)\\.mp4)").matcher(html);
+        String bestVideo = "";
+        int bestH = -1;
+        String firstVideo = "";
+        while (vm.find()) {
+            final String u = htmlUnescape(cleanGenericUrl(vm.group(1)));
+            if (firstVideo.isEmpty()) firstVideo = u;
+            final int h = Integer.parseInt(vm.group(2));
+            if (h <= maxVideoHeight && h > bestH) {
+                bestH = h;
+                bestVideo = u;
+            }
+        }
+        if (bestVideo.isEmpty()) bestVideo = firstVideo;
+        String audioUrl = "";
+        final Matcher am = Pattern.compile("(https?://[^\\s\"'<>\\\\]+/DASH_AUDIO_(\\d+)\\.mp4)").matcher(html);
+        while (am.find()) {
+            final String u = htmlUnescape(cleanGenericUrl(am.group(1)));
+            if (u.contains("128")) {
+                audioUrl = u;
+                break;
+            }
+            if (audioUrl.isEmpty()) audioUrl = u;
+        }
+        if (bestVideo.isEmpty()) {
+            // Последний шанс: og:video (DASH-манифест) — пробуем производные от него файлы
+            final Matcher om = Pattern.compile("(?is)<meta[^>]+property=\"og:video\"[^>]+content=\"([^\"]+)\"").matcher(html);
+            if (om.find()) {
+                final String og = htmlUnescape(cleanGenericUrl(om.group(1)));
+                if (og.contains("v.redd.it")) {
+                    final String base = og.substring(0, og.lastIndexOf('/'));
+                    final int[] heights = {1080, 720, 480, 360};
+                    for (int h : heights) {
+                        if (h > maxVideoHeight) continue;
+                        final String cand = base + "/DASH_" + h + ".mp4";
+                        if (probeHttpOk(cand, UA_REDDIT)) {
+                            bestVideo = cand;
+                            break;
+                        }
+                    }
+                    if (!audioUrl.isEmpty()) {
+                        // звук не нашли в разметке — попробуем стандартные имена рядом
+                    }
+                }
+            }
+        }
+        if (!bestVideo.isEmpty()) {
+            if (!audioUrl.isEmpty()) {
+                return Resolved.forVideoWithAudio(PLATFORM_REDDIT, Arrays.asList(bestVideo, audioUrl),
+                        audioUrl, true, false, title, "", 0L, "",
+                        cookies, "https://www.reddit.com/", UA_REDDIT, false);
+            }
+            return Resolved.forVideo(PLATFORM_REDDIT, Collections.singletonList(bestVideo), false,
+                    title, "", 0L, "", cookies, "https://www.reddit.com/", UA_REDDIT, false);
+        }
+
+        // Фото: все i.redd.it из разметки (галереи одним og:image не лечатся)
+        final ArrayList<PhotoItem> photos = new ArrayList<>();
+        final ArrayList<String> seen = new ArrayList<>();
+        final Matcher im = Pattern.compile("(https?://[^\\s\"'<>\\\\]+\\.(?:jpg|jpeg|png|webp)(?:\\?[^\\s\"'<>\\\\]*)?)").matcher(html);
+        while (im.find()) {
+            final String u = htmlUnescape(cleanGenericUrl(im.group(1)));
+            if (!u.contains("i.redd.it")) continue;
+            final String key = u.split("\\?")[0];
+            if (seen.contains(key)) continue;
+            seen.add(key);
+            photos.add(new PhotoItem(u, u, 0, 0));
+            if (photos.size() >= 20) break;
+        }
+        if (!photos.isEmpty()) {
+            return Resolved.forPhotos(PLATFORM_REDDIT, photos, "", title, "", cookies, "https://www.reddit.com/", UA_REDDIT);
+        }
+        throw new Exception("reddit html no media");
+    }
 
     private static Resolved resolveReddit(String rawUrl, int maxVideoHeight) throws Exception {
         String url = rawUrl;
@@ -2993,7 +3093,11 @@ public final class PengramLinkResolver {
             }
         }
         if (json == null) {
-            throw lastErr != null ? lastErr : new Exception("reddit fetch failed");
+            try {
+                return resolveRedditFromHtml(postId, maxVideoHeight, cookies);
+            } catch (Exception htmlErr) {
+                throw lastErr != null ? lastErr : htmlErr;
+            }
         }
         JSONObject post;
         final String trimmed = json.trim();
@@ -3147,7 +3251,7 @@ public final class PengramLinkResolver {
                     throw new Exception("not a track");
                 }
                 final long durMs = track.optLong("duration", 0L);
-                if (durMs > 25L * 60_000L) {
+                if (durMs > MAX_DURATION_SEC * 1000L) {
                     throw new Exception("too long");
                 }
                 final String title = track.optString("title", "");
@@ -3270,7 +3374,7 @@ public final class PengramLinkResolver {
         }
         final String title = track.optString("title", "");
         final long durMs = track.optLong("durationMs", 0L);
-        if (durMs > 25L * 60_000L) {
+        if (durMs > MAX_DURATION_SEC * 1000L) {
             throw new Exception("too long");
         }
         final StringBuilder artistsSb = new StringBuilder();
@@ -3355,7 +3459,77 @@ public final class PengramLinkResolver {
                 }
             }
         }
+        // Слой 3: страница трека — downloadInfoUrl может лежать прямо в разметке
+        try {
+            final String pageUrl = !albumId.isEmpty()
+                    ? "https://music.yandex.ru/album/" + albumId + "/track/" + trackId
+                    : "https://music.yandex.ru/track/" + trackId;
+            final String page = httpGet(pageUrl, UA_DESKTOP, cookies, "https://music.yandex.ru/");
+            final String unescaped = page.replace("\\/", "/");
+            final ArrayList<String> infos = new ArrayList<>();
+            final Matcher dm = Pattern.compile("\"downloadInfoUrl\"\\s*:\\s*\"([^\"]+)\"").matcher(unescaped);
+            while (dm.find()) {
+                final String di = cleanGenericUrl(htmlUnescape(dm.group(1)));
+                if (!di.isEmpty() && !infos.contains(di)) {
+                    infos.add(di);
+                }
+            }
+            for (String di : infos) {
+                try {
+                    final String stJson = httpGet(di + (di.contains("?") ? "&" : "?") + "format=json",
+                            UA_DESKTOP, cookies, "https://music.yandex.ru/");
+                    final JSONObject st = new JSONObject(stJson);
+                    final String host = st.optString("host", "");
+                    final String pth = st.optString("path", "");
+                    final String ts = st.optString("ts", "");
+                    final String s = st.optString("s", "");
+                    if (!host.isEmpty() && pth.length() > 1 && !ts.isEmpty() && !s.isEmpty()) {
+                        final String sign = md5Hex("XGRlBW9FXlekgbPrRHuSiA" + pth.substring(1) + s);
+                        final String mp3Url = "https://" + host + "/get-mp3/" + sign + "/" + ts + pth + "?track-id=" + trackId;
+                        return Resolved.forAudio(PLATFORM_YANDEX, mp3Url, false,
+                                title, artistsSb.toString(), durMs, cover, cookies, "https://music.yandex.ru/", UA_DESKTOP);
+                    }
+                } catch (Throwable ignore) {
+                }
+            }
+            final Matcher gm = Pattern.compile("(https?://[^\"'\\s<>]+/get-mp3/[^\"'\\s<>]+)").matcher(unescaped);
+            if (gm.find()) {
+                final String direct = cleanGenericUrl(htmlUnescape(gm.group(1)));
+                if (!direct.isEmpty()) {
+                    return Resolved.forAudio(PLATFORM_YANDEX, direct, false,
+                            title, artistsSb.toString(), durMs, cover, cookies, "https://music.yandex.ru/", UA_DESKTOP);
+                }
+            }
+        } catch (Throwable ignore) {
+        }
         throw new Exception("yandex stream unavailable");
+    }
+
+    /** Первая HLS-ссылка из разметки/JSON страницы (с учётом экранированных слэшей). */
+    private static String extractFirstHlsUrl(String text) {
+        if (text == null) return "";
+        int idx = text.indexOf(".m3u8");
+        while (idx >= 0) {
+            final int start = text.lastIndexOf("http", idx);
+            if (start >= 0 && idx - start < 300) {
+                int end = idx + 5;
+                while (end < text.length()) {
+                    final char c = text.charAt(end);
+                    if (c == '"' || c == '\'' || c == '<' || c == '>'
+                            || (c == '\\' && (end + 1 >= text.length() || text.charAt(end + 1) != '/'))
+                            || Character.isWhitespace(c)) {
+                        break;
+                    }
+                    end++;
+                }
+                final String url = cleanGenericUrl(text.substring(start, end).replace("\\/", "/"));
+                if (url.startsWith("http")) {
+                    return url;
+                }
+            }
+            idx = text.indexOf(".m3u8", idx + 5);
+        }
+        return "";
     }
 
     // ---------------------------------------------------------------- Общие HTTP/строковые утилиты экстракторов

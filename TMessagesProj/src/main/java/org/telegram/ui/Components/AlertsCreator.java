@@ -2792,6 +2792,14 @@ public class AlertsCreator {
                 cell[0].setChecked(deleteForAll[0] = true, false);
                 updateText.run();
             }
+            if (!forceDeleteForAll && !deleteChatForAllFinal
+                    && org.telegram.messenger.PengramConfig.isDeleteForPeerDefault()) {
+                // Pengram: галочка «также удалить у собеседника» по умолчанию включена.
+                // Только для личных чатов: для групп/каналов «удалить для всех» — деструктив,
+                // его по умолчанию не включаем. Подтверждение всё равно требуется.
+                cell[0].setChecked(deleteForAll[0] = true, false);
+                updateText.run();
+            }
         }
 
         if (user != null) {
@@ -8003,6 +8011,11 @@ public class AlertsCreator {
                     deleteForAll[0] = !deleteForAll[0];
                     cell12.setChecked(deleteForAll[0], true);
                 });
+                if (chat == null && org.telegram.messenger.PengramConfig.isDeleteForPeerDefault()) {
+                    // Pengram: в личных чатах галочка «удалить у собеседника» стартует включённой
+                    deleteForAll[0] = true;
+                    cell.setChecked(true, false);
+                }
                 pengramOptionsLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
             }
         } else if (!scheduled && !isSavedMessages && !ChatObject.isChannel(chat) && encryptedChat == null) {
@@ -8061,6 +8074,11 @@ public class AlertsCreator {
                     deleteForAll[0] = !deleteForAll[0];
                     cell1.setChecked(deleteForAll[0], true);
                 });
+                if (chat == null && canDeleteInbox && org.telegram.messenger.PengramConfig.isDeleteForPeerDefault()) {
+                    // Pengram: «также удалить у собеседника» стартует включённой
+                    deleteForAll[0] = true;
+                    cell.setChecked(true, false);
+                }
                 pengramOptionsLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
             }
         }

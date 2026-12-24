@@ -224,7 +224,7 @@ check("X-YouTube-Client-Name" in resolver and "VISITOR_DATA" in resolver,
       "resolver: заголовки X-YouTube-Client-Name и VISITOR_DATA")
 check("downloadRangeChunked" in resolver and 'Range", "bytes="' in resolver,
       "resolver: чанковое Range-скачивание для googlevideo")
-check("MAX_DURATION_SEC = 600" in resolver, "resolver: лимит длительности 10 минут")
+check("MAX_DURATION_SEC = 3600" in resolver, "resolver: лимит длительности 60 минут")
 
 # minSdk 23 совместимость во всех новых/изменённых классах
 for name, src in [("resolver", resolver), ("assistant", assistant),

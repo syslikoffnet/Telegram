@@ -73,7 +73,8 @@ public final class PengramSearchIndex {
             {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
             {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
             {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
-            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyAccount, 0, 0},
+            {R.string.PengramDeleteForPeerDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, R.string.PengramDeleteForPeerDefaultInfo},
+            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, 0},
             {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveDeleted, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveEdited, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
@@ -558,6 +559,7 @@ public final class PengramSearchIndex {
             0x389931d3, // PengramHidePhone (SECTION_PROFILE)
             0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
             0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
+            0x16060ebc, // PengramDeleteForPeerDefault (SECTION_HISTORY)
             0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
             0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
             0x3ffd917a, // PengramHistorySaveDeleted (SECTION_HISTORY)

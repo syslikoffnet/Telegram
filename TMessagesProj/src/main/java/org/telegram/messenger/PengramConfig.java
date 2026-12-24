@@ -3083,6 +3083,12 @@ public class PengramConfig {
         return getBool(KEY_MESSAGE_ISLAND_LINK_TRASH, true);
     }
 
+    public static final String KEY_DELETE_FOR_PEER_DEFAULT = "deleteForPeerDefault";
+    /** Галочка «также удалить у собеседника» в диалоге удаления стартует включённой */
+    public static boolean isDeleteForPeerDefault() {
+        return getBool(KEY_DELETE_FOR_PEER_DEFAULT, false);
+    }
+
     public static int getMessageIslandTint() {
         final int value = getIntCached(KEY_MESSAGE_ISLAND_TINT, MESSAGE_ISLAND_TINT_SOFT);
         return value < 0 || value > MESSAGE_ISLAND_TINT_ACCENT ? MESSAGE_ISLAND_TINT_SOFT : value;
@@ -4082,7 +4088,7 @@ public class PengramConfig {
             "chatCylinderScroll", "chatCylinderToBars", "chatEnterAnim", "chatEnterStyle", "chatHeaderLiquidGlass",
             "chatItemsOrder", "chatListHeaderGlass", "chatMenuEnabled", "chatMenuPosition", "chatPinnedGlass",
             "copyIdOnTap", "copySignAuthor", "copyToClipboard", "coverShape", "cylinderScrollStrength",
-            "deleteEffect", "deleteEffectIncoming", "deletedMark", "deletedReplyQuote", "deletedReplySign",
+            "deleteForPeerDefault", "deleteEffect", "deleteEffectIncoming", "deletedMark", "deletedReplyQuote", "deletedReplySign",
             "deviceNameSpoof", "deviceNameValue", "deviceVersionSpoof", "deviceVersionValue",
             "dialogAvatarShape", "dialogSenderAvatarPosition", "dialogSenderAvatars", "materialMotion",
             "dontSendRead", "dontSendStoryViews", "dontSendTyping",
@@ -5233,7 +5239,10 @@ public class PengramConfig {
     public static final int PLAYER_SEEK_STYLE_THIN = 1;
     public static final int PLAYER_SEEK_STYLE_GLOW = 2;
     public static final int PLAYER_SEEK_STYLE_DOTS = 3;
-    public static final int PLAYER_SEEK_STYLE_COUNT = 4;
+    public static final int PLAYER_SEEK_STYLE_SEGMENTED = 4;
+    public static final int PLAYER_SEEK_STYLE_GRADIENT = 5;
+    public static final int PLAYER_SEEK_STYLE_PILL = 6;
+    public static final int PLAYER_SEEK_STYLE_COUNT = 7;
     public static final String KEY_LYRICS_AUTOSCROLL = "lyricsAutoScroll";
     public static final String KEY_LYRICS_BOLD = "lyricsBold";
     public static final String KEY_LYRICS_SHADOW = "lyricsShadow";
@@ -5335,6 +5344,9 @@ public class PengramConfig {
             case PLAYER_SEEK_STYLE_THIN: return org.telegram.messenger.R.string.PengramPlayerSeekStyleThin;
             case PLAYER_SEEK_STYLE_GLOW: return org.telegram.messenger.R.string.PengramPlayerSeekStyleGlow;
             case PLAYER_SEEK_STYLE_DOTS: return org.telegram.messenger.R.string.PengramPlayerSeekStyleDots;
+            case PLAYER_SEEK_STYLE_SEGMENTED: return org.telegram.messenger.R.string.PengramPlayerSeekStyleSegmented;
+            case PLAYER_SEEK_STYLE_GRADIENT: return org.telegram.messenger.R.string.PengramPlayerSeekStyleGradient;
+            case PLAYER_SEEK_STYLE_PILL: return org.telegram.messenger.R.string.PengramPlayerSeekStylePill;
             case PLAYER_SEEK_STYLE_CLASSIC:
             default: return org.telegram.messenger.R.string.PengramPlayerSeekStyleClassic;
         }

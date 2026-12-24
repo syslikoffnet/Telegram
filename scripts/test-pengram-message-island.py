@@ -94,7 +94,10 @@ assert 'final int deleteOption = pengramFirstPresentOption(' in build
 # доступно и сообщение не самоуничтожается (у него своя строка в меню)
 assert 'org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE, options);' in build
 assert 'org.telegram.messenger.PengramConfig.isMessageIslandLinkTrash()' in build
-assert 'selectedObject.messageOwner.ttl_period == 0' in build
+# batch-2 п.9-повт: гейт замены — только наличие «удалить» в меню (deleteOption);
+# прежние ttl/protected проверки ломали замену в ЛС с автoудалением
+assert 'ttl_period == 0' not in build
+assert 'isPaidSuggestedPostProtected' not in build
 assert 'action == org.telegram.messenger.PengramConfig.MSG_ACTION_COPY_LINK) {' in build
 assert 'shown = org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE;' in build
 assert 'islandActions.add(shown);' in build

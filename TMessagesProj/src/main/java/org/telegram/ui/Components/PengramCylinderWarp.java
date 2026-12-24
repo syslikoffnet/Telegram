@@ -79,7 +79,7 @@ final class PengramCylinderWarp implements RecyclerListView.ChildWarp {
         }
     }
 
-    private static final int MAX_POOL_BITMAPS = 6;
+    private static final int MAX_POOL_BITMAPS = 4; // каждый битмап — во всю ширину поля ввода: 6 держали ~12 МБ в пуле
     /** Avoid full software row snapshots on every display frame on API < 33. */
     private static final long MIN_CAPTURE_INTERVAL_MS = 33L;
 

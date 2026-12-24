@@ -114,6 +114,9 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     private TextView openFullChatLibraryButton;
     private final Runnable favStateListener = this::updateLikeButtonState;
     private final SeekBarView seekBarView;
+    private FrameLayout scrubPreview;
+    private ImageView scrubPreviewCover;
+    private TextView scrubPreviewTime;
     private final TextView timeView;
     private final TextView durationView;
     private final ImageView playButton;
@@ -235,14 +238,14 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final ImageView closeButton = new ImageView(context);
         closeButton.setScaleType(ImageView.ScaleType.CENTER);
         closeButton.setImageResource(R.drawable.msg_go_down);
-        closeButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        closeButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
         closeButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(20)));
         closeButton.setOnClickListener(v -> dismiss());
         topBar.addView(closeButton, LayoutHelper.createFrame(42, 42, Gravity.LEFT | Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
 
         final TextView headerView = new TextView(context);
         headerView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        headerView.setTextColor(0xCCFFFFFF);
+        headerView.setTextColor(ColorUtils.setAlphaComponent(sheetOnColor(), 0xCC));
         headerView.setGravity(Gravity.CENTER);
         headerView.setText(getString(R.string.PengramPlayerNowPlaying));
         headerView.setSingleLine(true);
@@ -254,7 +257,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final ImageView settingsButton = new ImageView(context);
         settingsButton.setScaleType(ImageView.ScaleType.CENTER);
         settingsButton.setImageResource(R.drawable.msg_settings_old);
-        settingsButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        settingsButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
         settingsButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(20)));
         settingsButton.setOnClickListener(v -> {
             dismiss();
@@ -270,7 +273,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         queueButton = new ImageView(context);
         queueButton.setScaleType(ImageView.ScaleType.CENTER);
         queueButton.setImageResource(R.drawable.msg_list);
-        queueButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        queueButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
         queueButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(20)));
         queueButton.setOnClickListener(v -> {
             if (compact && !queueShown) {
@@ -290,7 +293,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         final ImageView shareCardButton = new ImageView(context);
         shareCardButton.setScaleType(ImageView.ScaleType.CENTER);
         shareCardButton.setImageResource(R.drawable.msg_share);
-        shareCardButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        shareCardButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
         shareCardButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(20)));
         shareCardButton.setContentDescription(getString(R.string.PengramNowPlayingShare));
         shareCardButton.setVisibility(PengramNowPlayingCard.currentChat() == null ? View.GONE : View.VISIBLE);
@@ -319,7 +322,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             final ImageView forwardButton = new ImageView(context);
             forwardButton.setScaleType(ImageView.ScaleType.CENTER);
             forwardButton.setImageResource(R.drawable.msg_forward);
-            forwardButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+            forwardButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
             forwardButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(20)));
             forwardButton.setContentDescription(getString(R.string.PengramTrackForwardTitle));
             forwardButton.setOnClickListener(v -> {
@@ -423,7 +426,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         lyricsProgress = new RadialProgressView(context);
         lyricsProgress.setSize(dp(28));
         lyricsProgress.setStrokeWidth(2.5f);
-        lyricsProgress.setProgressColor(0xFFFFFFFF);
+        lyricsProgress.setProgressColor(sheetOnColor());
         lyricsProgress.setVisibility(View.GONE);
         lyricsContainer.addView(lyricsProgress, LayoutHelper.createFrame(40, 40, Gravity.CENTER, 0, 0, 0, 40));
 
@@ -472,7 +475,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
 
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, compact ? 18 : 22);
-        titleView.setTextColor(0xFFFFFFFF);
+        titleView.setTextColor(sheetOnColor());
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setSingleLine();
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -480,14 +483,23 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
 
         artistView = new TextView(context);
         artistView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        artistView.setTextColor(0x99FFFFFF);
+        artistView.setTextColor(ColorUtils.setAlphaComponent(sheetOnColor(), 0x99));
         artistView.setSingleLine();
         artistView.setEllipsize(TextUtils.TruncateAt.END);
         titleColumn.addView(artistView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        if (compact) {
+            // Длинные названия в мини-плеере не режем молча — пускаем бегущую строку
+            titleView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+            titleView.setMarqueeRepeatLimit(-1);
+            titleView.setSelected(true);
+            artistView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+            artistView.setMarqueeRepeatLimit(-1);
+            artistView.setSelected(true);
+        }
 
         metaBadgeView = new TextView(context);
         metaBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-        metaBadgeView.setTextColor(0xB3FFFFFF);
+        metaBadgeView.setTextColor(ColorUtils.setAlphaComponent(sheetOnColor(), 0xB3));
         metaBadgeView.setSingleLine();
         metaBadgeView.setEllipsize(TextUtils.TruncateAt.END);
         metaBadgeView.setVisibility(View.GONE);
@@ -543,7 +555,10 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                     return;
                 }
                 if (stop) {
+                    hideScrubPreview();
                     MediaController.getInstance().seekToProgress(playing, progress);
+                } else {
+                    updateScrubPreview(progress);
                 }
                 updateProgress(playing);
             }
@@ -553,6 +568,27 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             }
         });
         content.addView(seekBarView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 34, 17, 8, 17, 0));
+
+        // Пузырь предпросмотра перемотки: обложка + точное время под пальцем
+        scrubPreview = new FrameLayout(context);
+        scrubPreview.setBackground(Theme.createRoundRectDrawable(dp(14), 0xE614141A));
+        scrubPreview.setVisibility(View.GONE);
+        final LinearLayout scrubRow = new LinearLayout(context);
+        scrubRow.setOrientation(LinearLayout.HORIZONTAL);
+        scrubRow.setGravity(Gravity.CENTER_VERTICAL);
+        scrubRow.setPadding(dp(8), dp(6), dp(10), dp(6));
+        scrubPreviewCover = new ImageView(context);
+        scrubPreviewCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        scrubPreviewCover.setBackground(Theme.createRoundRectDrawable(dp(8), 0x33FFFFFF));
+        scrubRow.addView(scrubPreviewCover, LayoutHelper.createLinear(40, 40, 0, 0, 8, 0));
+        scrubPreviewTime = new TextView(context);
+        scrubPreviewTime.setTextColor(0xFFFFFFFF);
+        scrubPreviewTime.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        scrubPreviewTime.setTypeface(AndroidUtilities.bold());
+        scrubPreviewTime.setSingleLine(true);
+        scrubRow.addView(scrubPreviewTime, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        scrubPreview.addView(scrubRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        cardLayout.addView(scrubPreview, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 
         final FrameLayout timeLayout = new FrameLayout(context);
         content.addView(timeLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22, 0, 22, 0));
@@ -628,7 +664,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         lyricsButton = new ImageView(context);
         lyricsButton.setScaleType(ImageView.ScaleType.CENTER);
         lyricsButton.setImageResource(R.drawable.msg_message);
-        lyricsButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        lyricsButton.setColorFilter(new PorterDuffColorFilter(sheetOnColor(), PorterDuff.Mode.SRC_IN));
         lyricsButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(22)));
         lyricsButton.setOnClickListener(v -> toggleLyrics(!lyricsShown));
         lyricsButton.setVisibility(lyricsSupported && !lyricsAlways ? View.VISIBLE : View.GONE);
@@ -638,7 +674,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         speedChip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         speedChip.setTypeface(AndroidUtilities.bold());
         speedChip.setGravity(Gravity.CENTER);
-        speedChip.setTextColor(0xFFFFFFFF);
+        speedChip.setTextColor(sheetOnColor());
         speedChip.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(18)));
         speedChip.setOnClickListener(v -> {
             final float current = MediaController.getInstance().getPlaybackSpeed(true);
@@ -823,7 +859,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                     }).start();
         }
         if (queueButton != null) {
-            queueButton.setColorFilter(new PorterDuffColorFilter(show ? accentColor : 0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+            queueButton.setColorFilter(new PorterDuffColorFilter(show ? accentColor : sheetOnColor(), PorterDuff.Mode.SRC_IN));
         }
     }
 
@@ -1646,7 +1682,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             final int w = getMeasuredWidth();
             final int h = getMeasuredHeight();
             if (bg == PengramConfig.PLAYER_BG_THEME) {
-                canvas.drawColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 0xFF000000, 0.55f));
+                canvas.drawColor(sheetBaseColor());
                 return;
             }
             if (bg == PengramConfig.PLAYER_BG_DARK) {
@@ -1698,7 +1734,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             if (gradient == null || gradientHeight != h) {
                 gradientHeight = h;
                 gradient = new LinearGradient(0, 0, 0, Math.max(1, h),
-                        new int[]{ColorUtils.blendARGB(accentColor, 0xFF000000, 0.35f), 0xFF0E0E12},
+                        new int[]{ColorUtils.blendARGB(accentColor, 0xFF000000, 0.35f), ColorUtils.blendARGB(0xFF0E0E12, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 0.30f)},
                         null, Shader.TileMode.CLAMP);
             }
             overlay.setShader(gradient);
@@ -1741,7 +1777,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             lyricsContainer.animate().alpha(0f).translationY(dp(28)).setDuration(220).withEndAction(() -> lyricsContainer.setVisibility(View.GONE)).start();
             coverView.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start();
         }
-        lyricsButton.setColorFilter(new PorterDuffColorFilter(show ? accentColor : 0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        lyricsButton.setColorFilter(new PorterDuffColorFilter(show ? accentColor : sheetOnColor(), PorterDuff.Mode.SRC_IN));
     }
 
     /** текст ищется сам: кэш → сеть; руками ничего вводить не нужно */
@@ -1758,10 +1794,11 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         lyricsView.setOffsetKey(lyricsKey);
         lyricsView.setTrackIdentity(playing);
         final long duration = (long) (playing.getDuration() * 1000);
-        lyricsView.setColors(accentColor, 0xFFFFFFFF);
+        lyricsView.setColors(accentColor, sheetOnColor());
+            lyricsView.setIslandSurfaceColor(sheetBaseColor());
         if (prevTrackButton != null) {
-            prevTrackButton.setColor(0xFFFFFFFF);
-            nextTrackButton.setColor(0xFFFFFFFF);
+            prevTrackButton.setColor(sheetOnColor());
+            nextTrackButton.setColor(sheetOnColor());
         }
         final int token = ++lyricsToken;
         PengramLyrics.request(playing, force, (key, raw, state) -> {
@@ -1929,7 +1966,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         }
         final float speed = MediaController.getInstance().getPlaybackSpeed(true);
         speedChip.setText(speedLabel(speed));
-        speedChip.setTextColor(Math.abs(speed - 1f) > 0.01f ? accentColor : 0xFFFFFFFF);
+        speedChip.setTextColor(Math.abs(speed - 1f) > 0.01f ? accentColor : sheetOnColor());
         if (speedPanel != null) {
             for (int a = 0; a < speedPanel.getChildCount(); ++a) {
                 final View child = speedPanel.getChildAt(a);
@@ -2252,10 +2289,94 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         }
     }
 
+    /** Базовый цвет фона плеера по выбранному режиму: тема — действительно тема. */
+    private int sheetBaseColor() {
+        final int bg = PengramConfig.getPlayerBg();
+        if (bg == PengramConfig.PLAYER_BG_THEME) {
+            final int surface = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            return ColorUtils.blendARGB(surface, accentColor, 0.10f);
+        }
+        if (bg == PengramConfig.PLAYER_BG_GRADIENT) {
+            final int surface = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            return ColorUtils.blendARGB(0xFF0E0E12, surface, 0.30f);
+        }
+        return 0xFF101014;
+    }
+
+    /** Цвет текста и иконок поверх фона: на светлой теме — тёмный, на тёмной — белый */
+    private int sheetOnColor() {
+        if (PengramConfig.getPlayerBg() == PengramConfig.PLAYER_BG_COVER
+                || PengramConfig.getPlayerBg() == PengramConfig.PLAYER_BG_DARK) {
+            return 0xFFFFFFFF;
+        }
+        return ColorUtils.calculateLuminance(sheetBaseColor()) > 0.55 ? 0xFF141419 : 0xFFFFFFFF;
+    }
+
+    private static String formatScrubTime(long ms) {
+        final long sec = Math.max(0L, ms / 1000);
+        final long h = sec / 3600;
+        final long m = (sec % 3600) / 60;
+        final long s = sec % 60;
+        return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+                : String.format(java.util.Locale.US, "%d:%02d", m, s);
+    }
+
+    private void updateScrubPreview(float progress) {
+        if (scrubPreview == null) {
+            return;
+        }
+        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        final long durationMs = playing != null ? Math.max(0L, (long) (playing.getDuration() * 1000)) : 0L;
+        scrubPreviewTime.setText(formatScrubTime(Math.round(durationMs * progress)) + " / " + formatScrubTime(durationMs));
+        try {
+            final Bitmap bmp = coverView != null ? coverView.getImageReceiver().getBitmap() : null;
+            scrubPreviewCover.setImageBitmap(bmp != null && !bmp.isRecycled() ? bmp : null);
+        } catch (Throwable ignore) {
+        }
+        if (scrubPreview.getVisibility() != View.VISIBLE) {
+            scrubPreview.setVisibility(View.VISIBLE);
+            scrubPreview.setAlpha(0f);
+            scrubPreview.setScaleX(0.85f);
+            scrubPreview.setScaleY(0.85f);
+            scrubPreview.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start();
+        }
+        scrubPreview.post(() -> positionScrubPreview(progress));
+    }
+
+    private void positionScrubPreview(float progress) {
+        if (scrubPreview == null || seekBarView == null) {
+            return;
+        }
+        final int pw = scrubPreview.getMeasuredWidth();
+        final int ph = scrubPreview.getMeasuredHeight();
+        if (pw <= 0 || ph <= 0) {
+            return;
+        }
+        final int[] a = new int[2];
+        final int[] b = new int[2];
+        seekBarView.getLocationOnScreen(a);
+        cardLayout.getLocationOnScreen(b);
+        float x = seekBarView.getX() + dp(9) + (seekBarView.getMeasuredWidth() - dp(18)) * progress - pw / 2f;
+        x = Math.max(dp(4), Math.min(x, cardLayout.getMeasuredWidth() - pw - dp(4)));
+        final float y = (a[1] - b[1]) - ph - dp(10);
+        scrubPreview.setTranslationX(x);
+        scrubPreview.setTranslationY(Math.max(dp(4), y));
+    }
+
+    private void hideScrubPreview() {
+        if (scrubPreview == null || scrubPreview.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        scrubPreview.animate().cancel();
+        scrubPreview.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(120)
+                .withEndAction(() -> scrubPreview.setVisibility(View.GONE)).start();
+    }
+
     /** цвет мог измениться в настройках — обновляем всё, что его носит */
     private void applyAccentToViews() {
         try {
-            lyricsView.setColors(accentColor, 0xFFFFFFFF);
+            lyricsView.setColors(accentColor, sheetOnColor());
+            lyricsView.setIslandSurfaceColor(sheetBaseColor());
             if (beatHalo != null) {
                 beatHalo.setAccentColor(accentColor);
             }

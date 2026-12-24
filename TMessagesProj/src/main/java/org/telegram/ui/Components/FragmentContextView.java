@@ -502,6 +502,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         pengramTicker = new PengramLyricsView(context);
         pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
         pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
+        pengramTicker.setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite));
         pengramTicker.setVisibility(GONE);
         addView(pengramTicker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, 36 + (isSideMenued ? 64 : 0) + 44, 0));
 
@@ -2351,6 +2352,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
         pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
+        pengramTicker.setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite));
         pengramTicker.setOffsetKey(key);
         pengramTicker.setTrackIdentity(messageObject);
         final long duration = (long) (messageObject.getDuration() * 1000);

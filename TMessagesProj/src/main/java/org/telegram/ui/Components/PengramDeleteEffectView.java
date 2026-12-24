@@ -1665,6 +1665,12 @@ public class PengramDeleteEffectView extends View {
             if (w <= 0 || h <= 0) {
                 return null;
             }
+            if ((long) w * h > 5_000_000L) {
+                // Гигантский снимок одним куском уходит в GPU-текстуру — прямой путь
+                // к EGL_BAD_ALLOC на ограниченных драйверах. Эффект пропускаем:
+                // сообщение удалится обычным способом.
+                return null;
+            }
             final Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             final Canvas canvas = new Canvas(bitmap);
             if (left != 0 || top != 0) {

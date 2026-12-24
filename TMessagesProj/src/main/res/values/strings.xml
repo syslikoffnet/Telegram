@@ -14389,6 +14389,12 @@
     <string name="PengramPlayerSeekStyleThin">Thin</string>
     <string name="PengramPlayerSeekStyleGlow">Soft glow</string>
     <string name="PengramPlayerSeekStyleDots">Dots</string>
+    <string name="PengramPlayerSeekStyleSegmented">Segmented</string>
+    <string name="PengramPlayerSeekStyleGradient">Gradient</string>
+    <string name="PengramPlayerSeekStylePill">Pill</string>
+    <string name="PengramDeleteHeader">Deleting messages</string>
+    <string name="PengramDeleteForPeerDefault">Also delete for the other person by default</string>
+    <string name="PengramDeleteForPeerDefaultInfo">When on, the “also delete for …” checkbox in the delete dialog starts checked. Nothing is deleted until you confirm.</string>
     <string name="PengramPlayerFavoritesHeader">Liked tracks (❤️)</string>
     <string name="PengramPlayerFavorites">“❤️” button in player &amp; notification</string>
     <string name="PengramPlayerFavoritesInfo">Shows a heart button in the player, mini-player, and system media notification to save tracks into your personal music channel or chat.</string>

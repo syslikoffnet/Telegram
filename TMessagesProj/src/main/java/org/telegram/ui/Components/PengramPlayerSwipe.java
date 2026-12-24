@@ -160,6 +160,12 @@ public final class PengramPlayerSwipe {
 
     private void begin(MotionEvent event) {
         tracking = enabled();
+        if (tracking) {
+            // Запрещаем родителям перехватывать жест сразу на DOWN: в списке
+            // чатов перехватчик папок иначе успевает раньше, чем свайп начнётся
+            // (в чатах такого перехватчика нет — потому там всё работало).
+            disallowParent();
+        }
         dragging = false;
         startX = event.getX();
         startY = event.getY();

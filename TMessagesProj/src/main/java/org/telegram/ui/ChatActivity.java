@@ -37163,11 +37163,11 @@ public class ChatActivity extends BaseFragment implements
                     // корзиной — на её месте действие, которое точно нужно.
                     final int deleteOption = pengramFirstPresentOption(
                             org.telegram.messenger.PengramConfig.MSG_ACTION_DELETE, options);
+                    // Единственный гейт — наличие «удалить» в меню: у ttl-сообщений и
+                    // защищённых постов пункт просто отсутствует, и корзина не подставится зря.
+                    // Прежние проверки ttl/protected ломали замену в ЛС с автoудалением.
                     final boolean linkTrash = org.telegram.messenger.PengramConfig.isMessageIslandLinkTrash()
-                            && deleteOption >= 0
-                            && (selectedObject == null || selectedObject.messageOwner == null
-                                    || (selectedObject.messageOwner.ttl_period == 0
-                                        && !selectedObject.isPaidSuggestedPostProtected()));
+                            && deleteOption >= 0;
                     for (int action : org.telegram.messenger.PengramConfig.getMessageIslandItems()) {
                         // Действие может быть недоступно этому сообщению (нет ссылки,
                         // не своё сообщение). Оно остаётся в полосе приглушённым,
@@ -52143,6 +52143,28 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(chatMode == MODE_SAVED && threadMessageId != getUserConfig().getClientUserId() ? R.string.Remove : R.string.Delete));
                 options.add(OPTION_DELETE);
                 icons.add(deleteIconRes);
+            }
+        }
+
+        // Pengram: «удалить» всегда выше «сохранить себе» — переставляем тройку
+        // (текст/действие/иконка), порядок остальных пунктов не трогаем.
+        {
+            int saveIndex = -1;
+            for (int i = 0; i < options.size(); i++) {
+                final int o = options.get(i);
+                if (o == OPTION_SAVE_TO_GALLERY || o == OPTION_SAVE_TO_GALLERY2 || o == OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC) {
+                    saveIndex = i;
+                    break;
+                }
+            }
+            final int deleteIndex = options.indexOf(OPTION_DELETE);
+            if (saveIndex >= 0 && deleteIndex > saveIndex) {
+                final Integer opt = options.remove(deleteIndex);
+                final CharSequence txt = items.remove(deleteIndex);
+                final Integer icn = icons.remove(deleteIndex);
+                options.add(saveIndex, opt);
+                items.add(saveIndex, txt);
+                icons.add(saveIndex, icn);
             }
         }
 

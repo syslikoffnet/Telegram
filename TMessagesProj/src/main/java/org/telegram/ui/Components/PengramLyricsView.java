@@ -45,6 +45,8 @@ public class PengramLyricsView extends View {
     private LinearGradient tickerIslandGradient;
     private int tickerIslandGradientWidth;
     private int tickerIslandGradientAccent;
+    private int tickerIslandGradientSurface;
+    private int islandSurfaceColor;
     private final ArrayList<PengramLyrics.Line> lines = new ArrayList<>();
     private final ArrayList<StaticLayout> layouts = new ArrayList<>();
     private final ArrayList<Integer> tops = new ArrayList<>();
@@ -487,6 +489,12 @@ public class PengramLyricsView extends View {
         return tickerMode || previewMode ? 0 : -1;
     }
 
+    /** Поверхность под островок бегущей строки: фон задаёт хозяин (тема/плеер), сам вид — акцент поверх него. */
+    public void setIslandSurfaceColor(int color) {
+        islandSurfaceColor = color;
+        tickerIslandGradient = null;
+    }
+
     /** Keep the compact header-lyrics island visibly designed even when word effects are disabled. */
     private void drawTickerIsland(Canvas canvas) {
         final float inset = AndroidUtilities.dp(3);
@@ -497,12 +505,22 @@ public class PengramLyricsView extends View {
         tickerIslandRect.set(inset, (getMeasuredHeight() - height) / 2f,
                 getMeasuredWidth() - inset, (getMeasuredHeight() + height) / 2f);
         if (tickerIslandGradient == null || tickerIslandGradientWidth != getMeasuredWidth()
-                || tickerIslandGradientAccent != accentColor) {
+                || tickerIslandGradientAccent != accentColor || tickerIslandGradientSurface != islandSurfaceColor) {
             tickerIslandGradientWidth = getMeasuredWidth();
             tickerIslandGradientAccent = accentColor;
+            tickerIslandGradientSurface = islandSurfaceColor;
+            final int[] islandColors;
+            if (islandSurfaceColor != 0) {
+                // Островок в тон обстановке: тема с лёгким акцентом вместо чёрной плашки
+                islandColors = new int[]{
+                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.16f), 242),
+                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.07f), 232),
+                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.13f), 242)};
+            } else {
+                islandColors = new int[]{ColorUtils.setAlphaComponent(accentColor, 54), ColorUtils.setAlphaComponent(accentColor, 24), ColorUtils.setAlphaComponent(accentColor, 46)};
+            }
             tickerIslandGradient = new LinearGradient(0, 0, Math.max(1, getMeasuredWidth()), 0,
-                    new int[]{ColorUtils.setAlphaComponent(accentColor, 54), ColorUtils.setAlphaComponent(accentColor, 24), ColorUtils.setAlphaComponent(accentColor, 46)},
-                    new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP);
+                    islandColors, new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP);
         }
         tickerIslandPaint.setShader(tickerIslandGradient);
         canvas.drawRoundRect(tickerIslandRect, height / 2f, height / 2f, tickerIslandPaint);

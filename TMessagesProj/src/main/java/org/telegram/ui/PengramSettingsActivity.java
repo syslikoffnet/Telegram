@@ -3355,6 +3355,10 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asCustom(spyStrip, 104));
         }
         items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramDeleteHeader)));
+        items.add(check(PengramConfig.KEY_DELETE_FOR_PEER_DEFAULT, false,
+                getString(R.string.PengramDeleteForPeerDefault)));
+        items.add(UItem.asShadow(getString(R.string.PengramDeleteForPeerDefaultInfo)));
         if (spySelectedAccount >= 0) {
             final int account = spySelectedAccount;
             final boolean own = PengramConfig.hasSpyProfile(account);
