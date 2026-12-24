@@ -464,6 +464,8 @@ public class PengramSettingsActivity extends UniversalFragment {
     private VoicePreviewView voicePreview;
     private org.telegram.ui.Components.PengramVoicePickerView voicePicker;
     private org.telegram.ui.Components.PengramMessagePreviewView previewMessages;
+    private org.telegram.ui.Components.PengramMessagePreviewView historyPreview;
+    private org.telegram.ui.Components.PengramLyricsPreviewView lyricsPreview;
     private org.telegram.ui.Components.PengramMessagePreviewView bubbleStudioPreview;
     private org.telegram.ui.Components.PengramDialogPreviewView appearanceDialogPreview;
     private FrameLayout islandPreviewRow;
@@ -1692,6 +1694,12 @@ public class PengramSettingsActivity extends UniversalFragment {
         if (previewMessages != null) {
             previewMessages.update();
         }
+        if (historyPreview != null) {
+            historyPreview.update();
+        }
+        if (lyricsPreview != null) {
+            lyricsPreview.update();
+        }
         if (bubbleStudioPreview != null) {
             bubbleStudioPreview.update();
         }
@@ -2308,7 +2316,7 @@ public class PengramSettingsActivity extends UniversalFragment {
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupExtra)));
         items.add(sectionRow(BTN_SECTION_FREEDOM, IconBackgroundColors.CYAN, R.drawable.settings_features,
-                getString(R.string.PengramSectionFreedom), null));
+                getString(R.string.PengramSectionFreedom), bypassStateName()));
         items.add(sectionRow(BTN_SECTION_GENERAL, IconBackgroundColors.GRAY, R.drawable.msg_settings,
                 getString(R.string.PengramSectionGeneral), null));
         items.add(sectionRow(BTN_VISUAL_EDITOR, IconBackgroundColors.BLUE_DEEP, R.drawable.msg_customize,
@@ -3379,6 +3387,16 @@ public class PengramSettingsActivity extends UniversalFragment {
         if (spySelectedAccount >= 0 && !org.telegram.messenger.UserConfig.getInstance(spySelectedAccount).isClientActivated()) {
             spySelectedAccount = -1;
         }
+        // то же превью, что в «Кастомизации», отдельным экземпляром: здесь оно
+        // отвечает на вопрос «как будет выглядеть сохранённое»
+        if (historyPreview == null && getContext() != null) {
+            historyPreview = new org.telegram.ui.Components.PengramMessagePreviewView(getContext(), getResourceProvider());
+        }
+        if (historyPreview != null) {
+            historyPreview.update();
+            items.add(UItem.asCustom(historyPreview));
+            items.add(UItem.asShadow(getString(R.string.PengramHistoryPreviewInfo)));
+        }
         items.add(UItem.asSettingsCell(BTN_SPY_ACCOUNT, R.drawable.msg_contacts,
                 getString(R.string.PengramSpyAccount), spyAccountName(spySelectedAccount)));
         if (spySelectedAccount >= 0) {
@@ -3501,6 +3519,37 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
     }
 
+    /** Живая сводка призрака: что именно сейчас не видно другим. Пересобирается
+     *  при каждом заходе в раздел и после любого переключателя. */
+    private CharSequence ghostStatusText(boolean autoOffline, boolean voiceRead, boolean reactions) {
+        if (!PengramConfig.ghostMode) {
+            return getString(R.string.PengramGhostStatusOff);
+        }
+        final ArrayList<String> active = new ArrayList<>();
+        if (PengramConfig.dontSendRead) {
+            active.add(getString(R.string.PengramGhostHiddenRead));
+        }
+        if (PengramConfig.dontSendStoryViews) {
+            active.add(getString(R.string.PengramGhostHiddenStories));
+        }
+        if (PengramConfig.hideOnline || autoOffline) {
+            active.add(getString(R.string.PengramGhostHiddenOnline));
+        }
+        if (PengramConfig.dontSendTyping) {
+            active.add(getString(R.string.PengramGhostHiddenTyping));
+        }
+        if (voiceRead) {
+            active.add(getString(R.string.PengramGhostHiddenVoiceRead));
+        }
+        if (reactions) {
+            active.add(getString(R.string.PengramGhostHiddenReactions));
+        }
+        if (active.isEmpty()) {
+            return getString(R.string.PengramGhostStatusEmpty);
+        }
+        return LocaleController.formatString(R.string.PengramGhostStatusHidden, TextUtils.join(", ", active));
+    }
+
     private void fillGhost(ArrayList<UItem> items) {
         final boolean autoOffline = PengramConfig.getBool(PengramConfig.KEY_GHOST_AUTO_OFFLINE, true);
         final boolean voiceRead = PengramConfig.getBool(PengramConfig.KEY_GHOST_DONT_SEND_VOICE_READ, true);
@@ -3529,6 +3578,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                     }
                 })
         );
+        items.add(UItem.asShadow(ghostStatusText(autoOffline, voiceRead, reactions)));
         if (ghostExpanded) {
             items.add(UItem.asRoundCheckbox(BTN_DONT_READ, getString(R.string.PengramGhostDontRead)).setChecked(PengramConfig.dontSendRead).setPad(1));
             items.add(UItem.asRoundCheckbox(BTN_DONT_STORY, getString(R.string.PengramGhostDontStory)).setChecked(PengramConfig.dontSendStoryViews).setPad(1));
@@ -3538,9 +3588,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_VOICE_READ, true, getString(R.string.PengramGhostDontSendVoiceRead)));
             items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_REACTIONS, false, getString(R.string.PengramGhostDontSendReactions)));
         }
-        items.add(UItem.asShadow(getString(R.string.PengramGhostInfo)
-                + "\n\n" + getString(R.string.PengramGhostWhatHeader) + ": "
-                + getString(R.string.PengramGhostWhatInfo)));
+        items.add(UItem.asShadow(getString(R.string.PengramGhostInfo)));
 
         items.add(UItem.asHeader(getString(R.string.PengramGhostExtraHeader)));
         items.add(checkInfo(PengramConfig.KEY_GHOST_READ_ON_REPLY, true,
@@ -4350,6 +4398,15 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asShadow(getString(R.string.PengramLyricsNeedsNewPlayer)));
             return;
         }
+            // сначала образец — все слайдеры ниже видно в действии сразу
+            if (lyricsPreview == null && getContext() != null) {
+                lyricsPreview = new org.telegram.ui.Components.PengramLyricsPreviewView(getContext());
+            }
+            if (lyricsPreview != null) {
+                lyricsPreview.update();
+                items.add(UItem.asCustom(lyricsPreview));
+                items.add(UItem.asShadow(getString(R.string.PengramLyricsPreviewInfo)));
+            }
             items.add(UItem.asHeader(getString(R.string.PengramLyricsSyncHeader)));
             items.add(checkInfo(PengramConfig.KEY_LYRICS_AUTO, true,
                     getString(R.string.PengramLyricsAuto), getString(R.string.PengramLyricsAutoInfo)));
@@ -4387,13 +4444,23 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asHeader(getString(R.string.PengramLyricsSize)));
             items.add(UItem.asIntSlideView(1, 14, PengramConfig.getLyricsSize(), 40,
                     value -> value + " dp",
-                    value -> PengramConfig.setLyricsSize(value)));
+                    value -> {
+                        PengramConfig.setLyricsSize(value);
+                        if (lyricsPreview != null) {
+                            lyricsPreview.update();
+                        }
+                    }));
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader(getString(R.string.PengramLyricsDim)));
             items.add(UItem.asIntSlideView(1, 5, PengramConfig.getLyricsDim(), 100,
                     value -> value + "%",
-                    value -> PengramConfig.setLyricsDim(value)));
+                    value -> {
+                        PengramConfig.setLyricsDim(value);
+                        if (lyricsPreview != null) {
+                            lyricsPreview.update();
+                        }
+                    }));
             items.add(UItem.asShadow(getString(R.string.PengramLyricsDimInfo)));
 
             items.add(UItem.asHeader(getString(R.string.PengramLyricsSpeed)));
