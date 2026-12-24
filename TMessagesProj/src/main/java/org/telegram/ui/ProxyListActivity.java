@@ -80,6 +80,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private final static boolean IS_PROXY_ROTATION_AVAILABLE = true;
     private static final int MENU_DELETE = 0;
     private static final int MENU_SHARE = 1;
+    private static final int MENU_PIN = 2;
 
     private ListAdapter listAdapter;
     private RecyclerListView listView;
@@ -193,9 +194,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
 
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
-            textView.setText(proxyInfo.settings.getType() == ProxySettings.Type.WEB
+            textView.setText((proxyInfo.pinned ? "\uD83D\uDCCC " : "") + (proxyInfo.settings.getType() == ProxySettings.Type.WEB
                     ? proxyInfo.settings.getAddress() + " (WEB)"
-                    : proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort());
+                    : proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort()));
             currentInfo = proxyInfo;
         }
 
@@ -527,6 +528,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
         SimpleActionBarMenu actionMode = simpleActionBar.createActionMode();
 
+        actionMode.addItemWithWidth(MENU_PIN, R.drawable.chats_pin, AndroidUtilities.dp(54))
+                .setContentDescription(getString(R.string.PengramProxyPin));
         shareMenuItem = actionMode.addItemWithWidth(MENU_SHARE, R.drawable.msg_share, AndroidUtilities.dp(54));
         shareMenuItem.setContentDescription(getString(R.string.StickersShare));
         deleteMenuItem = actionMode.addItemWithWidth(MENU_DELETE, R.drawable.msg_delete, AndroidUtilities.dp(54));
@@ -573,6 +576,43 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             ThemeBind.textColor(button, Theme.key_text_RedBold);
                         }
                         break;
+                    case MENU_PIN: {
+                        // Pengram: закрепить выбранные прокси. Если все уже
+                        // закреплены — открепить. Закреплённое становится
+                        // текущим (ротация с него не уводит), как при выборе тапом.
+                        boolean allPinned = true;
+                        for (SharedConfig.ProxyInfo info : selectedItems) {
+                            if (!info.pinned) {
+                                allPinned = false;
+                                break;
+                            }
+                        }
+                        SharedConfig.ProxyInfo firstPinned = null;
+                        for (SharedConfig.ProxyInfo info : selectedItems) {
+                            info.pinned = !allPinned;
+                            if (info.pinned && firstPinned == null) {
+                                firstPinned = info;
+                            }
+                        }
+                        if (firstPinned != null) {
+                            useProxySettings = true;
+                            SharedPreferences.Editor pinEditor = MessagesController.getGlobalMainSettings().edit();
+                            firstPinned.settings.toSharedPreferences(pinEditor);
+                            pinEditor.putBoolean("proxy_enabled", true);
+                            pinEditor.commit();
+                            SharedConfig.currentProxy = firstPinned;
+                            ConnectionsManager.setProxySettings(true, SharedConfig.currentProxy.settings);
+                            NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+                            NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
+                        }
+                        SharedConfig.saveProxyList();
+                        updateRows(true);
+                        if (listAdapter != null) {
+                            listAdapter.clearSelected();
+                        }
+                        break;
+                    }
                     case MENU_SHARE:
                         StringBuilder links = new StringBuilder();
                         for (SharedConfig.ProxyInfo info : selectedItems) {
@@ -652,11 +692,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
             boolean isChecking = checking;
             Collections.sort(proxyList, (o1, o2) -> {
-                long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
+                long bias1 = (o1.pinned ? -400000 : 0) + (SharedConfig.currentProxy == o1 ? -200000 : 0);
                 if (!o1.available) {
                     bias1 += 100000;
                 }
-                long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
+                long bias2 = (o2.pinned ? -400000 : 0) + (SharedConfig.currentProxy == o2 ? -200000 : 0);
                 if (!o2.available) {
                     bias2 += 100000;
                 }

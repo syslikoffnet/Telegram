@@ -993,6 +993,7 @@
     <string name="PengramAudioInfo">Запись и воспроизведение голосовых сообщений и звонков.</string>
     <string name="PengramSavedToSaved">Сохранено в Избранное</string>
     <string name="PengramIdCopiedMessage">ID сообщения скопирован</string>
+    <string name="PengramProxyPin">Закрепить прокси</string>
     <string name="PengramPdfLoading">Открываем PDF…</string>
     <string name="PengramPdfOpenFailed">Не удалось открыть PDF здесь — открываем в другом приложении</string>
     <string name="PengramPdfOpenExternal">Открыть в другом приложении</string>

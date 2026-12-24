@@ -59,7 +59,9 @@ public class SharedConfig {
      */
     private final static int PROXY_SCHEMA_V2 = 2;
     private final static int PROXY_SCHEMA_V3 = 3;
-    private final static int PROXY_CURRENT_SCHEMA_VERSION = PROXY_SCHEMA_V3;
+    // V4 (Pengram): pinned flag — закреплённый прокси не отдаётся ротации
+    private final static int PROXY_SCHEMA_V4 = 4;
+    private final static int PROXY_CURRENT_SCHEMA_VERSION = PROXY_SCHEMA_V4;
 
     public final static int PASSCODE_TYPE_PIN = 0,
             PASSCODE_TYPE_PASSWORD = 1;
@@ -383,6 +385,8 @@ public class SharedConfig {
         public boolean checking;
         public boolean available;
         public long availableCheckTime;
+        /** Pengram: закреплён — ротация не уводит с него, в списках всегда сверху */
+        public boolean pinned;
 
         public ProxyInfo(@NonNull ProxySettings proxySettings) {
             settings = proxySettings;
@@ -416,6 +420,9 @@ public class SharedConfig {
             info.availableCheckTime = availableCheckTime;
             info.ping = ping;
             info.available = ping > 0;
+            if (version >= PROXY_SCHEMA_V4) {
+                info.pinned = data.readByte(false) != 0;
+            }
 
             return info;
         }
@@ -429,6 +436,7 @@ public class SharedConfig {
             data.writeInt64(ping);
             data.writeInt64(availableCheckTime);
             data.writeInt32(ProxySettings.typeToInt(settings.getType()));
+            data.writeByte(pinned ? 1 : 0);
         }
     }
 
@@ -1461,7 +1469,7 @@ public class SharedConfig {
             if (count == -1) { // V2 or newer
                 int version = data.readByte(false);
 
-                if (version == PROXY_SCHEMA_V2 || version == PROXY_SCHEMA_V3) {
+                if (version == PROXY_SCHEMA_V2 || version == PROXY_SCHEMA_V3 || version == PROXY_SCHEMA_V4) {
                     count = data.readInt32(false);
 
                     for (int i = 0; i < count; i++) {
@@ -1498,11 +1506,11 @@ public class SharedConfig {
     public static void saveProxyList() {
         List<ProxyInfo> infoToSerialize = new ArrayList<>(proxyList);
         Collections.sort(infoToSerialize, (o1, o2) -> {
-            long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
+            long bias1 = (o1.pinned ? -400000 : 0) + (SharedConfig.currentProxy == o1 ? -200000 : 0);
             if (!o1.available) {
                 bias1 += 100000;
             }
-            long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
+            long bias2 = (o2.pinned ? -400000 : 0) + (SharedConfig.currentProxy == o2 ? -200000 : 0);
             if (!o2.available) {
                 bias2 += 100000;
             }

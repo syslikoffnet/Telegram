@@ -63,8 +63,19 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
             return;
         }
 
+        // Pengram: закреплённый прокси не отдаём ротации, пока он доступен
+        if (SharedConfig.currentProxy != null && SharedConfig.currentProxy.pinned
+                && SharedConfig.currentProxy.available && !SharedConfig.currentProxy.checking) {
+            return;
+        }
+
         List<SharedConfig.ProxyInfo> sortedList = new ArrayList<>(SharedConfig.proxyList);
-        Collections.sort(sortedList, (o1, o2) -> Long.compare(o1.ping, o2.ping));
+        Collections.sort(sortedList, (o1, o2) -> {
+            if (o1.pinned != o2.pinned) {
+                return o1.pinned ? -1 : 1;
+            }
+            return Long.compare(o1.ping, o2.ping);
+        });
         for (SharedConfig.ProxyInfo info : sortedList) {
             if (info == SharedConfig.currentProxy || info.checking || !info.available) {
                 continue;
