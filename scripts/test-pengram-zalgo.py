@@ -14,12 +14,13 @@ dialogobj = (java / 'messenger/DialogObject.java').read_text()
 
 
 def is_mark(c):
-    return unicodedata.category(c) in ('Mn', 'Me', 'Mc')
+    # Mn/Me only (extera parity): Mc vowel signs are real language, not zalgo
+    return ord(c) >= 0x0300 and unicodedata.category(c) in ('Mn', 'Me')
 
 
 def is_zalgo_range(c):
     o = ord(c)
-    return (0x0300 <= o <= 0x036F or 0x0483 <= o <= 0x0489 or 0x1AB0 <= o <= 0x1AFF
+    return (0x0300 <= o <= 0x036F or 0x1AB0 <= o <= 0x1AFF
             or 0x1DC0 <= o <= 0x1DFF or 0x20D0 <= o <= 0x20FF or 0xFE20 <= o <= 0xFE2F)
 
 
@@ -32,10 +33,11 @@ def limit(c):
     return 2 if is_zalgo_range(c) else 4
 
 
-def filter_zalgo(text):  # port of PengramConfig.filterZalgo
+def filter_zalgo(text):  # port of PengramConfig.filterZalgo (code-point based)
     sb = None
     run = 0
     run_start = -1
+    run_limit = 4
     dropping = False
     for i, c in enumerate(text):
         if is_bidi(c):
@@ -47,8 +49,11 @@ def filter_zalgo(text):  # port of PengramConfig.filterZalgo
                 sb = list(text[:i])
             if run == 0:
                 run_start = len(sb)
+                run_limit = limit(c)
+            else:
+                run_limit = min(run_limit, limit(c))
             run += 1
-            if run > limit(c):
+            if run > run_limit:
                 if not dropping:
                     del sb[run_start:]
                     dropping = True
@@ -59,6 +64,7 @@ def filter_zalgo(text):  # port of PengramConfig.filterZalgo
                 sb.append(c)
             run = 0
             dropping = False
+            run_limit = 4
     return text if sb is None else ''.join(sb)
 
 
@@ -84,9 +90,28 @@ assert filter_zalgo('x\u202Ey') == 'xy'
 assert filter_zalgo('x\u2066y\u2069') == 'xy'
 assert filter_zalgo('и\u0306\u202e') == 'и\u0306'
 
+# matrix divergences vs the previous char-based version (extera-parity semantics):
+# - Mc marks are not counted: a long Indic spacing-mark run is language, kept
+assert filter_zalgo('क' + '\u093f' * 6) == 'क' + '\u093f' * 6
+# - mixed run: limit is the MIN over the run (diacritic member caps the whole run)
+assert filter_zalgo('a' + '\u0300' * 2 + '\u093c' * 2 + 'b') == 'ab'
+assert filter_zalgo('a' + '\u093c' * 2 + '\u0300' * 2 + 'b') == 'ab'
+# - Cyrillic combining block is a script: 3 kept, 5 dropped (limit 4, not 2)
+assert filter_zalgo('а' + '\u0483' * 3) == 'а' + '\u0483' * 3
+assert filter_zalgo('а' + '\u0483' * 5) == 'а'
+# - supplementary-plane marks count as ONE code point (not two surrogates):
+sup = chr(0x1D17B)  # MUSICAL SYMBOL COMBINING ACCENT, Mn, supplementary plane
+assert unicodedata.category(sup) == 'Mn'
+assert filter_zalgo('a' + sup * 3) == 'a' + sup * 3      # 3 kept (limit 4)
+assert filter_zalgo('a' + sup * 5 + 'b') == 'ab'          # 5 dropped whole
+assert filter_zalgo('a' + sup * 2 + '\u0300' * 2) == 'a'  # mixed min-limit, astral member
+
 # source wiring
 assert 'public static CharSequence filterZalgoSpannable(CharSequence text)' in config
 assert 'isBidiOverrideChar' in config and 'zalgoRunLimit' in config
+assert 'Character.codePointAt(text, i)' in config  # code-point iteration
+assert 'COMBINING_SPACING_MARK' not in config      # Mc no longer counted
+assert '0x0483' not in config and '\\u0483' not in config  # Cyrillic block not diacritic
 assert 'filterZalgoSpannable(messageText)' in msgobj and '.toString()' not in msgobj.split('filterZalgoSpannable(messageText)')[0].split('\n')[-2]
 assert 'user.first_name = PengramConfig.filterZalgo' not in controller
 assert 'chat.title = PengramConfig.filterZalgo' not in controller

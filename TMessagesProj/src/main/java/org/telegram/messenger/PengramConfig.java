@@ -1470,11 +1470,15 @@ public class PengramConfig {
 
     /**
      * Фильтр Zalgo по поведению: трогаем только длинные цепочки комбинируемых
-     * знаков. Короткие цепочки — нормальные языки (разложенные й/ё, тональные
-     * знаки вьетнамского, зачёркивание, клавиша 1️⃣), их не трогаем вовсе.
-     * Длинная цепочка сносится целиком: больше 2 знаков в диакритических
-     * блоках и больше 4 в остальных письменностях. Подделка направления
-     * текста (U+202A–202E, U+2066–2069) убирается всегда; U+200E/U+200F/U+061C
+     * знаков (только Mn/Me — как взрослые фильтры; Mc — легальные гласные
+     * письменностей Indic и в цепочку не входят). Короткие цепочки — нормальные
+     * языки (разложенные й/ё, тональные знаки вьетнамского, зачёркивание,
+     * клавиша 1️⃣), их не трогаем вовсе. Длинная цепочка сносится целиком:
+     * больше 2 знаков в диакритических блоках и больше 4 в остальных
+     * письменностях; для смешанной цепочки лимит — минимум по всем её знакам.
+     * Подсчёт — по код-поинтам: supplementary-знаки вне BMP считаются одним
+     * знаком, а не двумя суррогатами. Подделка направления текста
+     * (U+202A–202E, U+2066–2069) убирается всегда; U+200E/U+200F/U+061C
      * не трогаем — они нужны ивриту и арабскому.
      */
     public static CharSequence filterZalgo(CharSequence text) {
@@ -1487,40 +1491,45 @@ public class PengramConfig {
         StringBuilder sb = null;
         int runLength = 0;
         int runStart = -1;
+        int runLimit = 4;
         boolean dropping = false;
-        for (int i = 0; i < text.length(); ++i) {
-            final char c = text.charAt(i);
-            if (isBidiOverrideChar(c)) {
+        for (int i = 0; i < text.length(); ) {
+            final int cp = Character.codePointAt(text, i);
+            final int cc = Character.charCount(cp);
+            if (isBidiOverrideChar(cp)) {
                 if (sb == null) {
                     sb = new StringBuilder(text.length());
                     sb.append(text, 0, i);
                 }
-                continue;
-            }
-            if (isCombiningMark(c)) {
+            } else if (isZalgoMark(cp)) {
                 if (sb == null) {
                     sb = new StringBuilder(text.length());
                     sb.append(text, 0, i);
                 }
                 if (runLength == 0) {
                     runStart = sb.length();
+                    runLimit = zalgoRunLimit(cp);
+                } else {
+                    runLimit = Math.min(runLimit, zalgoRunLimit(cp));
                 }
                 runLength++;
-                if (runLength > zalgoRunLimit(c)) {
+                if (runLength > runLimit) {
                     if (!dropping) {
                         sb.setLength(runStart);
                         dropping = true;
                     }
                 } else if (!dropping) {
-                    sb.append(c);
+                    sb.appendCodePoint(cp);
                 }
             } else {
                 if (sb != null) {
-                    sb.append(c);
+                    sb.append(text, i, i + cc);
                 }
                 runLength = 0;
                 dropping = false;
+                runLimit = 4;
             }
+            i += cc;
         }
         return sb == null ? text : sb.toString();
     }
@@ -1540,38 +1549,42 @@ public class PengramConfig {
         char[] chars = null;
         int runLength = 0;
         int runStart = -1;
+        int runLimit = 4;
         boolean dropping = false;
-        for (int i = 0; i < text.length(); ++i) {
-            final char c = text.charAt(i);
-            if (isBidiOverrideChar(c)) {
+        for (int i = 0; i < text.length(); ) {
+            final int cp = Character.codePointAt(text, i);
+            final int cc = Character.charCount(cp);
+            if (isBidiOverrideChar(cp)) {
                 if (chars == null) {
                     chars = text.toCharArray();
                 }
-                chars[i] = '\u200C';
-                continue;
-            }
-            if (isCombiningMark(c)) {
+                for (int k = 0; k < cc; k++) {
+                    chars[i + k] = '\u200C';
+                }
+            } else if (isZalgoMark(cp)) {
                 if (chars == null) {
                     chars = text.toCharArray();
                 }
                 if (runLength == 0) {
                     runStart = i;
+                    runLimit = zalgoRunLimit(cp);
+                } else {
+                    runLimit = Math.min(runLimit, zalgoRunLimit(cp));
                 }
                 runLength++;
-                if (runLength > zalgoRunLimit(c)) {
-                    if (!dropping) {
-                        for (int j = runStart; j <= i; ++j) {
-                            chars[j] = '\u200C';
-                        }
-                        dropping = true;
-                    } else {
-                        chars[i] = '\u200C';
+                if (runLength > runLimit) {
+                    final int from = dropping ? i : runStart;
+                    for (int k = from; k < i + cc; k++) {
+                        chars[k] = '\u200C';
                     }
+                    dropping = true;
                 }
             } else {
                 runLength = 0;
                 dropping = false;
+                runLimit = 4;
             }
+            i += cc;
         }
         return chars == null ? text : new String(chars);
     }
@@ -1590,66 +1603,75 @@ public class PengramConfig {
         final android.text.SpannableStringBuilder sb = text instanceof android.text.SpannableStringBuilder
                 ? (android.text.SpannableStringBuilder) text
                 : new android.text.SpannableStringBuilder(text);
-        final String zwnj = "\u200C";
         int runLength = 0;
         int runStart = -1;
+        int runLimit = 4;
         boolean dropping = false;
-        for (int i = 0; i < sb.length(); ++i) {
-            final char c = sb.charAt(i);
-            if (isBidiOverrideChar(c)) {
-                sb.replace(i, i + 1, zwnj);
-                continue;
-            }
-            if (isCombiningMark(c)) {
+        for (int i = 0; i < sb.length(); ) {
+            final int cp = Character.codePointAt(sb, i);
+            final int cc = Character.charCount(cp);
+            if (isBidiOverrideChar(cp)) {
+                sb.replace(i, i + cc, zwnjFill(cc));
+            } else if (isZalgoMark(cp)) {
                 if (runLength == 0) {
                     runStart = i;
+                    runLimit = zalgoRunLimit(cp);
+                } else {
+                    runLimit = Math.min(runLimit, zalgoRunLimit(cp));
                 }
                 runLength++;
-                if (runLength > zalgoRunLimit(c)) {
+                if (runLength > runLimit) {
                     if (!dropping) {
-                        final int len = i + 1 - runStart;
-                        final StringBuilder fill = new StringBuilder(len);
-                        for (int j = 0; j < len; ++j) {
-                            fill.append('\u200C');
-                        }
-                        sb.replace(runStart, i + 1, fill.toString());
+                        sb.replace(runStart, i + cc, zwnjFill(i + cc - runStart));
                         dropping = true;
                     } else {
-                        sb.replace(i, i + 1, zwnj);
+                        sb.replace(i, i + cc, zwnjFill(cc));
                     }
                 }
             } else {
                 runLength = 0;
                 dropping = false;
+                runLimit = 4;
             }
+            i += cc;
         }
         return sb;
     }
 
-    private static boolean isCombiningMark(char c) {
-        final int type = Character.getType(c);
+    private static String zwnjFill(int count) {
+        final StringBuilder fill = new StringBuilder(count);
+        for (int i = 0; i < count; i++) {
+            fill.append('\u200C');
+        }
+        return fill.toString();
+    }
+
+    /** только Mn/Me: Mc (гласные Indic и т.п.) не zalgo-вектор и не считается */
+    private static boolean isZalgoMark(int codePoint) {
+        if (codePoint < 0x0300) {
+            return false;
+        }
+        final int type = Character.getType(codePoint);
         return type == Character.NON_SPACING_MARK
-                || type == Character.ENCLOSING_MARK
-                || type == Character.COMBINING_SPACING_MARK;
+                || type == Character.ENCLOSING_MARK;
     }
 
     /** диакритические блоки, где цепочка из 3+ знаков уже не язык, а zalgo */
-    private static boolean isZalgoRangeMark(char c) {
-        return (c >= '\u0300' && c <= '\u036F')    // Combining Diacritical Marks
-                || (c >= '\u0483' && c <= '\u0489') // Cyrillic combining
-                || (c >= '\u1AB0' && c <= '\u1AFF') // Extended
-                || (c >= '\u1DC0' && c <= '\u1DFF') // Supplement
-                || (c >= '\u20D0' && c <= '\u20FF') // Combining for symbols (вкл. U+20E3)
-                || (c >= '\uFE20' && c <= '\uFE2F');// Half marks
+    private static boolean isZalgoRangeMark(int codePoint) {
+        return (codePoint >= 0x0300 && codePoint <= 0x036F)    // Combining Diacritical Marks
+                || (codePoint >= 0x1AB0 && codePoint <= 0x1AFF) // Extended
+                || (codePoint >= 0x1DC0 && codePoint <= 0x1DFF) // Supplement
+                || (codePoint >= 0x20D0 && codePoint <= 0x20FF) // Combining for symbols (вкл. U+20E3)
+                || (codePoint >= 0xFE20 && codePoint <= 0xFE2F); // Half marks
     }
 
-    private static int zalgoRunLimit(char c) {
-        return isZalgoRangeMark(c) ? 2 : 4;
+    private static int zalgoRunLimit(int codePoint) {
+        return isZalgoRangeMark(codePoint) ? 2 : 4;
     }
 
     /** явная подделка направления текста; U+200E/U+200F/U+061C сюда не входят */
-    private static boolean isBidiOverrideChar(char c) {
-        return (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
+    private static boolean isBidiOverrideChar(int codePoint) {
+        return (codePoint >= 0x202A && codePoint <= 0x202E) || (codePoint >= 0x2066 && codePoint <= 0x2069);
     }
 
     public static boolean isBackgroundMode() { return getBool(KEY_BACKGROUND_MODE, false); }
