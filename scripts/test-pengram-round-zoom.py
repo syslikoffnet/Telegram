@@ -47,7 +47,8 @@ check("cameraController.setZoom(0f)" not in session, "session: no legacy setZoom
 for token in [
     "readMinimumZoomRatio",
     "readLensPresets",
-    "LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID",
+    "basePhysicalCameraId",
+    "sensorAreaOfPhysical",
     "getPhysicalCameraIds()",
     "LENS_INFO_AVAILABLE_FOCAL_LENGTHS",
     "new RoundVideoSession.LensPreset(1f, baseFocalLength)",
@@ -60,6 +61,7 @@ for token in [
 ]:
     check(token in ctrl, f"RoundVideoCameraController: {token}")
 check("1f + zoomProgress * (maximumZoomRatio - 1f)" not in ctrl, "controller: legacy 1x-anchored formula gone")
+check("LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID" not in ctrl, "controller: active-id is CaptureResult metadata, not a characteristics key")
 check("zoomProgress = 0f;" not in ctrl.split("switchCameraIfNeeded")[1].split("}")[0]
       if "switchCameraIfNeeded" in ctrl else False, "controller: switch does not zero zoomProgress")
 

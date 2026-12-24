@@ -2466,10 +2466,16 @@ final class RoundVideoCameraController {
 
     /**
      * Lens presets of the selected logical camera: one entry per physical
-     * camera whose focal length, relative to the active physical lens, falls
-     * inside the zoom-ratio range — plus the 1x entry itself. Switching a
-     * preset only changes CONTROL_ZOOM_RATIO on the same logical camera; the
-     * HAL performs the physical lens switch, so no camera device is reopened.
+     * camera whose focal length, relative to the 1x lens, falls inside the
+     * zoom-ratio range — plus the 1x entry itself. Switching a preset only
+     * changes CONTROL_ZOOM_RATIO on the same logical camera; the HAL performs
+     * the physical lens switch, so no camera device is reopened.
+     *
+     * The active physical id at 1x is CaptureResult metadata, not a static
+     * characteristic, so the 1x lens is identified heuristically: the
+     * physical camera whose focal length matches the logical camera's first
+     * available focal length (logical characteristics are derived from the
+     * main physical camera), falling back to the largest sensor.
      */
     @NonNull
     private List<RoundVideoSession.LensPreset> readLensPresets(
@@ -2481,15 +2487,16 @@ final class RoundVideoCameraController {
         List<RoundVideoSession.LensPreset> presets = new ArrayList<>();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                String activePhysicalId = selectedCharacteristics.get(
-                        CameraCharacteristics.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID);
-                baseFocalLength = focalLengthOfPhysical(activePhysicalId);
+                java.util.Set<String> physicalIds = selectedCharacteristics.getPhysicalCameraIds();
+                String basePhysicalId = basePhysicalCameraId(
+                        selectedCharacteristics, physicalIds);
+                baseFocalLength = focalLengthOfPhysical(basePhysicalId);
                 if (baseFocalLength <= 0f) {
                     baseFocalLength = firstFocalLength(selectedCharacteristics);
                 }
                 if (baseFocalLength > 0f) {
-                    for (String physicalId : selectedCharacteristics.getPhysicalCameraIds()) {
-                        if (physicalId.equals(activePhysicalId)) continue;
+                    for (String physicalId : physicalIds) {
+                        if (physicalId.equals(basePhysicalId)) continue;
                         float focalLength = focalLengthOfPhysical(physicalId);
                         if (focalLength <= 0f) continue;
                         float ratio = focalLength / baseFocalLength;
@@ -2531,6 +2538,45 @@ final class RoundVideoCameraController {
         float[] focalLengths = characteristics.get(
                 CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
         return focalLengths != null && focalLengths.length > 0 ? focalLengths[0] : 0f;
+    }
+
+    /** The physical camera backing the logical camera at 1x (see readLensPresets). */
+    @Nullable
+    private String basePhysicalCameraId(
+            @NonNull CameraCharacteristics selectedCharacteristics,
+            @NonNull java.util.Set<String> physicalIds
+    ) {
+        float logicalFocalLength = firstFocalLength(selectedCharacteristics);
+        if (logicalFocalLength > 0f) {
+            for (String physicalId : physicalIds) {
+                if (Math.abs(focalLengthOfPhysical(physicalId) - logicalFocalLength) < 0.01f) {
+                    return physicalId;
+                }
+            }
+        }
+        String largestSensorId = null;
+        long largestSensorArea = 0L;
+        for (String physicalId : physicalIds) {
+            long area = sensorAreaOfPhysical(physicalId);
+            if (area > largestSensorArea) {
+                largestSensorArea = area;
+                largestSensorId = physicalId;
+            }
+        }
+        return largestSensorId;
+    }
+
+    private long sensorAreaOfPhysical(@Nullable String physicalId) {
+        if (physicalId == null || cameraManager == null) return 0L;
+        try {
+            Rect activeArray = cameraManager.getCameraCharacteristics(physicalId).get(
+                    CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+            return activeArray == null
+                    ? 0L
+                    : (long) activeArray.width() * activeArray.height();
+        } catch (Throwable ignore) {
+            return 0L;
+        }
     }
 
     private boolean isTorchAvailable() {
