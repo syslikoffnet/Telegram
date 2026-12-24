@@ -100,7 +100,8 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
     private float blink;                  // 0 — глаза открыты, 1 — закрыты
     /** микродвижения взгляда: без них глазницы выглядят нарисованными */
     private float eyeMoveTimer = 1.2f;
-    private float eyeX, eyeY, eyeTargetX, eyeTargetY;
+    private float eyeX, eyeY;
+    private volatile float eyeTargetX, eyeTargetY;
 
     private volatile float flip;          // 0..1 — сальто назад
     private volatile boolean flipping;
@@ -110,7 +111,25 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
     private volatile float wave;          // сколько ещё секунд махать крылом
     private volatile float beat;          // 0..1 — затухающий отклик на удар
     private volatile float energy;        // 0..1 — насколько сейчас громко играет
-    private float wingAngle;              // текущий угол крыльев, градусы
+    // --- сочная вторичная моторика -----------------------------------------
+    // Всё ниже — дешёвые пружины и таймеры без аллокаций: живой пингвин
+    // отличается от каменного не полигонами, а тем, что части тела
+    // отстают друг от друга, предвосхищают прыжок и смотрят по сторонам.
+    private float crouchTimer;              // >0 — приседает перед прыжком
+    private float anticipation;             // 0..1 глубина приседа
+    private float wingLeftAngle, wingRightAngle;
+    private float wingTrail, wingTrailVel;  // крылья отстают от вращения тела
+    private float wingFlare;                // разлёт крыльев от центробежной силы
+    private float lagAngle, lagVel;         // хохолок/аксессуар болтаются следом
+    private float glanceTimer = 3.5f;       // когда в следующий раз оглянуться
+    private float glanceT;                  // >0 — сейчас оглядывается
+    private float glanceYaw, glanceYawTarget;
+    private float stretchTimer = 14f;       // когда потянуться
+    private float stretchT;                 // >0 — тянется (обратный отсчёт)
+    private float stretchPose;              // 0..1 текущая фаза потягивания
+    private volatile float gazeHold;        // палец на экране — взгляд за ним
+    /** энергосбережение системы: в покое тогда реже кадры, батарея дольше */
+    private volatile boolean powerSaveMode;
 
     /**
      * Кадрирование сцены. Шапки уходят вверх на разную высоту (колпак
@@ -133,6 +152,13 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
     private static final float CAM_FILL = 0.97f;
     /** воздух над шляпой и под лапками, в мировых единицах */
     private static final float CAM_MARGIN = 0.035f;
+    /**
+     * Кадр пингвина мягкий и без мелких деталей: рендер длинной стороной
+     * не больше этого числа пикселей выглядит так же, но на больших
+     * экранах в разы дешевле по fill-rate. TextureView сам растянет
+     * буфер на вьюху; пропорции не меняются (масштаб одинаков по осям).
+     */
+    private static final int MAX_GL_EDGE = 720;
 
     private final float[] projection = new float[16];
     private final float[] view = new float[16];
@@ -216,6 +242,11 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
             danceLoop = false;
             dance = 0;
             wave = 0;
+            crouchTimer = 0;
+            anticipation = 0;
+            glanceT = 0;
+            stretchT = 0;
+            stretchPose = 0;
         } else {
             doJump();
         }
@@ -276,8 +307,22 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
     @Override
     public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
         surfaceTexture = surface;
-        surfaceWidth = width;
-        surfaceHeight = height;
+        int bufferWidth = width;
+        int bufferHeight = height;
+        try {
+            final int longest = Math.max(width, height);
+            if (longest > MAX_GL_EDGE) {
+                final float scale = MAX_GL_EDGE / (float) longest;
+                bufferWidth = Math.max(1, Math.round(width * scale));
+                bufferHeight = Math.max(1, Math.round(height * scale));
+                surface.setDefaultBufferSize(bufferWidth, bufferHeight);
+            }
+        } catch (Throwable ignore) {
+            bufferWidth = width;
+            bufferHeight = height;
+        }
+        surfaceWidth = bufferWidth;
+        surfaceHeight = bufferHeight;
         applyPaused();
         // старый поток (если ещё жив) обязан успеть освободить свой EGL —
         // иначе новый контекст затрёт его поля, а старый «зачистит» новый
@@ -317,11 +362,23 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         }
     }
 
+    private void pollPowerSaveMode() {
+        try {
+            final android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            powerSaveMode = pm != null && pm.isPowerSaveMode();
+        } catch (Throwable ignore) {
+            powerSaveMode = false;
+        }
+    }
+
     private boolean isActivelyMoving() {
         return !settled || dragging || flipping
                 || jump > 0.002f || Math.abs(jumpVelocity) > 0.02f || Math.abs(squash) > 0.002f
                 || danceLoop || dance > 0.01f || wave > 0.01f
-                || beat > 0.01f || energy > 0.02f || blink > 0.02f;
+                || beat > 0.01f || energy > 0.02f || blink > 0.02f
+                || crouchTimer > 0 || anticipation > 0.01f
+                || stretchT > 0 || glanceT > 0 || gazeHold > 0
+                || Math.abs(lagVel) > 0.6f || Math.abs(wingTrailVel) > 0.6f;
     }
 
     @Override
@@ -390,6 +447,8 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
                 velocity = 0;
                 wakeRender();
                 lastTouchX = event.getX();
+                gazeHold = 1f;
+                lookAtPoint(event.getX(), event.getY());
                 downX = event.getX();
                 downY = event.getY();
                 downTime = android.os.SystemClock.elapsedRealtime();
@@ -428,12 +487,15 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
                 lastMoveTime = now;
                 final float instant = delta / dt;
                 velocity = velocity * 0.6f + instant * 0.4f;
+                lookAtPoint(x, event.getY());
                 return true;
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 dragging = false;
                 horizontal = false;
+                gazeHold = 0f;
+                eyeMoveTimer = Math.min(eyeMoveTimer, 0.7f);
                 cancelLongPress2();
                 if (getParent() != null) {
                     getParent().requestDisallowInterceptTouchEvent(false);
@@ -484,6 +546,16 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         return super.onTouchEvent(event);
     }
 
+    /** взгляд за пальцем: зрачки тянутся к точке касания, пока палец на экране */
+    private void lookAtPoint(float x, float y) {
+        final float w = Math.max(1, getWidth());
+        final float h = Math.max(1, getHeight());
+        final float nx = Math.max(-1f, Math.min(1f, (x / w - 0.5f) * 2f));
+        final float ny = Math.max(-1f, Math.min(1f, (0.5f - y / h) * 2f));
+        eyeTargetX = nx * 0.034f;
+        eyeTargetY = ny * 0.022f;
+    }
+
     private long lastMoveTime = android.os.SystemClock.elapsedRealtime();
     private long lastTapTime;
     private long lastAnyTapTime;
@@ -522,8 +594,10 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
     }
 
     private void doJump() {
-        if (jump <= 0.001f) {
-            jumpVelocity = 3.4f;
+        // сначала короткий присед (антиципация), потом отрыв — мгновенный
+        // старт без приседа выглядит рывком, а с ним прыжок «живой»
+        if (jump <= 0.001f && jumpVelocity == 0 && crouchTimer <= 0 && !sleeping) {
+            crouchTimer = 0.085f;
             wakeRender();
         }
     }
@@ -544,7 +618,7 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         // Взгляд живёт своей жизнью: раз в пару секунд зрачки смещаются на
         // пару пикселей и плавно возвращаются. Неподвижные глаза — главный
         // признак «нарисованной» игрушки.
-        if (!sleeping) {
+        if (!sleeping && gazeHold <= 0) {
             eyeMoveTimer -= dt;
             if (eyeMoveTimer <= 0) {
                 eyeMoveTimer = 1.4f + (float) Math.random() * 2.8f;
@@ -571,6 +645,50 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         } else if (dragging) {
             // пока палец на экране — пингвин строго следует за ним
             velocity *= Math.max(0f, 1f - dt * 2.4f);
+        }
+
+        // случайные взгляды по сторонам и редкие потягивания в покое:
+        // идеально периодическая синусоида — главный признак каменности
+        stretchPose = 0f;
+        if (!sleeping && settled && !dragging && dance <= 0 && wave <= 0) {
+            glanceTimer -= dt;
+            if (glanceTimer <= 0) {
+                glanceTimer = 3.2f + (float) Math.random() * 5.5f;
+                glanceT = 1.5f;
+                glanceYawTarget = ((float) Math.random() - 0.5f) * 11f;
+                eyeTargetX = ((float) Math.random() - 0.5f) * 0.06f;
+                eyeTargetY = ((float) Math.random() - 0.5f) * 0.024f;
+            }
+            stretchTimer -= dt;
+            if (stretchTimer <= 0) {
+                stretchTimer = 16f + (float) Math.random() * 26f;
+                stretchT = 1.15f;
+            }
+        }
+        if (glanceT > 0) {
+            glanceT -= dt;
+        }
+        glanceYaw += ((glanceT > 0 ? glanceYawTarget : 0f) - glanceYaw) * Math.min(1f, dt * 5f);
+        if (stretchT > 0) {
+            stretchT -= dt;
+            final float phase = Math.max(0f, Math.min(1f, 1f - stretchT / 1.15f));
+            stretchPose = (float) Math.sin(phase * Math.PI);
+        }
+
+        // антиципация прыжка: присед кончился — отрыв с растяжением вверх
+        if (crouchTimer > 0) {
+            crouchTimer -= dt;
+            anticipation = Math.min(1f, anticipation + dt * 11f);
+            if (crouchTimer <= 0) {
+                anticipation = 0f;
+                if (!sleeping && !flipping && jump <= 0.001f) {
+                    jumpVelocity = 3.55f;
+                    squash = -0.14f;   // растяжение в момент отрыва
+                    lagVel -= 26f;     // хохолок подпрыгивает следом с запаздыванием
+                }
+            }
+        } else {
+            anticipation = Math.max(0f, anticipation - dt * 9f);
         }
 
         // прыжок
@@ -613,21 +731,39 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
             wave = Math.max(0f, wave - dt);
         }
 
-        // крылья: в покое чуть дышат, в прыжке расправлены, в танце машут
-        float targetWing;
+        // крылья: в покое чуть дышат, в прыжке расправлены, в танце машут.
+        // Левое и правое — с фазовым сдвигом: пара, качающаяся как один
+        // жёсткий объект, выглядит кукольной.
+        float targetLeft, targetRight;
         if (dance > 0) {
-            targetWing = 34f + (float) Math.sin(time * 17f) * 30f;
+            targetLeft = 34f + (float) Math.sin(time * 17f) * 30f;
+            targetRight = 32f + (float) Math.sin(time * 17f + 0.9f) * 32f;
         } else if (wave > 0) {
-            targetWing = 52f + (float) Math.sin(time * 13f) * 26f;
-        } else if (jump > 0.02f) {
-            targetWing = 30f;
+            targetLeft = 4f + (float) Math.sin(time * 1.7f) * 2.5f;
+            targetRight = 52f + (float) Math.sin(time * 13f) * 26f;
+        } else if (jump > 0.02f || crouchTimer > 0) {
+            targetLeft = targetRight = 30f;
         } else if (sleeping) {
             // во сне крылья прижаты и чуть покачиваются в такт дыханию
-            targetWing = 1.5f + (float) Math.sin(time * 0.8f) * 1.2f;
+            targetLeft = targetRight = 1.5f + (float) Math.sin(time * 0.8f) * 1.2f;
         } else {
-            targetWing = 4f + (float) Math.sin(time * 1.7f) * 2.5f;
+            final float sway = (float) Math.sin(time * 1.7f) * 2.5f;
+            targetLeft = 4f + sway + stretchPose * 15f;
+            targetRight = 4f - sway * 0.6f + stretchPose * 13f;
         }
-        wingAngle += (targetWing - wingAngle) * Math.min(1f, dt * 14f);
+        // вторичная пружина крыльев: отстают от вращения тела с перелётом
+        // и разлетаются от центробежной силы при быстром кручении
+        final float trailTarget = Math.max(-30f, Math.min(30f, -velocity * 0.05f));
+        wingTrailVel += (42f * (trailTarget - wingTrail) - 6.5f * wingTrailVel) * dt;
+        wingTrail += wingTrailVel * dt;
+        final float flareTarget = Math.max(0f, Math.min(20f, Math.abs(velocity) * 0.02f));
+        wingFlare += (flareTarget - wingFlare) * Math.min(1f, dt * 8f);
+        wingLeftAngle += (targetLeft - wingLeftAngle) * Math.min(1f, dt * 14f);
+        wingRightAngle += (targetRight - wingRightAngle) * Math.min(1f, dt * 14f);
+        // хохолок и аксессуар болтаются на своей пружине следом за телом
+        final float lagTarget = Math.max(-11f, Math.min(11f, -velocity * 0.028f));
+        lagVel += (52f * (lagTarget - lagAngle) - 5.2f * lagVel) * dt;
+        lagAngle += lagVel * dt;
 
         // моргание; во сне глаза просто закрыты
         if (sleeping) {
@@ -638,10 +774,21 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         blinkTimer -= dt;
         if (blinkTimer <= 0) {
             blinkTimer = 2.6f + (float) Math.random() * 3.4f;
+            if (Math.random() < 0.16f) {
+                blinkTimer = 0.42f;   // иногда — второй быстрый взгляд следом
+            }
         }
-        if (blinkTimer < 0.18f) {
-            final float p = (0.18f - blinkTimer) / 0.18f;
-            blink = (float) Math.sin(p * Math.PI);
+        if (blinkTimer < 0.20f) {
+            // закрытие быстрое (easeOut), открытие плавное (smoothstep) —
+            // симметричный синус моргает «роботом»
+            final float p = (0.20f - blinkTimer) / 0.20f;
+            if (p < 0.35f) {
+                final float q = p / 0.35f;
+                blink = 1f - (1f - q) * (1f - q);
+            } else {
+                final float q = (p - 0.35f) / 0.65f;
+                blink = 1f - q * q * (3f - 2f * q);
+            }
         } else {
             blink = 0;
         }
@@ -730,8 +877,8 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         final float jumpY = Math.min(jump * 0.7f, CAM_JUMP_LIMIT);
         // удар сплющивает и тут же растягивает — та самая «резиновость»
         final float punch = beat * 0.16f;
-        final float sx = (1f + squash * 0.9f + punch) * breathe;
-        final float sy = (1f - squash + punch * 0.7f) * breathe;
+        final float sx = (1f + squash * 0.9f + punch + anticipation * 0.17f - stretchPose * 0.035f) * breathe;
+        final float sy = (1f - squash + punch * 0.7f - anticipation * 0.21f + stretchPose * 0.05f) * breathe;
 
         Matrix.setIdentityM(model, 0);
         Matrix.translateM(model, 0, 0, idleBob + jumpY - 0.1f, 0);
@@ -741,7 +888,7 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
             Matrix.rotateM(model, 0, -flip * 360f, 1, 0, 0);
             Matrix.translateM(model, 0, 0, -0.1f, 0);
         }
-        Matrix.rotateM(model, 0, angle + idleTilt, 0, 1, 0);
+        Matrix.rotateM(model, 0, angle + idleTilt + glanceYaw, 0, 1, 0);
         Matrix.rotateM(model, 0, Math.max(-14f, Math.min(14f, -velocity * 0.012f)) + danceTilt, 0, 0, 1);
         Matrix.scaleM(model, 0, sx, sy, sx);
 
@@ -761,6 +908,17 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         drawContactShadow(idleBob);
 
         drawMesh(bodyMesh);
+        if (lagAngle != 0f) {
+            // вторичная пружина: хохолок и аксессуар качаются вокруг основания
+            System.arraycopy(baseModel, 0, model, 0, 16);
+            Matrix.translateM(model, 0, 0, 1.05f, 0);
+            Matrix.rotateM(model, 0, lagAngle, 0, 0, 1);
+            Matrix.translateM(model, 0, 0, -1.05f, 0);
+            Matrix.multiplyMM(tmp, 0, view, 0, model, 0);
+            Matrix.multiplyMM(mvp, 0, projection, 0, tmp, 0);
+            GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0);
+            GLES20.glUniformMatrix4fv(uModel, 1, false, model, 0);
+        }
         if (showTuft) {
             drawMesh(crownTuftMesh);
         }
@@ -770,8 +928,8 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
 
         // крылья живут отдельно: их можно поднимать и махать (отрицательный угол
         // поднимает левое крыло наружу, положительный — правое)
-        drawWing(wingLeftMesh, -WING_PIVOT_X, -wingAngle);
-        drawWing(wingRightMesh, WING_PIVOT_X, wave > 0 ? wingAngle * 0.25f : wingAngle);
+        drawWing(wingLeftMesh, -WING_PIVOT_X, -wingLeftAngle - wingFlare + wingTrail);
+        drawWing(wingRightMesh, WING_PIVOT_X, wingRightAngle + wingFlare + wingTrail);
 
         // глаза живут отдельной сеткой: их можно «прикрыть» при моргании и
         // сдвинуть микродвижением взгляда
@@ -779,9 +937,10 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
         if (eyeX != 0 || eyeY != 0) {
             Matrix.translateM(model, 0, eyeX, eyeY, 0);
         }
-        if (blink > 0.01f) {
+        final float eyeClose = Math.max(blink, stretchPose * 0.35f);
+        if (eyeClose > 0.01f) {
             Matrix.translateM(model, 0, 0, 0.822f, 0);
-            Matrix.scaleM(model, 0, 1f, Math.max(0.08f, 1f - blink), 1f);
+            Matrix.scaleM(model, 0, 1f, Math.max(0.08f, 1f - eyeClose), 1f);
             Matrix.translateM(model, 0, 0, -0.822f, 0);
         }
         Matrix.multiplyMM(tmp, 0, view, 0, model, 0);
@@ -1671,7 +1830,9 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
             final int maxFps = Math.max(60, Math.min(120, Math.round(AndroidUtilities.screenRefreshRate)));
             final long activeFrameNs = 1_000_000_000L / maxFps;
             final long calmIdleFrameNs = 1_000_000_000L / 30L;
+            final long powerSaveIdleFrameNs = 1_000_000_000L / 12L;
             long lastNs = System.nanoTime();
+            int frameNo = 0;
 
             while (alive()) {
                 if (paused || surfaceWidth <= 0 || surfaceHeight <= 0) {
@@ -1722,7 +1883,11 @@ public class PengramPenguinView extends TextureView implements TextureView.Surfa
                 if (broken) {
                     break;
                 }
-                final long targetNs = (!ready || isActivelyMoving()) ? activeFrameNs : calmIdleFrameNs;
+                if ((frameNo++ & 31) == 0) {
+                    pollPowerSaveMode();
+                }
+                final long targetNs = (!ready || isActivelyMoving()) ? activeFrameNs
+                        : (powerSaveMode ? powerSaveIdleFrameNs : calmIdleFrameNs);
                 final long spentNs = System.nanoTime() - frameStartNs;
                 final long waitTotalNs = targetNs - spentNs;
                 if (waitTotalNs > 250_000L) {
