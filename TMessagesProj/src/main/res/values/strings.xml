@@ -11954,6 +11954,8 @@
     <string name="PengramVibration">In-app vibration</string>
     <string name="PengramVibrationInfo">Haptic feedback on taps, long presses and swipes inside Telegram.</string>
     <string name="PengramZalgo">Zalgo filter</string>
+    <string name="PengramHideSponsored">Hide sponsored posts</string>
+    <string name="PengramHideSponsoredInfo">Channels and bots will no longer insert advertising posts into the feed, and the app will not request them.</string>
     <string name="PengramZalgoInfo">Strips text-breaking \"Zalgo\" characters from names and messages.</string>
     <string name="PengramIdFormatPicker">ID format</string>
     <string name="PengramIdPlacementPicker">Where to show ID</string>

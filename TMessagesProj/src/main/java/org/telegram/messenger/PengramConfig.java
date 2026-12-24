@@ -435,6 +435,8 @@ public class PengramConfig {
     public static final String KEY_VIBRATION = "inAppVibration";
     /** фильтр Zalgo-символов */
     public static final String KEY_ZALGO = "zalgoFilter";
+    /** прятать рекламные (sponsored) сообщения в каналах и ботах; у exteraGram такого переключателя нет */
+    public static final String KEY_HIDE_SPONSORED = "hideSponsoredMessages";
 
     // --- вкладки главного экрана ---
     public static final String KEY_TAB_CONTACTS = "hideTabContacts";
@@ -1464,6 +1466,9 @@ public class PengramConfig {
     /** продолжать оформление (жирный, курсив…) при наборе и при правке сообщения */
     public static boolean isKeepFormatting() { return getBool(KEY_KEEP_FORMATTING, true); }
     public static boolean isZalgoFilter() { return getBool(KEY_ZALGO, false); }
+
+    /** прятать ли sponsored-сообщения; по умолчанию — как в стоке */
+    public static boolean isHideSponsoredMessages() { return getBool(KEY_HIDE_SPONSORED, false); }
 
     /** включена ли выгрузка сессии в экране выхода из аккаунта */
     public static boolean isSessionExportEnabled() { return getBool(KEY_SESSION_EXPORT, false); }
@@ -4170,7 +4175,7 @@ public class PengramConfig {
             "voiceGainCustomDrive", "voiceGainDb", "voiceGainLoudDb", "voiceGainLoudDrive",
             "voiceGainOverloadDb", "voiceGainOverloadDrive", "voiceGainPreset",
             "voiceStudioDrive", "voiceStudioMix", "voiceStudioRobot",
-            "zalgoFilter",
+            "zalgoFilter", "hideSponsoredMessages",
             "serviceJoinLeaveProfile",
             "checkmarkStyle", "onlineBadgeStyle",
             "bubbleGlassEnabled", "bubbleGlassOpacity", "bubbleWallpaperTint",

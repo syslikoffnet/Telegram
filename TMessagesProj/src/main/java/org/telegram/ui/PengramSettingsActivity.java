@@ -1553,6 +1553,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case PengramConfig.KEY_VIBRATION: return R.drawable.msg_tone_on;
             case PengramConfig.KEY_SHOW_ACCOUNTS_SETTINGS: return R.drawable.msg_contacts;
             case PengramConfig.KEY_ZALGO: return R.drawable.msg_text_outlined;
+            case PengramConfig.KEY_HIDE_SPONSORED: return R.drawable.msg_info;
             case PengramConfig.KEY_REG_TAP_TEXT: return R.drawable.msg_calendar2;
             case PengramConfig.KEY_GHOST_STORIES_WARN: return R.drawable.msg_media;
             case PengramConfig.KEY_GHOST_SEND_DELAY: return R.drawable.msg_recent;
@@ -2336,6 +2337,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(checkInfo(PengramConfig.KEY_VIBRATION, true, getString(R.string.PengramVibration), getString(R.string.PengramVibrationInfo)));
         items.add(checkInfo(PengramConfig.KEY_SHOW_ACCOUNTS_SETTINGS, false, getString(R.string.PengramShowAccountsSettings), getString(R.string.PengramShowAccountsSettingsInfo)));
         items.add(checkInfo(PengramConfig.KEY_ZALGO, false, zalgoTitle(), zalgoInfo()));
+        items.add(checkInfo(PengramConfig.KEY_HIDE_SPONSORED, false, getString(R.string.PengramHideSponsored), getString(R.string.PengramHideSponsoredInfo)));
         items.add(UItem.asShadow(getString(R.string.PengramGeneralInfo)));
 
         // Имя устройства: сервер видит его в «Активных сеансах». Строка

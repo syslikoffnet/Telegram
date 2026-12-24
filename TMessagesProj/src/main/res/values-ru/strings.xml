@@ -671,6 +671,8 @@
     <string name="PengramVibration">Вибрация в приложении</string>
     <string name="PengramVibrationInfo">Отклик при нажатиях, долгих нажатиях и свайпах внутри Telegram.</string>
     <string name="PengramZalgo">Фильтр Zalgo</string>
+    <string name="PengramHideSponsored">Прятать рекламные посты</string>
+    <string name="PengramHideSponsoredInfo">Каналы и боты перестанут вставлять рекламные посты в ленту, а приложение не будет их запрашивать.</string>
     <string name="PengramZalgoInfo">Убирает искажающие текст символы «Zalgo» в именах и сообщениях.</string>
     <string name="PengramIdFormatPicker">Формат ID</string>
     <string name="PengramIdPlacementPicker">Где показывать ID</string>
