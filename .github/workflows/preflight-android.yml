@@ -25,11 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
           # Неглубокий клон: полная история этого репозитория забивала диск
           # раннера. Мастер-базу для исторических тестов дотягиваем одним
           # точечным fetch перед тестами (см. шаг Fetch master base).
           fetch-depth: 1
+
+      # Сабмодули тянем shallow по закреплённым коммитам (полный рекурсивный
+      # клон webrtc занимал минуты); при отказе сервера — полный фолбэк.
+      - name: Submodules (shallow)
+        run: |
+          set -x
+          git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
 
       # Раннер GitHub несколько раз умирал от «No space left on device» ещё до
       # компиляции — освобождаем место сразу после клона, как в ARM64-сборке.
@@ -50,9 +56,12 @@ jobs:
       - name: Gradle cache
         uses: actions/cache@v4
         with:
+          # Только ценное: зависимости + build-cache; полный ~/.gradle/caches
+          # на save/restore съедал минуты IO при меньшей пользе.
           path: |
-            ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
           key: gradle-preflight-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.sha }}
           restore-keys: |
             gradle-preflight-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-

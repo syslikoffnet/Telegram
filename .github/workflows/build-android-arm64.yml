@@ -70,8 +70,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 20
+
+      # Полный рекурсивный клон сабмодулей (там webrtc) съедал на checkout
+      # больше двух минут. Shallow-клон закреплённых коммитов даёт те же
+      # исходники кратно быстрее; если сервер не отдаст shallow по SHA —
+      # откатываемся на полный клон, сборка от этого не ломается.
+      - name: Submodules (shallow)
+        run: |
+          set -x
+          git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
 
       - name: Build summary
         run: |
@@ -180,9 +188,13 @@ jobs:
       - name: Gradle cache
         uses: actions/cache@v4
         with:
+          # Кэшируем только ценное: зависимости и build-cache (хиты компиляции).
+          # Трансформы и служебные каталоги перегенерируются за секунды,
+          # а на save/restore полного ~/.gradle/caches уходило ~5 минут IO.
           path: |
-            ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
           key: gradle-${{ env.ABI }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.sha }}
           restore-keys: |
             gradle-${{ env.ABI }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-
