@@ -8,7 +8,11 @@
 // retries and DC migration cannot leak reservations.
 class DownloadRequestBudget {
 public:
-    explicit DownloadRequestBudget(bool premium) : limit((premium ? 16u : 2u) * 1024 * 1024) {
+    // multiplier — Pengram speed boost (1/2/4): the Java-side window alone
+    // cannot raise in-flight bytes past this native gate, so the boost has
+    // to scale the budget itself. Clamped to [1, 4] like the settings promise.
+    explicit DownloadRequestBudget(bool premium, uint32_t multiplier = 1)
+            : limit((premium ? 16u : 2u) * 1024 * 1024 * clampMultiplier(multiplier)) {
     }
 
     void account(uint32_t dc, bool small, uint32_t bytes) {
@@ -28,6 +32,10 @@ public:
     }
 
 private:
+    static uint32_t clampMultiplier(uint32_t multiplier) {
+        return multiplier < 1 ? 1 : (multiplier > 4 ? 4 : multiplier);
+    }
+
     const uint32_t limit;
     std::map<std::pair<uint32_t, bool>, uint64_t> used;
 };

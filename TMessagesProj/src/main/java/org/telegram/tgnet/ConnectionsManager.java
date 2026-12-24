@@ -292,6 +292,10 @@ public class ConnectionsManager extends BaseController {
                     org.telegram.messenger.PengramDeviceName.isDesktopSpoof());
         } catch (Throwable ignore) {
         }
+        try {
+            native_pengramSetDownloadBoost(currentAccount, org.telegram.messenger.PengramConfig.getSpeedBoostMultiplier());
+        } catch (Throwable ignore) {
+        }
     }
 
     private String getRegId() {
@@ -1120,6 +1124,8 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setLangCode(int currentAccount, String langCode);
     /** Pengram: платформа (lang_pack) и отказ от android-параметров initConnection */
     public static native void native_pengramSetPlatform(int currentAccount, String langPack, boolean desktopSpoof);
+    /** Pengram: множитель нативного бюджета загрузок (ускорение x2/x4). */
+    public static native void native_pengramSetDownloadBoost(int currentAccount, int multiplier);
     /** Pengram: отладчик/хуки/root — биты см. {@link org.telegram.messenger.PengramGuard} */
     public static native int native_pengramSecurityFlags();
     /** Pengram: сверка сертификата APK с отпечатком, зашитым в сборку */

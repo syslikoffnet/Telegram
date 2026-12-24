@@ -1888,6 +1888,10 @@ public class FileLoadOperation {
         final int requestToken = requestInfo.requestToken;
         requestInfos.remove(requestInfo);
         AndroidUtilities.runOnUIThread(() -> uiRequestTokens.remove((Integer) requestToken));
+        if (error != null && error.text != null && error.text.contains("FLOOD_WAIT")) {
+            // Pengram: сервер режет параллелизм — откатываем ускорение загрузок на ступень
+            PengramConfig.rollbackSpeedBoostOnFloodWait();
+        }
         if (error == null) {
             try {
                 if (notLoadedBytesRanges == null && downloadedBytes != requestInfo.offset) {

@@ -2114,6 +2114,12 @@ void ConnectionsManager::setUserPremium(bool premium) {
     });
 }
 
+void ConnectionsManager::setDownloadBoostMultiplier(uint32_t multiplier) {
+    scheduleTask([&, multiplier] {
+        downloadBoostMultiplier = multiplier < 1 ? 1 : (multiplier > 4 ? 4 : multiplier);
+    });
+}
+
 void ConnectionsManager::setUserId(int64_t userId) {
     scheduleTask([&, userId] {
         int32_t oldUserId = currentUserId;
@@ -2857,7 +2863,7 @@ void ConnectionsManager::processRequestQueue(uint32_t connectionTypes, uint32_t 
 
     // Snapshot after retries/migrations, which can remove or requeue requests.
     // No persistent reservations to leak on cancellation or DC changes.
-    DownloadRequestBudget downloadBudget(currentUserPremium);
+    DownloadRequestBudget downloadBudget(currentUserPremium, downloadBoostMultiplier);
     for (const auto &request : runningRequests) {
         if (!request->cancelled && (request->connectionType & 0xffff) == ConnectionTypeDownload) {
             uint32_t datacenterId = request->datacenterId == DEFAULT_DATACENTER_ID ? currentDatacenterId : request->datacenterId;

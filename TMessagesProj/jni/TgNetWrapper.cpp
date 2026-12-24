@@ -308,6 +308,10 @@ void setUserPremium(JNIEnv *env, jclass c, jint instanceNum, bool premium) {
     ConnectionsManager::getInstance(instanceNum).setUserPremium(premium);
 }
 
+void pengramSetDownloadBoost(JNIEnv *env, jclass c, jint instanceNum, jint multiplier) {
+    ConnectionsManager::getInstance(instanceNum).setDownloadBoostMultiplier(multiplier < 1 ? 1 : (uint32_t) multiplier);
+}
+
 void switchBackend(JNIEnv *env, jclass c, jint instanceNum, jboolean restart) {
     ConnectionsManager::getInstance(instanceNum).switchBackend(restart);
 }
@@ -669,6 +673,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_init", "(IIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJZZZII)V", (void *) init},
         {"native_setLangCode", "(ILjava/lang/String;)V", (void *) setLangCode},
         {"native_pengramSetPlatform", "(ILjava/lang/String;Z)V", (void *) pengramSetPlatform},
+        {"native_pengramSetDownloadBoost", "(II)V", (void *) pengramSetDownloadBoost},
         {"native_setRegId", "(ILjava/lang/String;)V", (void *) setRegId},
         {"native_setSystemLangCode", "(ILjava/lang/String;)V", (void *) setSystemLangCode},
         {"native_switchBackend", "(IZ)V", (void *) switchBackend},

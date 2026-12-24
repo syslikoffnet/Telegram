@@ -1138,7 +1138,7 @@ void ConnectionsManager::processRequestQueueEngine() {
         iter++;
     }
 
-    DownloadRequestBudget downloadBudget(currentUserPremium);
+    DownloadRequestBudget downloadBudget(currentUserPremium, downloadBoostMultiplier);
     for (const auto &request : runningRequests) {
         if (!request->cancelled && (request->connectionType & 0xffff) == ConnectionTypeDownload) {
             uint32_t datacenterId = request->datacenterId == DEFAULT_DATACENTER_ID ? currentDatacenterId : request->datacenterId;

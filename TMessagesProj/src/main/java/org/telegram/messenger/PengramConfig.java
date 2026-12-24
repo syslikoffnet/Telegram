@@ -4691,7 +4691,37 @@ public class PengramConfig {
     public static int getVoiceChangerMode() { init(); return voiceChangerMode < 0 || voiceChangerMode > PengramVoiceChanger.MODE_TROLLING ? 0 : voiceChangerMode; }
     public static int getVoiceChangerPitch() { init(); return Math.max(-12, Math.min(12, voiceChangerPitch)); }
 
-    public static void setSpeedBoost(int level) { init(); speedBoost = level; putInt("speedBoost", level); }
+    public static void setSpeedBoost(int level) {
+        init();
+        speedBoost = level;
+        putInt("speedBoost", level);
+        pushSpeedBoostToNative();
+    }
+
+    private static void pushSpeedBoostToNative() {
+        try {
+            final int multiplier = getSpeedBoostMultiplier();
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (UserConfig.getInstance(a).getClientUserId() != 0) {
+                    org.telegram.tgnet.ConnectionsManager.native_pengramSetDownloadBoost(a, multiplier);
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Откат ускорения при FLOOD_WAIT: сервер прямо говорит, что параллелизма многовато. */
+    public static void rollbackSpeedBoostOnFloodWait() {
+        init();
+        final int lowered = speedBoost == BOOST_EXTREME ? BOOST_FAST
+                : speedBoost == BOOST_FAST ? BOOST_OFF : speedBoost;
+        if (lowered == speedBoost) {
+            return;
+        }
+        FileLog.d("pengram: FLOOD_WAIT on boosted download, speedBoost " + speedBoost + " -> " + lowered);
+        setSpeedBoost(lowered);
+    }
     public static int getSpeedBoost() { init(); return speedBoost; }
     /** множитель параллельных запросов: 0 — как в оригинале */
     public static int getSpeedBoostMultiplier() {

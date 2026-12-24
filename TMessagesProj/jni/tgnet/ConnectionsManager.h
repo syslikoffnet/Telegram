@@ -80,6 +80,7 @@ public:
     ConnectionState getConnectionState();
     void setUserId(int64_t userId);
     void setUserPremium(bool premium);
+    void setDownloadBoostMultiplier(uint32_t multiplier);
     void switchBackend(bool restart);
     void resumeNetwork(bool partial);
     void pauseNetwork();
@@ -307,6 +308,7 @@ private:
     std::string currentLogPath;
     int64_t currentUserId = 0;
     bool currentUserPremium = false;
+    uint32_t downloadBoostMultiplier = 1;
     bool registeredForInternalPush = false;
     bool pushConnectionEnabled = true;
     int32_t currentPerformanceClass = -1;
