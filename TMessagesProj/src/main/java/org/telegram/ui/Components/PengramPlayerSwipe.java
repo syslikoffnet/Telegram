@@ -45,6 +45,8 @@ public final class PengramPlayerSwipe {
     private final Callback callback;
     private final View[] content;
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** сколько места у краёв занято кнопками — стрелка туда не рисуется */
+    private float edgeInsetLeft, edgeInsetRight;
     private final Path arrow = new Path();
 
     /**
@@ -326,13 +328,19 @@ public final class PengramPlayerSwipe {
 
     // ------------------------------------------------------------- стрелка у края
 
+    /** места у краёв, занятые кнопками плеера (в px): стрелки сдвигаются внутрь */
+    public void setEdgeInsets(float leftPx, float rightPx) {
+        edgeInsetLeft = leftPx;
+        edgeInsetRight = rightPx;
+    }
+
     public void draw(Canvas canvas, int width, int height) {
         if (Math.abs(shift) < dp(6)) {
             return;
         }
         final float progress = Math.min(1f, Math.abs(shift) / dp(TRIGGER));
         final boolean forward = shift < 0;
-        final float cx = forward ? width - dp(18) : dp(18);
+        final float cx = forward ? width - dp(18) - edgeInsetRight : dp(18) + edgeInsetLeft;
         final float cy = height / 2f;
         final float size = dp(4) + dp(2) * progress;
         final int alpha = (int) (255 * (0.25f + 0.75f * progress));

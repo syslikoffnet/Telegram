@@ -522,7 +522,13 @@ public class ActionBarMenuItem extends FrameLayout {
         });
         popupLayout.setDispatchKeyEventListener(keyEvent -> {
             if (keyEvent.getKeyCode() == KeyEvent.KEYCODE_BACK && keyEvent.getRepeatCount() == 0 && popupWindow != null && popupWindow.isShowing()) {
-                popupWindow.dismiss();
+                // Открыта вложенная страница (например, остров Pengram): «назад»
+                // возвращает к списку меню, а не закрывает всё меню целиком.
+                if (popupLayout.getSwipeBack() != null && popupLayout.getSwipeBack().isForegroundOpen()) {
+                    popupLayout.getSwipeBack().closeForeground(true);
+                } else {
+                    popupWindow.dismiss();
+                }
             }
         });
     }

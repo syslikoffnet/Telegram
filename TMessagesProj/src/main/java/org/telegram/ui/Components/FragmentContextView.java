@@ -3182,7 +3182,25 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             return;
         }
         if (pengramSwipe != null && currentStyle == STYLE_AUDIO_PLAYER) {
-            pengramSwipe.draw(canvas, getMeasuredWidth(), dp(36));
+            // стрелку не рисуем поверх кнопок по краям: справа статичные
+            // закрыть/список/лайк, слева кнопка play уезжает вместе со свайпом
+            final int barWidth = getMeasuredWidth();
+            int rightInset = 0;
+            if (closeButton != null && closeButton.getVisibility() == View.VISIBLE) {
+                rightInset = Math.max(rightInset, barWidth - (int) closeButton.getX());
+            }
+            if (pengramQueueButton != null && pengramQueueButton.getVisibility() == View.VISIBLE) {
+                rightInset = Math.max(rightInset, barWidth - (int) pengramQueueButton.getX());
+            }
+            if (pengramLikeButton != null && pengramLikeButton.getVisibility() == View.VISIBLE) {
+                rightInset = Math.max(rightInset, barWidth - (int) pengramLikeButton.getX());
+            }
+            int leftInset = 0;
+            if (playButton != null) {
+                leftInset = Math.max(0, (int) playButton.getX() - dp(13) - dp(18));
+            }
+            pengramSwipe.setEdgeInsets(leftInset, rightInset);
+            pengramSwipe.draw(canvas, barWidth, dp(36));
         }
         if (drawOverlay && getVisibility() != View.VISIBLE) {
             return;

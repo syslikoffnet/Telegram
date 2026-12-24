@@ -89,7 +89,7 @@ assert "new LinearGradient" in lyrics
 assert "ColorUtils.setAlphaComponent(accentColor, 54)" in lyrics
 assert "setSingleLine(true)" in player and "TextUtils.TruncateAt.END" in player
 assert "headerParams.rightMargin = dp(headerRightInsetDp);" in player
-assert "shareCardButton.getVisibility() == View.VISIBLE ? 192 : 146" in player
+assert "shareCardButton.getVisibility() == View.VISIBLE ? 202 : 156" in player
 assert "Dump Canvas" not in main_tabs
 assert "Dump Canvas" not in chat
 assert "lazilyAddSubItem(888" not in chat

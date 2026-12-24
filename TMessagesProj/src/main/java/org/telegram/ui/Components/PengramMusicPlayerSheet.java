@@ -251,7 +251,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         headerView.setSingleLine(true);
         headerView.setEllipsize(TextUtils.TruncateAt.END);
         topBar.addView(headerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 54, 0,
+                LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 64, 0,
                 PengramConfig.isTrackForwardButton() ? 196 : 150, 0));
 
         final ImageView settingsButton = new ImageView(context);
@@ -338,11 +338,11 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         // Reserve exactly the space occupied by visible controls. On compact devices
         // this keeps the localized “Now playing” label centered and gives it every
         // remaining pixel instead of using a one-size-fits-all right inset.
-        int headerRightInsetDp = 54; // settings button + a small gap
-        if (queueButton.getVisibility() == View.VISIBLE) headerRightInsetDp = 100;
-        if (shareCardButton.getVisibility() == View.VISIBLE) headerRightInsetDp = 146;
+        int headerRightInsetDp = 64; // settings button + a small gap
+        if (queueButton.getVisibility() == View.VISIBLE) headerRightInsetDp = 110;
+        if (shareCardButton.getVisibility() == View.VISIBLE) headerRightInsetDp = 156;
         if (PengramConfig.isTrackForwardButton()) {
-            headerRightInsetDp = shareCardButton.getVisibility() == View.VISIBLE ? 192 : 146;
+            headerRightInsetDp = shareCardButton.getVisibility() == View.VISIBLE ? 202 : 156;
         }
         final FrameLayout.LayoutParams headerParams = (FrameLayout.LayoutParams) headerView.getLayoutParams();
         headerParams.rightMargin = dp(headerRightInsetDp);
