@@ -7,6 +7,8 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.View;
 
+import androidx.core.graphics.ColorUtils;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.PengramConfig;
 import org.telegram.ui.ActionBar.Theme;
@@ -77,11 +79,20 @@ public final class PengramGlassTintView extends View {
     protected void onDraw(Canvas canvas) {
         if (!gate.enabled()) return;
 
-        final int window = Theme.getColor(Theme.key_windowBackgroundWhite, resources);
-        final boolean lightBackground = (window & 0xff) > 128 && ((window >> 8) & 0xff) > 128 && ((window >> 16) & 0xff) > 128;
+        // Плёнка — от фактического цвета плашки, а не чистый чёрный/белый:
+        // раньше base был 0x000000/0xffffff с альфой до 90%, и на тёмной теме
+        // плашка закрепа становилась глухой чёрной плитой. Теперь тон слегка
+        // осветляет/затемняет саму поверхность, а плотность стекла лишь
+        // наполовину превращается в альфу плёнки (20…90% -> ~10…46%).
+        final int surface = Theme.getColor(Theme.key_windowBackgroundWhite, resources);
+        final int luminance = ((surface >> 16) & 0xFF) * 299 + ((surface >> 8) & 0xFF) * 587 + (surface & 0xFF) * 114;
+        final boolean lightBackground = luminance / 1000 > 140;
         final int opacity = Math.max(20, Math.min(90, PengramConfig.getGlassOpacity()));
-        final int base = lightBackground ? 0xffffff : 0x000000;
-        fillPaint.setColor(base | (int) (opacity * 2.55f) << 24);
+        final int tintBase = lightBackground
+                ? ColorUtils.blendARGB(surface, 0xFF000000, 0.10f)
+                : ColorUtils.blendARGB(surface, 0xFFFFFFFF, 0.22f);
+        final int alpha = Math.round(opacity / 100f * 255f * 0.5f);
+        fillPaint.setColor(ColorUtils.setAlphaComponent(tintBase, Math.max(24, Math.min(118, alpha))));
         bounds.set(0, 0, getWidth(), getHeight());
         canvas.drawRoundRect(bounds, radius, radius, fillPaint);
 

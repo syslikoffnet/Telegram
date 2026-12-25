@@ -12438,6 +12438,16 @@
     <string name="PengramSearchParentOff">This setting appears after you turn on “%1$s”</string>
     <string name="PengramSearchHistoryClear">Clear search history</string>
         <string name="PengramTracksViewList">List</string>
+        <string name="PengramTrackListMiniTitle">Track list — from collapsed player</string>
+        <string name="PengramTrackListPlayerTitle">Track list — from open player</string>
+        <string name="PengramTrackListRowHeight">Row height</string>
+        <string name="PengramTrackListCover">Cover size</string>
+        <string name="PengramTrackListCoverRadius">Cover corners</string>
+        <string name="PengramTrackListTitleSize">Title size</string>
+        <string name="PengramTrackListSubtitle">Show artist</string>
+        <string name="PengramTrackListDuration">Show duration</string>
+        <string name="PengramTrackListFavorite">Favorite heart</string>
+        <string name="PengramTrackListInfo">One row design everywhere; the two groups above are independent: one for lists opened from the collapsed player, the other for lists inside the open player. The preview is the real row and updates instantly.</string>
     <string name="PengramTracksViewCompact">Compact</string>
     <string name="PengramTracksViewTitles">Titles only</string>
     <string name="PengramTracksViewGrid">Grid</string>

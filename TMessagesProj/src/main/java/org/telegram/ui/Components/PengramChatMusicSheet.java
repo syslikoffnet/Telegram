@@ -94,6 +94,14 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
 
     private final int accentColor = 0xFF5FD0A0;
 
+    /** поверхность единого списка: MINI — из свёрнутого плеера/меню чата,
+     *  PLAYER — окно открыто из открытого плеера (свои настройки вида) */
+    private int listSurface = org.telegram.messenger.PengramConfig.TRACK_LIST_MINI;
+
+    public void setListSurface(int surface) {
+        listSurface = surface;
+    }
+
     public PengramChatMusicSheet(Context context, Theme.ResourcesProvider resourcesProvider, int currentAccount, long dialogId, CharSequence chatName, OnShowInChat showInChat) {
         super(context, true, resourcesProvider);
         this.currentAccount = currentAccount;
@@ -565,14 +573,16 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
                 header.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                 return new RecyclerListView.Holder(header);
             }
-            return new RecyclerListView.Holder(new TrackCell(context));
+            return new RecyclerListView.Holder(new PengramTrackListRow(context, listSurface));
         }
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             final Object item = items.get(position);
             if (item instanceof MessageObject) {
-                ((TrackCell) holder.itemView).set((MessageObject) item);
+                final PengramTrackListRow row = (PengramTrackListRow) holder.itemView;
+                row.setAccentColor(accentColor);
+                row.setTrack((MessageObject) item);
             } else {
                 ((TextView) holder.itemView).setText(String.valueOf(item));
             }
@@ -586,212 +596,6 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
         @Override
         public int getItemCount() {
             return items.size();
-        }
-    }
-
-    /** строка трека: обложка, название, исполнитель, длительность и эквалайзер у играющего */
-    private class TrackCell extends FrameLayout {
-
-        private final BackupImageView cover;
-        private final TextView title;
-        private final TextView subtitle;
-        private final TextView duration;
-        private final ImageView heartButton;
-        private final EqualizerView equalizer;
-        private final RectF rect = new RectF();
-        private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        /** заглушка вместо обложки создаётся один раз на ячейку, а не на каждую привязку */
-        private final android.graphics.drawable.Drawable coverPlaceholder = Theme.createRoundRectDrawable(dp(10), 0x1FFFFFFF);
-        private boolean active;
-        private MessageObject boundMessage;
-
-        TrackCell(Context context) {
-            super(context);
-            setWillNotDraw(false);
-            setPadding(dp(14), 0, dp(14), 0);
-
-            cover = new BackupImageView(context);
-            cover.setRoundRadius(dp(10));
-            addView(cover, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
-
-            equalizer = new EqualizerView(context);
-            equalizer.setVisibility(GONE);
-            addView(equalizer, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
-
-            final boolean favOn = org.telegram.messenger.PengramConfig.isPlayerFavoritesEnabled()
-                    && org.telegram.messenger.PengramConfig.isPlayerFavShowChatList();
-            final int rightTextPad = favOn ? 104 : 74;
-
-            title = new TextView(context);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            title.setMaxLines(1);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.LEFT | Gravity.TOP, 80, 12, rightTextPad, 0));
-
-            subtitle = new TextView(context);
-            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            subtitle.setTextColor(0x8AFFFFFF);
-            subtitle.setMaxLines(1);
-            subtitle.setEllipsize(TextUtils.TruncateAt.END);
-            addView(subtitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.LEFT | Gravity.TOP, 80, 33, rightTextPad, 0));
-
-            heartButton = new ImageView(context);
-            heartButton.setScaleType(ImageView.ScaleType.CENTER);
-            heartButton.setBackground(Theme.createSelectorDrawable(0x22FFFFFF, 1, dp(16)));
-            heartButton.setVisibility(favOn ? VISIBLE : GONE);
-            heartButton.setOnClickListener(v -> {
-                if (boundMessage == null || (!org.telegram.messenger.PengramConfig.isPlayerFavoritesEnabled()
-                        || !org.telegram.messenger.PengramConfig.isPlayerFavShowChatList())) {
-                    return;
-                }
-                org.telegram.messenger.PengramMusicFavorites.toggleFavorite(boundMessage, getContext());
-                updateHeart(boundMessage);
-            });
-            addView(heartButton, LayoutHelper.createFrame(32, 32,
-                    Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 56, 0));
-
-            duration = new TextView(context);
-            duration.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            duration.setTextColor(0x8AFFFFFF);
-            addView(duration, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 18, 0));
-        }
-
-        private void updateHeart(MessageObject msg) {
-            if (heartButton == null) {
-                return;
-            }
-            final boolean showHeart = org.telegram.messenger.PengramConfig.isPlayerFavoritesEnabled()
-                    && org.telegram.messenger.PengramConfig.isPlayerFavShowChatList();
-            final int rightTextPad = dp(showHeart ? 104 : 74);
-            final FrameLayout.LayoutParams titleLp = (FrameLayout.LayoutParams) title.getLayoutParams();
-            final FrameLayout.LayoutParams subtitleLp = (FrameLayout.LayoutParams) subtitle.getLayoutParams();
-            if (titleLp.rightMargin != rightTextPad || subtitleLp.rightMargin != rightTextPad) {
-                titleLp.rightMargin = rightTextPad;
-                subtitleLp.rightMargin = rightTextPad;
-                title.setLayoutParams(titleLp);
-                subtitle.setLayoutParams(subtitleLp);
-            }
-            if (!showHeart || msg == null) {
-                heartButton.setVisibility(GONE);
-                return;
-            }
-            heartButton.setVisibility(VISIBLE);
-            final boolean liked = org.telegram.messenger.PengramMusicFavorites.isLiked(msg);
-            heartButton.setImageResource(liked ? R.drawable.ic_pengram_heart_filled : R.drawable.ic_pengram_heart_outline);
-            heartButton.setColorFilter(new PorterDuffColorFilter(liked ? 0xFFFF3B5C : 0x80FFFFFF, PorterDuff.Mode.SRC_IN));
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(68), MeasureSpec.EXACTLY));
-        }
-
-        void set(MessageObject messageObject) {
-            boundMessage = messageObject;
-            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-            active = playing != null && playing.getId() == messageObject.getId()
-                    && playing.getDialogId() == messageObject.getDialogId();
-
-            if (org.telegram.messenger.PengramConfig.isSmartTrackRecognition()) {
-                final String[] pair = org.telegram.messenger.PengramMusicMeta.resolveDisplayPair(messageObject);
-                title.setText(pair[1]);
-                subtitle.setText(pair[0]);
-            } else {
-                title.setText(messageObject.getMusicTitle(true));
-                subtitle.setText(messageObject.getMusicAuthor(true));
-            }
-            title.setTextColor(active ? accentColor : 0xFFFFFFFF);
-            title.setTypeface(active ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
-            duration.setText(AndroidUtilities.formatShortDuration((int) messageObject.getDuration()));
-            updateHeart(messageObject);
-
-            final TLRPC.Document document = messageObject.getDocument();
-            final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
-            final ImageLocation thumbLocation = thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive
-                    ? ImageLocation.getForDocument(thumb, document) : null;
-            final String artworkUrl = messageObject.getArtworkUrl(true);
-            if (!TextUtils.isEmpty(artworkUrl)) {
-                cover.setImage(ImageLocation.getForPath(artworkUrl), "48_48", thumbLocation, null, null, 0, 1, messageObject);
-            } else if (thumbLocation != null) {
-                cover.setImage(null, null, thumbLocation, null, null, 0, 1, messageObject);
-            } else {
-                cover.setImageDrawable(coverPlaceholder);
-            }
-
-            final boolean playingNow = active && !MediaController.getInstance().isMessagePaused();
-            equalizer.setVisibility(active ? VISIBLE : GONE);
-            equalizer.setPlaying(playingNow);
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            if (!active) {
-                return;
-            }
-            rect.set(dp(12), dp(4), getWidth() - dp(12), getHeight() - dp(4));
-            highlightPaint.setColor(ColorUtils.setAlphaComponent(accentColor, 28));
-            canvas.drawRoundRect(rect, dp(14), dp(14), highlightPaint);
-        }
-    }
-
-    /** три столбика, которые скачут, пока трек играет */
-    private class EqualizerView extends View {
-
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint scrim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
-        private final float[] phase = new float[]{0f, 0.35f, 0.7f};
-        private boolean playing;
-        private long lastTime;
-
-        EqualizerView(Context context) {
-            super(context);
-            paint.setColor(0xFFFFFFFF);
-            scrim.setColor(0x80000000);
-        }
-
-        void setPlaying(boolean value) {
-            if (playing != value) {
-                playing = value;
-                lastTime = 0;
-                invalidate();
-            }
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            rect.set(0, 0, getWidth(), getHeight());
-            canvas.drawRoundRect(rect, dp(10), dp(10), scrim);
-
-            final long now = System.currentTimeMillis();
-            final float dt = lastTime == 0 ? 0 : Math.min(60, now - lastTime) / 1000f;
-            lastTime = now;
-
-            final float barWidth = dp(3);
-            final float gap = dp(3);
-            final float totalWidth = barWidth * 3 + gap * 2;
-            final float left = (getWidth() - totalWidth) / 2f;
-            final float centerY = getHeight() / 2f;
-            final float maxHeight = dp(18);
-            for (int a = 0; a < 3; ++a) {
-                if (playing) {
-                    phase[a] += dt * (1.6f + a * 0.35f);
-                }
-                final float value = playing
-                        ? 0.35f + 0.65f * (float) Math.abs(Math.sin(phase[a] * Math.PI))
-                        : 0.35f;
-                final float height = maxHeight * value;
-                rect.set(left + a * (barWidth + gap), centerY - height / 2f,
-                        left + a * (barWidth + gap) + barWidth, centerY + height / 2f);
-                canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, paint);
-            }
-            if (playing && isAttachedToWindow() && isShown()) {
-                postInvalidateOnAnimation();
-            }
         }
     }
 

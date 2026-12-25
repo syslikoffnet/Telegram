@@ -58,7 +58,9 @@ def check_chat_music_ux_and_live_favorites():
     assert "getVisibleTracks()" in sheet and "matches(track)" in sheet
     assert "MediaController.getInstance().setPlaylist(playlist, playlist.get(0), 0, false, null)" in sheet
     assert "Collections.shuffle(playlist)" in sheet
-    assert "isPlayerFavShowChatList()" in sheet
+    # гейт показа сердечка в чатовом списке живёт в едином ряде (поверхность MINI)
+    track_row = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTrackListRow.java")
+    assert "isPlayerFavShowChatList()" in track_row and "PengramTrackListRow" in sheet
 
 
 def check_live_ton_display_rate():

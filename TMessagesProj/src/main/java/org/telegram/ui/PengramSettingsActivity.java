@@ -466,6 +466,8 @@ public class PengramSettingsActivity extends UniversalFragment {
     private FrameLayout islandPreviewRow;
     private PengramMessageIslandView islandPreview;
     private org.telegram.ui.Components.PengramIslandPreviewView headerIslandPreview;
+    private org.telegram.ui.Components.PengramTrackListPreviewView trackListMiniPreview;
+    private org.telegram.ui.Components.PengramTrackListPreviewView trackListPlayerPreview;
     private boolean islandPreviewMd3;
     private boolean islandPreviewCompact;
     private boolean islandPreviewLabels;
@@ -4373,6 +4375,66 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(checkInfo(PengramConfig.KEY_MUSIC_SMART_ARTIST, true,
                 getString(R.string.PengramMusicSmartArtist), getString(R.string.PengramMusicSmartArtistInfo)));
         items.add(UItem.asShadow(null));
+
+        if (trackListMiniPreview == null) {
+            trackListMiniPreview = new org.telegram.ui.Components.PengramTrackListPreviewView(getContext(), PengramConfig.TRACK_LIST_MINI);
+        }
+        if (trackListPlayerPreview == null) {
+            trackListPlayerPreview = new org.telegram.ui.Components.PengramTrackListPreviewView(getContext(), PengramConfig.TRACK_LIST_PLAYER);
+        }
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListMiniTitle)));
+        items.add(UItem.asCustom(trackListMiniPreview));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListRowHeight)));
+        items.add(UItem.asIntSlideView(1, 52, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).rowHeightDp, 92,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListRowHeight(PengramConfig.TRACK_LIST_MINI, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListCover)));
+        items.add(UItem.asIntSlideView(1, 32, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).coverDp, 64,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListCover(PengramConfig.TRACK_LIST_MINI, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListCoverRadius)));
+        items.add(UItem.asIntSlideView(1, 0, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).coverRadiusDp, 20,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListCoverRadius(PengramConfig.TRACK_LIST_MINI, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListTitleSize)));
+        items.add(UItem.asIntSlideView(1, 12, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).titleSizeSp, 19,
+                value -> value + " sp",
+                value -> PengramConfig.setTrackListTitleSize(PengramConfig.TRACK_LIST_MINI, value)));
+        items.add(UItem.asShadow(null));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_MINI, "Sub"), true, getString(R.string.PengramTrackListSubtitle)));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_MINI, "Dur"), true, getString(R.string.PengramTrackListDuration)));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_MINI, "Fav"), true, getString(R.string.PengramTrackListFavorite)));
+        items.add(UItem.asShadow(getString(R.string.PengramTrackListInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListPlayerTitle)));
+        items.add(UItem.asCustom(trackListPlayerPreview));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListRowHeight)));
+        items.add(UItem.asIntSlideView(1, 52, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).rowHeightDp, 92,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListRowHeight(PengramConfig.TRACK_LIST_PLAYER, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListCover)));
+        items.add(UItem.asIntSlideView(1, 32, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).coverDp, 64,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListCover(PengramConfig.TRACK_LIST_PLAYER, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListCoverRadius)));
+        items.add(UItem.asIntSlideView(1, 0, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).coverRadiusDp, 20,
+                value -> value + " dp",
+                value -> PengramConfig.setTrackListCoverRadius(PengramConfig.TRACK_LIST_PLAYER, value)));
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asHeader(getString(R.string.PengramTrackListTitleSize)));
+        items.add(UItem.asIntSlideView(1, 12, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).titleSizeSp, 19,
+                value -> value + " sp",
+                value -> PengramConfig.setTrackListTitleSize(PengramConfig.TRACK_LIST_PLAYER, value)));
+        items.add(UItem.asShadow(null));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_PLAYER, "Sub"), true, getString(R.string.PengramTrackListSubtitle)));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_PLAYER, "Dur"), true, getString(R.string.PengramTrackListDuration)));
+        items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_PLAYER, "Fav"), true, getString(R.string.PengramTrackListFavorite)));
+        items.add(UItem.asShadow(getString(R.string.PengramTrackListInfo)));
 
         items.add(sectionRow(BTN_SECTION_LYRICS, IconBackgroundColors.ORANGE, R.drawable.msg_msgbubble3,
                 getString(R.string.PengramLyricsSection), lyricsSectionValue()));

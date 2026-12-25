@@ -1574,6 +1574,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         if (preferInlinePlayerPanel && PengramConfig.isNewPlayer()) {
             final PengramMusicPlayerSheet sheet = new PengramMusicPlayerSheet(getContext(), resourcesProvider);
+            sheet.setListSurface(org.telegram.messenger.PengramConfig.TRACK_LIST_MINI);
             sheet.show();
             AndroidUtilities.runOnUIThread(() -> sheet.openQueueOnTab(1), 60);
             return;
@@ -1602,6 +1603,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             sheet.show();
         } else if (PengramConfig.isNewPlayer()) {
             final PengramMusicPlayerSheet sheet = new PengramMusicPlayerSheet(getContext(), resourcesProvider);
+            sheet.setListSurface(org.telegram.messenger.PengramConfig.TRACK_LIST_MINI);
             sheet.show();
             AndroidUtilities.runOnUIThread(() -> sheet.openQueueOnTab(0), 60);
         }

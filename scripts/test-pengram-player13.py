@@ -5,9 +5,10 @@ Verifies, statically:
   - the queue panel uses RecyclerView (QueueAdapter) instead of
     ScrollView+LinearLayout; no 120-track window anywhere (full playlist
     and full chat-track list go to the adapter; windowStart is gone);
-  - grid/cards modes map to GridLayoutManager spans, list modes to
-    LinearLayoutManager; rows/cards are built by the existing
-    createTrackRow/createTrackCard and rebound per holder;
+  - one unified row design (PengramTrackListRow) everywhere; the old
+    five tracksView modes (list/compact/titles/grid/cards) and their
+    GridLayoutManager spans were removed deliberately — the user asked
+    for a single track list with per-surface settings instead;
   - signature-based rebuilds and scroll-to-active survive the migration;
   - chat-track pagination footer became an adapter footer item;
   - live covers: keyless iTunes fetch in PengramMusicMeta
@@ -33,27 +34,27 @@ def chk(cond, msg):
 # --- RecyclerView queue ---
 chk("import androidx.recyclerview.widget.RecyclerView;" in sheet, "RecyclerView import")
 chk("import androidx.recyclerview.widget.LinearLayoutManager;" in sheet, "LinearLayoutManager import")
-chk("import androidx.recyclerview.widget.GridLayoutManager;" in sheet, "GridLayoutManager import")
+chk("GridLayoutManager" not in sheet, "grid spans gone with the five view modes")
+chk("import androidx.recyclerview.widget.GridLayoutManager;" not in sheet, "GridLayoutManager import removed")
 chk("private RecyclerView queueRecyclerView;" in sheet, "queueRecyclerView field")
 chk("private QueueAdapter queueAdapter;" in sheet, "queueAdapter field")
 chk("ScrollView" not in sheet, "no ScrollView left in the sheet")
 chk("queueList" not in sheet and "queueScroll" not in sheet, "old LinearLayout queue gone")
 chk("addTrackView" not in sheet, "addTrackView removed (adapter binds instead)")
 chk("class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>" in sheet, "QueueAdapter exists")
-chk("new GridLayoutManager(getContext(), 3)" in sheet, "grid mode span 3")
-chk("new GridLayoutManager(getContext(), 2)" in sheet, "cards mode span 2")
-chk("new LinearLayoutManager(getContext())" in sheet, "list modes use LinearLayoutManager")
-chk("applyQueueLayoutManager()" in sheet and "queueLayoutMode" in sheet, "layout manager follows tracksView mode")
-chk("createTrackRow(messageObject, active, clickPlaylist, mode)" in sheet, "adapter reuses createTrackRow")
-chk("createTrackCard(messageObject, active, clickPlaylist," in sheet, "adapter reuses createTrackCard")
+chk("queueRecyclerView.setLayoutManager(new LinearLayoutManager(context))" in sheet, "single LinearLayoutManager")
+chk("applyQueueLayoutManager" not in sheet and "queueLayoutMode" not in sheet, "no mode-following layout manager")
+chk("cyclePanelView" not in sheet and "viewModeView" not in sheet, "view-mode cycling button removed")
+chk("new PengramTrackListRow(container.getContext(), listSurface)" in sheet, "adapter binds the unified row")
+chk("row.setTrack(messageObject);" in sheet, "unified row bound per holder")
 chk("onViewRecycled" in sheet, "holders cleared on recycle")
 
 # --- no 120 window ---
 chk("final int max = 120;" not in sheet, "120-track window removed")
 chk("chatTracksWindowStart" not in sheet, "chat window state removed")
-chk("computePlaylistSignature(0, PengramConfig.getTracksView(), accentColor, reverse, playing, playlist, 0, playlist.size(), false)" in sheet,
-    "queue signature covers the whole playlist")
-chk("computePlaylistSignature(1, PengramConfig.getTracksView(), accentColor, false, playing, list, 0, list.size(), footer)" in sheet,
+chk("computePlaylistSignature(0, accentColor, reverse, playing, playlist, 0, playlist.size(), false)" in sheet,
+    "queue signature covers the whole playlist (no view-mode term)")
+chk("computePlaylistSignature(1, accentColor, false, playing, list, 0, list.size(), footer)" in sheet,
     "chat signature covers the whole list")
 chk("queueAdapter.setTracks(display, current, null, false);" in sheet, "full queue handed to the adapter")
 chk("queueAdapter.setTracks(list, current, list, footer);" in sheet, "full chat list handed to the adapter")
@@ -74,10 +75,11 @@ chk('artwork.replace("100x100bb", "600x600bb")' in meta, "artwork upgraded to 60
 chk("liveArtworkMemory" in meta and "liveArtworkMisses" in meta, "memory + miss caches")
 chk("liveArtworkWaiters" in meta, "in-flight dedupe waiters")
 chk("pengram-live-artwork" in meta, "disk cache directory for artwork urls")
-chk("fetchLiveArtwork(getContext(), pair[0], pair[1]" in sheet, "sheet requests live artwork")
-chk("cover.setTag(messageObject);" in sheet, "cover tag set before async fetch")
-chk("cover.getTag() != messageObject" in sheet, "stale artwork dropped after rebinding")
-chk('cover.setImage(ImageLocation.getForPath(url), "200_200"' in sheet, "live artwork loaded via ImageLoader")
+row = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTrackListRow.java")
+chk("fetchLiveArtwork(getContext(), pair[0], pair[1]" in row, "row requests live artwork")
+chk("cover.setTag(messageObject);" in row, "cover tag set before async fetch")
+chk("cover.getTag() != messageObject" in row, "stale artwork dropped after rebinding")
+chk("cover.setImage(ImageLocation.getForPath(url)" in row, "live artwork loaded via ImageLoader")
 
 print()
 if fail:

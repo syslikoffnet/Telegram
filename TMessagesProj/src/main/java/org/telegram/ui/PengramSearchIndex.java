@@ -263,7 +263,14 @@ public final class PengramSearchIndex {
             {R.string.PengramTrackCardBrand, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
             {R.string.PengramSmartTrackRecognition, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramSmartTrackRecognitionInfo},
             {R.string.PengramMusicSmartArtist, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramMusicSmartArtistInfo},
-            {R.string.PengramLyricsSection, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramLyricsSectionInfo},
+            {R.string.PengramTrackListRowHeight, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListCoverRadius, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListTitleSize, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListSubtitle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListDuration, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListFavorite, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramLyricsSection, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListPlayerTitle, 0, R.string.PengramLyricsSectionInfo},
             {R.string.PengramLyricsAuto, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsAutoInfo},
             {R.string.PengramLyricsOffset, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsOffsetInfo},
             {R.string.PengramLyricsStretch, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsStretchInfo},
@@ -754,6 +761,13 @@ public final class PengramSearchIndex {
             0x1d762679, // PengramTrackCardBrand (SECTION_PLAYER)
             0x1462e83d, // PengramSmartTrackRecognition (SECTION_PLAYER)
             0x13ce56d8, // PengramMusicSmartArtist (SECTION_PLAYER)
+            0x3f745ebe, // PengramTrackListRowHeight (SECTION_PLAYER)
+            0x13778e47, // PengramTrackListCover (SECTION_PLAYER)
+            0x3f509940, // PengramTrackListCoverRadius (SECTION_PLAYER)
+            0x133348d0, // PengramTrackListTitleSize (SECTION_PLAYER)
+            0x3688bf4e, // PengramTrackListSubtitle (SECTION_PLAYER)
+            0x38e09bb5, // PengramTrackListDuration (SECTION_PLAYER)
+            0x175a5717, // PengramTrackListFavorite (SECTION_PLAYER)
             0x38696306, // PengramLyricsSection (SECTION_PLAYER)
             0x3ca92f57, // PengramLyricsAuto (SECTION_LYRICS)
             0x3970bdd8, // PengramLyricsOffset (SECTION_LYRICS)

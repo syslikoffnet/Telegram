@@ -39,6 +39,7 @@ player_rcv = (java / 'messenger/MusicPlayerReceiver.java').read_text()
 fcv = (java / 'ui/Components/FragmentContextView.java').read_text()
 player_sheet = (java / 'ui/Components/PengramMusicPlayerSheet.java').read_text()
 chat_music = (java / 'ui/Components/PengramChatMusicSheet.java').read_text()
+track_row = (java / 'ui/Components/PengramTrackListRow.java').read_text()
 settings = (java / 'ui/PengramSettingsActivity.java').read_text()
 search_idx = (java / 'ui/PengramSearchIndex.java').read_text()
 manifest = (root / 'TMessagesProj/src/main/AndroidManifest.xml').read_text()
@@ -94,7 +95,8 @@ assert 'org.telegram.android.musicplayer.pengram_like' in manifest
 assert 'NOTIFY_LIKE' in player_srv and 'onPengramFavoritesStateChanged()' in player_srv
 assert 'showFavHeart = messageObject.isMusic() && PengramConfig.isPlayerFavoritesEnabled()' in player_srv
 assert 'PengramMusicFavorites.ACTION_LIKE' in player_rcv
-assert 'pengramLikeButton' in fcv and 'likeButton' in player_sheet and 'heartButton' in chat_music
+# сердечко живёт в едином ряде списка (им пользуются оба окна)
+assert 'pengramLikeButton' in fcv and 'likeButton' in player_sheet and 'heartButton' in track_row and 'PengramTrackListRow' in chat_music
 assert 'TL_channels_createChannel' in music_fav
 assert 'resolveDisplayPair' in music_meta
 assert 'buildBadgeLine' in track_rec and 'recognize(' in track_rec

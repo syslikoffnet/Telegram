@@ -5389,6 +5389,70 @@ public class PengramConfig {
         putInt("playerTracksView", value < 0 || value >= TRACKS_VIEW_COUNT ? TRACKS_VIEW_LIST : value);
     }
 
+    // ------------------------------------------------------------ единый список треков
+    // Один-единственный дизайн строки списка (обложка, название, исполнитель,
+    // длительность, сердечко, эквалайзер у играющего) — и в чатовом списке из
+    // свёрнутого плеера, и в очередях открытого плеера. Настройки — две
+    // независимые поверхности по точке входа: MINI = открыли из свёрнутого
+    // плеера (кнопка-«три полоски» в чате / меню чата), PLAYER = из открытого.
+    public static final int TRACK_LIST_MINI = 0;
+    public static final int TRACK_LIST_PLAYER = 1;
+    public static final int TRACK_LIST_COUNT = 2;
+
+    private static String trackListPrefix(int surface) {
+        return surface == TRACK_LIST_PLAYER ? "trackListPlayer" : "trackListMini";
+    }
+
+    /** Ключ настройки поверхности списка: суффиксы RowH/Cover/CoverR/Title/Sub/Dur/Fav. */
+    public static String trackListKey(int surface, String suffix) {
+        return trackListPrefix(surface) + suffix;
+    }
+
+    /** Настройки внешнего вида одного ряда списка треков. */
+    public static final class TrackListStyle {
+        public int rowHeightDp;
+        public int coverDp;
+        public int coverRadiusDp;
+        public int titleSizeSp;
+        public boolean subtitle;
+        public boolean duration;
+        public boolean favorite;
+    }
+
+    public static TrackListStyle trackListStyle(int surface) {
+        init();
+        final String prefix = trackListPrefix(surface);
+        final TrackListStyle style = new TrackListStyle();
+        style.rowHeightDp = clampInt(getIntCached(prefix + "RowH", 64), 52, 92);
+        style.coverDp = clampInt(getIntCached(prefix + "Cover", 48), 32, 64);
+        style.coverRadiusDp = clampInt(getIntCached(prefix + "CoverR", 10), 0, 20);
+        style.titleSizeSp = clampInt(getIntCached(prefix + "Title", 15), 12, 19);
+        style.subtitle = getBool(prefix + "Sub", true);
+        style.duration = getBool(prefix + "Dur", true);
+        style.favorite = getBool(prefix + "Fav", true);
+        return style;
+    }
+
+    private static int clampInt(int value, int min, int max) {
+        return value < min ? min : (value > max ? max : value);
+    }
+
+    public static void setTrackListRowHeight(int surface, int value) {
+        putInt(trackListKey(surface, "RowH"), clampInt(value, 52, 92));
+    }
+
+    public static void setTrackListCover(int surface, int value) {
+        putInt(trackListKey(surface, "Cover"), clampInt(value, 32, 64));
+    }
+
+    public static void setTrackListCoverRadius(int surface, int value) {
+        putInt(trackListKey(surface, "CoverR"), clampInt(value, 0, 20));
+    }
+
+    public static void setTrackListTitleSize(int surface, int value) {
+        putInt(trackListKey(surface, "Title"), clampInt(value, 12, 19));
+    }
+
     public static int getTracksViewName(int value) {
         switch (value) {
             case TRACKS_VIEW_COMPACT: return org.telegram.messenger.R.string.PengramTracksViewCompact;

@@ -39,10 +39,13 @@ assert 'backgroundView.setCover(null);' in sheet.split('private void updateCover
 # the dialog ID as well as the message ID / request class GUID.
 queue = sheet.split('private void updateQueue()', 1)[1].split('private void updateChatTracks()', 1)[0]
 assert 'playlist.get(a).getDialogId() == playing.getDialogId()' in queue
-# Task 13: the queue is a RecyclerView now — the active row is the position
-# resolved above (message id AND dialog id), applied by the adapter.
+# Task 13: the queue is a RecyclerView now — the active-index math above
+# still resolves the scroll target; the row itself derives its playing
+# state from the playing message (id AND dialog id) inside setTrack.
 assert 'queueAdapter.setTracks(display, current, null, false);' in queue
-assert 'position == activeIndex' in sheet
+assert 'row.setTrack(messageObject);' in sheet
+_track_row = (root / 'ui/Components/PengramTrackListRow.java').read_text()
+assert 'playing.getId() == messageObject.getId()' in _track_row and 'playing.getDialogId() == messageObject.getDialogId()' in _track_row
 assert 'scrollToPositionWithOffset(pos, -dp(120))' in queue  # active row offset in every layout
 assert 'getPlaybackPlaylist()' in queue
 assert 'reverse ? playlist.size() - 1 - a : a' in queue  # next track follows active row
