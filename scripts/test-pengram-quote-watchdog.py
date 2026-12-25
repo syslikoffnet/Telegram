@@ -43,6 +43,9 @@ def main():
     assert 'org.telegram.tl.' not in settings
     assert 'final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();' in settings
     assert 'final TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();' in settings
+    assert 'builder.setCustomView(layout);' not in settings, \
+        'Telegram AlertDialog.Builder не имеет setCustomView(View) — только setView'
+    assert 'R.drawable.msg_ok' not in settings, 'drawable msg_ok не существует — галочка account_check'
 
     print('OK: цитата не висит вечно (watchdog x3 + защищённый finally), '
           'пикер аккаунтов компилируется (tgnet TLRPC)')

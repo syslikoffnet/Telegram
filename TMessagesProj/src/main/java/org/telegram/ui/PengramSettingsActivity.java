@@ -3614,7 +3614,7 @@ public class PengramSettingsActivity extends UniversalFragment {
 
         final AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
         builder.setTitle(getString(R.string.PengramGhostAccountTitle));
-        builder.setCustomView(layout);
+        builder.setView(layout);
         builder.setNegativeButton(getString(R.string.Cancel), null);
         holder[0] = builder.show();
     }
@@ -3677,7 +3677,7 @@ public class PengramSettingsActivity extends UniversalFragment {
 
         if (selected) {
             final android.widget.ImageView check = new android.widget.ImageView(context);
-            check.setImageResource(R.drawable.msg_ok);
+            check.setImageResource(R.drawable.account_check);
             check.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
             check.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(22), dp(22)));
             row.addView(check);
