@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="pengram-voice-test-") as directory:
     put(root, "org/telegram/messenger/R.java", "package org.telegram.messenger; public class R { public static class string { "
         + " ".join(f"public static final int {name} = {i + 1};" for i, name in enumerate(names)) + " } }")
     put(root, "org/telegram/messenger/LocaleController.java", "package org.telegram.messenger; public class LocaleController { public static String getString(int id) { return \"test\"; } }")
-    put(root, "org/telegram/messenger/FileLog.java", "package org.telegram.messenger; public class FileLog { public static void e(Throwable t) { throw new AssertionError(t); } public static void d(String m) { } }")
+    put(root, "org/telegram/messenger/FileLog.java", "package org.telegram.messenger; public class FileLog { public static void e(Throwable t) { throw new AssertionError(t); } public static void e(String m, Throwable t) { } public static void d(String m) { } }")
     put(root, "android/os/SystemClock.java", """package android.os;
 public class SystemClock {
     public static long fakeMillis = -1, fakeNanosStep = 0, fakeNanos = 0;

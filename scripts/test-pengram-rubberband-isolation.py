@@ -40,6 +40,10 @@ def main():
     # 2b. Тумблер в настройках виден только при собранном модуле.
     assert 'public static boolean isRubberBandAvailable()' in changer
     assert 'if (!PengramConfig.isVoiceRubberBand())' in changer
+    assert 'engine.isNativeLoaded()' in changer
+    assert 'default boolean isNativeLoaded()' in read('TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceEngine.java')
+    assert 'isNativeLoaded' in read('rubberband-engine/src/main/java/org/telegram/rubberband/RubberBandEngine.java')
+    assert 'max-page-size=16384' in read('rubberband-engine/src/main/cpp/CMakeLists.txt')
     assert 'public static boolean isVoiceRubberBand()' in read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
     settings_src = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
     assert 'PengramVoiceChanger.isRubberBandAvailable()' in settings_src

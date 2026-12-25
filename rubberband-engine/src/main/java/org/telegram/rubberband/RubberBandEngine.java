@@ -18,11 +18,16 @@ import java.nio.ByteBuffer;
  */
 public class RubberBandEngine implements PengramVoiceEngine {
 
+    private static boolean libLoaded;
+
     static {
         try {
             System.loadLibrary("rubberband-engine");
+            libLoaded = true;
         } catch (Throwable ignore) {
-            // Нет .so под это ABI — processBlock честно вернёт false.
+            // Нет .so под это ABI / выравнивание страниц — движок мёртв,
+            // isNativeLoaded() честно скажет об этом вызывающему.
+            libLoaded = false;
         }
     }
 
@@ -68,6 +73,11 @@ public class RubberBandEngine implements PengramVoiceEngine {
             fifoHead = 0;
         }
         return s;
+    }
+
+    @Override
+    public boolean isNativeLoaded() {
+        return libLoaded;
     }
 
     @Override

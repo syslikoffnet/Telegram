@@ -411,8 +411,10 @@ public class PengramVoiceChanger {
                     pengramVoiceEngine = (PengramVoiceEngine) instance;
                     FileLog.d("pengram: Rubber Band engine loaded");
                 }
-            } catch (Throwable ignore) {
+            } catch (ClassNotFoundException ignore) {
                 // модуля нет в сборке — встроенный движок
+            } catch (Throwable t) {
+                FileLog.e("pengram: Rubber Band engine failed to load", t);
             }
         }
         return pengramVoiceEngine;
@@ -420,7 +422,8 @@ public class PengramVoiceChanger {
 
     /** Собран ли в APK тестовый нативный движок (модуль rubberband-engine). */
     public static boolean isRubberBandAvailable() {
-        return pengramVoiceEngine() != null;
+        final PengramVoiceEngine engine = pengramVoiceEngine();
+        return engine != null && engine.isNativeLoaded();
     }
 
     private static boolean pengramRbMode(int mode) {

@@ -20,5 +20,9 @@ target_include_directories(rubberband-engine PRIVATE
 
 target_compile_options(rubberband-engine PRIVATE -O2)
 
+# Выравнивание под 16KB-страницы (Android 15+ arm64): без него .so не
+# загрузится на таких устройствах; на обычных 4KB-устройствах вреда нет.
+target_link_options(rubberband-engine PRIVATE "-Wl,-z,max-page-size=16384")
+
 find_library(log-lib log)
 target_link_libraries(rubberband-engine ${log-lib})
