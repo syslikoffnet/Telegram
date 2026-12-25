@@ -96,6 +96,8 @@ assert 'getHeaderIslandAlpha()' in cfg and 'pengramIslandBacking.setAlpha' in ct
 assert 'getHeaderIslandHeight()' in cfg and 'pengramIslandHeightApplied' in ctx
 assert 'KEY_HEADER_LYRICS_SHADOW' in lyrics_view
 assert 'PengramIslandPreviewView' in settings and 'headerIslandPreview' in settings
+preview_view = (java / 'ui/Components/PengramIslandPreviewView.java').read_text()
+assert 'saveLayerAlpha(null' in preview_view and 'canvas.setAlpha(' not in preview_view
 assert 'drawTickerIsland' not in lyrics_view and 'setIslandCover' not in lyrics_view
 assert 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне

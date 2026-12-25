@@ -130,7 +130,7 @@ public class PengramIslandPreviewView extends View {
         clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
 
         canvas.save();
-        canvas.setAlpha(Math.round(255 * alphaMultiplier));
+        canvas.saveLayerAlpha(null, Math.round(255 * alphaMultiplier), android.graphics.Canvas.ALL_SAVE_FLAG);
         canvas.clipPath(clipPath);
         canvas.translate(stripX, stripY);
         if (style == PengramConfig.HEADER_ISLAND_COVER_BLUR) {
