@@ -18,6 +18,10 @@ on:
       - "scripts/test-pengram-rubberband-isolation.py"
       - "TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceChanger.java"
       - "TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceEngine.java"
+      - "TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java"
+      - "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java"
+      - "TMessagesProj/src/main/res/values/strings.xml"
+      - "TMessagesProj/src/main/res/values-ru/strings.xml"
       - "settings.gradle"
       - "TMessagesProj_AppStandalone/build.gradle"
 

@@ -37,6 +37,14 @@ def main():
         text = java_file.read_text(encoding='utf-8', errors='ignore')
         assert 'import org.telegram.rubberband' not in text, f'direct import found in {java_file}'
 
+    # 2b. Тумблер в настройках виден только при собранном модуле.
+    assert 'public static boolean isRubberBandAvailable()' in changer
+    assert 'if (!PengramConfig.isVoiceRubberBand())' in changer
+    assert 'public static boolean isVoiceRubberBand()' in read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
+    settings_src = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    assert 'PengramVoiceChanger.isRubberBandAvailable()' in settings_src
+    assert 'KEY_VOICE_RUBBER_BAND' in settings_src
+
     # 3. Хук в процессоре: RB до цикла, pitch=1 под ним, форманты пропущены.
     assert 'rbActive = pengramRbApply(mode, buffer, count, rate);' in changer
     assert 'float pitch = rbActive ? 1f : basePitch;' in changer

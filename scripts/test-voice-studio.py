@@ -60,6 +60,7 @@ public class PengramConfig {
     public static boolean isVoiceCallsEnabled() { return calls; }
     public static boolean isVoiceMessagesEnabled() { return messages; }
     public static boolean isVoiceRoundEnabled() { return true; }
+    public static boolean isVoiceRubberBand() { return false; }
 }
 """)
     put(root, "TestVoiceStudio.java", """import java.nio.*;

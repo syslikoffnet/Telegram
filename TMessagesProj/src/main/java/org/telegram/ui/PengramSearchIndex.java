@@ -218,6 +218,7 @@ public final class PengramSearchIndex {
             {R.string.PengramVoiceMessages, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
             {R.string.PengramVoiceRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
             {R.string.PengramVoiceCalls, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
+            {R.string.PengramVoiceRubberBand, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, R.string.PengramVoiceRubberBandInfo},
             {R.string.PengramVoiceGate, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
             {R.string.EnableStreaming, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
             {R.string.PengramStreamAllVideo, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
@@ -720,6 +721,7 @@ public final class PengramSearchIndex {
             0x3c879e8e, // PengramVoiceMessages (SECTION_MEDIA)
             0x11f047f5, // PengramVoiceRound (SECTION_MEDIA)
             0x3320b582, // PengramVoiceCalls (SECTION_MEDIA)
+            0x1ed61d1f, // PengramVoiceRubberBand (SECTION_MEDIA)
             0x1a3fd0dc, // PengramVoiceGate (SECTION_MEDIA)
             0x17ee1c44, // EnableStreaming (SECTION_MEDIA)
             0x38d0f4f6, // PengramStreamAllVideo (SECTION_MEDIA)

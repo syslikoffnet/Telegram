@@ -418,6 +418,11 @@ public class PengramVoiceChanger {
         return pengramVoiceEngine;
     }
 
+    /** Собран ли в APK тестовый нативный движок (модуль rubberband-engine). */
+    public static boolean isRubberBandAvailable() {
+        return pengramVoiceEngine() != null;
+    }
+
     private static boolean pengramRbMode(int mode) {
         switch (mode) {
             case MODE_HELIUM:
@@ -456,6 +461,9 @@ public class PengramVoiceChanger {
 
     /** Применяет нативный движок к блоку на месте; true — применён (цикл дальше идёт с pitch=1). */
     private static boolean pengramRbApply(int mode, ByteBuffer buffer, int count, int rate) {
+        if (!PengramConfig.isVoiceRubberBand()) {
+            return false;
+        }
         if (!pengramRbMode(mode)) {
             return false;
         }

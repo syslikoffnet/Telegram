@@ -180,6 +180,7 @@ public class PengramConfig {
     public static final String KEY_VOICE_ROUND = "voiceChangerRound";
     public static final String KEY_VOICE_CALLS = "voiceChangerCalls";
     public static final String KEY_VOICE_MESSAGES = "voiceChangerMessages";
+    public static final String KEY_VOICE_RUBBER_BAND = "voiceRubberBand"; // тестовый нативный движок, только сборка с модулем
     /** Помощник ссылок: предложение «отправить медиа вместо ссылки» (TikTok/YouTube). */
     public static final String KEY_LINK_ASSISTANT = "linkAssistant";
     /** При ошибке загрузки медиа: 0 — не отправлять ссылку, 1 — отправить ссылку, 2 — экран выбора (по умолчанию). */
@@ -3849,6 +3850,10 @@ public class PengramConfig {
     public static float getParticleSpeed() { return Math.max(2, Math.min(30, getIntCached(KEY_PARTICLE_SPEED, 10))) / 10f; }
     public static float getParticleRotation() { return Math.max(2, Math.min(30, getIntCached(KEY_PARTICLE_ROTATION, 10))) / 10f; }
     public static boolean isVoiceMessagesEnabled() { return getBool(KEY_VOICE_MESSAGES, true); }
+    /** Тестовый нативный движок Rubber Band. В обычных сборках ни строки,
+     *  ни движка нет — значение просто не используется. Дефолт true:
+     *  тестовая сборка собирается ради него, выключить можно тумблером. */
+    public static boolean isVoiceRubberBand() { return getBool(KEY_VOICE_RUBBER_BAND, true); }
     public static boolean isVoiceRoundEnabled() { return getBool(KEY_VOICE_ROUND, true); }
     public static boolean isVoiceCallsEnabled() { return getBool(KEY_VOICE_CALLS, true); }
 
@@ -4401,7 +4406,7 @@ public class PengramConfig {
             "typingIgnoreSpaces", "typingSelectionLiquid", "typingStatsBadge", "typingStatsEnabled",
             "voiceAmbience", "voiceAmbienceDuck", "voiceAmbienceLevel",
             "voiceChangerCalls", "voiceChangerEcho", "voiceChangerFormant", "voiceChangerGate",
-            "voiceChangerMessages", "voiceChangerMode", "voiceChangerPitch", "voiceChangerRound",
+            "voiceChangerMessages", "voiceChangerMode", "voiceChangerPitch", "voiceChangerRound", "voiceRubberBand",
             "voiceGainBattleDb", "voiceGainBattleDrive", "voiceGainClearDb", "voiceGainClearDrive",
             "voiceGainCustomDrive", "voiceGainDb", "voiceGainLoudDb", "voiceGainLoudDrive",
             "voiceGainOverloadDb", "voiceGainOverloadDrive", "voiceGainPreset",

@@ -4290,6 +4290,12 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(check(PengramConfig.KEY_VOICE_ROUND, true, getString(R.string.PengramVoiceRound)));
         items.add(check(PengramConfig.KEY_VOICE_CALLS, true, getString(R.string.PengramVoiceCalls)));
         items.add(UItem.asShadow(getString(R.string.PengramVoiceSourcesInfo)));
+        // Тестовый нативный движок: строка видна только в сборке с модулем
+        // rubberband-engine (-PuseRubberBand), в обычной сборке её нет.
+        if (PengramVoiceChanger.isRubberBandAvailable()) {
+            items.add(check(PengramConfig.KEY_VOICE_RUBBER_BAND, true, getString(R.string.PengramVoiceRubberBand)));
+            items.add(UItem.asShadow(getString(R.string.PengramVoiceRubberBandInfo)));
+        }
         items.add(UItem.asHeader(getString(R.string.PengramVoiceGate)));
         items.add(UItem.asIntSlideView(1, 0, PengramConfig.getVoiceGate(), 3,
                 value -> "" + value, value -> PengramConfig.setIntValue(PengramConfig.KEY_VOICE_GATE, value)));
