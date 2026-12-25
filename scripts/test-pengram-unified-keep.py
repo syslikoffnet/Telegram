@@ -38,4 +38,10 @@ check("retainable list driven by retainAny", "if (snapshot != null && retainAny)
 check("mixed batch split stays", "if (deleteNormally.isEmpty()) {" in ms)
 check("once ghosts bypass keep-in-chat gate", "pengramRetainedIds.addAll(onceRetainedDeleted);" in ms)
 
+
+check("savedMediaDir uses the static files-dir accessor (javac: instance "
+      "getFilesDir() from a static method does not compile)",
+      "ApplicationLoader.getFilesDir()" not in ph
+      and "ApplicationLoader.getFilesDirFixed()" in ph)
+
 print("\nALL PASSED")

@@ -2604,7 +2604,7 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (ApplicationLoader.applicationContext == null) {
                 return null;
             }
-            final File dir = new File(ApplicationLoader.getFilesDir(), "pengram_saved" + File.separator + account);
+            final File dir = new File(ApplicationLoader.getFilesDirFixed(), "pengram_saved" + File.separator + account);
             if (!dir.exists() && !dir.mkdirs()) {
                 return null;
             }
