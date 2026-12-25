@@ -672,13 +672,17 @@ public class PengramConfig {
 
     public static void setIntValue(String key, int value) {
         init();
-        if (visualDraft == null || !visualKey(key)) intCache.put(key, value);
+        // Кэш ведёт putInt: предварительная запись сюда делала «старое»
+        // значение равным новому, и notifyConfigChanged никогда не срабатывал
+        // для всех сеттеров через setIntValue (стиль островка и пр.) —
+        // живые превью обновлялись только после перезахода.
         putInt(key, value);
     }
 
     public static void setBool(String key, boolean value) {
         init();
-        if (visualDraft == null || !visualKey(key)) boolCache.put(key, value);
+        // Кэш ведёт putBoolean (та же причина, что в setIntValue): иначе
+        // уведомления подписчикам о смене настройки не уходят никогда.
         putBoolean(key, value);
         if (KEY_ANTICRASH.equals(key)) {
             PengramAntiCrash.invalidateEnabled();   // его читают в onDraw, там свой кэш

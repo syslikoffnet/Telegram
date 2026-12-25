@@ -39,9 +39,13 @@ def main():
     check("putInt: intCache.put (симметрия — эталон дизайна)",
           "private static void putInt(String key, int value)" in cfg
           and cfg.split("private static void putInt", 1)[1].split("}", 1)[0].count("intCache.put(key, value);") == 1)
-    check("setBool: по-прежнему пишет и кэш, и пресет (идемпотентно)",
+    # Кэш ведёт воронка putBoolean: предварительная запись в setBool делала
+    # «старое» равным новому, и notifyConfigChanged никогда не срабатывал —
+    # живые превью не обновлялись. Писать кэш обязан только put*.
+    check("setBool: кэш не пишет (ведёт putBoolean, иначе уведомление мертво)",
           "public static void setBool(String key, boolean value)" in cfg
-          and "boolCache.put(key, value);" in cfg.split("public static void setBool", 1)[1].split("public static boolean toggle", 1)[0])
+          and "boolCache.put(key, value);" not in cfg.split("public static void setBool", 1)[1].split("public static boolean toggle", 1)[0]
+          and "putBoolean(key, value);" in cfg.split("public static void setBool", 1)[1].split("public static boolean toggle", 1)[0])
     check("getBool: кэш раньше пресетов — но только свежий",
           "final Boolean cached = boolCache.get(key);" in cfg)
 

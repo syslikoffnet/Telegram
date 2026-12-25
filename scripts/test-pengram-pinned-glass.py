@@ -109,6 +109,13 @@ assert 'PengramIslandPainter' in preview_view and 'PengramLyricsView' in preview
 assert 'setTickerMode(true' in preview_view and 'setPreview(SAMPLE_TEXT' in preview_view
 assert 'addChangeListener(configListener)' in preview_view  # real-time подписка, а не ручные инвалидации по обработчикам
 assert 'public interface ChangeListener' in cfg and 'notifyConfigChanged(key)' in cfg
+# Регрессия живого превью: setIntValue/setBool НЕ кладут значение в кэш до
+# putInt/putBoolean — иначе воронка видит «старое == новое» и уведомление
+# о смене стиля островка (и прочих сеттеров) никогда не уходит.
+_body = cfg.split('public static void setIntValue(String key, int value)', 1)[1].split('public static void setBool', 1)[0]
+assert 'intCache.put' not in _body and 'putInt(key, value);' in _body
+_body = cfg.split('public static void setBool(String key, boolean value)', 1)[1].split('public static boolean toggle', 1)[0]
+assert 'boolCache.put' not in _body and 'putBoolean(key, value);' in _body
 assert 'isHeaderIslandBackingKey' in cfg and 'isHeaderIslandBackingKey(key)' in ctx
 assert 'drawTickerIsland' not in lyrics_view and 'setIslandCover' not in lyrics_view
 assert 'pengramLoadIslandCover' in ctx
