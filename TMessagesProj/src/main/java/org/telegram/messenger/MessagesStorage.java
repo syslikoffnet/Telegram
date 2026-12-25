@@ -12877,6 +12877,9 @@ public class MessagesStorage extends BaseController {
                                 if (!TextUtils.isEmpty(existing.attachPath) && PengramHistory.isSavedMediaPath(existing.attachPath)) {
                                     message.media = existing.media;
                                     message.attachPath = existing.attachPath;
+                                    // сервер сжёг копию (пустое медиа после подтверждения
+                                    // просмотра), а у нас жива приватная — отметка «сожжено»
+                                    PengramHistory.markBurned(currentAccount, MessageObject.getDialogId(message), java.util.Collections.singletonList(message.id));
                                 }
                             }
                         }

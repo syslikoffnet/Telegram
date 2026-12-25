@@ -16305,8 +16305,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId())) {
             currentMessageObject.pengramDeleted = true;
         }
+        if (!currentMessageObject.pengramBurned
+                && org.telegram.messenger.PengramHistory.isBurned(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId())) {
+            currentMessageObject.pengramBurned = true;
+        }
         if (currentMessageObject.pengramDeleted || currentMessageObject.pengramArchived) {
             pengramMarkRes = org.telegram.messenger.PengramConfig.getDeletedMarkIcon();
+        } else if (currentMessageObject.pengramBurned) {
+            pengramMarkRes = org.telegram.messenger.PengramConfig.getBurnedMarkIcon();
         } else if (edited) {
             pengramMarkRes = org.telegram.messenger.PengramConfig.getEditedMarkIconRes();
         }

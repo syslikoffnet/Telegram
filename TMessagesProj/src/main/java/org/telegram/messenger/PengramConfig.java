@@ -1834,6 +1834,11 @@ public class PengramConfig {
         return getMarkIcon(getDeletedMark());
     }
 
+    /** значок сожжённого одноразового медиа: тот же огонь, что на кнопке «Сжечь» */
+    public static int getBurnedMarkIcon() {
+        return R.drawable.pengram_mark_fire;
+    }
+
     /**
      * Pengram: отпечаток всего, что ячейка сообщения читает при отрисовке —
      * метки, «изменено», хвост пузыря, аватарка у ника, время поверх медиа.

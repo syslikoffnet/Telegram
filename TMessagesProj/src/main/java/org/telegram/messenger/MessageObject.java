@@ -234,6 +234,9 @@ public class MessageObject {
     /** Pengram: снимок из архива удалёнок — удалён по определению, даже если
      * метка ещё не подгружена в кэш (иначе такой пузырь «светлеет») */
     public boolean pengramArchived;
+    /** Pengram: одноразовое медиа сожжено (кнопка «Сжечь» или просмотр),
+     * серверная копия мертва, жива только приватная */
+    public boolean pengramBurned;
     /** Pengram: к какому архивному id относится снимок (для навигации поиска) */
     public long pengramArchiveRowId;
     public boolean deletedByThanos;

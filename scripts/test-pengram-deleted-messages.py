@@ -8,7 +8,7 @@
    guards isArchivableSnapshot/isUserDeleted;
  - ChatActivity: keep-ветка ставит снимок в архив и читает метку (не слепой true),
    переживание перезапуска через pengramApplyDeletedState/marksLoaded;
- - PengramHistory: DB_VERSION=8, постраничная выгрузка архива, hasStorageError;
+ - PengramHistory: DB_VERSION=9, постраничная выгрузка архива, hasStorageError;
  - экраны истории: постраничность с generation, return на месте;
  - LocalKeep: синхронизация localOnly;
  - поиск: localSearchLoading у адаптера, без pendingLocalSearchOpenGeneration;
@@ -102,7 +102,7 @@ def main():
 
     # C. История: версия БД, постраница, ошибки
     hist = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java')
-    assert 'DB_VERSION = 8' in hist, 'ожидается схема v8'
+    assert 'DB_VERSION = 9' in hist, 'ожидается схема v9'
     for token in ('loadArchivePage', 'hasStorageError', 'saveDeletedSnapshot',
                   'isArchivableSnapshot', 'marksLoaded', 'insertDeletedMark'):
         assert token in hist, f'PengramHistory: нет {token}'

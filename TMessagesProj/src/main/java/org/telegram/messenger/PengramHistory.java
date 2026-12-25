@@ -47,9 +47,10 @@ public class PengramHistory extends SQLiteOpenHelper {
     public static final int FILTER_CHANGES = 4;
 
     private static final String DB_NAME = "pengram_history.db";
-    private static final int DB_VERSION = 8;
+    private static final int DB_VERSION = 9;
     private static final String TABLE = "history";
     private static final String TABLE_MARKS = "deleted_marks";
+    private static final String TABLE_BURNED = "burned_marks";
     private static final String TABLE_PENDING = "pending_edits";
     private static final java.util.concurrent.ConcurrentHashMap<String, Entry> pendingEdits =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -148,6 +149,7 @@ public class PengramHistory extends SQLiteOpenHelper {
         createV6(db);
         createV7(db);
         createV8(db);
+        createV9(db);
     }
 
     @Override
@@ -171,6 +173,16 @@ public class PengramHistory extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_account_dialog ON history (account, dialog_id)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_account_saved ON history (account, saved_at)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_account_action_date ON history (account, action, date)");
+    }
+
+    /** v9: метки «сожжено» для одноразового медиа (серверная копия мертва, жива приватная). */
+    private void createV9(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_BURNED + " (" +
+                "account INTEGER NOT NULL DEFAULT 0," +
+                "dialog_id INTEGER NOT NULL," +
+                "message_id INTEGER NOT NULL," +
+                "date INTEGER NOT NULL DEFAULT 0," +
+                "PRIMARY KEY (account, dialog_id, message_id))");
     }
 
     private void createV7(SQLiteDatabase db) {
@@ -246,6 +258,9 @@ public class PengramHistory extends SQLiteOpenHelper {
         }
         if (oldVersion < 8) {
             createV8(db);
+        }
+        if (oldVersion < 9) {
+            createV9(db);
         }
         if (oldVersion < 4) {
             // старые записи лежат несжатыми — ужмём их в фоне и вернём место файлу
@@ -809,6 +824,20 @@ public class PengramHistory extends SQLiteOpenHelper {
     private static final java.util.concurrent.atomic.AtomicLong marksCacheGeneration =
             new java.util.concurrent.atomic.AtomicLong();
 
+    // ------------------------------------------ метки «сожжено» (одноразовое медиа)
+    // Серверная копия уничтожена (кнопка «Сжечь» или просмотр), а приватная копия
+    // жива и сообщение продолжает показываться. Снимок в архиве не требуется:
+    // сообщение не удалено собеседником — оно просто сгорело там.
+    private static final android.util.SparseArray<android.util.LongSparseArray<java.util.Set<Integer>>> burnedCache = new android.util.SparseArray<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, java.util.Set<Integer>> fastBurnedByDialog =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<Long> burnedLoadedDialogs =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
+    private static final java.util.Set<Long> burnedLoadingDialogs =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> burnedLoadFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private static Long marksKey(int account, long dialogId) {
         final long encodedDid = dialogId < 0 ? ((-dialogId) | (1L << 55)) : (dialogId & ((1L << 55) - 1L));
         return (((long) (account & 0x7F)) << 56) | encodedDid;
@@ -843,6 +872,35 @@ public class PengramHistory extends SQLiteOpenHelper {
         if (marks == null) {
             marks = new android.util.LongSparseArray<>();
             marksCache.put(account, marks);
+        }
+        return marks;
+    }
+
+    /** minSdk 23: без Collection.removeIf — обычный итератор */
+    private static void forgetLoadedBurned(int account) {
+        final long accTag = (account & 0x7FL);
+        java.util.Iterator<Long> it = burnedLoadedDialogs.iterator();
+        while (it.hasNext()) {
+            final Long k = it.next();
+            if (k != null && ((k >>> 56) & 0x7FL) == accTag) {
+                it.remove();
+            }
+        }
+        java.util.Iterator<Long> fastIt = fastBurnedByDialog.keySet().iterator();
+        while (fastIt.hasNext()) {
+            final Long k = fastIt.next();
+            if (k != null && ((k >>> 56) & 0x7FL) == accTag) {
+                fastIt.remove();
+            }
+        }
+    }
+
+    /** Called while holding burnedCache's monitor. */
+    private static android.util.LongSparseArray<java.util.Set<Integer>> accountBurnedMarks(int account) {
+        android.util.LongSparseArray<java.util.Set<Integer>> marks = burnedCache.get(account);
+        if (marks == null) {
+            marks = new android.util.LongSparseArray<>();
+            burnedCache.put(account, marks);
         }
         return marks;
     }
@@ -1024,6 +1082,182 @@ public class PengramHistory extends SQLiteOpenHelper {
             set.add(id);
         }
         loadMarks(account, dialogId, null);
+    }
+
+    /**
+     * Pengram: отметка «сожжено» — серверная копия одноразового медиа мертва
+     * (нажали «Сжечь» или получатель просмотрел), а приватная копия жива и
+     * сообщение продолжает показываться. Снимок в архиве не требуется:
+     * сообщение не удалено собеседником.
+     */
+    public static void markBurned(final int account, final long dialogId, final java.util.Collection<Integer> ids) {
+        try {
+            if (ids == null || ids.isEmpty() || dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) return;
+            // Уже помеченные не трогаем: путь восстановления once-медиа в
+            // putMessages проходит при каждой синхронизации, и без этого
+            // флага каждый раз писалась бы строка и дёргались слушатели.
+            final ArrayList<Integer> copy = new ArrayList<>();
+            for (Integer id : ids) {
+                if (isRealId(id) && !isBurned(account, dialogId, id)) {
+                    copy.add(id);
+                }
+            }
+            if (copy.isEmpty()) return;
+            final PengramHistory history = getInstance();
+            if (history == null) return;
+            executor.execute(() -> {
+                try {
+                    final ArrayList<Integer> committed = new ArrayList<>();
+                    final SQLiteDatabase db = history.getWritableDatabase();
+                    db.beginTransaction();
+                    try {
+                        for (Integer id : copy) {
+                            if (!isUserDeleted(account, dialogId, id)) {
+                                insertBurnedMark(db, account, dialogId, id);
+                                committed.add(id);
+                            }
+                        }
+                        db.setTransactionSuccessful();
+                    } finally {
+                        db.endTransaction();
+                    }
+                    boolean changed = false;
+                    for (Integer id : committed) {
+                        changed |= publishBurnedMark(account, dialogId, id);
+                    }
+                    if (changed) notifyMarksChanged();
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static void insertBurnedMark(SQLiteDatabase db, int account, long dialogId, int id) {
+        ContentValues mark = new ContentValues();
+        mark.put("account", account);
+        mark.put("dialog_id", dialogId);
+        mark.put("message_id", id);
+        mark.put("date", (int) (System.currentTimeMillis() / 1000L));
+        db.insertWithOnConflict(TABLE_BURNED, null, mark, SQLiteDatabase.CONFLICT_REPLACE);
+        // insertWithOnConflict возвращает -1 вместо исключения на некоторых сбоях.
+        if (android.database.DatabaseUtils.longForQuery(db,
+                "SELECT COUNT(*) FROM burned_marks WHERE account=? AND dialog_id=? AND message_id=?",
+                new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(id)}) != 1) {
+            throw new IllegalStateException("History burned mark insert failed");
+        }
+    }
+
+    private static boolean publishBurnedMark(int account, long dialogId, int id) {
+        if (isUserDeleted(account, dialogId, id)) return false;
+        boolean changed = false;
+        synchronized (burnedCache) {
+            java.util.Set<Integer> set = accountBurnedMarks(account).get(dialogId);
+            if (set == null) {
+                set = newConcurrentMarkSet();
+                accountBurnedMarks(account).put(dialogId, set);
+                fastBurnedByDialog.put(marksKey(account, dialogId), set);
+            }
+            changed = set.add(id);
+        }
+        loadBurnedMarks(account, dialogId, null);
+        return changed;
+    }
+
+    /** быстрая беззамковая проверка по кэшу; кэш подгружается в loadBurnedMarks() при открытии чата */
+    public static boolean isBurned(int account, long dialogId, int messageId) {
+        if (dialogId == 0) {
+            return false;
+        }
+        final java.util.Set<Integer> set = fastBurnedByDialog.get(marksKey(account, dialogId));
+        return set != null && set.contains(messageId);
+    }
+
+    public static boolean burnedLoaded(int account, long dialogId) {
+        return dialogId != 0 && burnedLoadedDialogs.contains(marksKey(account, dialogId));
+    }
+
+    public static void loadBurnedMarks(final int account, final long dialogId, final Runnable done) {
+        if (dialogId == 0) {
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+            return;
+        }
+        final Long key = marksKey(account, dialogId);
+        if (burnedLoadedDialogs.contains(key)) {
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+            return;
+        }
+        final PengramHistory history = getInstance();
+        if (history == null) {
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+            return;
+        }
+        if (!burnedLoadingDialogs.add(key)) {
+            // Активная загрузка уведомит слушателей по завершении.
+            if (done != null) AndroidUtilities.runOnUIThread(done, 50);
+            return;
+        }
+        final long generation = marksCacheGeneration.get();
+        try {
+            executor.execute(() -> {
+                final java.util.Set<Integer> set = newConcurrentMarkSet();
+                Cursor c = null;
+                boolean querySucceeded = false;
+                try {
+                    c = history.getReadableDatabase().rawQuery(
+                            "SELECT message_id FROM " + TABLE_BURNED + " WHERE account = ? AND dialog_id = ?",
+                            new String[]{String.valueOf(account), String.valueOf(dialogId)});
+                    while (c.moveToNext()) {
+                        set.add(c.getInt(0));
+                    }
+                    querySucceeded = true;
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                } finally {
+                    if (c != null) try { c.close(); } catch (Throwable ignore) {}
+                }
+                boolean published = false;
+                synchronized (burnedCache) {
+                    java.util.Set<Integer> existing = accountBurnedMarks(account).get(dialogId);
+                    if (existing != null) {
+                        set.addAll(existing);
+                    }
+                    if (querySucceeded && generation == marksCacheGeneration.get()) {
+                        accountBurnedMarks(account).put(dialogId, set);
+                        fastBurnedByDialog.put(key, set);
+                        burnedLoadedDialogs.add(key);
+                        published = true;
+                    } else if (existing != null) {
+                        // Сохраняем живые метки, но не заменяем их провальной выборкой.
+                        fastBurnedByDialog.put(key, existing);
+                    }
+                }
+                burnedLoadingDialogs.remove(key);
+                if (published) {
+                    burnedLoadFailures.remove(key);
+                    notifyMarksChanged();
+                } else if (querySucceeded) {
+                    // Чистка обогнала запрос — перечитать после её записи.
+                    AndroidUtilities.runOnUIThread(() -> loadBurnedMarks(account, dialogId, null), 50);
+                } else {
+                    final Integer previous = burnedLoadFailures.get(key);
+                    final int attempt = previous == null ? 1 : previous + 1;
+                    burnedLoadFailures.put(key, attempt);
+                    if (attempt <= 3) {
+                        AndroidUtilities.runOnUIThread(() -> loadBurnedMarks(account, dialogId, null), 250L * attempt);
+                    }
+                }
+                if (done != null) {
+                    AndroidUtilities.runOnUIThread(done);
+                }
+            });
+        } catch (Throwable e) {
+            burnedLoadingDialogs.remove(key);
+            FileLog.e(e);
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+        }
     }
 
     /** Секретные и самоуничтожающиеся сообщения не покидают своё исходное хранилище. */
@@ -1274,6 +1508,16 @@ public class PengramHistory extends SQLiteOpenHelper {
                 marksLoadedDialogs.remove(marksKey(account, dialogId));
             }
         }
+        synchronized (burnedCache) {
+            if (dialogId == 0) {
+                burnedCache.remove(account);
+                forgetLoadedBurned(account);
+            } else {
+                accountBurnedMarks(account).remove(dialogId);
+                fastBurnedByDialog.remove(marksKey(account, dialogId));
+                burnedLoadedDialogs.remove(marksKey(account, dialogId));
+            }
+        }
         notifyMarksChanged();
         final PengramHistory history = getInstance();
         if (history == null) return;
@@ -1282,8 +1526,12 @@ public class PengramHistory extends SQLiteOpenHelper {
                 if (dialogId == 0) {
                     history.getWritableDatabase().delete(TABLE_MARKS, "account = ?",
                             new String[]{String.valueOf(account)});
+                    history.getWritableDatabase().delete(TABLE_BURNED, "account = ?",
+                            new String[]{String.valueOf(account)});
                 } else {
                     history.getWritableDatabase().delete(TABLE_MARKS, "account = ? AND dialog_id = ?",
+                            new String[]{String.valueOf(account), String.valueOf(dialogId)});
+                    history.getWritableDatabase().delete(TABLE_BURNED, "account = ? AND dialog_id = ?",
                             new String[]{String.valueOf(account), String.valueOf(dialogId)});
                 }
             } catch (Throwable e) {
@@ -1299,6 +1547,10 @@ public class PengramHistory extends SQLiteOpenHelper {
             marksCache.remove(account);
             forgetLoadedMarks(account);
         }
+        synchronized (burnedCache) {
+            burnedCache.remove(account);
+            forgetLoadedBurned(account);
+        }
         for (String key : pendingEdits.keySet()) {
             if (key.startsWith(account + ":")) pendingEdits.remove(key);
         }
@@ -1313,6 +1565,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                 try {
                     db.delete(TABLE, "account = ?", args);
                     db.delete(TABLE_MARKS, "account = ?", args);
+                    db.delete(TABLE_BURNED, "account = ?", args);
                     db.delete(TABLE_PENDING, "account = ?", args);
                     db.delete("peer_meta_account", "account = ?", args);
                     db.setTransactionSuccessful();
@@ -1513,6 +1766,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                         db.delete(TABLE, where, whereArgs);
                         db.delete(TABLE_PENDING, where, whereArgs);
                         db.delete(TABLE_MARKS, where, whereArgs);
+                        db.delete(TABLE_BURNED, where, whereArgs);
                     }
                     db.setTransactionSuccessful();
                 } finally {
@@ -1564,10 +1818,14 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     /**
      * Pengram: нужно ли вообще знать про удаления в этом аккаунте — то есть
-     * читать и писать метки. Метки нужны и «слежке», и локальной копии.
+     * читать и писать метки. Метки нужны и «слежке», и локальной копии, и
+     * одноразовому медиа: его призраки удерживаются тумблером сохранения
+     * одноразовых сами по себе, и без меток после перезахода в чат они
+     * выглядели обычными сообщениями (значок и затухание пропадали).
      */
     public static boolean marksEnabled(int account) {
-        return PengramLocalKeep.keepDeletedMessages() || PengramConfig.isSavingDeleted(account);
+        return PengramLocalKeep.keepDeletedMessages() || PengramConfig.isSavingDeleted(account)
+                || PengramConfig.isKeepingOnceMedia();
     }
 
     /** последний сохранённый вариант текста этого сообщения (для цепочки правок) */
@@ -2294,6 +2552,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                         db.delete(TABLE, "account = ? AND dialog_id = ?", new String[]{String.valueOf(account), String.valueOf(dialogId)});
                     }
                     db.delete(TABLE_MARKS, where, args);
+                    db.delete(TABLE_BURNED, where, args);
                     db.setTransactionSuccessful();
                 } finally { db.endTransaction(); }
                 forgetCommittedMarks(account, dialogId);
@@ -2346,7 +2605,25 @@ public class PengramHistory extends SQLiteOpenHelper {
                 marksLoadedDialogs.remove(marksKey(account, dialogId));
             }
         }
-        for (Long did : reload) loadMarks(account, did, null);
+        synchronized (burnedCache) {
+            if (dialogId == 0) {
+                android.util.LongSparseArray<java.util.Set<Integer>> oldBurned = accountBurnedMarks(account);
+                for (int i = 0; i < oldBurned.size(); i++) {
+                    if (!reload.contains(oldBurned.keyAt(i))) reload.add(oldBurned.keyAt(i));
+                }
+                burnedCache.remove(account);
+                forgetLoadedBurned(account);
+            } else {
+                if (!reload.contains(dialogId)) reload.add(dialogId);
+                accountBurnedMarks(account).remove(dialogId);
+                fastBurnedByDialog.remove(marksKey(account, dialogId));
+                burnedLoadedDialogs.remove(marksKey(account, dialogId));
+            }
+        }
+        for (Long did : reload) {
+            loadMarks(account, did, null);
+            loadBurnedMarks(account, did, null);
+        }
     }
 
     private static java.util.HashSet<String> collectMediaPaths(SQLiteDatabase db, String where, String[] args) {

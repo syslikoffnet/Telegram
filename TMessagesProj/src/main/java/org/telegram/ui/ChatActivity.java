@@ -2095,10 +2095,12 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         final boolean wasDeleted = message.pengramDeleted;
+        final boolean wasBurned = message.pengramBurned;
         boolean deleted = false;
         boolean known = false;
+        boolean enabled = false;
         try {
-            final boolean enabled = chatMode == MODE_DEFAULT && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount);
+            enabled = chatMode == MODE_DEFAULT && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount);
             final long msgDid = message.getDialogId() != 0 ? message.getDialogId() : dialog_id;
             final boolean mainLoaded = org.telegram.messenger.PengramHistory.marksLoaded(currentAccount, dialog_id);
             final boolean msgLoaded = msgDid == dialog_id || org.telegram.messenger.PengramHistory.marksLoaded(currentAccount, msgDid);
@@ -2112,12 +2114,29 @@ public class ChatActivity extends BaseFragment implements
         if (deleted || known) {
             message.pengramDeleted = deleted;
         }
-        if (message.pengramDeleted) {
+        // Сожжённое одноразовое медиа: значок огня на месте значка удалёнки.
+        // Как и у удалёнок, пока метки диалога не подгружены, «не сожжено»
+        // ещё ничего не значит — флаг не трогаем.
+        boolean burned = false;
+        boolean burnedKnown = false;
+        try {
+            final long burnedMsgDid = message.getDialogId() != 0 ? message.getDialogId() : dialog_id;
+            final boolean burnedMainLoaded = org.telegram.messenger.PengramHistory.burnedLoaded(currentAccount, dialog_id);
+            final boolean burnedMsgLoaded = burnedMsgDid == dialog_id || org.telegram.messenger.PengramHistory.burnedLoaded(currentAccount, burnedMsgDid);
+            burnedKnown = !enabled || (burnedMainLoaded && burnedMsgLoaded);
+            burned = enabled && (org.telegram.messenger.PengramHistory.isBurned(currentAccount, dialog_id, message.getId())
+                    || (burnedMsgDid != dialog_id && org.telegram.messenger.PengramHistory.isBurned(currentAccount, burnedMsgDid, message.getId()))
+                    || (mergeDialogId != 0 && org.telegram.messenger.PengramHistory.isBurned(currentAccount, mergeDialogId, message.getId())));
+        } catch (Throwable ignore) {}
+        if (burned || burnedKnown) {
+            message.pengramBurned = burned;
+        }
+        if (message.pengramDeleted || message.pengramBurned) {
             pengramUseSavedMediaCopy(message);
         }
         if (cell instanceof ChatMessageCell) {
             final ChatMessageCell messageCell = (ChatMessageCell) cell;
-            if (message.pengramDeleted != wasDeleted && messageCell.getMessageObject() == message) {
+            if ((message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) && messageCell.getMessageObject() == message) {
                 messageCell.forceResetMessageObject();
             }
             messageCell.pengramUpdateFade();
@@ -2226,8 +2245,10 @@ public class ChatActivity extends BaseFragment implements
             // Settings can enable local retention while this fragment is already
             // alive; load marks now instead of waiting for a chat re-entry.
             org.telegram.messenger.PengramHistory.loadMarks(currentAccount, dialog_id, null);
+            org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, dialog_id, null);
             if (mergeDialogId != 0) {
                 org.telegram.messenger.PengramHistory.loadMarks(currentAccount, mergeDialogId, null);
+                org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, mergeDialogId, null);
             }
         }
         if (chatListView == null || !chatListView.isAttachedToWindow()) {
@@ -5168,8 +5189,10 @@ public class ChatActivity extends BaseFragment implements
                 } catch (Throwable ignore) {}
             }, 50);
             org.telegram.messenger.PengramHistory.loadMarks(currentAccount, dialog_id, refreshMarksUi);
+            org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, dialog_id, refreshMarksUi);
             if (mergeDialogId != 0) {
                 org.telegram.messenger.PengramHistory.loadMarks(currentAccount, mergeDialogId, refreshMarksUi);
+                org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, mergeDialogId, refreshMarksUi);
             }
         }
 
@@ -18648,6 +18671,11 @@ public class ChatActivity extends BaseFragment implements
                     req.id.add(id);
                     getConnectionsManager().sendRequest(req, (response, error) -> {});
                 }
+                // отметка «сожжено»: у отправителя медиа сгорело, у нас осталась
+                // приватная копия — в чате на месте значка удалёнки будет огонёк
+                org.telegram.messenger.PengramHistory.markBurned(getCurrentAccount(), messageObject.getDialogId(), ids);
+                messageObject.pengramBurned = true;
+                pengramRefreshMessage(messageObject, true);
                 // локально ничего не чистим — emptyMessagesMedia специально не вызываем
                 BulletinFactory.of(ChatActivity.this)
                         .createSimpleBulletin(R.raw.fire_on, LocaleController.getString(R.string.PengramBurnedDone))
