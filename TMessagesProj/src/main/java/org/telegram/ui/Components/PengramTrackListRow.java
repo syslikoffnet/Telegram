@@ -64,20 +64,21 @@ public class PengramTrackListRow extends FrameLayout {
     private boolean previewMode;
     private boolean previewLiked;
 
-    private final PengramConfig.ChangeListener configListener = key -> {
-        // Живое применение настроек поверхности: пока список открыт (или ряд
-        // висит в превью настроек), размеры и состав перечитываются сразу.
-        if (key != null && key.startsWith(PengramConfig.trackListKey(surface, ""))) {
-            applyStyle();
-            if (boundMessage != null) {
-                updateHeart(boundMessage);
-            }
-        }
-    };
+    private final PengramConfig.ChangeListener configListener;
 
     public PengramTrackListRow(Context context, int surface) {
         super(context);
         this.surface = surface;
+        // Живое применение настроек поверхности: пока список открыт (или ряд
+        // висит в превью настроек), размеры и состав перечитываются сразу.
+        configListener = key -> {
+            if (key != null && key.startsWith(PengramConfig.trackListKey(surface, ""))) {
+                applyStyle();
+                if (boundMessage != null) {
+                    updateHeart(boundMessage);
+                }
+            }
+        };
         setWillNotDraw(false);
 
         cover = new BackupImageView(context);
