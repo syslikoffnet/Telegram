@@ -32037,6 +32037,10 @@ public class ChatActivity extends BaseFragment implements
             chatListView.addOnChildAttachStateChangeListener(pengramEnterChildWatcher);
         }
         pengramEnterAnimApplied = true;
+        // Окно тихого принятия раскладок ника в ячейках: продлевается каждым
+        // кадром перехода + запас на последние перерисовки после его конца.
+        org.telegram.ui.Cells.ChatMessageCell.pengramSilentLayoutUntil =
+                android.os.SystemClock.uptimeMillis() + 500;
 
         if (isOpen) {
             final float rem = 1f - eased;

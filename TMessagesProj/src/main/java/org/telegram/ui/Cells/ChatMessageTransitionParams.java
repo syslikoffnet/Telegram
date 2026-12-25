@@ -511,18 +511,22 @@ public class ChatMessageTransitionParams {
             }
         }
 
+        // Pengram: во время анимации входа в чат не анимируем строку
+        // ника/аватарку/тему из устаревшего состояния — раскладка молча
+        // принимается текущей записью recordDrawingState на этом же кадре.
+        final boolean pengramSilentName = ChatMessageCell.pengramEnterSilentActive();
         animateDrawNameLayout = false;
-        if (cell.drawNameLayout != lastDrawNameLayout) {
+        if (!pengramSilentName && cell.drawNameLayout != lastDrawNameLayout) {
             animateDrawNameLayout = true;
             changed = true;
         }
         animateDrawAvatar = false;
-        if (cell.drawNameAvatar != lastDrawAvatar) {
+        if (!pengramSilentName && cell.drawNameAvatar != lastDrawAvatar) {
             animateDrawAvatar = true;
             changed = true;
         }
         animateDrawTopic = false;
-        if (cell.drawTopic != lastDrawTopic) {
+        if (!pengramSilentName && cell.drawTopic != lastDrawTopic) {
             animateDrawTopic = true;
             changed = true;
         }

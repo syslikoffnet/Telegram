@@ -310,7 +310,7 @@ public final class PengramTypingEffects {
 
         // ---------------------------------------------------------- курсор
         float cursorX = -1, cursorY;
-        float tailX = -1, tailY;             // жидкий хвост капли, догоняющий головку курсора
+        float cursorVelX, cursorVelY;        // скорость пружины каретки (px/s): из неё растёт жидкое растяжение
         long lastAdvanceMs;                  // точный dt без двойного шага в run() + draw()
         long lastCursorMove;                 // последнее изменение позиции/текста
         long lastTextEdit;                   // реальная правка IME, не кадр анимации
@@ -844,7 +844,7 @@ public final class PengramTypingEffects {
             return Math.abs(targetX - cursorX) > 0.25f
                     || Math.abs(targetY - cursorY) > 0.25f
                     || (PengramConfig.isTypingCursorLiquid()
-                        && (Math.abs(cursorX - tailX) > 0.25f || Math.abs(cursorY - tailY) > 0.25f))
+                        && (Math.abs(cursorVelX) > 18f || Math.abs(cursorVelY) > 18f))
                     || cursorBounce != 0
                     || cursorEvent != CURSOR_EVENT_NONE;
         }
@@ -903,7 +903,7 @@ public final class PengramTypingEffects {
                 }
                 return;
             }
-            cursorX = tailX = -1;
+            cursorX = -1; cursorVelX = cursorVelY = 0;
             lastAdvanceMs = 0;
             idleFrom = now;
         }
@@ -990,7 +990,7 @@ public final class PengramTypingEffects {
 
         void advanceCursor(long now) {
             if (!cursorActive()) {
-                cursorX = tailX = -1;
+                cursorX = -1; cursorVelX = cursorVelY = 0;
                 lastAdvanceMs = 0;
                 return;
             }
@@ -1012,9 +1012,10 @@ public final class PengramTypingEffects {
                 forceVisibleUntil = now + 1400;
             }
 
-            if (cursorX < 0 || tailX < 0) {
-                cursorX = tailX = targetX;
-                cursorY = tailY = targetY;
+            if (cursorX < 0) {
+                cursorX = targetX;
+                cursorY = targetY;
+                cursorVelX = cursorVelY = 0;
                 lastAdvanceMs = now;
                 return;
             }
@@ -1027,8 +1028,9 @@ public final class PengramTypingEffects {
             // всегда скользят плавно по экспоненциальной пружине без зависимости от герцовки экрана.
             final float maxJumpX = Math.max(dp(240), edit.getWidth() * 0.85f);
             if (Math.abs(rawDy) > lineH * 4.2f || Math.abs(rawDx) > maxJumpX) {
-                cursorX = tailX = targetX;
-                cursorY = tailY = targetY;
+                cursorX = targetX;
+                cursorY = targetY;
+                cursorVelX = cursorVelY = 0;
                 lastAdvanceMs = now;
                 return;
             }
@@ -1041,50 +1043,34 @@ public final class PengramTypingEffects {
                     : Math.min(0.05f, Math.max(0.001f, (now - lastAdvanceMs) / 1000f));
             lastAdvanceMs = now;
 
-            final int speedSlider = PengramConfig.getTypingCursorSpeed(); // 1..60 (по умолч. 25)
-            // Быстрая отзывчивая головка без эффекта «вязкой клавиатуры»:
-            // при дефолте 25 — ~40 1/с (~58 мс до цели), при 1 — мягкое скольжение, при 60 — молниеносно.
-            final float headRate = 11f + speedSlider * 1.15f;
-            final float headAlpha = 1f - (float) Math.exp(-headRate * dt);
-
-            // При пулемётном наборе (>10 симв/с) не даём головке отстать дальше 3 символов
-            if (now - lastTextEdit < 160 && Math.abs(rawDy) < dp(6) && Math.abs(rawDx) > dp(30)) {
-                cursorX = targetX - Math.copySign(dp(30), rawDx);
+            final int speedSlider = PengramConfig.getTypingCursorSpeed(); // 1..60
+            // Критически задемпфированная пружина: без перелёта, без вязкого
+            // отставания и без отдельной отстающей точки хвоста. Скорость
+            // пружины — единственный источник жидкого растяжения в отрисовке:
+            // при реверсе направления растяжение разворачивается мгновенно,
+            // а в покое каретка ровно круглая. Подшаги ≤8 мс держат устойчивость
+            // полунеявного Эйлера при любой частоте экрана.
+            final float omega = 16f + speedSlider * 0.95f;
+            // Шаг интегрирования не крупнее 0.3/omega: полунеявный Эйлер остаётся
+            // строго без перелёта даже на максимальной скорости ползунка.
+            final float maxStep = Math.min(0.008f, 0.3f / omega);
+            final int steps = Math.max(1, Math.min(24, (int) Math.ceil(dt / maxStep)));
+            final float h = dt / steps;
+            for (int step = 0; step < steps; ++step) {
+                final float ax = -2f * omega * cursorVelX - omega * omega * (cursorX - targetX);
+                final float ay = -2f * omega * cursorVelY - omega * omega * (cursorY - targetY);
+                cursorVelX += ax * h;
+                cursorVelY += ay * h;
+                cursorX += cursorVelX * h;
+                cursorY += cursorVelY * h;
             }
-
-            cursorX += (targetX - cursorX) * headAlpha;
-            cursorY += (targetY - cursorY) * headAlpha;
-            if (Math.abs(targetX - cursorX) < 0.2f) {
+            if (Math.abs(targetX - cursorX) < 0.2f && Math.abs(cursorVelX) < 24f) {
                 cursorX = targetX;
+                cursorVelX = 0;
             }
-            if (Math.abs(targetY - cursorY) < 0.2f) {
+            if (Math.abs(targetY - cursorY) < 0.2f && Math.abs(cursorVelY) < 24f) {
                 cursorY = targetY;
-            }
-
-            if (PengramConfig.isTypingCursorLiquid()) {
-                final int stretchSlider = PengramConfig.getTypingCursorLiquidScale(); // 0..40 (по умолч. 15)
-                final float tailRate = headRate * Math.max(0.22f, 0.58f - stretchSlider * 0.0085f);
-                final float tailAlpha = 1f - (float) Math.exp(-tailRate * dt);
-                tailX += (cursorX - tailX) * tailAlpha;
-                tailY += (cursorY - tailY) * tailAlpha;
-                final float maxTail = dp(6f + stretchSlider * 1.45f);
-                final float tdx = cursorX - tailX;
-                final float tdy = cursorY - tailY;
-                final float dist = (float) Math.hypot(tdx, tdy);
-                if (dist > maxTail && dist > 0.001f) {
-                    final float k = maxTail / dist;
-                    tailX = cursorX - tdx * k;
-                    tailY = cursorY - tdy * k;
-                }
-                if (Math.abs(cursorX - tailX) < 0.2f) {
-                    tailX = cursorX;
-                }
-                if (Math.abs(cursorY - tailY) < 0.2f) {
-                    tailY = cursorY;
-                }
-            } else {
-                tailX = cursorX;
-                tailY = cursorY;
+                cursorVelY = 0;
             }
 
             if (cursorBounce != 0) {
@@ -1608,12 +1594,13 @@ public final class PengramTypingEffects {
                 final float rHead = barW * .5f;
                 final int liquidScale = PengramConfig.getTypingCursorLiquidScale();
                 final boolean liquid = PengramConfig.isTypingCursorLiquid() && liquidScale > 0;
-                final float stretchBoost = 0.55f + liquidScale / 18f;
-                final float rawTailDx = (tailX - cursorX) * stretchBoost;
-                final float rawTailDy = (tailY - cursorY) * Math.min(1.25f, stretchBoost * 0.75f);
+                final float velSpeed = (float) Math.hypot(cursorVelX, cursorVelY);
                 final float maxSpan = dp(5f + liquidScale * 1.4f);
-                final float spanDist = (float) Math.hypot(rawTailDx, rawTailDy);
-                final float clampK = spanDist > maxSpan && spanDist > 0.001f ? maxSpan / spanDist : 1f;
+                final float spanLen = velSpeed > 0.001f
+                        ? Math.min(maxSpan, velSpeed * 0.012f * (0.35f + liquidScale / 22f)) : 0f;
+                final float rawTailDx = velSpeed > 0.001f ? -cursorVelX / velSpeed * spanLen : 0f;
+                final float rawTailDy = velSpeed > 0.001f ? -cursorVelY / velSpeed * spanLen : 0f;
+                final float clampK = 1f;
                 final float tx = x + rawTailDx * clampK;
                 final float tyCenter = (yTop + yBottom) * .5f + rawTailDy * clampK;
                 final float spanX = Math.abs(tx - x);

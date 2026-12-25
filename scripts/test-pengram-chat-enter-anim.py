@@ -65,6 +65,23 @@ def main():
         assert f'name="{name}"' in en, f'EN: нет {name}'
         assert f'name="{name}"' in ru, f'RU: нет {name}'
 
+    # D0. Корень дёргания аватарок при входе: окно тихого принятия раскладки
+    # ника. Пока идёт переход, портал animateChange не анимирует строку
+    # ника/аватарку/тему из устаревшего состояния.
+    cell = read('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java')
+    assert 'pengramSilentLayoutUntil' in cell and 'pengramEnterSilentActive()' in cell, \
+        'ChatMessageCell: нет окна тихого принятия раскладки ника'
+    params = read('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageTransitionParams.java')
+    assert 'pengramSilentName' in params and 'ChatMessageCell.pengramEnterSilentActive()' in params, \
+        'TransitionParams: гейт тихого режима на строке ника отсутствует'
+    assert 'if (!pengramSilentName && cell.drawNameLayout != lastDrawNameLayout)' in params, \
+        'TransitionParams: раскладка ника не гейтится окном входа'
+    assert 'if (!pengramSilentName && cell.drawNameAvatar != lastDrawAvatar)' in params, \
+        'TransitionParams: аватарка не гейтится окном входа'
+    chat2 = read('TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java')
+    assert 'ChatMessageCell.pengramSilentLayoutUntil' in chat2, \
+        'ChatActivity: окно тихого принятия не продлевается кадрами перехода'
+
     # D. Переход чата: progress-хук читает тумблер, сброс идёт в конце перехода
     chat = read('TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java')
     for token in ('onTransitionAnimationProgress', 'applyPengramEnterAnim',

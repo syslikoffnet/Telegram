@@ -373,6 +373,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return 1f;
     }
 
+    /** Pengram: дедлайн окна анимации входа в чат (uptime мс). Пока окно
+     *  активно, animateChange не анимирует строку ника/аватарку/тему из
+     *  устаревшего состояния, а молча принимает новую раскладку — иначе
+     *  при входе в публичную группу аватарка и премиум-звезда уезжают
+     *  вниз и обратно, хотя сами сообщения стоят на месте. */
+    public static volatile long pengramSilentLayoutUntil;
+
+    public static boolean pengramEnterSilentActive() {
+        return android.os.SystemClock.uptimeMillis() < pengramSilentLayoutUntil;
+    }
+
     private final org.telegram.messenger.PengramSenderHydrator.Listener pengramSenderHydratedListener = this::onPengramSenderHydrated;
 
     private void onPengramSenderHydrated(long peerId) {

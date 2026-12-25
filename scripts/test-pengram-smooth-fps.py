@@ -29,7 +29,11 @@ def main() -> None:
         "private static boolean wantsCustomCursor(EditText edit)",
         "public static void clearGlyphsOnly(EditText edit)",
         "liquidPath.quadTo(midX, midCY - waistHalfH",
-        "Math.exp(-headRate * dt)",
+        # Пин пружины: критически задемпфированная каретка без отстающего хвоста.
+        "2f * omega * cursorVelX",
+        "- omega * omega * (cursorX - targetX)",
+        "cursorVelX",
+        "velSpeed",
         "edit.postOnAnimation(this)",
     ):
         require(typing, token, "PengramTypingEffects")
