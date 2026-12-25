@@ -17,6 +17,40 @@ import java.util.concurrent.CountDownLatch;
  */
 public class DispatchQueue2 extends Thread {
 
+    // Pengram: щит от смерти потока — как в DispatchQueue. Именно этот класс
+    // обслуживает все главные очереди (stage/global/storage/search/...):
+    // Looper не ловит исключения из Runnable, и одно падение раньше убивало
+    // поток очереди навсегда — пустые чаты, немой экран удалёнок, мёртвый
+    // поиск до перезапуска процесса. Обёртка пишет ошибку в лог и не даёт
+    // потоку умереть; отмена по исходной ссылке работает через unwrap.
+    private final java.util.Map<Runnable, Runnable> wrappedRunnables =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private Runnable guardRunnable(final Runnable runnable) {
+        if (runnable == null) {
+            return null;
+        }
+        Runnable wrapped = wrappedRunnables.get(runnable);
+        if (wrapped == null) {
+            final Runnable original = runnable;
+            wrapped = () -> {
+                wrappedRunnables.remove(original);
+                try {
+                    original.run();
+                } catch (Throwable e) {
+                    FileLog.e("DispatchQueue2 " + getName() + " runnable failed", e);
+                }
+            };
+            wrappedRunnables.put(runnable, wrapped);
+        }
+        return wrapped;
+    }
+
+    private Runnable unwrapRunnable(Runnable runnable) {
+        final Runnable wrapped = runnable != null ? wrappedRunnables.get(runnable) : null;
+        return wrapped != null ? wrapped : runnable;
+    }
+
     private static final int THREAD_PRIORITY_DEFAULT = -1000;
 
     private static final int PENDING_RUNNABLE = 0;
@@ -72,32 +106,34 @@ public class DispatchQueue2 extends Thread {
     }
 
     public boolean postRunnable(Runnable runnable, long delay) {
+        final Runnable guarded = guardRunnable(runnable);
         final Handler h = handler;
         if (h != null) {
-            return delay <= 0 ? h.post(runnable) : h.postDelayed(runnable, delay);
+            return delay <= 0 ? h.post(guarded) : h.postDelayed(guarded, delay);
         }
         final long uptime = SystemClock.uptimeMillis() + Math.max(0, delay);
         synchronized (lock) {
             if (pending != null) {
-                pending.add(new Pending(PENDING_RUNNABLE, runnable, null, uptime));
+                pending.add(new Pending(PENDING_RUNNABLE, guarded, null, uptime));
                 return true;
             }
         }
-        return handler.postAtTime(runnable, uptime);
+        return handler.postAtTime(guarded, uptime);
     }
 
     public boolean postToFrontRunnable(Runnable runnable) {
+        final Runnable guarded = guardRunnable(runnable);
         final Handler h = handler;
         if (h != null) {
-            return h.postAtFrontOfQueue(runnable);
+            return h.postAtFrontOfQueue(guarded);
         }
         synchronized (lock) {
             if (pending != null) {
-                pending.add(new Pending(PENDING_FRONT_RUNNABLE, runnable, null, 0));
+                pending.add(new Pending(PENDING_FRONT_RUNNABLE, guarded, null, 0));
                 return true;
             }
         }
-        return handler.postAtFrontOfQueue(runnable);
+        return handler.postAtFrontOfQueue(guarded);
     }
 
     public void sendMessage(Message msg, int delay) {
@@ -117,22 +153,23 @@ public class DispatchQueue2 extends Thread {
     }
 
     public void cancelRunnable(Runnable runnable) {
+        final Runnable target = unwrapRunnable(runnable);
         final Handler h = handler;
         if (h != null) {
-            h.removeCallbacks(runnable);
+            h.removeCallbacks(target);
             return;
         }
         synchronized (lock) {
             if (pending != null) {
                 for (int i = pending.size() - 1; i >= 0; i--) {
-                    if (pending.get(i).runnable == runnable) {
+                    if (pending.get(i).runnable == target) {
                         pending.remove(i);
                     }
                 }
                 return;
             }
         }
-        handler.removeCallbacks(runnable);
+        handler.removeCallbacks(target);
     }
 
     public void cancelRunnables(Runnable[] runnables) {
@@ -145,15 +182,18 @@ public class DispatchQueue2 extends Thread {
         final Handler h = handler;
         if (h != null) {
             h.removeCallbacksAndMessages(null);
+            wrappedRunnables.clear();
             return;
         }
         synchronized (lock) {
             if (pending != null) {
                 pending.clear();
+                wrappedRunnables.clear();
                 return;
             }
         }
         handler.removeCallbacksAndMessages(null);
+        wrappedRunnables.clear();
     }
 
     public void handleMessage(Message inputMessage) {
@@ -197,7 +237,11 @@ public class DispatchQueue2 extends Thread {
     public void run() {
         Looper.prepare();
         final Handler h = new Handler(Looper.myLooper(), msg -> {
-            DispatchQueue2.this.handleMessage(msg);
+            try {
+                DispatchQueue2.this.handleMessage(msg);
+            } catch (Throwable e) {
+                FileLog.e("DispatchQueue2 " + getName() + " handleMessage failed", e);
+            }
             return true;
         });
         boolean quit;

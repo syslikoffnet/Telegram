@@ -368,10 +368,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
             // new MessageObject + resetLayout для каждой записи выполнялись в
             // applyEntries на UI-потоке — при сотнях удалёнок главный поток
             // был занят целиком, и приложение выглядело полностью зависшим.
-            // предыдущие версии нужны только цепочке одного сообщения и поиску
-            // по старому тексту; в обычном списке лишние MessageObject с
-            // лейаутами только едят память (до двух экземпляров на запись)
-            final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries, singleMessageId != 0 || !TextUtils.isEmpty(query));
+            final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries);
             AndroidUtilities.runOnUIThread(() -> {
                 if (generation != loadGeneration || fragmentView == null) return;
                 loadingEntries = false;
@@ -393,6 +390,15 @@ public class PengramHistoryChatActivity extends BaseFragment {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (generation != loadGeneration || fragmentView == null) return;
                     loadingEntries = false;
+                    // экран не должен показывать немую пустоту при сбое чтения:
+                    // emptyView выставляется только из applyEntries, который не выполнился
+                    if (items.isEmpty() && emptyView != null) {
+                        emptyView.setText(getString(R.string.PengramHistoryReadFailed));
+                        emptyView.setVisibility(View.VISIBLE);
+                    }
+                    if (adapter != null) {
+                        adapter.notifyDataSetChanged();
+                    }
                     if (reloadQueued) {
                         reloadQueued = false;
                         reload(reloadKeepScroll);
@@ -547,7 +553,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
      * потоке. Тело повторяет buildMessage: варианты «текущая» и «предыдущая»
      * версии нужны разным режимам экрана, поэтому собираем оба, когда есть prevData.
      */
-    private java.util.HashMap<Long, MessageObject> buildMessages(ArrayList<PengramHistory.Entry> entries, boolean includePrevious) {
+    private java.util.HashMap<Long, MessageObject> buildMessages(ArrayList<PengramHistory.Entry> entries) {
         final java.util.HashMap<Long, MessageObject> built = new java.util.HashMap<>(Math.max(16, entries.size() * 2));
         for (int i = 0; i < entries.size(); i++) {
             final PengramHistory.Entry entry = entries.get(i);
@@ -558,7 +564,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
             if (current != null) {
                 built.put(entry.rowId * 2, current);
             }
-            if (includePrevious && entry.prevData != null) {
+            if (entry.prevData != null) {
                 final MessageObject prev = buildMessageVariant(entry, entry.prevText, true);
                 if (prev != null) {
                     built.put(entry.rowId * 2 + 1, prev);
