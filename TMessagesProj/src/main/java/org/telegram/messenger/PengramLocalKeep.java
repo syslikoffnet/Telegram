@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
 
 /**
  * Pengram: локальная копия аккаунта.
