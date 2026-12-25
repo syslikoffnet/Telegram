@@ -79,6 +79,18 @@ public class PengramHistoryChatActivity extends BaseFragment {
 
     private String searchQuery = "";
     private int pageLimit = 500;
+    /**
+     * Загрузка экрана идёт на собственном потоке, а не на общей фоновой
+     * очереди приложения: та — один поток на всё, и долгая задача на нём
+     * (рендер цитаты, резервная копия) оставляла этот экран в начальной
+     * пустоте без единого текста.
+     */
+    private static final java.util.concurrent.ExecutorService LOAD_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "pengram-history-load");
+                thread.setDaemon(true);
+                return thread;
+            });
     private int loadGeneration;
     private boolean loadingEntries;
     /** троттлинг перезагрузок: notifyChanged приходит гроздьями */
@@ -241,8 +253,11 @@ public class PengramHistoryChatActivity extends BaseFragment {
         emptyView.setTextColor(Theme.getColor(Theme.key_chat_serviceText));
         emptyView.setBackground(Theme.createServiceDrawable(dp(12), emptyView, contentView));
         emptyView.setPadding(dp(12), dp(7), dp(12), dp(8));
-        emptyView.setText(getString(R.string.PengramHistoryEmpty));
-        emptyView.setVisibility(View.GONE);
+        // состояние загрузки видно сразу: пустой экран без текста читается
+        // как «сломалось», а не как «ждёт данные». applyEntries и ветка
+        // ошибки перепишут текст и видимость по завершении чтения.
+        emptyView.setText(getString(R.string.Loading));
+        emptyView.setVisibility(View.VISIBLE);
         contentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 0, 24, 0));
 
         if (!TextUtils.isEmpty(searchQuery)) {
@@ -346,7 +361,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
         }
         final String query = searchQuery;
         // база может быть большой — читаем её не на главном потоке
-        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+        LOAD_EXECUTOR.execute(() -> {
             // Pengram: любой сбой чтения базы не должен оставлять экран в
             // вечной загрузке (loadingEntries=true навсегда блокировал бы
             // повторные reload) — в catch сбрасываем состояние на UI-потоке.
@@ -377,6 +392,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
                             getString(R.string.PengramHistoryReadFailed)).show();
                 }
                 hasOlderEntries = entries.size() == limit;
+                FileLog.d("pengram history loaded: dialogId=" + dialogId + " mode=" + mode + " entries=" + entries.size());
                 prebuiltMessages = builtMessages;
                 applyEntries(entries, query, keepScroll);
                 prebuiltMessages = null;

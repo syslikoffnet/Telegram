@@ -27287,7 +27287,7 @@ public class ChatActivity extends BaseFragment implements
                                 processNewMessages(arrayList);
                             }
                         } else {
-                            processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? dialog_id : 0, false);
+                            processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false);
                         }
                     }
                 } else {
