@@ -66,6 +66,13 @@ def main():
     assert "marksCacheGeneration.incrementAndGet();" in history
     assert "PengramHistory.loadMarks(currentAccount, dialog_id, null);" in chat
 
+    # Stock delete updates arrive with dialogId=0 (all ids under key 0, dialog
+    # resolved per row by uid): the keep gate must run per row by real uid, and
+    # the zero-dialog batch then trusts the already-filtered list instead of
+    # re-gating with 0, which always refused and deleted ghosts normally.
+    assert "PengramHistory.keepInChat(currentAccount, did, java.util.Collections.singletonList(message.id))" in storage
+    assert "одна битая строка не должна обрывать" in storage
+
     print("OK: TTL/ephemeral/secret and unarchivable deletions cannot remain as normal unmarked chat messages")
 
 

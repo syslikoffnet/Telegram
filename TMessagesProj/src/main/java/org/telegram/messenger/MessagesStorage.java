@@ -15900,12 +15900,20 @@ public class MessagesStorage extends BaseController {
                         // keepInChat receives only IDs with a serializable, archivable snapshot.
                         // Ineligible TTL/ephemeral/bot/outgoing items continue through normal deletion.
                         if (snapshot != null && retainAny) {
-                            retainable.add(message.id);
+                            // Гейт удержания — по реальному uid строки: стоковый путь
+                            // delete-апдейтов идёт с dialogId=0, и пакетный keepInChat(0)
+                            // всегда отказывал, снося призраков штатным удалением.
+                            if (PengramHistory.keepInChat(currentAccount, did, java.util.Collections.singletonList(message.id))) {
+                                retainable.add(message.id);
+                            }
                             if (onceMedia) {
                                 onceRetained.add(message.id);
                             }
                         }
                     }
+                } catch (Throwable e) {
+                    // одна битая строка не должна обрывать сохранение и удержание всего пакета
+                    FileLog.e(e);
                 } finally {
                     data.reuse();
                 }
@@ -16004,15 +16012,21 @@ public class MessagesStorage extends BaseController {
                 }
 
                 final HashSet<Integer> pengramRetainedIds = new HashSet<>();
-                boolean pengramKeepRetained = false;
                 try {
-                    pengramKeepRetained = currentUser != dialogId && !retainableDeleted.isEmpty()
-                            && PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted);
+                    if (currentUser != dialogId && !retainableDeleted.isEmpty()) {
+                        if (dialogId != 0) {
+                            if (PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)) {
+                                pengramRetainedIds.addAll(retainableDeleted);
+                            }
+                        } else {
+                            // dialogId=0: retainable уже прошёл keepInChat по uid каждой
+                            // строки внутри pengramSaveDeleted — пакетный гейт по нулю
+                            // всегда отказывал, и призрак сносился штатно.
+                            pengramRetainedIds.addAll(retainableDeleted);
+                        }
+                    }
                 } catch (Throwable e) {
                     FileLog.e(e);
-                }
-                if (pengramKeepRetained) {
-                    pengramRetainedIds.addAll(retainableDeleted);
                 }
                 // Одноразовые с включённым сохранением остаются призраками при
                 // любом раскладе: именно так обещает тумблер «сохранять медиа».
