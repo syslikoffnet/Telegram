@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Тексты без таймкодов и подбор «Название - Автор».
 
-1) До этого plain-текст в полном экране рисовался замершим: currentLine()
-   возвращал -1, ни подсветки, ни анимации, ни автоскролла — хотя
-   lineProgress() равномерное распределение уже умел. Теперь активная
-   строка оценивается по прогрессу трека.
+1) Plain-текст без таймкодов в полном экране — статичный: активная строка
+   не выдумывается по прогрессу трека (угаданная анимация не попадает в
+   голос и выглядит ужасно). currentLine() возвращает -1; в тикере и в
+   витрине анимаций строка по-прежнему одна активная.
 2) В компактной шапке (тикер) первая строка plain-текста висела весь трек.
    Для текста без таймкодов тикер показывает название трека.
 3) ID3 «Поручик - Трофимов Сергей» каталоги не находили по полному хвосту,
@@ -41,15 +41,16 @@ assert 'addVariant(out, artist, headTitle)' in lyr
 assert 'addVariant(out, "", headTitle)' in lyr
 assert 'queries.add(artist + " " + headQuery)' in lyr
 
-# --- 4. полный экран без таймкодов: оценка строки по прогрессу ------------------
-assert 'final int estimated = (int) (progress * lines.size());' in view
-assert 'return tickerMode || previewMode ? 0 : -1;' not in view
+# --- 4. полный экран без таймкодов: статичный текст, без выдуманной анимации --
+assert 'untimedCuts' not in view
+assert 'buildUntimedCuts' not in view
+assert 'final int estimated = (int) (progress * lines.size());' not in view
+assert 'if (tickerMode || previewMode) {\n            return 0;\n        }\n        return -1;' in view
 assert 'if (!timed && (a != activeLine || tickerMode))' in view
-assert 'enterAnim = timed ? 0 : 1;' not in view
 
 # --- 5. тикер шапки: без таймкодов — название трека вместо первой строки --------
 assert 'PengramLyrics.hasTimings(PengramLyrics.parse(raw))' in fcv
 assert 'PengramLyrics.titleOf(messageObject)' in fcv
 assert 'final String tickerLyrics' in fcv
 
-print('OK: plain-текст анимируется по прогрессу, в шапке — название, подбор пробует «- Автор»')
+print('OK: plain-текст статичен без таймкодов, в шапке — название, подбор пробует «- Автор»')
