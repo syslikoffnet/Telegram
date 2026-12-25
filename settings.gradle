@@ -13,6 +13,11 @@ include ':TMessagesProj_AppHuawei'
 include ':TMessagesProj_AppHockeyApp'
 include ':TMessagesProj_AppStandalone'
 include ':TMessagesProj_AppTests'
+// Тестовый движок Rubber Band (GPLv2): модуль подключается только с
+// -PuseRubberBand — основная сборка его не видит и от него не зависит.
+if (gradle.startParameter.projectProperties.containsKey('useRubberBand')) {
+    include ':rubberband-engine'
+}
 // Third-party modules, kept in TMessagesProj_Modules (media3 is an included build there, below).
 include ':TMessagesProj_Modules:webrtc'
 include ':TMessagesProj_Modules:jlatexmath'

@@ -1,0 +1,142 @@
+name: Rubber Band test build
+# ОТДЕЛЬНЫЙ тестовый workflow: собирает debug-APK с нативным движком Rubber Band
+# (-PuseRubberBand). Основные сборки (build-android-arm64.yml) не изменены и
+# модуль rubberband-engine не видят. Запуск только вручную.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  NDK_VERSION: "27.2.12479018"
+  CMAKE_VERSION: "3.22.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Submodules (shallow)
+        run: |
+          git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK + NDK + CMake
+        run: |
+          set -eux
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$SDK"     >> $GITHUB_ENV
+          SDKMANAGER="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(ls "$SDK"/tools/bin/sdkmanager 2>/dev/null | head -1)"
+          fi
+          echo "SDKMANAGER=$SDKMANAGER" >> $GITHUB_ENV
+          mkdir -p "$SDK/licenses"
+          printf '%s\n' 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e 24333f8a63b6825ea9c5514f83c2829b004d1fee > "$SDK/licenses/android-sdk-license"
+          printf '%s\n' 84831b9409646a918e30573bab4c9c91346d8abd 504667f4c0de7af1a06de9f4b1727b84351f2910 > "$SDK/licenses/android-sdk-preview-license"
+          printf '%s\n' 33b6a2b64607f11b759f320ef9dff4ae5c47d97a > "$SDK/licenses/android-sdk-arm-dbt-license"
+          MISSING=()
+          [ -f "$SDK/platform-tools/adb" ] || MISSING+=("platform-tools")
+          [ -f "$SDK/platforms/android-36/android.jar" ] || MISSING+=("platforms;android-36")
+          [ -f "$SDK/build-tools/36.0.0/aapt2" ] || MISSING+=("build-tools;36.0.0")
+          [ -f "$SDK/cmake/${CMAKE_VERSION}/bin/cmake" ] || MISSING+=("cmake;${CMAKE_VERSION}")
+          [ -f "$SDK/ndk/${NDK_VERSION}/source.properties" ] || MISSING+=("ndk;${NDK_VERSION}")
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            for attempt in 1 2 3; do
+              "$SDKMANAGER" --install "${MISSING[@]}" && break || echo "sdkmanager attempt $attempt failed, retrying"
+              sleep 5
+            done || true
+          fi
+          ls "$SDK/ndk" || true
+          echo "ANDROID_NDK_HOME=$SDK/ndk/${NDK_VERSION}" >> $GITHUB_ENV
+          echo "sdk.dir=$SDK" > local.properties
+
+      - name: Prepare API keys
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+          SAFETYNET_KEY: ${{ secrets.SAFETYNET_KEY }}
+          GOOGLE_AUTH_CLIENT_ID: ${{ secrets.GOOGLE_AUTH_CLIENT_ID }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            echo "::error::Не заданы секреты APP_ID / APP_HASH (как в основной сборке)."
+            exit 1
+          fi
+          {
+            echo "APP_ID=$APP_ID"
+            echo "APP_HASH=$APP_HASH"
+            echo "SAFETYNET_KEY=$SAFETYNET_KEY"
+            echo "GOOGLE_AUTH_CLIENT_ID=$GOOGLE_AUTH_CLIENT_ID"
+          } > api.properties
+
+      - name: Build Rubber Band test APK (debug)
+        shell: bash
+        run: |
+          set -ux
+          chmod +x ./gradlew
+          set +e
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug \
+            -PuseRubberBand \
+            -PABI_FILTERS="arm64-v8a" \
+            --no-daemon --stacktrace \
+            -Pandroid.lint.checkReleaseBuilds=false \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" \
+            -Dfile.encoding=UTF-8 2>&1 | tee build-rubberband.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" != "0" ]; then
+            {
+              echo '### Rubber Band build failed'
+              echo '```'
+              grep -nE 'error:|Error|FAILED|What went wrong|Execution failed' build-rubberband.log | head -n 60 || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $STATUS
+
+      - name: Collect APK
+        if: success()
+        run: |
+          set -eux
+          mkdir -p out
+          find TMessagesProj_AppStandalone/build/outputs/apk -name "*.apk" -exec sh -c \
+            'cp "$1" "out/Pengram-rubberband-debug-run${GITHUB_RUN_NUMBER}.apk"' _ {} \;
+          ls -lh out
+          # .so движка обязан лежать в APK именно под arm64
+          APK=$(ls out/*.apk | head -n 1)
+          unzip -l "$APK" | grep -E 'librubberband-engine\.so' || { echo "::error::librubberband-engine.so not in APK"; exit 1; }
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pengram-RubberBand-test-run-${{ github.run_number }}
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure() && hashFiles('build-rubberband.log') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: rubberband-build-log
+          path: |
+            build-rubberband.log
+            **/.cxx/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Пакет задаётся namespace в build.gradle; манифест нужен только он. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
