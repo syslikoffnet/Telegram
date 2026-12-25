@@ -3554,7 +3554,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         if (account < 0) {
             return getString(R.string.PengramSpyAllAccounts);
         }
-        final org.telegram.tl.TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null) {
             return getString(R.string.PengramSpyAllAccounts);
         }
@@ -3595,7 +3595,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                 continue;
             }
             final int acc = account;
-            final org.telegram.tl.TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
+            final TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
             if (user == null) {
                 continue;
             }

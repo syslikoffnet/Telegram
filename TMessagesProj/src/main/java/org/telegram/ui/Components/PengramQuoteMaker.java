@@ -146,6 +146,9 @@ public final class PengramQuoteMaker {
     public static File logoFile(Context context) {
         return new File(context.getFilesDir(), "pengram_quote_logo.png");
     }
+    /** Потолок ожидания рендера цитаты: дальше — ошибка, а не вечный спиннер. */
+    private static final long RENDER_WATCHDOG_MS = 30_000L;
+
     public static final int MAX_MESSAGES = 12;
     /** Chat mode renders a tall chat slice; the PNG is streamed strip by strip. */
     public static final int MAX_CHAT_MESSAGES = 100;
@@ -729,6 +732,20 @@ public final class PengramQuoteMaker {
             return;
         }
         spinner.setCanceledOnTouchOutside(false);
+        // Pengram: страховка от вечной загрузки. Если рендер не вернётся
+        // (зависшая очередь, нативный декодер) — гасим спиннер с ошибкой;
+        // опоздавший результат ветка завершения отбросит по cancelled.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!completed.get()) {
+                cancelled.set(true);
+                completed.set(true);
+                try {
+                    spinner.dismiss();
+                } catch (Throwable ignore) {
+                }
+                error(chat, R.string.PengramQuoteRenderError);
+            }
+        }, RENDER_WATCHDOG_MS);
         boolean awaitingAvatar = false;
         for (Entry entry : entries) {
             if (entry.avatarFile != null && !entry.avatarFile.isFile() && entry.avatar == null) {
@@ -750,11 +767,17 @@ public final class PengramQuoteMaker {
             } catch (Throwable ex) {
                 FileLog.e(ex);
             } finally {
-                if (palette.wallpaper != null) palette.wallpaper.recycle();
-                for (Entry e : entries) {
-                    if (e.media != null && !e.media.isRecycled()) e.media.recycle();
-                    for (Bitmap tile : e.albumImages) if (tile != null && !tile.isRecycled()) tile.recycle();
-                    e.albumImages.clear();
+                // Сбой чистки не должен пропускать пост завершения ниже:
+                // иначе спиннер останется висеть навсегда.
+                try {
+                    if (palette.wallpaper != null) palette.wallpaper.recycle();
+                    for (Entry e : entries) {
+                        if (e.media != null && !e.media.isRecycled()) e.media.recycle();
+                        for (Bitmap tile : e.albumImages) if (tile != null && !tile.isRecycled()) tile.recycle();
+                        e.albumImages.clear();
+                    }
+                } catch (Throwable cleanupError) {
+                    FileLog.e(cleanupError);
                 }
             }
             final Result ready = result;
@@ -2630,6 +2653,17 @@ public final class PengramQuoteMaker {
                 : chat.getCurrentUser() != null ? UserObject.getUserName(chat.getCurrentUser()) : "";
         image.animate().cancel();
         image.setAlpha(.58f);
+        // Pengram: зависший ре-рендер не должен вечно держать статус
+        // «обновление» и флаг rendering: по таймауту инвалидируем версию
+        // (опоздавший результат отбросится в ветке завершения) и ошибку — в статус.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (rendering.get() && version.get() == expected) {
+                version.incrementAndGet();
+                rendering.set(false);
+                image.setAlpha(1f);
+                status.setText(safeString(activity, R.string.PengramQuoteUpdateFailed));
+            }
+        }, RENDER_WATCHDOG_MS);
         Utilities.globalQueue.postRunnable(() -> {
             Result updated = null;
             try {
@@ -3378,6 +3412,19 @@ public final class PengramQuoteMaker {
             return;
         }
         spinner.setCanceledOnTouchOutside(false);
+        // Pengram: тот же watchdog, что у основного пути, — при зависшем
+        // рендере/декодере спиннер обязан погаснуть с ошибкой, а не вечно.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!completed.get()) {
+                cancelled.set(true);
+                completed.set(true);
+                try {
+                    spinner.dismiss();
+                } catch (Throwable ignore) {
+                }
+                error(chat, R.string.PengramQuoteStickerError);
+            }
+        }, RENDER_WATCHDOG_MS);
         Utilities.globalQueue.postRunnable(() -> {
             File webp = null;
             File sourceFile = null;
