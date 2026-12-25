@@ -5,8 +5,9 @@
 Контракты:
   * меню-остров: фон страницы рисуется тем же resourcesProvider, что и пункты
     (ColorDrawable + key_actionBarDefaultSubmenuBackground) — анти-чёрный экран;
-  * playerHeaderLiquidGlass (default false) — тонированный слой на шапке
-    аудио-плеера, включается только в STYLE_AUDIO_PLAYER;
+  * playerHeaderLiquidGlass УДАЛЁН (2026-12-25): тонированный tint-слой
+    поверх подложки островка был дублем её же стилей и ломал превью —
+    полоса целиком настраивается островком (pinned-glass §6);
   * md3Screens (default true) — тональные подложки больших экранов:
     профиль и журнал звонков; строка есть в тонкой настройке MD3;
   * chatCylinderScroll (default true, run414) — поворот ячеек вокруг невидимого
@@ -35,9 +36,10 @@ assert 'Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesPro
 assert 'windowLayout.setBackground(' in wrapper
 
 # --- 2. Ключи: по умолчанию стекло шапки выкл, цилиндр выкл ------------------
-assert 'KEY_PLAYER_HEADER_GLASS = "playerHeaderLiquidGlass"' in cfg
-assert 'isPlayerHeaderGlass() { return getBool(KEY_PLAYER_HEADER_GLASS, false); }' in cfg
-assert 'PengramGlassSkin.notifyChanged();' in cfg.split('KEY_PLAYER_HEADER_GLASS', 1)[1].split('KEY_CYLINDER_SCROLL', 1)[0]
+# Дубль-стекла больше нет ни ключа, ни сеттера: единственным механизмом
+# полосы «сейчас играет» остаются стили островка (см. pinned-glass §6).
+assert 'KEY_PLAYER_HEADER_GLASS' not in cfg and 'playerHeaderLiquidGlass' not in cfg
+assert 'setPlayerHeaderGlass' not in cfg
 assert 'KEY_CYLINDER_SCROLL = "chatCylinderScroll"' in cfg
 assert 'isCylinderScroll() { return getBool(KEY_CYLINDER_SCROLL, false); }' in cfg
 
@@ -47,13 +49,10 @@ assert 'this.gate = gate;' in tint
 assert 'PengramConfig.isChatPinnedGlass()' not in tint
 assert 'gate.enabled()' in tint
 
-# --- 4. Шапка плеера: слой в frameLayout, только аудио-стиль ----------------
-assert 'PengramGlassTintView(context, resourcesProvider, 0,' in fcv
-assert 'PengramConfig.isPlayerHeaderGlass() && currentStyle == STYLE_AUDIO_PLAYER' in fcv
-assert 'frameLayout.addView(pengramGlassTint, 0,' in fcv
-fcv_update_style = fcv.split('currentStyle = style;', 1)[1].split('if (pengramSwipe', 1)[0]
-assert 'pengramGlassTint.syncState();' in fcv_update_style
-assert fcv.split('public void updateColors()', 1)[1].split('float currentPlaybackSpeed', 1)[0].count('pengramGlassTint.syncState();') == 1
+# --- 4. Шапка плеера: отдельного tint-слоя поверх подложки больше нет -------
+assert 'PengramGlassTintView(context, resourcesProvider, 0,' not in fcv
+assert 'pengramGlassTint' not in fcv
+assert 'frameLayout.addView(pengramIslandBacking, 0,' in fcv
 
 # --- 5. Закреп: прежний шлюз передан метод-ссылкой --------------------------
 assert 'PengramGlassTintView(getContext(), themeDelegate, 14,' in chat
@@ -68,11 +67,11 @@ assert 'PengramMD3.screens()' in calllog and 'PengramMD3.surface(resourceProvide
 assert 'subCheck(org.telegram.messenger.PengramMD3.KEY_SCREENS, true, getString(R.string.PengramMD3Screens))' in settings
 
 # --- 7. Настройки: строки стекла шапки и цилиндра ----------------------------
-assert 'check(PengramConfig.KEY_PLAYER_HEADER_GLASS, false, getString(R.string.PengramPlayerHeaderGlass))' in settings
+assert 'KEY_PLAYER_HEADER_GLASS' not in settings  # дубль-стекло убрано из оформления
 handler = settings.split('KEY_SETTINGS_SURFACE_GLASS.equals(key)', 1)[1].split('notifyChanged();', 1)[0]
-assert 'KEY_PLAYER_HEADER_GLASS.equals(key)' in handler
+assert 'KEY_PLAYER_HEADER_GLASS.equals(key)' not in handler
 more = settings.split('isChatListHeaderGlass()', 1)[1].split('moreButton(GROUP_GLASS', 1)[0]
-assert 'isPlayerHeaderGlass()' in more
+assert 'isPlayerHeaderGlass()' not in more
 assert 'tgCheckInfo(BTN_EXTRA_BASE + 65, getString(R.string.PengramCylinderScroll)' in settings
 assert 'PengramConfig::isCylinderScroll' in settings and 'setCylinderScroll(!PengramConfig.isCylinderScroll())' in settings
 
@@ -90,9 +89,10 @@ assert 'child.setClipBounds(null)' in cyl and 'warp.clear();' in cyl
 for locale in ('values', 'values-ru'):
     resources = ET.parse(root / f'TMessagesProj/src/main/res/{locale}/strings.xml')
     names = {x.get('name') for x in resources.iter('string')}
-    for name in ('PengramPlayerHeaderGlass', 'PengramMD3Screens',
+    for name in ('PengramMD3Screens',
                  'PengramCylinderScroll', 'PengramCylinderScrollInfo'):
         assert name in names, f'{locale}: нет строки {name}'
+    assert 'PengramPlayerHeaderGlass' not in names, f'{locale}: дубль-стекло вернулось'
 
 # --- 10. Путь отправки не тронут --------------------------------------------
 for rel in ('messenger/SendMessagesHelper.java', 'messenger/MessageObject.java'):

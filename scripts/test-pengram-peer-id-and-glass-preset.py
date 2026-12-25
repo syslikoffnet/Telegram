@@ -25,7 +25,7 @@ assert 'PengramPeerId.resolve(currentAccount, dialogId' in settings
 preset = config.split("public static void applyJuicyGlassPreset()", 1)[1].split("// ------------------------------- пункты экрана", 1)[0]
 for surface in (
     "setTabBarLiquidGlass(true)", "setInputGlass(true)",
-    "setChatListHeaderGlass(true)", "setChatHeaderGlass(true)", "setPlayerHeaderGlass(true)",
+    "setChatListHeaderGlass(true)", "setChatHeaderGlass(true)",
     "setChatPinnedGlass(true)", "setGlassThicknessDp(30)", "setGlassIntensity(150)",
     "setGlassGlow(150)", "KEY_GLASS_SHEEN", "KEY_GLASS_DRAG", "KEY_GLASS_RIM",
 ):

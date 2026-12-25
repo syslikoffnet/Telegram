@@ -165,7 +165,6 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
             {R.string.PengramChatHeaderGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
             {R.string.PengramMaterialMotion, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramPlayerHeaderGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
             {R.string.PengramChatPinnedGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
             {R.string.PengramGlassOpacity, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
             {R.string.PengramGlassThickness, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
@@ -657,7 +656,6 @@ public final class PengramSearchIndex {
             0x3f170b20, // PengramHeaderGlass (SECTION_APPEARANCE)
             0x1a687b59, // PengramChatHeaderGlass (SECTION_APPEARANCE)
             0x3a606408, // PengramMaterialMotion (SECTION_APPEARANCE)
-            0x3fba3c76, // PengramPlayerHeaderGlass (SECTION_APPEARANCE)
             0x3f2ff269, // PengramChatPinnedGlass (SECTION_APPEARANCE)
             0x1e3d7a85, // PengramGlassOpacity (SECTION_APPEARANCE)
             0x10e793ad, // PengramGlassThickness (SECTION_APPEARANCE)

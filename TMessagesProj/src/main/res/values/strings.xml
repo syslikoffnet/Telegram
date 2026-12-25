@@ -13952,7 +13952,6 @@
     <string name="PengramHeaderGlass">Chat list header glass</string>
     <string name="PengramChatHeaderGlass">Chat header glass</string>
     <string name="PengramMaterialMotion">Material animations</string>
-    <string name="PengramPlayerHeaderGlass">Now-playing header glass</string>
     <string name="PengramChatPinnedGlass">Pinned message glass</string>
     <string name="PengramChatEnterAnim">Chat open animation</string>
     <string name="PengramChatEnterStyle">Chat open style</string>

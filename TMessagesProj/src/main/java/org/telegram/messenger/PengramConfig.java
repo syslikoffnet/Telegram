@@ -456,6 +456,56 @@ public class PengramConfig {
     // кеши читаются из каждого кадра отрисовки чата, поэтому они без блокировок
     private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> boolCache = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<String, Integer> intCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Подписчики на изменения настроек: живые превью и полоса шапки
+     * обновляются в момент записи (putInt/putBoolean/putString — единственные
+     * воронки записи), а не после перезахода в настройки. */
+    public interface ChangeListener {
+        void onConfigChanged(String key);
+    }
+
+    private static final java.util.ArrayList<ChangeListener> changeListeners = new java.util.ArrayList<>();
+
+    public static void addChangeListener(ChangeListener listener) {
+        if (listener == null) {
+            return;
+        }
+        synchronized (changeListeners) {
+            if (!changeListeners.contains(listener)) {
+                changeListeners.add(listener);
+            }
+        }
+    }
+
+    public static void removeChangeListener(ChangeListener listener) {
+        synchronized (changeListeners) {
+            changeListeners.remove(listener);
+        }
+    }
+
+    /** Контракт: слушатели всегда на главном потоке, как и все вьюхи. */
+    private static void notifyConfigChanged(String key) {
+        final ChangeListener[] snapshot;
+        synchronized (changeListeners) {
+            if (changeListeners.isEmpty()) {
+                return;
+            }
+            snapshot = changeListeners.toArray(new ChangeListener[0]);
+        }
+        final Runnable dispatch = () -> {
+            for (ChangeListener listener : snapshot) {
+                try {
+                    listener.onConfigChanged(key);
+                } catch (Throwable ignore) {
+                }
+            }
+        };
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            dispatch.run();
+        } else {
+            AndroidUtilities.runOnUIThread(dispatch);
+        }
+    }
     /** сами настройки открываем один раз, а не на каждый getBool */
     private static volatile SharedPreferences prefsCache;
 
@@ -503,6 +553,9 @@ public class PengramConfig {
             }
             if (fontChanged) {
                 PengramFontRuntime.onFontChanged();
+            }
+            for (java.util.Map.Entry<String, Object> entry : changes.entrySet()) {
+                notifyConfigChanged(entry.getKey());
             }
             return true;
         }
@@ -1957,9 +2010,13 @@ public class PengramConfig {
         // getBool отдаёт устаревшее значение, список настроек пересобирается со
         // старым чеком, и тумблер «слетает» в выключенное после скролла.
         // Симметрично putInt, который уже обновляет intCache.
+        final Boolean old = boolCache.get(key);
         boolCache.put(key, value);
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(key, value).apply();
+        if (old == null || old.booleanValue() != value) {
+            notifyConfigChanged(key);
+        }
     }
 
     public static String getQuoteFakeName() {
@@ -1983,7 +2040,11 @@ public class PengramConfig {
     private static void putString(String key, String value) {
         if (stageVisual(key, value)) return;
         SharedPreferences p = prefs();
+        final String old = p != null ? p.getString(key, null) : null;
         if (p != null) p.edit().putString(key, value).apply();
+        if (value == null ? old != null : !value.equals(old)) {
+            notifyConfigChanged(key);
+        }
     }
 
     /** строковая настройка: нужна подмене имени устройства и другим текстовым полям */
@@ -1998,9 +2059,13 @@ public class PengramConfig {
 
     private static void putInt(String key, int value) {
         if (stageVisual(key, value)) return;
+        final Integer old = intCache.get(key);
         intCache.put(key, value);
         SharedPreferences p = prefs();
         if (p != null) p.edit().putInt(key, value).apply();
+        if (old == null || old.intValue() != value) {
+            notifyConfigChanged(key);
+        }
     }
 
     public static void setGhostMode(boolean value) {
@@ -2351,14 +2416,6 @@ public class PengramConfig {
     public static boolean isMaterialMotion() { return getBool(KEY_MATERIAL_MOTION, true); }
     public static void setMaterialMotion(boolean value) { setBool(KEY_MATERIAL_MOTION, value); }
 
-    /** Шапка «сейчас играет» в чате (плеер свёрнут): жидкое стекло. */
-    public static final String KEY_PLAYER_HEADER_GLASS = "playerHeaderLiquidGlass";
-    public static boolean isPlayerHeaderGlass() { return getBool(KEY_PLAYER_HEADER_GLASS, false); }
-    public static void setPlayerHeaderGlass(boolean value) {
-        setBool(KEY_PLAYER_HEADER_GLASS, value);
-        org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-    }
-
     /** Прокрутка-цилиндр в чате: по умолчанию выключена, но при включении сразу ставит самый сочный пресет. */
     public static final String KEY_CYLINDER_SCROLL = "chatCylinderScroll";
     public static boolean isCylinderScroll() { return getBool(KEY_CYLINDER_SCROLL, false); }
@@ -2481,7 +2538,6 @@ public class PengramConfig {
         setInputGlass(true);
         setChatListHeaderGlass(true);
         setChatHeaderGlass(true);
-        setPlayerHeaderGlass(true);
         setChatPinnedGlass(true);
         setGlassOpacity(62);
         setGlassThicknessDp(30);
@@ -4191,7 +4247,7 @@ public class PengramConfig {
             "pengramCardOnTop", "penguinAutoSkin", "penguinDanceMusic",
             "penguinSize", "penguinSkin", "penguinSleepGhost", "penguinTips",
             "playerAccent", "playerAccentColor", "playerBeat", "playerBg", "playerBlur",
-            "playerEmptyCover", "playerHeaderLiquidGlass", "playerPenguinDance",
+            "playerEmptyCover", "playerPenguinDance",
             "playerRotate", "playerSeekStyle", "playerScrubPreview", "playerStyle", "playerSwipe", "playerTracksView", "playerWave",
             "profileHistoryAvatars", "profileHistoryBio", "profileHistoryCloudFormat",
             "profileHistoryEnabled", "profileHistoryLimitDays", "profileHistoryLimitMb",
@@ -5435,6 +5491,13 @@ public class PengramConfig {
 
     public static void setHeaderIslandHeight(int value) {
         putInt(KEY_HEADER_ISLAND_HEIGHT, Math.max(32, Math.min(52, value)));
+    }
+
+    /** Ключи подложки островка: по ним живьём перерисовывается полоса шапки. */
+    public static boolean isHeaderIslandBackingKey(String key) {
+        return KEY_HEADER_ISLAND_STYLE.equals(key)
+                || KEY_HEADER_ISLAND_ALPHA.equals(key)
+                || KEY_HEADER_ISLAND_HEIGHT.equals(key);
     }
 
     /** Тень под текстом строки песни в шапке (важна на прозрачном стекле/обложках) */

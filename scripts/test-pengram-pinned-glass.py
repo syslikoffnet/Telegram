@@ -81,23 +81,35 @@ assert 'getHeaderIslandStyle()' in cfg or 'getHeaderIslandStyle(' in cfg
 # Подложка рисуется ВСЕЙ полосой шапки в FragmentContextView (pengramDrawIslandBacking),
 # а не пилюлей внутри бегущей строки: пилюля плавала куском посреди чёрной полосы (жалоба 23.12).
 assert 'private void pengramDrawIslandBacking' in ctx
-assert 'frameLayout.addView(pengramIslandBacking, 1,' in ctx
+assert 'frameLayout.addView(pengramIslandBacking, 0,' in ctx
+assert 'pengramIslandPainter.draw(canvas' in ctx  # единый рисовальщик полосы и превью
+painter = (java / 'ui/Components/PengramIslandPainter.java').read_text()
 for mode in ('HEADER_ISLAND_COVER_BLUR', 'HEADER_ISLAND_COVER_GRADIENT',
-             'HEADER_ISLAND_THEME', 'HEADER_ISLAND_NONE'):
-    assert mode in ctx, f'стиль островка не рисуется на полосе: {mode}'
+             'HEADER_ISLAND_THEME', 'HEADER_ISLAND_NONE', 'HEADER_ISLAND_FROSTED'):
+    assert mode in painter, f'стиль островка не рисуется painter-ом: {mode}'
 # GLASS — прозрачная полоса (только блик + волосяная линия), без заливки-«чёрной штуки»;
 # FROSTED — матовое стекло поверх размытой обложки
 assert 'HEADER_ISLAND_GLASS = 1' in cfg
 assert 'ColorUtils.setAlphaComponent(surface, 152)' not in ctx
-assert 'HEADER_ISLAND_FROSTED' in ctx and 'ColorUtils.setAlphaComponent(surface, 96)' in ctx
-assert 'pengramDrawIslandCoverBitmap' in ctx
+assert 'ColorUtils.setAlphaComponent(surface, 152)' not in painter
+assert 'HEADER_ISLAND_FROSTED' in ctx and 'ColorUtils.setAlphaComponent(surface, 96)' in painter
+assert 'drawCoverBitmap' in painter and 'pengramDrawIslandCoverBitmap' not in ctx
+# Дубль «стекло шапки сейчас играет» удалён целиком: единственный механизм
+# полосы — островок; второй тонировки поверх подложки больше не существует.
+assert 'pengramGlassTint' not in ctx and 'KEY_PLAYER_HEADER_GLASS' not in cfg
+assert 'KEY_PLAYER_HEADER_GLASS' not in settings
 # Прозрачность подложки, высота полосы, тень текста шапки, живое превью в настройках
 assert 'getHeaderIslandAlpha()' in cfg and 'pengramIslandBacking.setAlpha' in ctx
 assert 'getHeaderIslandHeight()' in cfg and 'pengramIslandHeightApplied' in ctx
 assert 'KEY_HEADER_LYRICS_SHADOW' in lyrics_view
 assert 'PengramIslandPreviewView' in settings and 'headerIslandPreview' in settings
 preview_view = (java / 'ui/Components/PengramIslandPreviewView.java').read_text()
-assert 'saveLayerAlpha(null' in preview_view and 'canvas.setAlpha(' not in preview_view
+assert 'canvas.setAlpha(' not in preview_view and 'saveLayerAlpha' not in preview_view  # альфа — setAlpha вьюхи подложки, как в реальной полосе
+assert 'PengramIslandPainter' in preview_view and 'PengramLyricsView' in preview_view  # превью из тех же деталей, а не вторая копия логики
+assert 'setTickerMode(true' in preview_view and 'setPreview(SAMPLE_TEXT' in preview_view
+assert 'addChangeListener(configListener)' in preview_view  # real-time подписка, а не ручные инвалидации по обработчикам
+assert 'public interface ChangeListener' in cfg and 'notifyConfigChanged(key)' in cfg
+assert 'isHeaderIslandBackingKey' in cfg and 'isHeaderIslandBackingKey(key)' in ctx
 assert 'drawTickerIsland' not in lyrics_view and 'setIslandCover' not in lyrics_view
 assert 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне

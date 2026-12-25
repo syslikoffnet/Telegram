@@ -86,7 +86,8 @@ assert "pengramProgressStyle == 2" in seek
 # FragmentContextView), not a pill inside the ticker: a floating pill piece
 # in the middle of the black strip was rejected by the user (23.12).
 assert "pengramDrawIslandBacking(canvas)" in header
-assert "frameLayout.addView(pengramIslandBacking, 1," in header
+# Индекс 0: отдельного tint-слоя под подложкой больше нет (дубль удалён 25.12)
+assert "frameLayout.addView(pengramIslandBacking, 0," in header
 assert "drawTickerIsland" not in lyrics
 assert "new LinearGradient" in header
 assert "setSingleLine(true)" in player and "TextUtils.TruncateAt.END" in player

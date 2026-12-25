@@ -1656,7 +1656,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 || PengramConfig.KEY_INPUT_GLASS.equals(key)
                 || PengramConfig.KEY_HEADER_GLASS.equals(key)
                 || PengramConfig.KEY_CHAT_HEADER_GLASS.equals(key)
-                || PengramConfig.KEY_PLAYER_HEADER_GLASS.equals(key)
                 || PengramConfig.KEY_CHAT_PINNED_GLASS.equals(key)
                 || PengramConfig.KEY_TAB_GLASS.equals(key)
                 || key.startsWith("tabBarGlass")) {
@@ -3816,11 +3815,10 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(check(PengramConfig.KEY_HEADER_GLASS, false, getString(R.string.PengramHeaderGlass)));
         items.add(check(PengramConfig.KEY_CHAT_HEADER_GLASS, true, getString(R.string.PengramChatHeaderGlass)));
         items.add(check(PengramConfig.KEY_MATERIAL_MOTION, true, getString(R.string.PengramMaterialMotion)));
-        items.add(check(PengramConfig.KEY_PLAYER_HEADER_GLASS, false, getString(R.string.PengramPlayerHeaderGlass)));
         items.add(check(PengramConfig.KEY_CHAT_PINNED_GLASS, false, getString(R.string.PengramChatPinnedGlass)));
         if (PengramConfig.isSettingsSurfaceGlass() || PengramConfig.isTabBarLiquidGlass() || PengramConfig.isInputGlass()
                 || PengramConfig.isChatListHeaderGlass() || PengramConfig.isChatHeaderGlass()
-                || PengramConfig.isPlayerHeaderGlass() || PengramConfig.isChatPinnedGlass()) {
+                || PengramConfig.isChatPinnedGlass()) {
             // Ползунки стекла раскрываются по требованию: включил эффект —
             // рядом появилась его тонкая настройка, выключил — не мешает.
             items.add(moreButton(GROUP_GLASS, getString(R.string.PengramGlassMore)));
@@ -4469,7 +4467,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                 items.add(UItem.asSettingsCell(BTN_HEADER_ISLAND_STYLE, R.drawable.msg_customize, getString(R.string.PengramHeaderIslandStyle),
                         getString(PengramConfig.getHeaderIslandStyleName(PengramConfig.getHeaderIslandStyle()))));
                 if (headerIslandPreview == null) {
-                    headerIslandPreview = new org.telegram.ui.Components.PengramIslandPreviewView(getContext());
+                    headerIslandPreview = new org.telegram.ui.Components.PengramIslandPreviewView(getContext(), getResourceProvider());
                 }
                 items.add(UItem.asCustom(headerIslandPreview, 84));
                 items.add(checkInfo(PengramConfig.KEY_HEADER_LYRICS_MARQUEE, true, getString(R.string.PengramHeaderLyricsMarquee), getString(R.string.PengramHeaderLyricsMarqueeInfo)));
@@ -4481,28 +4479,19 @@ public class PengramSettingsActivity extends UniversalFragment {
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderIslandAlpha)));
                 items.add(UItem.asIntSlideView(1, 20, PengramConfig.getHeaderIslandAlpha(), 100,
                         value -> value + "%",
-                        value -> {
-                            PengramConfig.setHeaderIslandAlpha(value);
-                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
-                        }));
+                        value -> PengramConfig.setHeaderIslandAlpha(value)));
                 items.add(UItem.asShadow(null));
 
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderIslandHeight)));
                 items.add(UItem.asIntSlideView(1, 32, PengramConfig.getHeaderIslandHeight(), 52,
                         value -> value + " dp",
-                        value -> {
-                            PengramConfig.setHeaderIslandHeight(value);
-                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
-                        }));
+                        value -> PengramConfig.setHeaderIslandHeight(value)));
                 items.add(UItem.asShadow(null));
 
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderLyricsSize)));
                 items.add(UItem.asIntSlideView(1, 11, PengramConfig.getHeaderLyricsSize(), 20,
                         value -> value + " dp",
-                        value -> {
-                            PengramConfig.setHeaderLyricsSize(value);
-                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
-                        }));
+                        value -> PengramConfig.setHeaderLyricsSize(value)));
                 items.add(UItem.asShadow(null));
 
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderLyricsSpeedTitle)));

@@ -2294,7 +2294,6 @@
     <string name="PengramHeaderGlass">Стекло шапки списка чатов</string>
     <string name="PengramChatHeaderGlass">Стекло шапки чата</string>
     <string name="PengramMaterialMotion">Анимации Material</string>
-    <string name="PengramPlayerHeaderGlass">Стекло шапки «сейчас играет»</string>
     <string name="PengramChatPinnedGlass">Стекло закрепа</string>
     <string name="PengramChatEnterAnim">Анимация входа в чат</string>
     <string name="PengramChatEnterStyle">Стиль входа в чат</string>
