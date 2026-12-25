@@ -220,7 +220,15 @@ public class PengramLyrics {
     public static String cleanTitle(String title) {
         if (TextUtils.isEmpty(title)) return title;
         String result = title.replace('_', ' ');
+        // Рип-мусор кодеков и битрейта: «Song AAC 128 kbps», «Song [MP3 320kbps]»,
+        // «Song ~ FLAC ~ 256 kbps». Без этого запрос уходил с хвостом «AAC 128 kbps»,
+        // и гейт совпадения названия отклонял верного кандидата у всех источников.
+        result = result.replaceAll("(?i)[\\[\\(\\{~]?\\s*\\b(aac|mp3|m4a|ogg|opus|flac|wav|aiff|wma|ape)\\b\\s*[-–—]?\\s*\\d{2,3}\\s*(kbps|kbit/s|kb/s|bps)?\\s*[\\]\\)\\}~]?", " ");
+        result = result.replaceAll("(?i)\\b\\d{2,3}\\s*(kbps|kbit/s|kb/s)\\b", " ");
+        result = result.replaceAll("(?i)[\\s\\-–—~]+(aac|mp3|m4a|ogg|opus|flac|wav|aiff|wma|ape)[\\s~\\-–—]*$", "");
         result = result.replaceAll("(?i)\\s*[-–—]\\s*(official\\s+)?(music\\s+)?(video|audio|lyrics?|visuali[sz]er)\\s*$", "");
+        result = result.replaceAll("[\\s~\\-–—]+$", "");
+        result = result.replaceAll("\\(\\s*\\)|\\[\\s*\\]", "");
         result = result.replaceAll("\\s{2,}", " ").trim();
         return TextUtils.isEmpty(result) ? title.trim() : result;
     }
@@ -770,7 +778,12 @@ public class PengramLyrics {
                 || token.equals("lyrics") || token.equals("lyric") || token.equals("visualizer")
                 || token.equals("visualiser") || token.equals("hd") || token.equals("hq")
                 || token.equals("remaster") || token.equals("remastered")
-                || token.equals("vevo");
+                || token.equals("vevo")
+                // кодек-токены рипов — не часть названия ни у нас, ни у кандидата
+                || token.equals("aac") || token.equals("mp3") || token.equals("m4a")
+                || token.equals("ogg") || token.equals("opus") || token.equals("flac")
+                || token.equals("wav") || token.equals("aiff") || token.equals("wma")
+                || token.equals("ape") || token.equals("kbps") || token.equals("kbit");
     }
 
     private static java.util.HashSet<String> editionTokens(String value) {
