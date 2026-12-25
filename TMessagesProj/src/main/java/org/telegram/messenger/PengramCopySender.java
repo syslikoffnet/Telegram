@@ -906,8 +906,8 @@ public final class PengramCopySender {
                 String ready = null;
                 try {
                     ready = localPath(account, message);
-                } catch (Throwable e) {
-                    FileLog.e(e);
+                } catch (Throwable localError) {
+                    FileLog.e(localError);
                 }
                 finish.run(ready);
             });
