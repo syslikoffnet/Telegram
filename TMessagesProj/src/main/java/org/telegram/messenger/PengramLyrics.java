@@ -110,7 +110,7 @@ public class PengramLyrics {
     });
 
     /** общий срок на весь поиск, мс */
-    private static final long SEARCH_DEADLINE = 12000;
+    private static final long SEARCH_DEADLINE = 20000;
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -999,7 +999,11 @@ public class PengramLyrics {
         if (!digitTokensEqual(want, got)) {
             return false;
         }
-        return common >= min && common / (float) max >= 0.6f;
+        // Каталог может перечислять обоих исполнителей («зизи,вайсоянг»): после
+        // stripFeat на одной стороне останется лид, на другой — полный список.
+        // Если меньшая сторона целиком внутри большей, а разница — один
+        // соисполнитель, это тот же исполнитель, а не чужой трек.
+        return common >= min && (common / (float) max >= 0.6f || max - min <= 1);
     }
 
     private static boolean digitTokensEqual(ArrayList<String> want, ArrayList<String> got) {
@@ -2020,7 +2024,8 @@ public class PengramLyrics {
             return "";
         }
         String value = artist;
-        final String[] marks = new String[]{" feat.", " feat ", " ft.", " ft ", " x ", " & ", ", "};
+        // запятая без пробела («зизи,вайсоянг») — тот же разделитель соисполнителей, что «, »
+        final String[] marks = new String[]{" feat.", " feat ", " ft.", " ft ", " x ", " & ", ", ", ","};
         for (String mark : marks) {
             final int index = value.toLowerCase(Locale.ROOT).indexOf(mark);
             if (index > 0) {
@@ -2395,7 +2400,7 @@ public class PengramLyrics {
             final StringBuilder out = new StringBuilder();
             int from = 0;
             while (true) {
-                final int start = html.indexOf("data-lyrics-container=\"true\"", from);
+                final int start = html.indexOf("data-lyrics-container", from);
                 if (start < 0) {
                     break;
                 }
@@ -2433,7 +2438,7 @@ public class PengramLyrics {
                 from = close + 6;
             }
             if (out.length() == 0) {
-                return null;
+                return geniusJsonLyrics(html);
             }
             String text = out.toString();
             text = text.replaceAll("(?i)<br\\s*/?>", "\n");
@@ -2441,7 +2446,76 @@ public class PengramLyrics {
             text = text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'")
                     .replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ");
             text = text.replaceAll("\\n{3,}", "\n\n").trim();
-            return text.length() < 30 ? null : text;
+            return text.length() < 30 ? geniusJsonLyrics(html) : text;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /**
+     * Запасной путь Genius: если разметка перестала отдавать контейнеры,
+     * текст песни всё равно лежит во встроенном JSON страницы (body.plain).
+     * Идентичность трека уже проверена гейтами хита в поиске — здесь выбираем
+     * самый длинный plain-блок, похожий на текст песни, а не на описание.
+     */
+    private static String geniusJsonLyrics(String html) {
+        try {
+            String best = null;
+            int from = 0;
+            while (true) {
+                final int idx = html.indexOf("\"plain\":\"", from);
+                if (idx < 0) {
+                    break;
+                }
+                int cursor = idx + 9;
+                final StringBuilder value = new StringBuilder();
+                boolean closed = false;
+                while (cursor < html.length() && value.length() <= 200_000) {
+                    final char c = html.charAt(cursor);
+                    if (c == '\\' && cursor + 1 < html.length()) {
+                        final char next = html.charAt(cursor + 1);
+                        if (next == 'n') {
+                            value.append('\n');
+                            cursor += 2;
+                        } else if (next == 'u' && cursor + 5 < html.length()) {
+                            try {
+                                value.append((char) Integer.parseInt(html.substring(cursor + 2, cursor + 6), 16));
+                            } catch (Throwable ignore) {
+                            }
+                            cursor += 6;
+                        } else if (next == 't') {
+                            value.append(' ');
+                            cursor += 2;
+                        } else {
+                            value.append(next);
+                            cursor += 2;
+                        }
+                    } else if (c == '"') {
+                        closed = true;
+                        break;
+                    } else if (c == '\n') {
+                        break;
+                    } else {
+                        value.append(c);
+                        cursor++;
+                    }
+                }
+                from = Math.max(cursor, idx + 1);
+                if (!closed || value.length() < 400) {
+                    continue;
+                }
+                final String text = value.toString().trim();
+                int lines = 0;
+                for (String line : text.split("\n")) {
+                    if (!line.trim().isEmpty()) {
+                        lines++;
+                    }
+                }
+                if (lines >= 10 && (best == null || text.length() > best.length())) {
+                    best = text;
+                }
+            }
+            return best;
         } catch (Throwable e) {
             return null;
         }
@@ -2492,7 +2566,7 @@ public class PengramLyrics {
             String line;
             while ((line = reader.readLine()) != null) {
                 builder.append(line).append('\n');
-                if (builder.length() > 2_000_000) {
+                if (builder.length() > 4_000_000) {
                     break;
                 }
             }

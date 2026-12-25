@@ -126,10 +126,16 @@ def artist_gate_replica(want_artist, got_artist):
     if not want or not got: return False
     common = len(set(want) & set(got))
     if not digit_tokens_equal(want, got): return False
-    return common >= min(len(want), len(got)) and common / max(len(want), len(got)) >= 0.6
+    return common >= min(len(want), len(got)) and (common / max(len(want), len(got)) >= 0.6 or abs(len(want) - len(got)) <= 1)
 check("Baby != Baby 19 (foreign text blocked)", not artist_gate_replica("Baby 19", "Baby"))
 check("Baby 19 == Baby 19", artist_gate_replica("Baby 19", "Baby 19"))
 check("FACE == FACE", artist_gate_replica("FACE", "FACE"))
-check("Java pins the same rules", "digitTokensEqual(want, got)" in s and ">= 0.6f" in s and "stripCredits(title)" in s)
+check("catalog lists both artists, tag only lead", artist_gate_replica("зизи", "зизи вайсоянг"))
+check("two extra co-artists still blocked", not artist_gate_replica("зизи", "зизи вайсоянг третий"))
+check("stripFeat cuts bare comma", '" & ", ", ", ","' in s)
+check("genius container marker relaxed", 'html.indexOf("data-lyrics-container", from)' in s)
+check("genius json fallback exists", "geniusJsonLyrics(html)" in s and '\\"plain\\":\\"' in s)
+check("search deadline fits slow genius page", "SEARCH_DEADLINE = 20000" in s)
+check("Java pins the same rules", "digitTokensEqual(want, got)" in s and ">= 0.6f" in s and "max - min <= 1" in s and "stripCredits(title)" in s)
 
 print("\nALL PASSED")
