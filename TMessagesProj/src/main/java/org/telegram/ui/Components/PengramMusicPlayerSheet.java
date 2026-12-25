@@ -1795,7 +1795,6 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         lyricsView.setTrackIdentity(playing);
         final long duration = (long) (playing.getDuration() * 1000);
         lyricsView.setColors(accentColor, sheetOnColor());
-            lyricsView.setIslandSurfaceColor(sheetBaseColor());
         if (prevTrackButton != null) {
             prevTrackButton.setColor(sheetOnColor());
             nextTrackButton.setColor(sheetOnColor());
@@ -2376,7 +2375,6 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     private void applyAccentToViews() {
         try {
             lyricsView.setColors(accentColor, sheetOnColor());
-            lyricsView.setIslandSurfaceColor(sheetBaseColor());
             if (beatHalo != null) {
                 beatHalo.setAccentColor(accentColor);
             }
