@@ -12,6 +12,7 @@ dialogs = (JAVA / "ui/DialogsActivity.java").read_text()
 favorites = (JAVA / "messenger/PengramMusicFavorites.java").read_text()
 receiver = (JAVA / "messenger/MusicPlayerReceiver.java").read_text()
 player = (JAVA / "ui/Components/PengramMusicPlayerSheet.java").read_text()
+track_row = (JAVA / "ui/Components/PengramTrackListRow.java").read_text()
 
 # Keep two CI-discovered compile regressions covered: explicit TLRPC import and
 # exactly one broadcast case for the favorites action.
@@ -44,6 +45,11 @@ assert 'archiveAutoVault(account, dialogId), 3500L' in favorites
 # designed placeholder instead of a blank gray square.
 assert 'return !queueShown && super.canDismissWithSwipe();' in player
 assert 'createTrackPlaceholder(messageObject)' in player
-assert 'HSVToColor' in player and 'canvas.drawCircle(cx, cy, radius' in player
+# Генератор переехал в единый ряд (им пользуются ряд, плитка и плеер): плоского
+# серого квадрата больше быть не должно ни в одной поверхности списка.
+assert 'makeCoverPlaceholder(this' not in track_row
+assert 'static Drawable makeCoverPlaceholder(String seedText, int radiusDp)' in track_row
+assert 'HSVToColor' in track_row and 'canvas.drawCircle(cx, cy, circleR' in track_row
+assert '0x1FFFFFFF' not in track_row
 
 print("Pengram Beta 11 stability regressions: ALL OK")

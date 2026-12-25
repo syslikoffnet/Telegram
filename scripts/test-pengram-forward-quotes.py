@@ -31,6 +31,18 @@ assert 'getUserFull(dialogId)' in peer_policy
 assert 'full.noforwards_my_enabled || full.noforwards_peer_enabled' in peer_policy
 assert 'ownMessage' not in peer_policy
 assert 'message.isOutOwner()' not in protected
+# Удалено всеми / архивный снимок: нативная пересылка молча умирает на сервере,
+# поэтому удалёнка обязана идти копией наравне с защищёнными сообщениями.
+assert 'message.pengramDeleted' in protected and 'message.pengramArchived' in protected
+# Каноничный источник файла копии — приватная копия Pengram, а не только attachPath.
+assert 'PengramHistory.getSavedAttachPath(account, message.messageOwner)' in copy
+# Расшифровка .enc вынесена в общее ядро: его же использует сохранение once-медиа.
+assert 'static boolean decryptSecretFile(File file, File out)' in copy
+history = (java / 'messenger/PengramHistory.java').read_text()
+assert 'PengramCopySender.decryptSecretFile(enc, tempPlain)' in history
+assert 'preserveIncomingOnceMediaAsync' in history
+storage = (java / 'messenger/MessagesStorage.java').read_text()
+assert 'PengramHistory.preserveIncomingOnceMediaAsync(currentAccount, message);' in storage
 assert 'finished.compareAndSet(false, true)' in copy
 assert 'AndroidUtilities.runOnUIThread(() -> callback.run(path))' in copy
 assert 'waitingCopies.add(start)' in copy and 'waitingCopies.poll()' in copy

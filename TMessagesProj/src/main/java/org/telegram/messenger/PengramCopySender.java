@@ -191,10 +191,13 @@ public final class PengramCopySender {
         if (message == null || message.messageOwner == null) {
             return false;
         }
-        // удалённое сообщение (pengramDeleted) сюда не светится отдельно:
-        // если у него есть медиа, localPath сразу не найдёт файл в кэше
-        // (он удалён вместе с сообщением), и download его не восстановит —
-        // копия выйдет только если файл уже лежал на диске вне кэша чата.
+        // Удалено всеми (или архивный снимок удалённого): серверную пересылку
+        // сделать уже некому — обычная пересылка молча умирает на сервере.
+        // Копия собирается из локальных файлов (приватная копия Pengram,
+        // кэш, зашифрованное once-медиа) — см. localPath.
+        if (message.pengramDeleted || message.pengramArchived) {
+            return true;
+        }
         if (message.messageOwner.noforwards) {
             return true;
         }
@@ -586,14 +589,53 @@ public final class PengramCopySender {
 
     // ------------------------------------------------------------ файл на диске
 
+    /** once-медиа и секретные сообщения лежат на диске только зашифрованными */
+    private static boolean isSecretOrTtl(MessageObject message) {
+        try {
+            final TLRPC.Message owner = message.messageOwner;
+            if (owner == null) {
+                return false;
+            }
+            final TLRPC.MessageMedia media = owner.media;
+            return (media != null && media.ttl_seconds != 0)
+                    || owner instanceof TLRPC.TL_message_secret
+                    || DialogObject.isEncryptedDialog(message.getDialogId());
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
+    /**
+     * Готов ли файл к отправке как есть. Зашифрованная копия под обычным
+     * именем (легаси приватных копий once-медиа до расшифровки при сохранении)
+     * распознаётся по сигнатуре и расшифровывается на лету.
+     */
+    private static String resolveCandidate(File file, MessageObject message) {
+        if (file == null || !file.exists() || file.length() <= 0) {
+            return null;
+        }
+        if (isSecretOrTtl(message) && !looksLikeMedia(file)) {
+            return decryptToCache(file);
+        }
+        return file.getAbsolutePath();
+    }
+
     /** путь к уже скачанному файлу или null */
     private static String localPath(int account, MessageObject message) {
         try {
+            // Приватная копия Pengram — каноничный переживший файл удалёнок и
+            // once-медиа: сначала она, потом attachPath и кэш Telegram.
+            final String saved = message.messageOwner != null
+                    ? PengramHistory.getSavedAttachPath(account, message.messageOwner) : null;
+            final String ready = resolveCandidate(saved != null ? new File(saved) : null, message);
+            if (ready != null) {
+                return ready;
+            }
             final String attach = message.messageOwner != null ? message.messageOwner.attachPath : null;
             if (!TextUtils.isEmpty(attach)) {
-                final File file = new File(attach);
-                if (file.exists() && file.length() > 0) {
-                    return file.getAbsolutePath();
+                final String attached = resolveCandidate(new File(attach), message);
+                if (attached != null) {
+                    return attached;
                 }
             }
             final FileLoader loader = FileLoader.getInstance(account);
@@ -704,8 +746,14 @@ public final class PengramCopySender {
         return null;
     }
 
-    /** расшифровать .enc во временный файл в нашем кэше; null, если ключа нет */
-    private static String decryptToCache(File file) {
+    /**
+     * Расшифровать .enc-файл в целевой файл; ключ ищется рядом с зашифрованным
+     * файлом во внутреннем кэше (FileLoadOperation пишет <имя>.key,
+     * ImageLoader — <имя>.enc.key). Используется и сохранением приватных
+     * копий once-медиа (PengramHistory): там копия обязана быть чистой,
+     * иначе ни просмотр, ни пересылка из неё не работают.
+     */
+    static boolean decryptSecretFile(File file, File out) {
         try {
             final File keyDir = FileLoader.getInternalCacheDir();
             // два имени встречаются в коде: FileLoadOperation пишет <имя>.key,
@@ -721,37 +769,50 @@ public final class PengramCopySender {
                 if (key == null || !key.exists() || key.length() < 48) {
                     continue;
                 }
-                File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram_copy");
-                //noinspection ResultOfMethodCallIgnored
-                dir.mkdirs();
-                final String rawName = file.getName().replace(".enc", "");
-                final int dot = rawName.lastIndexOf('.');
-                final String ext = dot > 0 && rawName.length() - dot <= 10
-                        ? rawName.substring(dot) : ".dat";
-                final File out = File.createTempFile("dec_", ext, dir);
                 boolean complete = false;
-                try {
-                    try (InputStream in = new EncryptedFileInputStream(file, key);
-                         FileOutputStream o = new FileOutputStream(out)) {
-                        final byte[] buffer = new byte[64 * 1024];
-                        int read;
-                        long total = 0;
-                        while ((read = in.read(buffer)) > 0) {
-                            // A truncated file may still pass the header check.
-                            // Never upload the first 212 MB as a complete video.
-                            if (total + read > 212L * 1024 * 1024) break;
-                            o.write(buffer, 0, read);
-                            total += read;
-                        }
-                        complete = read < 0 && total > 0;
-                        o.flush();
+                try (InputStream in = new EncryptedFileInputStream(file, key);
+                     FileOutputStream o = new FileOutputStream(out)) {
+                    final byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    long total = 0;
+                    while ((read = in.read(buffer)) > 0) {
+                        // A truncated file may still pass the header check.
+                        // Never upload the first 212 MB as a complete video.
+                        if (total + read > 212L * 1024 * 1024) break;
+                        o.write(buffer, 0, read);
+                        total += read;
                     }
-                    complete = complete && looksLikeMedia(out);
-                    if (complete) return out.getAbsolutePath();
-                } finally {
-                    if (!complete) out.delete();
+                    complete = read < 0 && total > 0;
+                    o.flush();
+                } catch (Throwable ignore) {
+                    complete = false;
+                }
+                if (complete) {
+                    return true;
                 }
             }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return false;
+    }
+
+    /** расшифровать .enc во временный файл в нашем кэше; null, если ключа нет */
+    private static String decryptToCache(File file) {
+        try {
+            File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram_copy");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            final String rawName = file.getName().replace(".enc", "");
+            final int dot = rawName.lastIndexOf('.');
+            final String ext = dot > 0 && rawName.length() - dot <= 10
+                    ? rawName.substring(dot) : ".dat";
+            final File out = File.createTempFile("dec_", ext, dir);
+            if (decryptSecretFile(file, out) && looksLikeMedia(out)) {
+                return out.getAbsolutePath();
+            }
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -791,6 +852,13 @@ public final class PengramCopySender {
     private static void download(int account, MessageObject message, Utilities.Callback<String> callback) {
         final TLRPC.MessageMedia media = message.messageOwner != null ? message.messageOwner.media : null;
         if (media == null) {
+            callback.run(null);
+            return;
+        }
+        // Удалено всеми: серверного файла больше нет, докачка заведомо пуста.
+        // localPath уже проверил приватную копию, кэш и зашифрованные файлы —
+        // честно сообщаем неудачу сразу, а не через 90 секунд поллинга.
+        if (message.pengramDeleted || message.pengramArchived) {
             callback.run(null);
             return;
         }

@@ -59,6 +59,8 @@ chk("computePlaylistSignature(1, accentColor, false, playing, list, 0, list.size
 chk("queueAdapter.setTracks(display, current, null, false);" in sheet, "full queue handed to the adapter")
 chk("queueAdapter.setTracks(list, current, list, footer);" in sheet, "full chat list handed to the adapter")
 chk("scrollToPositionWithOffset(pos, -dp(120))" in sheet, "scroll-to-active preserved")
+chk("variant == lastListVariant" in sheet, "layout manager swapped only on variant change (scroll no longer resets to top on every refresh)")
+chk("lastChatScrollKey" in sheet, "chat tab scrolls to the playing track when it changes")
 
 # --- footer as adapter item ---
 chk("TYPE_FOOTER" in sheet and "createChatTracksFooter()" in sheet, "footer is an adapter view type")

@@ -33,7 +33,6 @@ public class PengramTrackTileView extends LinearLayout {
     private final BackupImageView cover;
     private final TextView title;
     private final TextView artist;
-    private final Drawable coverPlaceholder = Theme.createRoundRectDrawable(dp(10), 0x1FFFFFFF);
     private final boolean big;
     private final int surface;
 
@@ -116,7 +115,8 @@ public class PengramTrackTileView extends LinearLayout {
         title.setText(pair[1]);
         artist.setText(pair[0]);
         applyStyle();
-        PengramTrackListRow.loadCover(cover, messageObject, pair, big ? 200 : 120, coverPlaceholder);
+        PengramTrackListRow.loadCover(cover, messageObject, pair, big ? 200 : 120,
+                PengramConfig.trackListStyle(surface).coverRadiusDp);
     }
 
     /** та же плитка с образцовой начинкой — для живого превью в настройках */
@@ -129,7 +129,9 @@ public class PengramTrackTileView extends LinearLayout {
         if (coverBitmap != null) {
             cover.setImageDrawable(new BitmapDrawable(getResources(), coverBitmap));
         } else {
-            cover.setImageDrawable(coverPlaceholder);
+            cover.setImageDrawable(PengramTrackListRow.makeCoverPlaceholder(
+                    titleText + "\n" + artistText,
+                    PengramConfig.trackListStyle(surface).coverRadiusDp));
         }
     }
 }

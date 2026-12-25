@@ -5,10 +5,16 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -53,8 +59,6 @@ public class PengramTrackListRow extends FrameLayout {
     private final ImageView heartButton;
     private final RectF rect = new RectF();
     private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** заглушка вместо обложки создаётся один раз на ряд, а не на каждую привязку */
-    private final Drawable coverPlaceholder = Theme.createRoundRectDrawable(dp(10), 0x1FFFFFFF);
 
     private final int surface;
     private PengramConfig.TrackListStyle style;
@@ -279,7 +283,8 @@ public class PengramTrackListRow extends FrameLayout {
         duration.setText(AndroidUtilities.formatShortDuration((int) messageObject.getDuration()));
         updateHeart(messageObject);
 
-        loadCover(cover, messageObject, pair, style != null ? style.coverDp : 48, coverPlaceholder);
+        loadCover(cover, messageObject, pair, style != null ? style.coverDp : 48,
+                style != null ? style.coverRadiusDp : 10);
 
         final boolean playingNow = active && !MediaController.getInstance().isMessagePaused();
         equalizer.setVisibility(active && style.variant != PengramConfig.TRACK_LIST_TITLES ? VISIBLE : GONE);
@@ -303,7 +308,8 @@ public class PengramTrackListRow extends FrameLayout {
         if (coverBitmap != null) {
             cover.setImageDrawable(new BitmapDrawable(getResources(), coverBitmap));
         } else {
-            cover.setImageDrawable(coverPlaceholder);
+            cover.setImageDrawable(makeCoverPlaceholder(titleText + "\n" + subtitleText,
+                    style != null ? style.coverRadiusDp : 10));
         }
         equalizer.setVisibility(active && style.variant != PengramConfig.TRACK_LIST_TITLES ? VISIBLE : GONE);
         equalizer.setPlaying(false); // в превью столбики статичны — без вечных перерисовок
@@ -311,8 +317,76 @@ public class PengramTrackListRow extends FrameLayout {
         invalidate();
     }
 
+    /**
+     * Дизайновая заглушка обложки для треков без картинки: диагональный градиент
+     * по хэшу пары автор/название (у каждого трека свой, но спокойный тон),
+     * мягкие круги и мотив эквалайзера по центру. Радиус — из стиля поверхности,
+     * чтобы заглушка не отличалась от настоящих обложек формой.
+     */
+    static Drawable makeCoverPlaceholder(String seedText, int radiusDp) {
+        final int seed = seedText != null ? seedText.hashCode() : 0;
+        final int hue = ((seed % 360) + 360) % 360;
+        final int first = Color.HSVToColor(new float[]{hue, 0.58f, 0.64f});
+        final int second = Color.HSVToColor(new float[]{(hue + 48) % 360, 0.76f, 0.28f});
+        final float radius = dp(radiusDp);
+        return new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rect = new RectF();
+
+            @Override
+            public void draw(Canvas canvas) {
+                final Rect b = getBounds();
+                if (b.width() <= 0 || b.height() <= 0) {
+                    return;
+                }
+                rect.set(b);
+                paint.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
+                        first, second, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(rect, radius, radius, paint);
+                paint.setShader(null);
+                final float cx = rect.centerX();
+                final float cy = rect.centerY();
+                final float circleR = Math.min(rect.width(), rect.height()) * 0.28f;
+                paint.setColor(0x24FFFFFF);
+                canvas.drawCircle(cx, cy, circleR * 1.55f, paint);
+                paint.setColor(0x35FFFFFF);
+                canvas.drawCircle(cx, cy, circleR, paint);
+                paint.setColor(0x66FFFFFF);
+                canvas.drawCircle(cx, cy, Math.max(dp(2), circleR * 0.22f), paint);
+                paint.setColor(0xA8FFFFFF);
+                paint.setStrokeWidth(Math.max(dp(1.5f), rect.width() * 0.045f));
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                final float barW = Math.max(dp(1.5f), rect.width() * 0.055f);
+                final float baseY = rect.bottom - rect.height() * 0.16f;
+                for (int i = 0; i < 4; i++) {
+                    final float x = rect.left + rect.width() * (0.31f + i * 0.13f);
+                    final float h = rect.height() * (0.10f + 0.06f * ((seed >>> (i * 3)) & 3));
+                    canvas.drawRoundRect(x, baseY - h, x + barW, baseY,
+                            barW * 0.5f, barW * 0.5f, paint);
+                }
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+                invalidateSelf();
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+                invalidateSelf();
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
     /** Общая загрузка обложки ряда и плитки: артворк/тамбнейл, иначе заглушка + живая подгрузка. */
-    static void loadCover(BackupImageView cover, MessageObject messageObject, String[] pair, int coverSize, Drawable placeholder) {
+    static void loadCover(BackupImageView cover, MessageObject messageObject, String[] pair, int coverSize, int radiusDp) {
         cover.setTag(messageObject);
         final TLRPC.Document document = messageObject.getDocument();
         final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
@@ -324,7 +398,8 @@ public class PengramTrackListRow extends FrameLayout {
         } else if (thumbLocation != null) {
             cover.setImage(null, null, thumbLocation, null, null, 0, 1, messageObject);
         } else {
-            cover.setImageDrawable(placeholder);
+            cover.setImageDrawable(makeCoverPlaceholder(
+                    pair != null ? pair[0] + "\n" + pair[1] : null, radiusDp));
             // Живая обложка без чужих ключей: сначала заглушка, затем keyless-источник.
             PengramMusicMeta.fetchLiveArtwork(cover.getContext(), pair[0], pair[1], url -> {
                 if (TextUtils.isEmpty(url) || cover.getTag() != messageObject) {

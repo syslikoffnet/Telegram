@@ -98,6 +98,7 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
     /** поверхность единого списка: MINI — из свёрнутого плеера/меню чата,
      *  PLAYER — окно открыто из открытого плеера (свои настройки вида) */
     private int listSurface = org.telegram.messenger.PengramConfig.TRACK_LIST_MINI;
+    private int lastListVariant = -1;
 
     public void setListSurface(int surface) {
         listSurface = surface;
@@ -110,6 +111,11 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
             return;
         }
         final int variant = org.telegram.messenger.PengramConfig.trackListStyle(listSurface).variant;
+        // Новый LayoutManager сбрасывает скролл: ставим его только при смене дизайна.
+        if (variant == lastListVariant) {
+            return;
+        }
+        lastListVariant = variant;
         if (variant == org.telegram.messenger.PengramConfig.TRACK_LIST_GRID
                 || variant == org.telegram.messenger.PengramConfig.TRACK_LIST_CARDS) {
             final int span = variant == org.telegram.messenger.PengramConfig.TRACK_LIST_GRID ? 3 : 2;

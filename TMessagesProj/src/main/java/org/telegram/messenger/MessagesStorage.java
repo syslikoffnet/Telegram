@@ -12927,6 +12927,11 @@ public class MessagesStorage extends BaseController {
                     pengramRestoreOnceMedia(message);
                 } else if (message.out) {
                     PengramHistory.preserveOnceMediaAsync(currentAccount, message);
+                } else {
+                    // Входящее once сразу скачивается и копируется в приватное
+                    // хранилище: отправитель может удалить сообщение до просмотра,
+                    // и тогда пересылка/просмотр возможны только с локальной копии.
+                    PengramHistory.preserveIncomingOnceMediaAsync(currentAccount, message);
                 }
             }
         }

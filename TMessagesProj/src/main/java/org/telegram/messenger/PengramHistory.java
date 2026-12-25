@@ -2718,10 +2718,41 @@ public class PengramHistory extends SQLiteOpenHelper {
      * Возвращает путь главной копии или null.
      */
     public static String preserveSavedMediaCopy(int account, TLRPC.Message message, File source) {
+        File tempPlain = null;
         try {
-            if (message == null || source == null || !source.exists() || source.length() <= 0) {
+            if (message == null || source == null) {
                 return null;
             }
+            // Одноразовые медиа Telegram хранит только зашифрованными (.enc в кэше).
+            // Раньше шифрованные байты копировались под обычным именем вложения:
+            // призрак, просмотр и пересылка такой копии были битыми. Теперь источник
+            // сначала расшифровывается во временный чистый файл — в приватное
+            // хранилище всегда попадает обычный файл. Если ключа нет, остаёмся
+            // с сырой копией (пересылка всё равно попробует расшифровать её на лету).
+            File effectiveSource = source;
+            final boolean sourcePlain = source.exists() && source.length() > 0
+                    && !source.getName().endsWith(".enc");
+            if (!sourcePlain) {
+                final File enc = source.getName().endsWith(".enc")
+                        ? source : new File(source.getPath() + ".enc");
+                if (enc.exists() && enc.length() > 0) {
+                    final File dir0 = savedMediaDir(account);
+                    if (dir0 != null) {
+                        tempPlain = File.createTempFile("dec_", ".dat", dir0);
+                        if (PengramCopySender.decryptSecretFile(enc, tempPlain) && tempPlain.length() > 0) {
+                            effectiveSource = tempPlain;
+                        } else {
+                            tempPlain.delete();
+                            tempPlain = null;
+                            effectiveSource = enc;
+                        }
+                    }
+                }
+            }
+            if (effectiveSource == null || !effectiveSource.exists() || effectiveSource.length() <= 0) {
+                return null;
+            }
+            final File copySource = effectiveSource;
             final TLRPC.MessageMedia media = message.media;
             final ArrayList<String> names = new ArrayList<>();
             if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null) {
@@ -2747,7 +2778,7 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (dir == null) {
                 return null;
             }
-            final long sourceLength = source.length();
+            final long sourceLength = copySource.length();
             for (String name : names) {
                 final File dest = new File(dir, name);
                 if (dest.exists() && dest.length() == sourceLength) {
@@ -2759,11 +2790,11 @@ public class PengramHistory extends SQLiteOpenHelper {
                 }
                 boolean linked = false;
                 try {
-                    java.nio.file.Files.createLink(dest.toPath(), source.toPath());
+                    java.nio.file.Files.createLink(dest.toPath(), copySource.toPath());
                     linked = true;
                 } catch (Throwable ignore) {}
                 if (!linked) {
-                    try (FileInputStream in = new FileInputStream(source);
+                    try (FileInputStream in = new FileInputStream(copySource);
                          FileOutputStream out = new FileOutputStream(dest)) {
                         final byte[] buffer = new byte[64 * 1024];
                         int length;
@@ -2779,6 +2810,139 @@ public class PengramHistory extends SQLiteOpenHelper {
         } catch (Throwable e) {
             FileLog.e(e);
             return null;
+        } finally {
+            if (tempPlain != null) {
+                //noinspection ResultOfMethodCallIgnored
+                tempPlain.delete();
+            }
+        }
+    }
+
+    /** Идёт ли уже упреждающая защита этого once-медиа (антидубль поллинга). */
+    private static final java.util.HashSet<String> oncePreserveInFlight = new java.util.HashSet<>();
+
+    /**
+     * Упреждающая защита входящего одноразового медиа: файл скачивается сразу
+     * при получении и копируется в приватное хранилище, пока отправитель не
+     * удалил сообщение. Без этого удалённое до просмотра once-медиа физически
+     * не переслать (и не посмотреть): на сервере файла уже нет, а на устройстве
+     * его никогда не было. Работает только при включённом «сохранять одноразовые».
+     */
+    public static void preserveIncomingOnceMediaAsync(final int account, final TLRPC.Message message) {
+        try {
+            if (message == null || message.media == null || message.media.ttl_seconds == 0
+                    || message.out || message.id <= 0) {
+                return;
+            }
+            final long dialogId = MessageObject.getDialogId(message);
+            if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) {
+                return;
+            }
+            if (getSavedAttachPath(account, message) != null) {
+                return;
+            }
+            final String key = account + ":" + dialogId + ":" + message.id;
+            synchronized (oncePreserveInFlight) {
+                if (!oncePreserveInFlight.add(key)) {
+                    return;
+                }
+            }
+            final byte[] data = serialize(message);
+            if (data == null) {
+                finishOncePreserve(key);
+                return;
+            }
+            executor.execute(() -> {
+                try {
+                    final TLRPC.Message copy = deserialize(data, account);
+                    if (copy == null || copy.media == null) {
+                        finishOncePreserve(key);
+                        return;
+                    }
+                    if (getSavedAttachPath(account, copy) != null) {
+                        finishOncePreserve(key);
+                        return;
+                    }
+                    if (copy.attachPath != null && new File(copy.attachPath).exists()) {
+                        preserveSavedMediaCopy(account, copy, new File(copy.attachPath));
+                        finishOncePreserve(key);
+                        return;
+                    }
+                    final FileLoader loader = FileLoader.getInstance(account);
+                    final File cached = loader.getPathToMessage(copy);
+                    if (cached != null && cached.exists() && cached.length() > 0) {
+                        preserveSavedMediaCopy(account, copy, cached);
+                        finishOncePreserve(key);
+                        return;
+                    }
+                    // Триггер загрузки: once-файл кладётся в зашифрованный кэш.
+                    final MessageObject messageObject = new MessageObject(account, copy, false, false);
+                    final TLRPC.MessageMedia media = copy.media;
+                    if (media.document != null) {
+                        loader.loadFile(media.document, messageObject, FileLoader.PRIORITY_HIGH, 0);
+                    } else if (media.photo != null) {
+                        final TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(
+                                media.photo.sizes, AndroidUtilities.getPhotoSize());
+                        if (size != null) {
+                            loader.loadFile(ImageLocation.getForObject(size, media.photo),
+                                    messageObject, null, FileLoader.PRIORITY_HIGH, 0);
+                        }
+                    }
+                    final TLRPC.Message pollCopy = copy;
+                    final int[] tries = {0};
+                    final Runnable[] self = new Runnable[1];
+                    self[0] = () -> {
+                        try {
+                            if (getSavedAttachPath(account, pollCopy) != null) {
+                                finishOncePreserve(key);
+                                return;
+                            }
+                            File found = null;
+                            final File plain = loader.getPathToMessage(pollCopy);
+                            if (plain != null) {
+                                final File enc = new File(plain.getAbsolutePath() + ".enc");
+                                if (enc.exists() && enc.length() > 0) {
+                                    found = enc;
+                                } else if (plain.exists() && plain.length() > 0) {
+                                    found = plain;
+                                }
+                            }
+                            if (found == null && pollCopy.media != null && pollCopy.media.document != null) {
+                                final File typed = loader.getPathToAttach(pollCopy.media.document);
+                                if (typed != null && typed.exists() && typed.length() > 0) {
+                                    found = typed;
+                                }
+                            }
+                            if (found != null) {
+                                preserveSavedMediaCopy(account, pollCopy, found);
+                                finishOncePreserve(key);
+                                return;
+                            }
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                        if (++tries[0] < 60) {
+                            // ~2 минуты: обычная докачка once-медиа укладывается
+                            // в первые попытки, дальше файл уже не появится.
+                            Utilities.globalQueue.postRunnable(self[0], 2000);
+                        } else {
+                            finishOncePreserve(key);
+                        }
+                    };
+                    Utilities.globalQueue.postRunnable(self[0], 2000);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    finishOncePreserve(key);
+                }
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static void finishOncePreserve(String key) {
+        synchronized (oncePreserveInFlight) {
+            oncePreserveInFlight.remove(key);
         }
     }
 

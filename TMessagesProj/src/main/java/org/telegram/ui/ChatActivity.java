@@ -52077,6 +52077,7 @@ public class ChatActivity extends BaseFragment implements
                     && selectedObject.type != MessageObject.TYPE_GIFT_PREMIUM_CHANNEL
                     && selectedObject.type != MessageObject.TYPE_SUGGEST_PHOTO
                     && !selectedObject.isWallpaperAction()
+                    && !selectedObject.pengramDeleted && !selectedObject.pengramArchived
                     && !message.isExpiredStory()
                     && message.type != MessageObject.TYPE_STORY_MENTION
                     && message.type != MessageObject.TYPE_GIFT_STARS;

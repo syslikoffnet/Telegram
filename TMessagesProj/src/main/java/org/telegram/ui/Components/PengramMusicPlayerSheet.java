@@ -76,6 +76,11 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     /** поверхность единого списка треков: из открытого плеера — PLAYER;
      *  свёрнутый плеер ставит MINI перед показом (свои настройки вида) */
     private int listSurface = PengramConfig.TRACK_LIST_PLAYER;
+    /** последний применённый вариант дизайна: новый LayoutManager нужен только при его смене */
+    private int lastListVariant = -1;
+    /** ключи (dialogId*31+id) играющего трека, к которому список уже подскроллен */
+    private long lastQueueScrollKey;
+    private long lastChatScrollKey;
 
     public void setListSurface(int surface) {
         listSurface = surface;
@@ -88,6 +93,12 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             return;
         }
         final int variant = PengramConfig.trackListStyle(listSurface).variant;
+        // Новый LayoutManager сбрасывает скролл в начало: меняем его только
+        // при реальной смене дизайна, а не на каждое обновление списка.
+        if (variant == lastListVariant) {
+            return;
+        }
+        lastListVariant = variant;
         if (variant == PengramConfig.TRACK_LIST_GRID || variant == PengramConfig.TRACK_LIST_CARDS) {
             final int span = variant == PengramConfig.TRACK_LIST_GRID ? 3 : 2;
             final GridLayoutManager manager = new GridLayoutManager(getContext(), span);
@@ -797,6 +808,8 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             return;
         }
         panelTab = tab;
+        lastQueueScrollKey = 0;
+        lastChatScrollKey = 0;
         toggleQueue(true);
     }
 
@@ -924,6 +937,8 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             return;
         }
         panelTab = tab;
+        lastQueueScrollKey = 0;
+        lastChatScrollKey = 0;
         updatePanelTabs();
         if (tab == 1) {
             loadChatTracks();
@@ -1036,7 +1051,9 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             display.add(playlist.get(reverse ? playlist.size() - 1 - a : a));
         }
         queueAdapter.setTracks(display, current, null, false);
-        if (current >= 0) {
+        final long playingKey = playing != null ? playing.getDialogId() * 31L + playing.getId() : 0;
+        if (current >= 0 && playingKey != lastQueueScrollKey) {
+            lastQueueScrollKey = playingKey;
             final int pos = current;
             queueRecyclerView.post(() -> {
                 final RecyclerView.LayoutManager lm = queueRecyclerView.getLayoutManager();
@@ -1076,6 +1093,17 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         }
         lastQueueSignature = sig;
         queueAdapter.setTracks(list, current, list, footer);
+        final long playingKey = playing != null ? playing.getDialogId() * 31L + playing.getId() : 0;
+        if (current >= 0 && playingKey != lastChatScrollKey) {
+            lastChatScrollKey = playingKey;
+            final int pos = current;
+            queueRecyclerView.post(() -> {
+                final RecyclerView.LayoutManager lm = queueRecyclerView.getLayoutManager();
+                if (lm instanceof LinearLayoutManager && queueAdapter.getActiveIndex() == pos) {
+                    ((LinearLayoutManager) lm).scrollToPositionWithOffset(pos, -dp(120));
+                }
+            });
+        }
     }
 
     private View createChatTracksFooter() {
@@ -1255,50 +1283,9 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
     }
 
     private static Drawable createTrackPlaceholder(MessageObject messageObject) {
+        final String author = messageObject != null ? messageObject.getMusicAuthor(false) : "";
         final String title = messageObject != null ? messageObject.getMusicTitle(false) : "";
-        final int seed = title != null ? title.hashCode() : 0;
-        final int hue = ((seed % 360) + 360) % 360;
-        final int first = android.graphics.Color.HSVToColor(new float[]{hue, 0.58f, 0.64f});
-        final int second = android.graphics.Color.HSVToColor(new float[]{(hue + 48) % 360, 0.76f, 0.28f});
-        return new Drawable() {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final RectF rect = new RectF();
-
-            @Override
-            public void draw(Canvas canvas) {
-                final Rect b = getBounds();
-                if (b.width() <= 0 || b.height() <= 0) return;
-                rect.set(b);
-                paint.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
-                        first, second, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(rect, dp(8), dp(8), paint);
-                paint.setShader(null);
-                final float cx = rect.centerX();
-                final float cy = rect.centerY();
-                final float radius = Math.min(rect.width(), rect.height()) * 0.28f;
-                paint.setColor(0x24FFFFFF);
-                canvas.drawCircle(cx, cy, radius * 1.55f, paint);
-                paint.setColor(0x35FFFFFF);
-                canvas.drawCircle(cx, cy, radius, paint);
-                paint.setColor(0x66FFFFFF);
-                canvas.drawCircle(cx, cy, Math.max(dp(2), radius * 0.22f), paint);
-                paint.setColor(0xA8FFFFFF);
-                paint.setStrokeWidth(Math.max(dp(1.5f), rect.width() * 0.045f));
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                final float barW = Math.max(dp(1.5f), rect.width() * 0.055f);
-                final float baseY = rect.bottom - rect.height() * 0.16f;
-                for (int i = 0; i < 4; i++) {
-                    final float x = rect.left + rect.width() * (0.31f + i * 0.13f);
-                    final float h = rect.height() * (0.10f + 0.06f * ((seed >>> (i * 3)) & 3));
-                    canvas.drawRoundRect(x, baseY - h, x + barW, baseY,
-                            barW * 0.5f, barW * 0.5f, paint);
-                }
-            }
-
-            @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
-            @Override public void setColorFilter(ColorFilter colorFilter) { paint.setColorFilter(colorFilter); invalidateSelf(); }
-            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        };
+        return PengramTrackListRow.makeCoverPlaceholder(author + "\n" + title, 8);
     }
 
     /** включить выбранный трек (для музыки чата — вместе со всем списком) */

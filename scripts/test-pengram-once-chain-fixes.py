@@ -65,7 +65,7 @@ check("saved media dir + name registry",
       and "public static boolean isSavedMediaPath(String path)" in hist)
 check("preserveSavedMediaCopy links every photo size + document",
       "public static String preserveSavedMediaCopy(int account, TLRPC.Message message, File source)" in hist
-      and "java.nio.file.Files.createLink(dest.toPath(), source.toPath())" in hist
+      and "java.nio.file.Files.createLink(dest.toPath(), copySource.toPath())" in hist
       and "FileLoader.getAttachFileName(media.document)" in hist
       and "FileLoader.getAttachFileName(size)" in hist)
 check("getSavedAttachPath resolves main copy",
