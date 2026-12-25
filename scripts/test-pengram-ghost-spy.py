@@ -29,10 +29,10 @@ settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActi
 # --- ghost: every sub-toggle is gated by the master switch ---
 check("public static boolean ghostMode;" in cfg, "ghost master switch field")
 for fn in [
-    "isGhostAutoOffline() { return ghostMode &&",
-    "isGhostSendDelay() { return ghostMode &&",
-    "isNotSendingReactionsRead() { return ghostMode &&",
-    "isNotSendingVoiceRead() { return ghostMode &&",
+    "isGhostAutoOffline() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"autoOffline\"); }",
+    "isGhostSendDelay() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"sendDelay\"); }",
+    "isNotSendingReactionsRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"dontSendReactions\"); }",
+    "isNotSendingVoiceRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"dontSendVoiceRead\"); }",
 ]:
     check(fn in cfg, f"ghost sub-toggle gated: {fn.split('(')[0]}")
 for key in [
@@ -44,6 +44,9 @@ for key in [
 ]:
     check(key in cfg, f"ghost key persisted: {key}")
 check("setGhostMode(boolean value)" in cfg, "ghost setter present")
+check("public static boolean hasGhostProfile(int account)" in cfg, "ghost per-account profile getter")
+check("public static boolean getGhostOption(int account, String key)" in cfg, "ghost scoped getter")
+check("public static boolean isGhostMode()" in cfg, "effective ghost mode getter")
 check("SECTION_GHOST = 2" in settings, "ghost settings section exists")
 
 # --- spy: per-account options behind one accessor pair ---

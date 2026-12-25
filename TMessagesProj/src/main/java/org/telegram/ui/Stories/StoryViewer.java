@@ -380,7 +380,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
             pengramSkipStoriesWarn = false;
             return false;
         }
-        if (!org.telegram.messenger.PengramConfig.isGhostStoriesWarn() || org.telegram.messenger.PengramConfig.ghostMode || isShowing || !isContextSafe(context)) {
+        if (!org.telegram.messenger.PengramConfig.isGhostStoriesWarn() || org.telegram.messenger.PengramConfig.isGhostMode() || isShowing || !isContextSafe(context)) {
             return false;
         }
         final Runnable proceed = () -> {
@@ -391,14 +391,14 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         builder.setTitle(LocaleController.getString(R.string.PengramGhostStoriesWarn));
         builder.setMessage(LocaleController.getString(R.string.PengramGhostStoriesAlert));
         builder.setPositiveButton(LocaleController.getString(R.string.PengramGhostStoriesEnable), (dialog, which) -> {
-            if (!org.telegram.messenger.PengramConfig.ghostMode) {
-                org.telegram.messenger.PengramConfig.setGhostMode(true);
+            if (!org.telegram.messenger.PengramConfig.isGhostMode()) {
+                org.telegram.messenger.PengramConfig.setGhostModeForCurrentAccount(true);
                 pengramGhostForStories = true;
             }
-            if (!org.telegram.messenger.PengramConfig.dontSendStoryViews) {
+            if (!org.telegram.messenger.PengramConfig.isNotSendingStoryViews()) {
                 // просмотры глушит пара ghostMode + dontSendStoryViews: без второй половины
                 // «призрак» всё равно слал серверу отметку о просмотре
-                org.telegram.messenger.PengramConfig.setDontSendStoryViews(true);
+                org.telegram.messenger.PengramConfig.setDontSendStoryViewsForCurrentAccount(true);
                 pengramStoryViewsForStories = true;
             }
             proceed.run();
@@ -2717,11 +2717,11 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     public void close(boolean backAnimation) {
         if (pengramGhostForStories) {
             pengramGhostForStories = false;
-            org.telegram.messenger.PengramConfig.setGhostMode(false);
+            org.telegram.messenger.PengramConfig.setGhostModeForCurrentAccount(false);
         }
         if (pengramStoryViewsForStories) {
             pengramStoryViewsForStories = false;
-            org.telegram.messenger.PengramConfig.setDontSendStoryViews(false);
+            org.telegram.messenger.PengramConfig.setDontSendStoryViewsForCurrentAccount(false);
         }
         AndroidUtilities.hideKeyboard(windowView);
         isClosed = true;

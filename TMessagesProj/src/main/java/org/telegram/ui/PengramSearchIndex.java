@@ -73,6 +73,7 @@ public final class PengramSearchIndex {
             {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
             {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
             {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
+            {R.string.PengramSpyAccount, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyHeader, 0, 0},
             {R.string.PengramDeleteForPeerDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, R.string.PengramDeleteForPeerDefaultInfo},
             {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, 0},
             {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
@@ -98,6 +99,8 @@ public final class PengramSearchIndex {
             {R.string.PengramMediaGallery, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, R.string.PengramMediaGalleryInfo},
             {R.string.PengramMediaLimitValue, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
             {R.string.PengramMediaClear, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
+            {R.string.PengramGhostAccountTitle, PengramSettingsActivity.SECTION_GHOST, 0, 0, 0},
+            {R.string.PengramGhostOwnProfile, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
             {R.string.PengramGhostMode, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
             {R.string.PengramGhostDontRead, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
             {R.string.PengramGhostDontStory, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
@@ -572,6 +575,7 @@ public final class PengramSearchIndex {
             0x389931d3, // PengramHidePhone (SECTION_PROFILE)
             0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
             0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
+            0x3db706a5, // PengramSpyAccount (SECTION_HISTORY)
             0x16060ebc, // PengramDeleteForPeerDefault (SECTION_HISTORY)
             0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
             0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
@@ -597,6 +601,8 @@ public final class PengramSearchIndex {
             0x3f6d8385, // PengramMediaGallery (SECTION_HISTORY)
             0x104eab28, // PengramMediaLimitValue (SECTION_HISTORY)
             0x1994756d, // PengramMediaClear (SECTION_HISTORY)
+            0x13cf7ce5, // PengramGhostAccountTitle (SECTION_GHOST)
+            0x3c9bbeff, // PengramGhostOwnProfile (SECTION_GHOST)
             0x3104b8d3, // PengramGhostMode (SECTION_GHOST)
             0x3d307568, // PengramGhostDontRead (SECTION_GHOST)
             0x1e17c360, // PengramGhostDontStory (SECTION_GHOST)

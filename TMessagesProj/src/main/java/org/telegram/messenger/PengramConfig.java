@@ -718,11 +718,11 @@ public class PengramConfig {
     public static boolean isSaveForMyselfDefault() { return getBool(KEY_SAVE_FOR_MYSELF_DEFAULT, false); }
     public static boolean isSaveForMyselfVisible() { return getBool(KEY_SAVE_FOR_MYSELF_SHOW, true); }
 
-    public static boolean isGhostAutoOffline() { return ghostMode && getBool(KEY_GHOST_AUTO_OFFLINE, true); }
-    public static boolean isGhostStoriesWarn() { return getBool(KEY_GHOST_STORIES_WARN, false); }
-    public static boolean isGhostSendDelay() { return ghostMode && getBool(KEY_GHOST_SEND_DELAY, false); }
-    public static boolean isNotSendingReactionsRead() { return ghostMode && getBool(KEY_GHOST_DONT_SEND_REACTIONS, false); }
-    public static boolean isNotSendingVoiceRead() { return ghostMode && getBool(KEY_GHOST_DONT_SEND_VOICE_READ, true); }
+    public static boolean isGhostAutoOffline() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "autoOffline"); }
+    public static boolean isGhostStoriesWarn() { return getGhostOption(UserConfig.selectedAccount, "storiesWarn"); }
+    public static boolean isGhostSendDelay() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "sendDelay"); }
+    public static boolean isNotSendingReactionsRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendReactions"); }
+    public static boolean isNotSendingVoiceRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendVoiceRead"); }
 
     public static boolean isNoRounding() { return getBool(KEY_NO_ROUNDING, false); }
     public static boolean isTimeWithSeconds() { return getBool(KEY_TIME_SECONDS, false); }
@@ -2096,6 +2096,110 @@ public class PengramConfig {
         init();
         hideOnline = !hideOnline;
         putBoolean("hideOnline", hideOnline);
+    }
+
+    // Ghost profile: global by default; an account profile overrides only explicitly set flags.
+    // Same contract as spy collection: account slot IDs, never user IDs.
+    private static String ghostProfileKey(int account) { return "ghostProfile_" + account; }
+    private static String ghostKey(int account, String key) { return "ghostAccount_" + account + "_" + key; }
+
+    public static boolean hasGhostProfile(int account) {
+        return account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT
+                && getBool(ghostProfileKey(account), false);
+    }
+
+    public static void setGhostProfile(int account, boolean enabled) {
+        if (account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT) setBool(ghostProfileKey(account), enabled);
+    }
+
+    /** Account slot reuse must never inherit a previous user's ghost preferences. */
+    public static void clearGhostProfile(int account) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) return;
+        final String[] keys = {"ghostMode", "hideOnline", "dontSendRead", "dontSendTyping", "dontSendStoryViews",
+                "autoOffline", "dontSendVoiceRead", "dontSendReactions", "storiesWarn", "sendDelay", "readOnReply"};
+        final SharedPreferences p = prefs();
+        if (p == null) return;
+        SharedPreferences.Editor editor = p.edit().remove(ghostProfileKey(account));
+        boolCache.remove(ghostProfileKey(account));
+        for (String key : keys) {
+            boolCache.remove(ghostKey(account, key));
+            editor.remove(ghostKey(account, key));
+        }
+        editor.apply();
+    }
+
+    /** Сырое (общее) значение флага призрака: кэшированное поле или ключ настроек. */
+    public static boolean getGhostGlobalValue(String key) {
+        init();
+        switch (key) {
+            case "ghostMode": return ghostMode;
+            case "hideOnline": return hideOnline;
+            case "dontSendRead": return dontSendRead;
+            case "dontSendTyping": return dontSendTyping;
+            case "dontSendStoryViews": return dontSendStoryViews;
+            case "autoOffline": return getBool(KEY_GHOST_AUTO_OFFLINE, true);
+            case "dontSendVoiceRead": return getBool(KEY_GHOST_DONT_SEND_VOICE_READ, true);
+            case "dontSendReactions": return getBool(KEY_GHOST_DONT_SEND_REACTIONS, false);
+            case "storiesWarn": return getBool(KEY_GHOST_STORIES_WARN, false);
+            case "sendDelay": return getBool(KEY_GHOST_SEND_DELAY, false);
+            case "readOnReply": return getBool(KEY_GHOST_READ_ON_REPLY, true);
+            default: throw new IllegalArgumentException("Unknown ghost option");
+        }
+    }
+
+    public static void setGhostGlobalValue(String key, boolean value) {
+        init();
+        switch (key) {
+            case "ghostMode": setGhostMode(value); break;
+            case "hideOnline": if (hideOnline != value) toggleHideOnline(); break;
+            case "dontSendRead": if (dontSendRead != value) toggleDontSendRead(); break;
+            case "dontSendTyping": if (dontSendTyping != value) toggleDontSendTyping(); break;
+            case "dontSendStoryViews": setDontSendStoryViews(value); break;
+            case "autoOffline": setBool(KEY_GHOST_AUTO_OFFLINE, value); break;
+            case "dontSendVoiceRead": setBool(KEY_GHOST_DONT_SEND_VOICE_READ, value); break;
+            case "dontSendReactions": setBool(KEY_GHOST_DONT_SEND_REACTIONS, value); break;
+            case "storiesWarn": setBool(KEY_GHOST_STORIES_WARN, value); break;
+            case "sendDelay": setBool(KEY_GHOST_SEND_DELAY, value); break;
+            case "readOnReply": setBool(KEY_GHOST_READ_ON_REPLY, value); break;
+            default: throw new IllegalArgumentException("Unknown ghost option");
+        }
+    }
+
+    public static boolean getGhostOption(int account, String key) {
+        init();
+        final boolean global = getGhostGlobalValue(key);
+        return hasGhostProfile(account) ? getBool(ghostKey(account, key), global) : global;
+    }
+
+    public static void setGhostOption(int account, String key, boolean enabled) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || !hasGhostProfile(account)) return;
+        // Validate the option before writing any preference.
+        getGhostGlobalValue(key);
+        setBool(ghostKey(account, key), enabled);
+    }
+
+    /** Действующий режим призрака для выбранного аккаунта (свой профиль или общий). */
+    public static boolean isGhostMode() {
+        return getGhostOption(UserConfig.selectedAccount, "ghostMode");
+    }
+
+    /** Включить/выключить призрак именно для текущего аккаунта (профиль или общий). */
+    public static void setGhostModeForCurrentAccount(boolean value) {
+        final int account = UserConfig.selectedAccount;
+        if (hasGhostProfile(account)) {
+            setGhostOption(account, "ghostMode", value);
+        } else {
+            setGhostMode(value);
+        }
+    }
+
+    public static void setDontSendStoryViewsForCurrentAccount(boolean value) {
+        final int account = UserConfig.selectedAccount;
+        if (hasGhostProfile(account)) {
+            setGhostOption(account, "dontSendStoryViews", value);
+        } else {
+            setDontSendStoryViews(value);
+        }
     }
 
     public static void toggleDontSendRead() {
@@ -3793,8 +3897,8 @@ public class PengramConfig {
     public static void setLinkIncomingWatchEnabled(boolean value) { setBool(KEY_LINK_INCOMING_WATCH, value); }
     public static boolean isLinkIncomingOutgoingEnabled() { return getBool(KEY_LINK_INCOMING_OUTGOING, false); }
     public static void setLinkIncomingOutgoingEnabled(boolean value) { setBool(KEY_LINK_INCOMING_OUTGOING, value); }
-    public static boolean isGhostReadOnReply() { return getBool(KEY_GHOST_READ_ON_REPLY, true); }
-    public static void setGhostReadOnReply(boolean value) { setBool(KEY_GHOST_READ_ON_REPLY, value); }
+    public static boolean isGhostReadOnReply() { return getGhostOption(UserConfig.selectedAccount, "readOnReply"); }
+    public static void setGhostReadOnReply(boolean value) { setGhostGlobalValue("readOnReply", value); }
     public static int getVoiceAmbience() { return Math.max(0, Math.min(6, getIntCached(KEY_VOICE_AMBIENCE, 0))); }
     public static void setVoiceAmbience(int mode) { setIntValue(KEY_VOICE_AMBIENCE, Math.max(0, Math.min(6, mode))); }
     public static int getVoiceAmbienceLevel() { return Math.max(5, Math.min(100, getIntCached(KEY_VOICE_AMBIENCE_LEVEL, 24))); }
@@ -5222,22 +5326,22 @@ public class PengramConfig {
 
     public static boolean isHidingOnline() {
         init();
-        return ghostMode && hideOnline;
+        return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "hideOnline");
     }
 
     public static boolean isNotSendingRead() {
         init();
-        return ghostMode && dontSendRead;
+        return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendRead");
     }
 
     public static boolean isNotSendingTyping() {
         init();
-        return ghostMode && dontSendTyping;
+        return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendTyping");
     }
 
     public static boolean isNotSendingStoryViews() {
         init();
-        return ghostMode && dontSendStoryViews;
+        return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendStoryViews");
     }
 
     public static int getIdStyle() {

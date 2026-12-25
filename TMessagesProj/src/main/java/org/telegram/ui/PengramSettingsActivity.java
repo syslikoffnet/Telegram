@@ -80,6 +80,15 @@ import java.util.ArrayList;
 public class PengramSettingsActivity extends UniversalFragment {
 
     private static final int BTN_GHOST = 100;
+    private static final int BTN_GHOST_ACCOUNT = 1801;
+    private static final int BTN_GHOST_PROFILE = 1802;
+    private static final int BTN_GHOST_AUTO_OFFLINE = 1803;
+    private static final int BTN_GHOST_VOICE_READ = 1804;
+    private static final int BTN_GHOST_REACTIONS = 1805;
+    private static final int BTN_GHOST_READ_ON_REPLY = 1806;
+    private static final int BTN_GHOST_STORIES_WARN = 1807;
+    private static final int BTN_GHOST_SEND_DELAY = 1808;
+    private static final int BTN_SPY_ACCOUNT = 1809;
     private static final int BTN_HIDE_ONLINE = 101;
     private static final int BTN_DONT_READ = 102;
     private static final int BTN_DONT_TYPE = 103;
@@ -454,7 +463,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private boolean ghostExpanded;
     /** -1 edits the shared defaults, otherwise edits an account override. */
     private int spySelectedAccount = -1;
-    private org.telegram.ui.Components.PengramSpyAccountStripView spyStrip;
+    private int ghostScopeAccount = -1;
     private final java.util.HashSet<Integer> temporaryExpanded = new java.util.HashSet<>();
     private ProfilePreviewView previewView;
     private VoicePreviewView voicePreview;
@@ -3346,23 +3355,12 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asCustom(historyPreview));
             items.add(UItem.asShadow(getString(R.string.PengramHistoryPreviewInfo)));
         }
-        // «Уголок» аккаунтов: аватарки сверху раздела, тап выбирает аккаунт
-        // сразу на месте — без промежуточного диалога-пикера.
-        items.add(UItem.asHeader(getString(R.string.PengramSpyAccount)));
-        if (spyStrip == null && getContext() != null) {
-            spyStrip = new org.telegram.ui.Components.PengramSpyAccountStripView(getContext(), getResourceProvider());
-            spyStrip.setOnAccountSelected(account -> {
-                spySelectedAccount = account;
-                if (org.telegram.messenger.PengramConfig.isVibrationEnabled()) {
-                    AndroidUtilities.vibrateCursor(spyStrip);
-                }
-                updateList();
-            });
-        }
-        if (spyStrip != null) {
-            spyStrip.setSelected(spySelectedAccount);
-            items.add(UItem.asCustom(spyStrip, 104));
-        }
+        // Аккаунт сбора: компактная строка, тап открывает список аккаунтов.
+        // «Все аккаунты» показывает общие настройки ниже, конкретный аккаунт —
+        // свои собственные, если они включены (см. галочки под строкой).
+        items.add(UItem.asHeader(getString(R.string.PengramSpyHeader)));
+        items.add(UItem.asSettingsCell(BTN_SPY_ACCOUNT, R.drawable.msg_contacts,
+                getString(R.string.PengramSpyAccount), accountScopeName(spySelectedAccount)));
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader(getString(R.string.PengramDeleteHeader)));
         items.add(check(PengramConfig.KEY_DELETE_FOR_PEER_DEFAULT, false,
@@ -3373,9 +3371,9 @@ public class PengramSettingsActivity extends UniversalFragment {
             final boolean own = PengramConfig.hasSpyProfile(account);
             items.add(UItem.asCheck(BTN_SPY_PROFILE, getString(R.string.PengramSpyOwnSettings)).setChecked(own));
             if (!own) {
+                // Не «свои»: только подсказка — общие настройки ниже остаются доступны.
                 items.add(UItem.asShadow(getString(R.string.PengramSpyInherits)));
-                return;
-            }
+            } else {
             items.add(UItem.asHeader(getString(R.string.PengramHistoryHeader)));
             items.add(UItem.asCheck(BTN_HIST_MESSAGES, getString(R.string.PengramHistorySaveMessages))
                     .setChecked(PengramConfig.isSavingMessages(account)));
@@ -3403,6 +3401,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                     .setChecked(PengramConfig.isSavingLastOnline(account)));
             items.add(UItem.asShadow(getString(R.string.PengramSpyScopeInfo)));
             return;
+            }
         }
 
         items.add(UItem.asHeader(getString(R.string.PengramHistoryHeader)));
@@ -3519,28 +3518,209 @@ public class PengramSettingsActivity extends UniversalFragment {
         return LocaleController.formatString(R.string.PengramGhostStatusHidden, TextUtils.join(", ", active));
     }
 
+    private interface AccountScopeCallback {
+        void onAccountSelected(int account);
+    }
+
+    /** Значение тумблера призрака в текущем объёме: выбранный аккаунт или общий. */
+    private boolean ghostValue(String key) {
+        return ghostScopeAccount < 0
+                ? PengramConfig.getGhostGlobalValue(key)
+                : PengramConfig.getGhostOption(ghostScopeAccount, key);
+    }
+
+    private void setGhostValue(String key, boolean value) {
+        if (ghostScopeAccount < 0) {
+            PengramConfig.setGhostGlobalValue(key, value);
+        } else {
+            PengramConfig.setGhostOption(ghostScopeAccount, key, value);
+        }
+    }
+
+    private static String ghostKeyForButton(int id) {
+        switch (id) {
+            case BTN_GHOST_AUTO_OFFLINE: return "autoOffline";
+            case BTN_GHOST_VOICE_READ: return "dontSendVoiceRead";
+            case BTN_GHOST_REACTIONS: return "dontSendReactions";
+            case BTN_GHOST_READ_ON_REPLY: return "readOnReply";
+            case BTN_GHOST_STORIES_WARN: return "storiesWarn";
+            case BTN_GHOST_SEND_DELAY: return "sendDelay";
+            default: return null;
+        }
+    }
+
+    /** Подпись объёма настроек: имя аккаунта или «все аккаунты · общие». */
+    private String accountScopeName(int account) {
+        if (account < 0) {
+            return getString(R.string.PengramSpyAllAccounts);
+        }
+        final org.telegram.tl.TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        if (user == null) {
+            return getString(R.string.PengramSpyAllAccounts);
+        }
+        final String name = UserObject.getUserName(user);
+        return TextUtils.isEmpty(name) ? getString(R.string.PengramSpyAllAccounts) : name;
+    }
+
+    /**
+     * Список аккаунтов для выбора объёма настроек: сверху «все аккаунты»
+     * (отдельная иконка и подпись — видно, что настройка общая), ниже каждый
+     * аккаунт с аватаром; галочка отмечает текущий выбор.
+     */
+    private void showAccountScopeSheet(int selected, AccountScopeCallback callback) {
+        final android.content.Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        final android.widget.LinearLayout layout = new android.widget.LinearLayout(context);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setPadding(dp(8), dp(4), dp(8), dp(8));
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        final Runnable dismiss = () -> {
+            if (holder[0] != null) {
+                holder[0].dismiss();
+            }
+        };
+
+        layout.addView(accountScopeRow(context, null, getString(R.string.PengramSpyAllAccounts),
+                getString(R.string.PengramGhostAllAccountsInfo), true,
+                selected < 0, () -> {
+                    dismiss.run();
+                    callback.onAccountSelected(-1);
+                }));
+
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (!UserConfig.getInstance(account).isClientActivated()) {
+                continue;
+            }
+            final int acc = account;
+            final org.telegram.tl.TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
+            if (user == null) {
+                continue;
+            }
+            String subtitle = "";
+            if (!TextUtils.isEmpty(user.username)) {
+                subtitle = "@" + user.username;
+            } else if (!TextUtils.isEmpty(user.phone)) {
+                subtitle = "+" + user.phone;
+            }
+            layout.addView(accountScopeRow(context, acc, UserObject.getUserName(user), subtitle,
+                    false, selected == acc, () -> {
+                        dismiss.run();
+                        callback.onAccountSelected(acc);
+                    }));
+        }
+
+        final AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle(getString(R.string.PengramGhostAccountTitle));
+        builder.setCustomView(layout);
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        holder[0] = builder.show();
+    }
+
+    private android.view.View accountScopeRow(android.content.Context context, Integer account,
+                                              String title, String subtitle, boolean allAccounts,
+                                              boolean selected, Runnable onClick) {
+        final android.widget.LinearLayout row = new android.widget.LinearLayout(context);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), 0, dp(12), 0);
+        row.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+        row.setBackground(Theme.getSelectorDrawable(false));
+
+        if (allAccounts) {
+            final android.widget.FrameLayout iconBox = new android.widget.FrameLayout(context);
+            final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+            iconBox.setBackground(circle);
+            iconBox.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(40), dp(40)));
+            final android.widget.ImageView icon = new android.widget.ImageView(context);
+            icon.setImageResource(R.drawable.msg_contacts);
+            icon.setColorFilter(0xFFFFFFFF);
+            icon.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                    dp(22), dp(22), android.view.Gravity.CENTER));
+            iconBox.addView(icon);
+            row.addView(iconBox);
+        } else {
+            final android.widget.ImageView avatar = new android.widget.ImageView(context);
+            final AvatarDrawable drawable = new AvatarDrawable();
+            drawable.setInfo(account, UserConfig.getInstance(account).getCurrentUser());
+            avatar.setImageDrawable(drawable);
+            avatar.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(40), dp(40)));
+            row.addView(avatar);
+        }
+
+        final android.widget.LinearLayout texts = new android.widget.LinearLayout(context);
+        texts.setOrientation(android.widget.LinearLayout.VERTICAL);
+        texts.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        texts.setPadding(dp(12), 0, 0, 0);
+        final android.widget.TextView nameView = new android.widget.TextView(context);
+        nameView.setText(title);
+        nameView.setTextSize(16);
+        nameView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(nameView);
+        if (!TextUtils.isEmpty(subtitle)) {
+            final android.widget.TextView subView = new android.widget.TextView(context);
+            subView.setText(subtitle);
+            subView.setTextSize(13);
+            subView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+            subView.setSingleLine(true);
+            texts.addView(subView);
+        }
+        row.addView(texts);
+
+        if (selected) {
+            final android.widget.ImageView check = new android.widget.ImageView(context);
+            check.setImageResource(R.drawable.msg_ok);
+            check.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
+            check.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(22), dp(22)));
+            row.addView(check);
+        }
+        row.setOnClickListener(v -> onClick.run());
+        return row;
+    }
+
     private void fillGhost(ArrayList<UItem> items) {
-        final boolean autoOffline = PengramConfig.getBool(PengramConfig.KEY_GHOST_AUTO_OFFLINE, true);
-        final boolean voiceRead = PengramConfig.getBool(PengramConfig.KEY_GHOST_DONT_SEND_VOICE_READ, true);
-        final boolean reactions = PengramConfig.getBool(PengramConfig.KEY_GHOST_DONT_SEND_REACTIONS, false);
-        final int enabled = (PengramConfig.dontSendRead ? 1 : 0)
-                + (PengramConfig.dontSendStoryViews ? 1 : 0)
-                + (PengramConfig.hideOnline ? 1 : 0)
-                + (PengramConfig.dontSendTyping ? 1 : 0)
+        // Объём настроек: строка сверху сбоку — тап открывает список аккаунтов;
+        // тумблеры ниже применяются к выбранному аккаунту или ко всем сразу.
+        items.add(UItem.asSettingsCell(BTN_GHOST_ACCOUNT, R.drawable.msg_contacts,
+                getString(R.string.PengramGhostAccountTitle), accountScopeName(ghostScopeAccount)));
+        final boolean scoped = ghostScopeAccount >= 0;
+        final boolean own = !scoped || PengramConfig.hasGhostProfile(ghostScopeAccount);
+        final boolean autoOffline = ghostValue("autoOffline");
+        final boolean voiceRead = ghostValue("dontSendVoiceRead");
+        final boolean reactions = ghostValue("dontSendReactions");
+        final int enabled = (ghostValue("dontSendRead") ? 1 : 0)
+                + (ghostValue("dontSendStoryViews") ? 1 : 0)
+                + (ghostValue("hideOnline") ? 1 : 0)
+                + (ghostValue("dontSendTyping") ? 1 : 0)
                 + (autoOffline ? 1 : 0)
                 + (voiceRead ? 1 : 0)
                 + (reactions ? 1 : 0);
 
         items.add(UItem.asHeader(getString(R.string.PengramGhostHeader)));
+        if (scoped) {
+            items.add(UItem.asCheck(BTN_GHOST_PROFILE, getString(R.string.PengramGhostOwnProfile)).setChecked(own));
+            if (!own) {
+                items.add(UItem.asShadow(getString(R.string.PengramGhostInherits)));
+            }
+        }
         items.add(
             UItem.asExpandableSwitch(BTN_GHOST, getString(R.string.PengramGhostMode), enabled + "/7")
-                .setChecked(PengramConfig.ghostMode)
+                .setChecked(ghostValue("ghostMode"))
+                .setEnabled(own)
                 .setCollapsed(!ghostExpanded)
                 .setClickCallback(v -> {
-                    PengramConfig.toggleGhostMode();
+                    setGhostValue("ghostMode", !ghostValue("ghostMode"));
                     AndroidUtilities.vibrateCursor(v);
                     if (v instanceof TextCheckCell2) {
-                        ((TextCheckCell2) v).setChecked(PengramConfig.ghostMode);
+                        ((TextCheckCell2) v).setChecked(ghostValue("ghostMode"));
                     }
                     if (listView != null && listView.adapter != null) {
                         listView.adapter.update(true);
@@ -3549,25 +3729,42 @@ public class PengramSettingsActivity extends UniversalFragment {
         );
         items.add(UItem.asShadow(ghostStatusText(autoOffline, voiceRead, reactions)));
         if (ghostExpanded) {
-            items.add(UItem.asRoundCheckbox(BTN_DONT_READ, getString(R.string.PengramGhostDontRead)).setChecked(PengramConfig.dontSendRead).setPad(1));
-            items.add(UItem.asRoundCheckbox(BTN_DONT_STORY, getString(R.string.PengramGhostDontStory)).setChecked(PengramConfig.dontSendStoryViews).setPad(1));
-            items.add(UItem.asRoundCheckbox(BTN_HIDE_ONLINE, getString(R.string.PengramGhostHideOnline)).setChecked(PengramConfig.hideOnline).setPad(1));
-            items.add(UItem.asRoundCheckbox(BTN_DONT_TYPE, getString(R.string.PengramGhostDontType)).setChecked(PengramConfig.dontSendTyping).setPad(1));
-            items.add(subCheck(PengramConfig.KEY_GHOST_AUTO_OFFLINE, true, getString(R.string.PengramGhostAutoOffline)));
-            items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_VOICE_READ, true, getString(R.string.PengramGhostDontSendVoiceRead)));
-            items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_REACTIONS, false, getString(R.string.PengramGhostDontSendReactions)));
+            items.add(UItem.asRoundCheckbox(BTN_DONT_READ, getString(R.string.PengramGhostDontRead)).setChecked(ghostValue("dontSendRead")).setPad(1).setEnabled(own));
+            items.add(UItem.asRoundCheckbox(BTN_DONT_STORY, getString(R.string.PengramGhostDontStory)).setChecked(ghostValue("dontSendStoryViews")).setPad(1).setEnabled(own));
+            items.add(UItem.asRoundCheckbox(BTN_HIDE_ONLINE, getString(R.string.PengramGhostHideOnline)).setChecked(ghostValue("hideOnline")).setPad(1).setEnabled(own));
+            items.add(UItem.asRoundCheckbox(BTN_DONT_TYPE, getString(R.string.PengramGhostDontType)).setChecked(ghostValue("dontSendTyping")).setPad(1).setEnabled(own));
+            if (!scoped) {
+                items.add(subCheck(PengramConfig.KEY_GHOST_AUTO_OFFLINE, true, getString(R.string.PengramGhostAutoOffline)));
+                items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_VOICE_READ, true, getString(R.string.PengramGhostDontSendVoiceRead)));
+                items.add(subCheck(PengramConfig.KEY_GHOST_DONT_SEND_REACTIONS, false, getString(R.string.PengramGhostDontSendReactions)));
+            } else {
+                items.add(UItem.asRoundCheckbox(BTN_GHOST_AUTO_OFFLINE, getString(R.string.PengramGhostAutoOffline)).setChecked(autoOffline).setPad(1).setEnabled(own));
+                items.add(UItem.asRoundCheckbox(BTN_GHOST_VOICE_READ, getString(R.string.PengramGhostDontSendVoiceRead)).setChecked(voiceRead).setPad(1).setEnabled(own));
+                items.add(UItem.asRoundCheckbox(BTN_GHOST_REACTIONS, getString(R.string.PengramGhostDontSendReactions)).setChecked(reactions).setPad(1).setEnabled(own));
+            }
         }
         items.add(UItem.asShadow(getString(R.string.PengramGhostInfo)));
 
         items.add(UItem.asHeader(getString(R.string.PengramGhostExtraHeader)));
-        items.add(checkInfo(PengramConfig.KEY_GHOST_READ_ON_REPLY, true,
-                getString(R.string.PengramGhostReadOnReply),
-                getString(R.string.PengramGhostReadOnReplyInfo)));
-        items.add(check(PengramConfig.KEY_GHOST_STORIES_WARN, false, getString(R.string.PengramGhostStoriesWarn)));
+        if (!scoped) {
+            items.add(checkInfo(PengramConfig.KEY_GHOST_READ_ON_REPLY, true,
+                    getString(R.string.PengramGhostReadOnReply),
+                    getString(R.string.PengramGhostReadOnReplyInfo)));
+            items.add(check(PengramConfig.KEY_GHOST_STORIES_WARN, false, getString(R.string.PengramGhostStoriesWarn)));
+        } else {
+            items.add(UItem.asCheck(BTN_GHOST_READ_ON_REPLY, getString(R.string.PengramGhostReadOnReply)).setChecked(ghostValue("readOnReply")).setEnabled(own));
+            items.add(UItem.asShadow(getString(R.string.PengramGhostReadOnReplyInfo)));
+            items.add(UItem.asCheck(BTN_GHOST_STORIES_WARN, getString(R.string.PengramGhostStoriesWarn)).setChecked(ghostValue("storiesWarn")).setEnabled(own));
+        }
         items.add(checkInfo(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION, true,
                 getString(R.string.PengramLocalTranscribe),
                 getString(R.string.PengramLocalTranscribeInfo)));
-        items.add(checkInfo(PengramConfig.KEY_GHOST_SEND_DELAY, false, getString(R.string.PengramGhostSendDelay), getString(R.string.PengramGhostSendDelayInfo)));
+        if (!scoped) {
+            items.add(checkInfo(PengramConfig.KEY_GHOST_SEND_DELAY, false, getString(R.string.PengramGhostSendDelay), getString(R.string.PengramGhostSendDelayInfo)));
+        } else {
+            items.add(UItem.asCheck(BTN_GHOST_SEND_DELAY, getString(R.string.PengramGhostSendDelay)).setChecked(ghostValue("sendDelay")).setEnabled(own));
+            items.add(UItem.asShadow(getString(R.string.PengramGhostSendDelayInfo)));
+        }
         items.add(UItem.asShadow(null));
 
     }
@@ -6879,6 +7076,44 @@ public class PengramSettingsActivity extends UniversalFragment {
                         value -> PengramConfig.setLyricsAlign(value));
                 return;
             }
+            case BTN_GHOST_ACCOUNT:
+                showAccountScopeSheet(ghostScopeAccount, account -> {
+                    ghostScopeAccount = account;
+                    updateList();
+                });
+                break;
+            case BTN_GHOST_PROFILE:
+                if (ghostScopeAccount >= 0) {
+                    PengramConfig.setGhostProfile(ghostScopeAccount,
+                            !PengramConfig.hasGhostProfile(ghostScopeAccount));
+                    updateAll = true;
+                }
+                break;
+            case BTN_GHOST_AUTO_OFFLINE:
+            case BTN_GHOST_VOICE_READ:
+            case BTN_GHOST_REACTIONS:
+            case BTN_GHOST_READ_ON_REPLY:
+            case BTN_GHOST_STORIES_WARN:
+            case BTN_GHOST_SEND_DELAY: {
+                final String ghostKey = ghostKeyForButton(item.id);
+                if (ghostKey != null && ghostScopeAccount >= 0) {
+                    final boolean nowValue = !ghostValue(ghostKey);
+                    setGhostValue(ghostKey, nowValue);
+                    if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
+                        ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(nowValue, true);
+                    } else if (view instanceof TextCheckCell) {
+                        ((TextCheckCell) view).setChecked(nowValue);
+                    }
+                    updateAll = true;
+                }
+                break;
+            }
+            case BTN_SPY_ACCOUNT:
+                showAccountScopeSheet(spySelectedAccount, account -> {
+                    spySelectedAccount = account;
+                    updateList();
+                });
+                break;
             case BTN_SPY_PROFILE:
                 if (spySelectedAccount >= 0) {
                     PengramConfig.setSpyProfile(spySelectedAccount,
@@ -7001,42 +7236,50 @@ public class PengramSettingsActivity extends UniversalFragment {
                 }
                 updateAll = true;
                 break;
-            case BTN_HIDE_ONLINE:
-                PengramConfig.toggleHideOnline();
+            case BTN_HIDE_ONLINE: {
+                final boolean nowOnline = !ghostValue("hideOnline");
+                setGhostValue("hideOnline", nowOnline);
                 if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
-                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(PengramConfig.hideOnline, true);
+                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(nowOnline, true);
                 } else if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(PengramConfig.hideOnline);
+                    ((TextCheckCell) view).setChecked(nowOnline);
                 }
                 updateAll = true;
                 break;
-            case BTN_DONT_READ:
-                PengramConfig.toggleDontSendRead();
+            }
+            case BTN_DONT_READ: {
+                final boolean nowRead = !ghostValue("dontSendRead");
+                setGhostValue("dontSendRead", nowRead);
                 if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
-                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(PengramConfig.dontSendRead, true);
+                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(nowRead, true);
                 } else if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(PengramConfig.dontSendRead);
+                    ((TextCheckCell) view).setChecked(nowRead);
                 }
                 updateAll = true;
                 break;
-            case BTN_DONT_TYPE:
-                PengramConfig.toggleDontSendTyping();
+            }
+            case BTN_DONT_TYPE: {
+                final boolean nowType = !ghostValue("dontSendTyping");
+                setGhostValue("dontSendTyping", nowType);
                 if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
-                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(PengramConfig.dontSendTyping, true);
+                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(nowType, true);
                 } else if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(PengramConfig.dontSendTyping);
+                    ((TextCheckCell) view).setChecked(nowType);
                 }
                 updateAll = true;
                 break;
-            case BTN_DONT_STORY:
-                PengramConfig.toggleDontSendStoryViews();
+            }
+            case BTN_DONT_STORY: {
+                final boolean nowStory = !ghostValue("dontSendStoryViews");
+                setGhostValue("dontSendStoryViews", nowStory);
                 if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
-                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(PengramConfig.dontSendStoryViews, true);
+                    ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(nowStory, true);
                 } else if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(PengramConfig.dontSendStoryViews);
+                    ((TextCheckCell) view).setChecked(nowStory);
                 }
                 updateAll = true;
                 break;
+            }
             case BTN_ID_COPY:
                 PengramConfig.toggleCopyIdOnTap();
                 if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(PengramConfig.copyIdOnTap);

@@ -293,6 +293,11 @@
     <string name="PengramSpyInherits">Аккаунт наследует общие настройки. Включите свои настройки, чтобы изменить сбор и отслеживание.</string>
     <string name="PengramSpyMore">Хранение, медиа и отображение в чате</string>
     <string name="PengramSpyScopeInfo">Лимиты хранения, медиа и оформление чатов остаются общими для всех аккаунтов.</string>
+    <string name="PengramGhostAccountTitle">Настройки призрака для</string>
+    <string name="PengramGhostAllAccountsInfo">Общие настройки сразу для всех аккаунтов</string>
+    <string name="PengramGhostOwnProfile">Свои настройки призрака для аккаунта</string>
+    <string name="PengramGhostInherits">Аккаунт использует общие настройки призрака. Включите свои, чтобы изменить именно для него.</string>
+    <string name="PengramSpyHeader">Сбор для аккаунта</string>
     <string name="PengramHistoryHeader">История сообщений</string>
     <string name="PengramHistorySaveDeleted">Сохранять удалённые</string>
     <string name="PengramHistoryOpenMethod">Как открыть историю правок</string>

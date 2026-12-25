@@ -34,12 +34,10 @@ def check(name, ok, detail=""):
 
 
 settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
-check("0 spy strip class wired", "PengramSpyAccountStripView" in settings)
-check("0 spy picker removed", "showSpyAccountPicker" not in settings
-      and "BTN_SPY_ACCOUNT" not in settings)
-strip_src = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramSpyAccountStripView.java")
-check("0 strip tiles + ring", "GradientDrawable" in strip_src and "setInfo(account, user)" in strip_src
-      and "PengramSpyAllAccounts" in strip_src)
+check("0 spy strip gone, picker instead", "PengramSpyAccountStripView" not in settings
+      and "BTN_SPY_ACCOUNT" in settings and "showAccountScopeSheet" in settings)
+check("0 account sheet rows", "accountScopeRow" in settings
+      and "setInfo(account" in settings and "PengramSpyAllAccounts" in settings)
 
 check("1 penguin onLayout center", "protected void onLayout(boolean changed, int l, int t, int r, int b)" in settings
       and "penguinContainer.layout(targetLeft" in settings)

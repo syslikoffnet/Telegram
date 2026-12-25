@@ -485,6 +485,7 @@ public class UserConfig extends BaseController {
         PengramProfileHistory.clearAccount(currentAccount);
         PengramOriginalName.clearAccount(currentAccount);
         PengramConfig.clearSpyProfile(currentAccount);
+        PengramConfig.clearGhostProfile(currentAccount);
         PengramHistory.clearAccount(currentAccount);
         getPreferences().edit().clear().apply();
 

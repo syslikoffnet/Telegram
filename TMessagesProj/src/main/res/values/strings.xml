@@ -11602,6 +11602,11 @@
     <string name="PengramSpyInherits">This account inherits the shared settings. Enable individual settings to override collection and tracking.</string>
     <string name="PengramSpyMore">Storage, media and in-chat options</string>
     <string name="PengramSpyScopeInfo">Storage limits, saved media and chat appearance remain shared across accounts.</string>
+    <string name="PengramGhostAccountTitle">Ghost settings for</string>
+    <string name="PengramGhostAllAccountsInfo">Shared settings for every account</string>
+    <string name="PengramGhostOwnProfile">Own ghost settings for this account</string>
+    <string name="PengramGhostInherits">This account uses the shared ghost settings. Enable own settings to override them.</string>
+    <string name="PengramSpyHeader">Collection by account</string>
     <string name="PengramHistoryHeader">Message history</string>
     <string name="PengramHistorySaveDeleted">Save deleted messages</string>
     <string name="PengramHistoryOpenMethod">Open edit history</string>

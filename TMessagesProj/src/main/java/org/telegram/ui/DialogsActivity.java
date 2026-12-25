@@ -13822,12 +13822,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     pengramAnyItem = true;
                     break;
                 case PengramConfig.MENU_ITEM_GHOST:
-                    io.addChecked(PengramConfig.ghostMode, getString(R.string.PengramGhostToggle), () -> {
-                        PengramConfig.toggleGhostMode();
+                    io.addChecked(PengramConfig.isGhostMode(), getString(R.string.PengramGhostToggle), () -> {
+                        final boolean ghostNow = !PengramConfig.isGhostMode();
+                        if (PengramConfig.hasGhostProfile(UserConfig.selectedAccount)) {
+                            PengramConfig.setGhostOption(UserConfig.selectedAccount, "ghostMode", ghostNow);
+                        } else {
+                            PengramConfig.setGhostMode(ghostNow);
+                        }
                         BulletinFactory.of(this).createSimpleBulletin(
-                                PengramConfig.ghostMode ? R.raw.ic_ban : R.raw.ic_unban,
+                                ghostNow ? R.raw.ic_ban : R.raw.ic_unban,
                                 getString(R.string.PengramGhostToggle),
-                                getString(PengramConfig.ghostMode ? R.string.PengramGhostOn : R.string.PengramGhostOff)
+                                getString(ghostNow ? R.string.PengramGhostOn : R.string.PengramGhostOff)
                         ).show();
                     });
                     pengramAnyItem = true;

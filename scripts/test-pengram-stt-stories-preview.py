@@ -19,13 +19,13 @@ sv = read("ui/Stories/StoryViewer.java")
 check("stories: session ghost flag exists", "private boolean pengramGhostForStories;" in sv)
 check("stories: session story-views flag exists", "private boolean pengramStoryViewsForStories;" in sv)
 check("stories: dialog enables ghost for the session only",
-      "pengramGhostForStories = true;" in sv and "org.telegram.messenger.PengramConfig.setGhostMode(true);" in sv)
+      "pengramGhostForStories = true;" in sv and "org.telegram.messenger.PengramConfig.setGhostModeForCurrentAccount(true);" in sv)
 check("stories: dialog also enables dontSendStoryViews for the session",
-      "pengramStoryViewsForStories = true;" in sv and "setDontSendStoryViews(true)" in sv)
+      "pengramStoryViewsForStories = true;" in sv and "setDontSendStoryViewsForCurrentAccount(true)" in sv)
 close_body = sv[sv.index("public void close(boolean backAnimation) {"):]
 close_head = close_body[:900]
-check("stories: close() restores ghost mode", "pengramGhostForStories = false;" in close_head and "setGhostMode(false)" in close_head)
-check("stories: close() restores story-views suppression", "pengramStoryViewsForStories = false;" in close_head and "setDontSendStoryViews(false)" in close_head)
+check("stories: close() restores ghost mode", "pengramGhostForStories = false;" in close_head and "setGhostModeForCurrentAccount(false)" in close_head)
+check("stories: close() restores story-views suppression", "pengramStoryViewsForStories = false;" in close_head and "setDontSendStoryViewsForCurrentAccount(false)" in close_head)
 
 cfg = read("messenger/PengramConfig.java")
 check("stt: local transcription key", 'KEY_LOCAL_VOICE_TRANSCRIPTION = "localVoiceTranscription"' in cfg)
