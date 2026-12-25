@@ -295,7 +295,9 @@ public class PengramLyricsView extends View {
         cfgSpeed = PengramConfig.getLyricsSpeed();
         cfgAnim = previewAnim >= 0 ? previewAnim
                 : animOverride >= 0 ? animOverride : PengramConfig.getLyricsAnim();
-        cfgShadow = !tickerMode && PengramConfig.getBool(PengramConfig.KEY_LYRICS_SHADOW, true);
+        cfgShadow = tickerMode
+                ? PengramConfig.getBool(PengramConfig.KEY_HEADER_LYRICS_SHADOW, true)
+                : PengramConfig.getBool(PengramConfig.KEY_LYRICS_SHADOW, true);
         cfgAutoscroll = PengramConfig.getBool(PengramConfig.KEY_LYRICS_AUTOSCROLL, true);
         cfgWords = !tickerMode || PengramConfig.getBool(PengramConfig.KEY_HEADER_LYRICS_WORDS, true);
         cfgTickerSpeed = PengramConfig.getHeaderLyricsSpeed();

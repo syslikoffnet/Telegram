@@ -465,6 +465,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private org.telegram.ui.Components.PengramDialogPreviewView chatInterfaceDialogPreview;
     private FrameLayout islandPreviewRow;
     private PengramMessageIslandView islandPreview;
+    private org.telegram.ui.Components.PengramIslandPreviewView headerIslandPreview;
     private boolean islandPreviewMd3;
     private boolean islandPreviewCompact;
     private boolean islandPreviewLabels;
@@ -4467,15 +4468,41 @@ public class PengramSettingsActivity extends UniversalFragment {
                                 : getString(PengramConfig.getLyricsAnimName(PengramConfig.getHeaderLyricsAnim()))));
                 items.add(UItem.asSettingsCell(BTN_HEADER_ISLAND_STYLE, R.drawable.msg_customize, getString(R.string.PengramHeaderIslandStyle),
                         getString(PengramConfig.getHeaderIslandStyleName(PengramConfig.getHeaderIslandStyle()))));
+                if (headerIslandPreview == null) {
+                    headerIslandPreview = new org.telegram.ui.Components.PengramIslandPreviewView(getContext());
+                }
+                items.add(UItem.asCustom(headerIslandPreview, 84));
                 items.add(checkInfo(PengramConfig.KEY_HEADER_LYRICS_MARQUEE, true, getString(R.string.PengramHeaderLyricsMarquee), getString(R.string.PengramHeaderLyricsMarqueeInfo)));
                 items.add(check(PengramConfig.KEY_HEADER_LYRICS_WORDS, true, getString(R.string.PengramHeaderLyricsWords)));
                 items.add(check(PengramConfig.KEY_HEADER_LYRICS_BOLD, false, getString(R.string.PengramHeaderLyricsBold)));
+                items.add(check(PengramConfig.KEY_HEADER_LYRICS_SHADOW, true, getString(R.string.PengramHeaderLyricsShadow)));
+                items.add(UItem.asShadow(null));
+
+                items.add(UItem.asHeader(getString(R.string.PengramHeaderIslandAlpha)));
+                items.add(UItem.asIntSlideView(1, 20, PengramConfig.getHeaderIslandAlpha(), 100,
+                        value -> value + "%",
+                        value -> {
+                            PengramConfig.setHeaderIslandAlpha(value);
+                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
+                        }));
+                items.add(UItem.asShadow(null));
+
+                items.add(UItem.asHeader(getString(R.string.PengramHeaderIslandHeight)));
+                items.add(UItem.asIntSlideView(1, 32, PengramConfig.getHeaderIslandHeight(), 52,
+                        value -> value + " dp",
+                        value -> {
+                            PengramConfig.setHeaderIslandHeight(value);
+                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
+                        }));
                 items.add(UItem.asShadow(null));
 
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderLyricsSize)));
                 items.add(UItem.asIntSlideView(1, 11, PengramConfig.getHeaderLyricsSize(), 20,
                         value -> value + " dp",
-                        value -> PengramConfig.setHeaderLyricsSize(value)));
+                        value -> {
+                            PengramConfig.setHeaderLyricsSize(value);
+                            if (headerIslandPreview != null) headerIslandPreview.invalidate();
+                        }));
                 items.add(UItem.asShadow(null));
 
                 items.add(UItem.asHeader(getString(R.string.PengramHeaderLyricsSpeedTitle)));

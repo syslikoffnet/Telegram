@@ -75,7 +75,8 @@ assert 'return PengramConfig.isSettingsSurfaceGlass() && applicable.call();' in 
 lyrics_view = (java / 'ui/Components/PengramLyricsView.java').read_text()
 ctx = (java / 'ui/Components/FragmentContextView.java').read_text()
 assert 'HEADER_ISLAND_GLASS = 1' in cfg and 'HEADER_ISLAND_COVER_BLUR = 2' in cfg
-assert 'HEADER_ISLAND_COVER_GRADIENT = 3' in cfg and 'HEADER_ISLAND_COUNT = 5' in cfg
+assert 'HEADER_ISLAND_COVER_GRADIENT = 3' in cfg and 'HEADER_ISLAND_FROSTED = 5' in cfg
+assert 'HEADER_ISLAND_COUNT = 6' in cfg
 assert 'getHeaderIslandStyle()' in cfg or 'getHeaderIslandStyle(' in cfg
 # Подложка рисуется ВСЕЙ полосой шапки в FragmentContextView (pengramDrawIslandBacking),
 # а не пилюлей внутри бегущей строки: пилюля плавала куском посреди чёрной полосы (жалоба 23.12).
@@ -84,8 +85,17 @@ assert 'frameLayout.addView(pengramIslandBacking, 1,' in ctx
 for mode in ('HEADER_ISLAND_COVER_BLUR', 'HEADER_ISLAND_COVER_GRADIENT',
              'HEADER_ISLAND_THEME', 'HEADER_ISLAND_NONE'):
     assert mode in ctx, f'стиль островка не рисуется на полосе: {mode}'
-# GLASS — fallthrough-ветка после явных режимов: тонировка поверхности на всю полосу
-assert 'HEADER_ISLAND_GLASS = 1' in cfg and 'ColorUtils.setAlphaComponent(surface, 152)' in ctx
+# GLASS — прозрачная полоса (только блик + волосяная линия), без заливки-«чёрной штуки»;
+# FROSTED — матовое стекло поверх размытой обложки
+assert 'HEADER_ISLAND_GLASS = 1' in cfg
+assert 'ColorUtils.setAlphaComponent(surface, 152)' not in ctx
+assert 'HEADER_ISLAND_FROSTED' in ctx and 'ColorUtils.setAlphaComponent(surface, 96)' in ctx
+assert 'pengramDrawIslandCoverBitmap' in ctx
+# Прозрачность подложки, высота полосы, тень текста шапки, живое превью в настройках
+assert 'getHeaderIslandAlpha()' in cfg and 'pengramIslandBacking.setAlpha' in ctx
+assert 'getHeaderIslandHeight()' in cfg and 'pengramIslandHeightApplied' in ctx
+assert 'KEY_HEADER_LYRICS_SHADOW' in lyrics_view
+assert 'PengramIslandPreviewView' in settings and 'headerIslandPreview' in settings
 assert 'drawTickerIsland' not in lyrics_view and 'setIslandCover' not in lyrics_view
 assert 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне

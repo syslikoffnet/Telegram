@@ -12974,6 +12974,10 @@
     <string name="PengramHeaderIslandCoverBlur">Blurred cover</string>
     <string name="PengramHeaderIslandCoverGradient">Cover gradient</string>
     <string name="PengramHeaderIslandNone">No backing</string>
+    <string name="PengramHeaderIslandFrosted">Glass over cover</string>
+    <string name="PengramHeaderIslandAlpha">Backing opacity</string>
+    <string name="PengramHeaderIslandHeight">Island height</string>
+    <string name="PengramHeaderLyricsShadow">Shadow behind the text</string>
     <string name="PengramHeaderLyricsAnimSame">Same as in the player</string>
     <string name="PengramPlayerTracks">Tracks in this chat</string>
     <string name="PengramPlayerTracksEmpty">No other tracks in this chat.</string>

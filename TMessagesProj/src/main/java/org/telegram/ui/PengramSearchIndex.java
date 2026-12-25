@@ -283,6 +283,9 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsMarquee, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramHeaderLyricsMarqueeInfo},
             {R.string.PengramHeaderLyricsWords, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsBold, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsShadow, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderIslandAlpha, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderIslandHeight, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
@@ -772,6 +775,9 @@ public final class PengramSearchIndex {
             0x17c0d021, // PengramHeaderLyricsMarquee (SECTION_LYRICS)
             0x34b0c3d8, // PengramHeaderLyricsWords (SECTION_LYRICS)
             0x1c556b7e, // PengramHeaderLyricsBold (SECTION_LYRICS)
+            0x3d318ed9, // PengramHeaderLyricsShadow (SECTION_LYRICS)
+            0x3c6b080d, // PengramHeaderIslandAlpha (SECTION_LYRICS)
+            0x31531450, // PengramHeaderIslandHeight (SECTION_LYRICS)
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)

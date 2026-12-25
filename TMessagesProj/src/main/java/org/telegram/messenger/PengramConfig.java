@@ -1474,7 +1474,9 @@ public class PengramConfig {
     public static final int HEADER_ISLAND_COVER_BLUR = 2;
     public static final int HEADER_ISLAND_COVER_GRADIENT = 3;
     public static final int HEADER_ISLAND_NONE = 4;
-    public static final int HEADER_ISLAND_COUNT = 5;
+    /** Матовое стекло поверх размытой обложки */
+    public static final int HEADER_ISLAND_FROSTED = 5;
+    public static final int HEADER_ISLAND_COUNT = 6;
 
     public static int getHeaderIslandStyle() {
         init();
@@ -1492,6 +1494,7 @@ public class PengramConfig {
             case HEADER_ISLAND_COVER_BLUR: return org.telegram.messenger.R.string.PengramHeaderIslandCoverBlur;
             case HEADER_ISLAND_COVER_GRADIENT: return org.telegram.messenger.R.string.PengramHeaderIslandCoverGradient;
             case HEADER_ISLAND_NONE: return org.telegram.messenger.R.string.PengramHeaderIslandNone;
+            case HEADER_ISLAND_FROSTED: return org.telegram.messenger.R.string.PengramHeaderIslandFrosted;
             case HEADER_ISLAND_THEME:
             default: return org.telegram.messenger.R.string.PengramHeaderIslandTheme;
         }
@@ -4139,7 +4142,7 @@ public class PengramConfig {
             "fadeDeleted", "forceDeleteForAll", "forceSnow", "forwardDoneAlert", "forwardLockInput",
             "ghostAutoOffline", "ghostDontSendReactions", "ghostDontSendVoiceRead",
             "ghostMode", "ghostReadOnReply", "ghostSendDelay", "ghostStoriesWarn", "groupAvatarPos", "localVoiceTranscription",
-            "headerLyrics", "headerLyricsAnim", "headerLyricsArtist", "headerLyricsBold",
+            "headerIslandAlpha", "headerIslandHeight", "headerLyrics", "headerLyricsAnim", "headerLyricsArtist", "headerLyricsBold", "headerLyricsShadow",
             "headerLyricsMarquee", "headerLyricsSize", "headerLyricsSpeed", "headerLyricsWords", "headerIslandStyle",
             "hideAds", "hideBubbleTail", "hideChatAutoDelete", "hideChatCall", "hideChatClearHistory",
             "hideChatReport", "hideChatSearch", "hideChatShareMyNumber", "hideChatShortcut",
@@ -5408,6 +5411,38 @@ public class PengramConfig {
             case PLAYER_SEEK_STYLE_CLASSIC:
             default: return org.telegram.messenger.R.string.PengramPlayerSeekStyleClassic;
         }
+    }
+
+    /** Непрозрачность подложки островка, % (20..100) */
+    public static final String KEY_HEADER_ISLAND_ALPHA = "headerIslandAlpha";
+
+    public static int getHeaderIslandAlpha() {
+        init();
+        return Math.max(20, Math.min(100, getIntCached(KEY_HEADER_ISLAND_ALPHA, 100)));
+    }
+
+    public static void setHeaderIslandAlpha(int value) {
+        putInt(KEY_HEADER_ISLAND_ALPHA, Math.max(20, Math.min(100, value)));
+    }
+
+    /** Высота полосы островка, dp (32..52) */
+    public static final String KEY_HEADER_ISLAND_HEIGHT = "headerIslandHeight";
+
+    public static int getHeaderIslandHeight() {
+        init();
+        return Math.max(32, Math.min(52, getIntCached(KEY_HEADER_ISLAND_HEIGHT, 36)));
+    }
+
+    public static void setHeaderIslandHeight(int value) {
+        putInt(KEY_HEADER_ISLAND_HEIGHT, Math.max(32, Math.min(52, value)));
+    }
+
+    /** Тень под текстом строки песни в шапке (важна на прозрачном стекле/обложках) */
+    public static final String KEY_HEADER_LYRICS_SHADOW = "headerLyricsShadow";
+
+    public static boolean isHeaderLyricsShadow() {
+        init();
+        return getBool(KEY_HEADER_LYRICS_SHADOW, true);
     }
 
     public static final String KEY_PLAYER_SCRUB_PREVIEW = "playerScrubPreview";

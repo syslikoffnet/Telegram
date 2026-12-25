@@ -1691,6 +1691,10 @@
     <string name="PengramHeaderIslandCoverBlur">Размытая обложка</string>
     <string name="PengramHeaderIslandCoverGradient">Градиент обложки</string>
     <string name="PengramHeaderIslandNone">Без подложки</string>
+    <string name="PengramHeaderIslandFrosted">Стекло поверх обложки</string>
+    <string name="PengramHeaderIslandAlpha">Прозрачность подложки</string>
+    <string name="PengramHeaderIslandHeight">Высота островка</string>
+    <string name="PengramHeaderLyricsShadow">Тень под текстом</string>
     <string name="PengramHeaderLyricsAnimSame">Как в плеере</string>
     <string name="PengramPlayerTracks">Треки в этом чате</string>
     <string name="PengramPlayerTracksEmpty">Других треков в этом чате нет.</string>
