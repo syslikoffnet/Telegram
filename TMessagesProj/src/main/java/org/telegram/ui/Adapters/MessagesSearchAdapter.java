@@ -135,6 +135,9 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
         notifyDataSetChanged();
         if (value.isEmpty()) return;
         localSearchTask = () -> Utilities.globalQueue.postRunnable(() -> {
+            // Pengram: сбой чтения не должен оставлять вечный спиннер поиска —
+            // в catch гасим localSearchLoading на UI-потоке.
+            try {
             PengramHistory.preloadDialogSenders(currentAccount, dialogId);
             if (mergeDialogId != 0 && mergeDialogId != dialogId) {
                 PengramHistory.preloadDialogSenders(currentAccount, mergeDialogId);
@@ -158,6 +161,14 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
                 notifyDataSetChanged();
                 if (localResultsChanged != null) localResultsChanged.run();
             });
+            } catch (Throwable e) {
+                org.telegram.messenger.FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (generation != localGeneration) return;
+                    localSearchLoading = false;
+                    notifyDataSetChanged();
+                });
+            }
         });
         AndroidUtilities.runOnUIThread(localSearchTask, 180);
     }

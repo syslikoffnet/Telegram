@@ -40,6 +40,17 @@ public final class PengramProfileCloud {
     private static void setChannel(int account,long id){if(account>=0&&account<channelCache.length)synchronized(channelCache){channelCache[account]=id;channelCacheLoaded[account]=true;}SQLiteDatabase d=db();if(d!=null){ensureCloudTables(d);d.execSQL("INSERT OR REPLACE INTO cloud_meta(account,channel_id) VALUES(?,?)",new Object[]{account,id});}}
 
     private static void drain(int account) {
+        // Сбой внутри drain раньше навсегда останавливал облачную цепочку
+        // (reschedule просто не вызывался). Теперь цепочка перезапускается.
+        try {
+            drainInternal(account);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            reschedule(account, 60000);
+        }
+    }
+
+    private static void drainInternal(int account) {
         if (!PengramProfileHistory.ensureAccountOwner(account) || !PengramProfileHistory.enabled() || PengramConfig.getIntCached(PengramProfileHistory.KEY_STORAGE,0)==0) { stop(account); return; }
         SQLiteDatabase d=db(); if(d==null){stop(account);return;}
         int format=PengramConfig.getIntCached(PengramProfileHistory.KEY_CLOUD_FORMAT,PengramProfileHistory.CLOUD_DELTA);

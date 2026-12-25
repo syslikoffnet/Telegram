@@ -63,9 +63,13 @@ public class PengramProfileHistoryActivity extends BaseFragment {
     }
 
     private void load(){final String requested=query;renderLimit=RENDER_LIMIT;org.telegram.messenger.Utilities.globalQueue.postRunnable(()->{
-        ArrayList<PengramProfileHistory.Change> values=reconstruct(PengramProfileHistory.getChanges(currentAccount, userId));
-        if(!TextUtils.isEmpty(requested)){String q=requested.toLowerCase(Locale.ROOT);values.removeIf(c->!searchText(c).toLowerCase(Locale.ROOT).contains(q));}
-        AndroidUtilities.runOnUIThread(()->{if(TextUtils.equals(requested,query))show(values);});
+        ArrayList<PengramProfileHistory.Change> values;
+        try{
+            values=reconstruct(PengramProfileHistory.getChanges(currentAccount, userId));
+            if(!TextUtils.isEmpty(requested)){String q=requested.toLowerCase(Locale.ROOT);values.removeIf(c->!searchText(c).toLowerCase(Locale.ROOT).contains(q));}
+        }catch(Throwable e){org.telegram.messenger.FileLog.e(e);values=new ArrayList<>();}
+        final ArrayList<PengramProfileHistory.Change> result=values;
+        AndroidUtilities.runOnUIThread(()->{if(TextUtils.equals(requested,query))show(result);});
     });}
 
     /** Walk oldest→newest per user and materialize the complete state for every delta. */

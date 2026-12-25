@@ -18,6 +18,40 @@ import java.util.concurrent.CountDownLatch;
 
 public class DispatchQueue extends Thread {
 
+    // Pengram: щит от смерти потока. Android Looper не ловит исключения из
+    // posted Runnable: одна необработанная ошибка (в т.ч. из кода форка на
+    // storage/global/stage очередях) раньше убивала поток навсегда — после
+    // этого очередь ничего не выполняла до перезапуска процесса. Теперь
+    // каждый Runnable обёрнут в try/catch с записью в лог: поток живёт,
+    // отмена по исходной ссылке работает как раньше (unwrap в cancel*).
+    private final java.util.Map<Runnable, Runnable> wrappedRunnables =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private Runnable guardRunnable(final Runnable runnable) {
+        if (runnable == null) {
+            return null;
+        }
+        Runnable wrapped = wrappedRunnables.get(runnable);
+        if (wrapped == null) {
+            final Runnable original = runnable;
+            wrapped = () -> {
+                wrappedRunnables.remove(original);
+                try {
+                    original.run();
+                } catch (Throwable e) {
+                    FileLog.e("DispatchQueue " + getName() + " runnable failed", e);
+                }
+            };
+            wrappedRunnables.put(runnable, wrapped);
+        }
+        return wrapped;
+    }
+
+    private Runnable unwrapRunnable(Runnable runnable) {
+        final Runnable wrapped = runnable != null ? wrappedRunnables.get(runnable) : null;
+        return wrapped != null ? wrapped : runnable;
+    }
+
     private static final int THREAD_PRIORITY_DEFAULT = -1000;
 
     private volatile Handler handler = null;
@@ -62,7 +96,7 @@ public class DispatchQueue extends Thread {
     public void cancelRunnable(Runnable runnable) {
         try {
             syncLatch.await();
-            handler.removeCallbacks(runnable);
+            handler.removeCallbacks(unwrapRunnable(runnable));
         } catch (Exception e) {
             FileLog.e(e, false);
         }
@@ -72,7 +106,7 @@ public class DispatchQueue extends Thread {
         try {
             syncLatch.await();
             for (int i = 0; i < runnables.length; i++) {
-                handler.removeCallbacks(runnables[i]);
+                handler.removeCallbacks(unwrapRunnable(runnables[i]));
             }
         } catch (Exception e) {
             FileLog.e(e, false);
@@ -90,7 +124,7 @@ public class DispatchQueue extends Thread {
         } catch (Exception e) {
             FileLog.e(e, false);
         }
-        return handler.postAtFrontOfQueue(runnable);
+        return handler.postAtFrontOfQueue(guardRunnable(runnable));
     }
 
     public boolean postRunnable(Runnable runnable, long delay) {
@@ -99,10 +133,11 @@ public class DispatchQueue extends Thread {
         } catch (Exception e) {
             FileLog.e(e, false);
         }
+        final Runnable guarded = guardRunnable(runnable);
         if (delay <= 0) {
-            return handler.post(runnable);
+            return handler.post(guarded);
         } else {
-            return handler.postDelayed(runnable, delay);
+            return handler.postDelayed(guarded, delay);
         }
     }
 
@@ -110,6 +145,7 @@ public class DispatchQueue extends Thread {
         try {
             syncLatch.await();
             handler.removeCallbacksAndMessages(null);
+            wrappedRunnables.clear();
         } catch (Exception e) {
             FileLog.e(e, false);
         }
@@ -131,7 +167,11 @@ public class DispatchQueue extends Thread {
     public void run() {
         Looper.prepare();
         handler = new Handler(Looper.myLooper(), msg -> {
-            DispatchQueue.this.handleMessage(msg);
+            try {
+                DispatchQueue.this.handleMessage(msg);
+            } catch (Throwable e) {
+                FileLog.e("DispatchQueue " + getName() + " handleMessage failed", e);
+            }
             return true;
         });
         syncLatch.countDown();

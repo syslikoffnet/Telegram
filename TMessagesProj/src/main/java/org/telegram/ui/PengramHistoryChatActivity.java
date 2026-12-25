@@ -211,7 +211,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
                         && layoutManager.findFirstVisibleItemPosition() <= 3) {
                     // кап: без него каждая догрузка пересобирала бы весь список,
                     // а при очень длинной истории память росла бы без предела
-                    pageLimit = Math.min(pageLimit + 500, 5000);
+                    pageLimit = Math.min(pageLimit + 500, 3000);
                     reload(true);
                 }
             }
@@ -347,6 +347,10 @@ public class PengramHistoryChatActivity extends BaseFragment {
         final String query = searchQuery;
         // база может быть большой — читаем её не на главном потоке
         org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            // Pengram: любой сбой чтения базы не должен оставлять экран в
+            // вечной загрузке (loadingEntries=true навсегда блокировал бы
+            // повторные reload) — в catch сбрасываем состояние на UI-потоке.
+            try {
             PengramHistory.preloadDialogSenders(currentAccount, dialogId);
             final ArrayList<PengramHistory.Entry> entries =
                     PengramHistory.getEntries(dialogId, filter, limit, query, singleMessageId, true, currentAccount);
@@ -364,7 +368,10 @@ public class PengramHistoryChatActivity extends BaseFragment {
             // new MessageObject + resetLayout для каждой записи выполнялись в
             // applyEntries на UI-потоке — при сотнях удалёнок главный поток
             // был занят целиком, и приложение выглядело полностью зависшим.
-            final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries);
+            // предыдущие версии нужны только цепочке одного сообщения и поиску
+            // по старому тексту; в обычном списке лишние MessageObject с
+            // лейаутами только едят память (до двух экземпляров на запись)
+            final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries, singleMessageId != 0 || !TextUtils.isEmpty(query));
             AndroidUtilities.runOnUIThread(() -> {
                 if (generation != loadGeneration || fragmentView == null) return;
                 loadingEntries = false;
@@ -381,6 +388,17 @@ public class PengramHistoryChatActivity extends BaseFragment {
                     reload(reloadKeepScroll);
                 }
             });
+            } catch (Throwable e) {
+                org.telegram.messenger.FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (generation != loadGeneration || fragmentView == null) return;
+                    loadingEntries = false;
+                    if (reloadQueued) {
+                        reloadQueued = false;
+                        reload(reloadKeepScroll);
+                    }
+                });
+            }
         });
     }
 
@@ -529,7 +547,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
      * потоке. Тело повторяет buildMessage: варианты «текущая» и «предыдущая»
      * версии нужны разным режимам экрана, поэтому собираем оба, когда есть prevData.
      */
-    private java.util.HashMap<Long, MessageObject> buildMessages(ArrayList<PengramHistory.Entry> entries) {
+    private java.util.HashMap<Long, MessageObject> buildMessages(ArrayList<PengramHistory.Entry> entries, boolean includePrevious) {
         final java.util.HashMap<Long, MessageObject> built = new java.util.HashMap<>(Math.max(16, entries.size() * 2));
         for (int i = 0; i < entries.size(); i++) {
             final PengramHistory.Entry entry = entries.get(i);
@@ -540,7 +558,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
             if (current != null) {
                 built.put(entry.rowId * 2, current);
             }
-            if (entry.prevData != null) {
+            if (includePrevious && entry.prevData != null) {
                 final MessageObject prev = buildMessageVariant(entry, entry.prevText, true);
                 if (prev != null) {
                     built.put(entry.rowId * 2 + 1, prev);

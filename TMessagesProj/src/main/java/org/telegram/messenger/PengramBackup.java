@@ -234,8 +234,14 @@ public final class PengramBackup {
      */
     public static void packAsync(String password, boolean includeAiKeys, Utilities.Callback<byte[]> whenDone) {
         Utilities.globalQueue.postRunnable(() -> {
-            final byte[] data = pack(password, includeAiKeys);
-            AndroidUtilities.runOnUIThread(() -> whenDone.run(data));
+            byte[] data = null;
+            try {
+                data = pack(password, includeAiKeys);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final byte[] result = data;
+            AndroidUtilities.runOnUIThread(() -> whenDone.run(result));
         });
     }
 
@@ -248,8 +254,14 @@ public final class PengramBackup {
      */
     public static void unpackAsync(byte[] data, String password, Utilities.Callback<String> whenDone) {
         Utilities.globalQueue.postRunnable(() -> {
-            final String json = unpack(data, password);
-            AndroidUtilities.runOnUIThread(() -> whenDone.run(json));
+            String json = null;
+            try {
+                json = unpack(data, password);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final String result = json;
+            AndroidUtilities.runOnUIThread(() -> whenDone.run(result));
         });
     }
 

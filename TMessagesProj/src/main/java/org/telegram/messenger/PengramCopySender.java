@@ -398,7 +398,15 @@ public final class PengramCopySender {
         setBusy(dialogId, getTotal(dialogId), getDone(dialogId), true);
         // Path lookup can decrypt a large .enc file; never do it on the UI thread.
         Utilities.globalQueue.postRunnable(() -> {
-            final String ready = localPath(account, message);
+            // Сбой поиска/расшифровки файла не должен оставлять пересылку
+            // висеть: busy-индикатор освободим и честно ответим false ниже.
+            String localReady = null;
+            try {
+                localReady = localPath(account, message);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final String ready = localReady;
             AndroidUtilities.runOnUIThread(() -> {
                 if (ready != null) {
                     sendFileAsync(account, message, dialogId, notify, ready, done);
@@ -475,7 +483,13 @@ public final class PengramCopySender {
     private static void sendFileAsync(int account, MessageObject message, long dialogId,
                                       boolean notify, String sourcePath, Utilities.Callback<Boolean> done) {
         Utilities.globalQueue.postRunnable(() -> {
-            final String path = tempCopy(sourcePath, message);
+            String copiedPath = null;
+            try {
+                copiedPath = tempCopy(sourcePath, message);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final String path = copiedPath;
             AndroidUtilities.runOnUIThread(() -> {
                 setBusy(dialogId, getTotal(dialogId), getDone(dialogId), false);
                 done.run(path != null && sendFile(account, message, dialogId, notify, path));
@@ -888,7 +902,15 @@ public final class PengramCopySender {
             }
         } catch (Throwable e) {
             FileLog.e(e);
-            Utilities.globalQueue.postRunnable(() -> finish.run(localPath(account, message)));
+            Utilities.globalQueue.postRunnable(() -> {
+                String ready = null;
+                try {
+                    ready = localPath(account, message);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                finish.run(ready);
+            });
             return;
         }
 
@@ -908,7 +930,13 @@ public final class PengramCopySender {
                 } catch (Throwable ignore) {
                 }
                 if (SystemClock.elapsedRealtime() >= deadline) {
-                    finish.run(localPath(account, message));
+                    String ready = null;
+                    try {
+                        ready = localPath(account, message);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                    finish.run(ready);
                     return;
                 }
                 Utilities.globalQueue.postRunnable(this, 250);
