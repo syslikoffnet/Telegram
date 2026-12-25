@@ -41,9 +41,12 @@ check("1 sheet on-color adaptation", "private int sheetOnColor()" in sheet
       and "titleView.setTextColor(sheetOnColor())" in sheet
       and "lyricsView.setColors(accentColor, sheetOnColor())" in sheet)
 lyrics = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramLyricsView.java")
-check("1 ticker island surface", "setIslandSurfaceColor" in lyrics and "islandSurfaceColor" in lyrics)
+# Подложка островка переехала с пилюли в строке на всю полосу шапки (23.12):
+# поверхность темы теперь читает сам FragmentContextView при рисовании полосы.
+check("1 ticker island surface gone to bar level", "setIslandSurfaceColor" not in lyrics and "drawTickerIsland" not in lyrics)
 fcv = read("TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java")
-check("1 FCV passes theme surface", fcv.count("setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite))") == 2)
+check("1 FCV bar backing uses theme surface", "getThemedColor(Theme.key_windowBackgroundWhite)" in fcv
+      and "pengramDrawIslandBacking" in fcv and "setIslandSurfaceColor" not in fcv)
 
 config = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 check("2 config delete-for-peer", "KEY_DELETE_FOR_PEER_DEFAULT" in config and "isDeleteForPeerDefault()" in config)

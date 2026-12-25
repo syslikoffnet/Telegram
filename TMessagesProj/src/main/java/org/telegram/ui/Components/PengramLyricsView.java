@@ -1,12 +1,10 @@
 package org.telegram.ui.Components;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.text.Layout;
@@ -41,23 +39,6 @@ public class PengramLyricsView extends View {
     }
 
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tickerIslandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tickerIslandStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF tickerIslandRect = new RectF();
-    private LinearGradient tickerIslandGradient;
-    private int tickerIslandGradientWidth;
-    private int tickerIslandGradientAccent;
-    private int tickerIslandGradientSurface;
-    private int islandSurfaceColor;
-    private int islandStyle = PengramConfig.HEADER_ISLAND_GLASS;
-    private Bitmap islandCover;
-    private int islandCoverScrim;
-    private int islandCoverColor1;
-    private int islandCoverColor2;
-    private final Paint islandBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Path islandClipPath = new Path();
-    private float islandClipW;
-    private float islandClipH;
     private final ArrayList<PengramLyrics.Line> lines = new ArrayList<>();
     private final ArrayList<StaticLayout> layouts = new ArrayList<>();
     private final ArrayList<Integer> tops = new ArrayList<>();
@@ -154,7 +135,6 @@ public class PengramLyricsView extends View {
     public void setColors(int accent, int base) {
         accentColor = accent;
         baseColor = base;
-        tickerIslandGradient = null;
         invalidate();
     }
 
@@ -500,169 +480,6 @@ public class PengramLyricsView extends View {
         return tickerMode || previewMode ? 0 : -1;
     }
 
-    /** Поверхность под островок бегущей строки: фон задаёт хозяин (тема/плеер), сам вид — акцент поверх него. */
-    public void setIslandSurfaceColor(int color) {
-        islandSurfaceColor = color;
-        tickerIslandGradient = null;
-    }
-
-    public void setIslandStyle(int style) {
-        if (islandStyle == style) {
-            return;
-        }
-        islandStyle = style;
-        tickerIslandGradient = null;
-        invalidate();
-    }
-
-    public int getIslandStyle() {
-        return islandStyle;
-    }
-
-    /**
-     * Обложка для стилей «размытая обложка» / «градиент обложки». Вызывающий
-     * передаёт уже уменьшенный (и при необходимости размытый) битмап; вид
-     * делает собственную копию и владеет ею до следующего clear/set.
-     */
-    public void setIslandCover(Bitmap cover, int scrim) {
-        Bitmap copy = null;
-        try {
-            copy = cover == null ? null : cover.copy(Bitmap.Config.ARGB_8888, false);
-        } catch (Throwable ignore) {
-            copy = null;
-        }
-        if (islandCover != null && !islandCover.isRecycled()) {
-            islandCover.recycle();
-        }
-        islandCover = copy;
-        islandCoverScrim = scrim;
-        invalidate();
-    }
-
-    public void clearIslandCover() {
-        if (islandCover != null && !islandCover.isRecycled()) {
-            islandCover.recycle();
-        }
-        islandCover = null;
-        islandCoverColor1 = 0;
-        islandCoverColor2 = 0;
-        tickerIslandGradient = null;
-    }
-
-    public void setIslandCoverColors(int color1, int color2) {
-        if (islandCoverColor1 == color1 && islandCoverColor2 == color2) {
-            return;
-        }
-        islandCoverColor1 = color1;
-        islandCoverColor2 = color2;
-        tickerIslandGradient = null;
-        invalidate();
-    }
-
-    /**
-     * Подложка островка бегущей строки в шапке. Стиль — настройка
-     * «Островок со строкой песни»: по умолчанию «стекло» (полупрозрачная
-     * плита, сквозь которую видна шапка), либо размытая обложка, градиент
-     * обложки, тема или вообще без подложки. Обложка приходит заранее
-     * уменьшенной/размытой вызывающим — на кадр остаётся один drawBitmap.
-     */
-    private void drawTickerIsland(Canvas canvas) {
-        if (islandStyle == PengramConfig.HEADER_ISLAND_NONE) {
-            return;
-        }
-        final float inset = AndroidUtilities.dp(3);
-        final float height = Math.min(getMeasuredHeight() - AndroidUtilities.dp(4), AndroidUtilities.dp(28));
-        if (height <= 0 || getMeasuredWidth() <= inset * 2) {
-            return;
-        }
-        tickerIslandRect.set(inset, (getMeasuredHeight() - height) / 2f,
-                getMeasuredWidth() - inset, (getMeasuredHeight() + height) / 2f);
-        final float radius = height / 2f;
-
-        if (islandStyle == PengramConfig.HEADER_ISLAND_COVER_BLUR
-                && islandCover != null && !islandCover.isRecycled()) {
-            if (Math.abs(islandClipW - tickerIslandRect.width()) > 0.5f
-                    || Math.abs(islandClipH - tickerIslandRect.height()) > 0.5f) {
-                islandClipW = tickerIslandRect.width();
-                islandClipH = tickerIslandRect.height();
-                islandClipPath.reset();
-                islandClipPath.addRoundRect(tickerIslandRect, radius, radius, Path.Direction.CW);
-            }
-            canvas.save();
-            canvas.clipPath(islandClipPath);
-            canvas.drawBitmap(islandCover, null, tickerIslandRect, islandBitmapPaint);
-            canvas.restore();
-            tickerIslandPaint.setShader(null);
-            tickerIslandPaint.setColor(islandCoverScrim);
-            canvas.drawRoundRect(tickerIslandRect, radius, radius, tickerIslandPaint);
-            drawIslandStroke(canvas, radius, 110);
-            return;
-        }
-
-        if (islandStyle == PengramConfig.HEADER_ISLAND_COVER_GRADIENT
-                && islandCoverColor1 != 0 && islandCoverColor2 != 0) {
-            if (tickerIslandGradient == null || tickerIslandGradientWidth != getMeasuredWidth()
-                    || tickerIslandGradientAccent != islandCoverColor1 || tickerIslandGradientSurface != islandCoverColor2) {
-                tickerIslandGradientWidth = getMeasuredWidth();
-                tickerIslandGradientAccent = islandCoverColor1;
-                tickerIslandGradientSurface = islandCoverColor2;
-                tickerIslandGradient = new LinearGradient(0, tickerIslandRect.top, 0, tickerIslandRect.bottom,
-                        islandCoverColor1, islandCoverColor2, Shader.TileMode.CLAMP);
-            }
-            tickerIslandPaint.setShader(tickerIslandGradient);
-            canvas.drawRoundRect(tickerIslandRect, radius, radius, tickerIslandPaint);
-            tickerIslandPaint.setShader(null);
-            drawIslandStroke(canvas, radius, 90);
-            return;
-        }
-
-        if (islandStyle == PengramConfig.HEADER_ISLAND_GLASS) {
-            // «Стекло»: тонировка поверхности вполпрозрачности + блик по верху.
-            // Шапка под островком (тема или жидкое стекло) остаётся видна.
-            final int glassBase = islandSurfaceColor != 0 ? islandSurfaceColor : accentColor;
-            tickerIslandPaint.setShader(null);
-            tickerIslandPaint.setColor(ColorUtils.setAlphaComponent(glassBase, 104));
-            canvas.drawRoundRect(tickerIslandRect, radius, radius, tickerIslandPaint);
-            final float sheenH = height * 0.38f;
-            tickerIslandPaint.setColor(ColorUtils.setAlphaComponent(0xFFFFFFFF, 42));
-            canvas.drawRoundRect(tickerIslandRect.left + radius * 0.45f, tickerIslandRect.top + AndroidUtilities.dp(1.5f),
-                    tickerIslandRect.right - radius * 0.45f, tickerIslandRect.top + AndroidUtilities.dp(1.5f) + sheenH,
-                    sheenH / 2f, sheenH / 2f, tickerIslandPaint);
-            drawIslandStroke(canvas, radius, 120);
-            return;
-        }
-
-        // «Как тема» (и запасной путь без обложки): градиент поверхности с акцентом
-        if (tickerIslandGradient == null || tickerIslandGradientWidth != getMeasuredWidth()
-                || tickerIslandGradientAccent != accentColor || tickerIslandGradientSurface != islandSurfaceColor) {
-            tickerIslandGradientWidth = getMeasuredWidth();
-            tickerIslandGradientAccent = accentColor;
-            tickerIslandGradientSurface = islandSurfaceColor;
-            final int[] islandColors;
-            if (islandSurfaceColor != 0) {
-                islandColors = new int[]{
-                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.16f), 242),
-                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.07f), 232),
-                        ColorUtils.setAlphaComponent(ColorUtils.blendARGB(islandSurfaceColor, accentColor, 0.13f), 242)};
-            } else {
-                islandColors = new int[]{ColorUtils.setAlphaComponent(accentColor, 54), ColorUtils.setAlphaComponent(accentColor, 24), ColorUtils.setAlphaComponent(accentColor, 46)};
-            }
-            tickerIslandGradient = new LinearGradient(0, 0, Math.max(1, getMeasuredWidth()), 0,
-                    islandColors, new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP);
-        }
-        tickerIslandPaint.setShader(tickerIslandGradient);
-        canvas.drawRoundRect(tickerIslandRect, radius, radius, tickerIslandPaint);
-        tickerIslandPaint.setShader(null);
-        drawIslandStroke(canvas, radius, 75);
-    }
-
-    private void drawIslandStroke(Canvas canvas, float radius, int alpha) {
-        tickerIslandStrokePaint.setStyle(Paint.Style.STROKE);
-        tickerIslandStrokePaint.setStrokeWidth(AndroidUtilities.dp(1));
-        tickerIslandStrokePaint.setColor(ColorUtils.setAlphaComponent(accentColor, alpha));
-        canvas.drawRoundRect(tickerIslandRect, radius, radius, tickerIslandStrokePaint);
-    }
-
     @Override
     protected void onDraw(Canvas canvas) {
         if (layouts.isEmpty() || getVisibility() != VISIBLE || getAlpha() < 0.01f) {
@@ -709,10 +526,6 @@ public class PengramLyricsView extends View {
         final int dim = cfgDim;
         final int anim = cfgAnim;
         final boolean shadow = cfgShadow;
-
-        if (tickerMode) {
-            drawTickerIsland(canvas);
-        }
 
         canvas.save();
         if (tickerMode && activeLine >= 0 && activeLine < layouts.size()) {

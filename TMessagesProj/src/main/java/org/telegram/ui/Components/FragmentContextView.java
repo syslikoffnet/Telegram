@@ -145,6 +145,21 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private Bitmap pengramIslandCover;
     private int pengramIslandToken;
     private int pengramIslandStyleApplied = -1;
+    private View pengramIslandBacking;
+    private final Paint pengramIslandPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Matrix pengramIslandMatrix = new Matrix();
+    private LinearGradient pengramIslandGradient;
+    private int pengramIslandGradientH;
+    private int pengramIslandGradientC1;
+    private int pengramIslandGradientC2;
+    private LinearGradient pengramIslandThemeGradient;
+    private int pengramIslandThemeGradientW;
+    private int pengramIslandThemeGradientSurface;
+    private int pengramIslandThemeGradientAccent;
+    private LinearGradient pengramIslandSheen;
+    private int pengramIslandSheenH;
+    private int pengramIslandColor1;
+    private int pengramIslandColor2;
     private AudioPlayerAlert.ClippingTextViewSwitcher titleTextView;
     private AudioPlayerAlert.ClippingTextViewSwitcher subtitleTextView;
     private AnimatorSet animatorSet;
@@ -424,6 +439,17 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         frameLayout.addView(pengramGlassTint, 0, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Подложка островка-шапки: отдельная вьюха во всю полосу поверх стекла
+        // шапки, но под контентом; рисуется только в аудиостиле.
+        pengramIslandBacking = new View(context) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                pengramDrawIslandBacking(canvas);
+            }
+        };
+        frameLayout.addView(pengramIslandBacking, 1, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         notifyButtonBounce = new ButtonBounce(frameLayout);
         notifyText.setOverrideFullWidth(AndroidUtilities.displaySize.x);
         notifyText.setScaleProperty(.4f);
@@ -509,7 +535,6 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         pengramTicker = new PengramLyricsView(context);
         pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
         pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
-        pengramTicker.setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite));
         pengramTicker.setVisibility(GONE);
         addView(pengramTicker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, 36 + (isSideMenued ? 64 : 0) + 44, 0));
 
@@ -2360,7 +2385,6 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
         pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
-        pengramTicker.setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite));
         pengramApplyIslandStyle(messageObject);
         pengramTicker.setOffsetKey(key);
         pengramTicker.setTrackIdentity(messageObject);
@@ -2403,11 +2427,13 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             return;
         }
         final int style = PengramConfig.getHeaderIslandStyle();
-        pengramTicker.setIslandStyle(style);
         if (style == pengramIslandStyleApplied) {
             return;
         }
         pengramIslandStyleApplied = style;
+        if (pengramIslandBacking != null) {
+            pengramIslandBacking.invalidate();
+        }
         pengramLoadIslandCover(messageObject);
     }
 
@@ -2417,8 +2443,11 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             pengramIslandCover.recycle();
         }
         pengramIslandCover = null;
-        if (pengramTicker != null) {
-            pengramTicker.clearIslandCover();
+        pengramIslandColor1 = 0;
+        pengramIslandColor2 = 0;
+        pengramIslandGradient = null;
+        if (pengramIslandBacking != null) {
+            pengramIslandBacking.invalidate();
         }
         final int style = PengramConfig.getHeaderIslandStyle();
         if ((style != PengramConfig.HEADER_ISLAND_COVER_BLUR && style != PengramConfig.HEADER_ISLAND_COVER_GRADIENT)
@@ -2457,21 +2486,25 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             final int readyColor1 = color1;
             final int readyColor2 = color2;
             AndroidUtilities.runOnUIThread(() -> {
-                if (token != pengramIslandToken || pengramTicker == null) {
+                if (token != pengramIslandToken) {
                     if (readyBlurred != null && !readyBlurred.isRecycled()) {
                         readyBlurred.recycle();
                     }
                     return;
                 }
+                final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
                 if (readyBlurred != null) {
                     pengramIslandCover = readyBlurred;
-                    final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
-                    pengramTicker.setIslandCover(readyBlurred, ColorUtils.setAlphaComponent(surface, 128));
                 }
                 if (readyColor1 != 0 && readyColor2 != 0) {
-                    pengramTicker.setIslandCoverColors(readyColor1, readyColor2);
+                    // градиент приглушаем к поверхности, чтобы текст темы читался на любой обложке
+                    pengramIslandColor1 = ColorUtils.blendARGB(readyColor1, surface, 0.35f);
+                    pengramIslandColor2 = ColorUtils.blendARGB(readyColor2, surface, 0.35f);
                 }
-                pengramTicker.invalidate();
+                pengramIslandGradient = null;
+                if (pengramIslandBacking != null) {
+                    pengramIslandBacking.invalidate();
+                }
             });
         });
     }
@@ -2541,6 +2574,114 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         final int color1 = n1 > 0 ? Color.rgb((int) (r1 / n1), (int) (g1 / n1), (int) (b1 / n1)) : 0;
         final int color2 = n2 > 0 ? Color.rgb((int) (r2 / n2), (int) (g2 / n2), (int) (b2 / n2)) : 0;
         return new int[]{color1, color2};
+    }
+
+    /**
+     * Подложка всего островка-шапки целиком (36dp полоса от края до края),
+     * а не пилюля внутри бегущей строки: стиль — настройка «Островок со
+     * строкой песни». Обложка уже уменьшена/размыта в фоне один раз на
+     * трек; на кадр — один drawBitmap с центр-кропом по матрице.
+     */
+    private void pengramDrawIslandBacking(Canvas canvas) {
+        if (currentStyle != STYLE_AUDIO_PLAYER || pengramIslandBacking == null) {
+            return;
+        }
+        final int style = PengramConfig.getHeaderIslandStyle();
+        if (style == PengramConfig.HEADER_ISLAND_NONE) {
+            return;
+        }
+        final float w = pengramIslandBacking.getWidth();
+        final float h = pengramIslandBacking.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
+        final int accent = getThemedColor(Theme.key_inappPlayerPerformer);
+
+        if (style == PengramConfig.HEADER_ISLAND_COVER_BLUR
+                && pengramIslandCover != null && !pengramIslandCover.isRecycled()) {
+            final Bitmap cover = pengramIslandCover;
+            pengramIslandMatrix.reset();
+            final float scale = Math.max(w / cover.getWidth(), h / cover.getHeight());
+            pengramIslandMatrix.postScale(scale, scale);
+            pengramIslandMatrix.postTranslate((w - cover.getWidth() * scale) / 2f, (h - cover.getHeight() * scale) / 2f);
+            pengramIslandPaint.setShader(null);
+            canvas.save();
+            canvas.clipRect(0, 0, w, h);
+            canvas.concat(pengramIslandMatrix);
+            canvas.drawBitmap(cover, 0, 0, pengramIslandPaint);
+            canvas.restore();
+            pengramIslandPaint.setColor(ColorUtils.setAlphaComponent(surface, 138));
+            canvas.drawRect(0, 0, w, h, pengramIslandPaint);
+            pengramDrawIslandSheen(canvas, w, h);
+            pengramDrawIslandEdge(canvas, w, h, accent);
+            return;
+        }
+
+        if (style == PengramConfig.HEADER_ISLAND_COVER_GRADIENT
+                && pengramIslandColor1 != 0 && pengramIslandColor2 != 0) {
+            if (pengramIslandGradient == null || pengramIslandGradientH != (int) h
+                    || pengramIslandGradientC1 != pengramIslandColor1 || pengramIslandGradientC2 != pengramIslandColor2) {
+                pengramIslandGradientH = (int) h;
+                pengramIslandGradientC1 = pengramIslandColor1;
+                pengramIslandGradientC2 = pengramIslandColor2;
+                pengramIslandGradient = new LinearGradient(0, 0, 0, Math.max(1f, h),
+                        pengramIslandColor1, pengramIslandColor2, Shader.TileMode.CLAMP);
+            }
+            pengramIslandPaint.setColor(0xFFFFFFFF);
+            pengramIslandPaint.setShader(pengramIslandGradient);
+            canvas.drawRect(0, 0, w, h, pengramIslandPaint);
+            pengramIslandPaint.setShader(null);
+            pengramDrawIslandSheen(canvas, w, h);
+            pengramDrawIslandEdge(canvas, w, h, accent);
+            return;
+        }
+
+        if (style == PengramConfig.HEADER_ISLAND_THEME) {
+            if (pengramIslandThemeGradient == null || pengramIslandThemeGradientW != (int) w
+                    || pengramIslandThemeGradientSurface != surface || pengramIslandThemeGradientAccent != accent) {
+                pengramIslandThemeGradientW = (int) w;
+                pengramIslandThemeGradientSurface = surface;
+                pengramIslandThemeGradientAccent = accent;
+                pengramIslandThemeGradient = new LinearGradient(0, 0, Math.max(1f, w), 0,
+                        new int[]{
+                                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(surface, accent, 0.16f), 242),
+                                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(surface, accent, 0.07f), 232),
+                                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(surface, accent, 0.13f), 242)},
+                        new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP);
+            }
+            pengramIslandPaint.setColor(0xFFFFFFFF);
+            pengramIslandPaint.setShader(pengramIslandThemeGradient);
+            canvas.drawRect(0, 0, w, h, pengramIslandPaint);
+            pengramIslandPaint.setShader(null);
+            pengramDrawIslandEdge(canvas, w, h, accent);
+            return;
+        }
+
+        // «Стекло» (и запасной путь, пока обложка не готова): тонировка
+        // поверхности вполпрозрачности на всю полосу + стеклянный блик.
+        pengramIslandPaint.setShader(null);
+        pengramIslandPaint.setColor(ColorUtils.setAlphaComponent(surface, 152));
+        canvas.drawRect(0, 0, w, h, pengramIslandPaint);
+        pengramDrawIslandSheen(canvas, w, h);
+        pengramDrawIslandEdge(canvas, w, h, accent);
+    }
+
+    private void pengramDrawIslandSheen(Canvas canvas, float w, float h) {
+        if (pengramIslandSheen == null || pengramIslandSheenH != (int) h) {
+            pengramIslandSheenH = (int) h;
+            pengramIslandSheen = new LinearGradient(0, 0, 0, Math.max(1f, h * 0.6f),
+                    ColorUtils.setAlphaComponent(0xFFFFFFFF, 46),
+                    ColorUtils.setAlphaComponent(0xFFFFFFFF, 0), Shader.TileMode.CLAMP);
+        }
+        pengramIslandPaint.setShader(pengramIslandSheen);
+        canvas.drawRect(0, 0, w, h * 0.6f, pengramIslandPaint);
+        pengramIslandPaint.setShader(null);
+    }
+
+    private void pengramDrawIslandEdge(Canvas canvas, float w, float h, int accent) {
+        pengramIslandPaint.setColor(ColorUtils.setAlphaComponent(accent, 70));
+        canvas.drawRect(0, h - AndroidUtilities.dp(1), w, h, pengramIslandPaint);
     }
 
     /**

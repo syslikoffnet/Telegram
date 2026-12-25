@@ -77,11 +77,17 @@ ctx = (java / 'ui/Components/FragmentContextView.java').read_text()
 assert 'HEADER_ISLAND_GLASS = 1' in cfg and 'HEADER_ISLAND_COVER_BLUR = 2' in cfg
 assert 'HEADER_ISLAND_COVER_GRADIENT = 3' in cfg and 'HEADER_ISLAND_COUNT = 5' in cfg
 assert 'getHeaderIslandStyle()' in cfg or 'getHeaderIslandStyle(' in cfg
-assert 'private void drawTickerIsland' in lyrics_view
-for mode in ('HEADER_ISLAND_GLASS', 'HEADER_ISLAND_COVER_BLUR',
-             'HEADER_ISLAND_COVER_GRADIENT', 'HEADER_ISLAND_NONE'):
-    assert mode in lyrics_view, f'стиль островка не рисуется: {mode}'
-assert 'setIslandStyle(style)' in ctx and 'pengramLoadIslandCover' in ctx
+# Подложка рисуется ВСЕЙ полосой шапки в FragmentContextView (pengramDrawIslandBacking),
+# а не пилюлей внутри бегущей строки: пилюля плавала куском посреди чёрной полосы (жалоба 23.12).
+assert 'private void pengramDrawIslandBacking' in ctx
+assert 'frameLayout.addView(pengramIslandBacking, 1,' in ctx
+for mode in ('HEADER_ISLAND_COVER_BLUR', 'HEADER_ISLAND_COVER_GRADIENT',
+             'HEADER_ISLAND_THEME', 'HEADER_ISLAND_NONE'):
+    assert mode in ctx, f'стиль островка не рисуется на полосе: {mode}'
+# GLASS — fallthrough-ветка после явных режимов: тонировка поверхности на всю полосу
+assert 'HEADER_ISLAND_GLASS = 1' in cfg and 'ColorUtils.setAlphaComponent(surface, 152)' in ctx
+assert 'drawTickerIsland' not in lyrics_view and 'setIslandCover' not in lyrics_view
+assert 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне
 assert 'FileLoader.getInstance(UserConfig.selectedAccount)' in ctx
 assert 'FileLoader.getInstance()' not in ctx  # getInstance требует номер аккаунта (CI #570)

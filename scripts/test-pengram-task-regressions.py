@@ -82,11 +82,13 @@ assert "setPengramProgressStyle(PengramConfig.getPlayerSeekStyle())" in player
 assert "pengramProgressStyle == 3 && (timestamps == null || timestamps.isEmpty())" in seek
 assert "pengramProgressStyle == 2" in seek
 
-# With no lyrics effects, the header island gets a low-alpha accent glass pill,
-# not a flat opaque black box. Keep Dump Canvas out of all user-facing menus.
-assert "drawTickerIsland(canvas)" in lyrics
-assert "new LinearGradient" in lyrics
-assert "ColorUtils.setAlphaComponent(accentColor, 54)" in lyrics
+# The header island backing covers the WHOLE 36dp strip (bar-level view in
+# FragmentContextView), not a pill inside the ticker: a floating pill piece
+# in the middle of the black strip was rejected by the user (23.12).
+assert "pengramDrawIslandBacking(canvas)" in header
+assert "frameLayout.addView(pengramIslandBacking, 1," in header
+assert "drawTickerIsland" not in lyrics
+assert "new LinearGradient" in header
 assert "setSingleLine(true)" in player and "TextUtils.TruncateAt.END" in player
 assert "headerParams.rightMargin = dp(headerRightInsetDp);" in player
 assert "shareCardButton.getVisibility() == View.VISIBLE ? 202 : 156" in player
