@@ -2324,6 +2324,10 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         if (scrubPreview == null) {
             return;
         }
+        if (!PengramConfig.isPlayerScrubPreview()) {
+            hideScrubPreview();
+            return;
+        }
         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
         final long durationMs = playing != null ? Math.max(0L, (long) (playing.getDuration() * 1000)) : 0L;
         scrubPreviewTime.setText(formatScrubTime(Math.round(durationMs * progress)) + " / " + formatScrubTime(durationMs));

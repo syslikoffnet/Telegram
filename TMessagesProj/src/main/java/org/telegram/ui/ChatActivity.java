@@ -31972,6 +31972,11 @@ public class ChatActivity extends BaseFragment implements
             new androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener() {
                 @Override
                 public void onChildViewAttachedToWindow(@androidx.annotation.NonNull View view) {
+                    // Переработанная ячейка не наследует смещение каскада входа
+                    if (pengramCascadedCells.remove(view) != null) {
+                        view.setTranslationX(0f);
+                        view.setTranslationY(0f);
+                    }
                 }
 
                 @Override
@@ -32103,6 +32108,17 @@ public class ChatActivity extends BaseFragment implements
                     }
                     pengramCascadedCells.put(child, Boolean.TRUE);
                 }
+            }
+            if (p >= 1f && !pengramCascadedCells.isEmpty()) {
+                // Гарантированно садим каскад в ноль по завершении перехода:
+                // прерванный/оборванный прогресс не должен оставлять ячейки смещёнными.
+                for (View cell : pengramCascadedCells.keySet()) {
+                    if (cell != null) {
+                        cell.setTranslationX(0f);
+                        cell.setTranslationY(0f);
+                    }
+                }
+                pengramCascadedCells.clear();
             }
         } else {
             // Закрытие чата: мягкий отход в глубину без двойного alpha-слоя

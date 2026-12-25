@@ -2600,6 +2600,7 @@
     <string name="PengramPlayerSeekStyleWave">Живая волна</string>
     <string name="PengramPlayerSeekStyleBubble">Стеклянная капсула</string>
     <string name="PengramPlayerSeekStyleRainbow">Радуга</string>
+    <string name="PengramPlayerScrubPreview">Пузырь предпросмотра перемотки</string>
     <string name="PengramDeleteHeader">Удаление сообщений</string>
     <string name="PengramDeleteForPeerDefault">По умолчанию также удалять у собеседника</string>
     <string name="PengramDeleteForPeerDefaultInfo">Когда включено, галочка «также удалить у собеседника» в диалоге удаления стартует включённой. Само удаление по-прежнему требует подтверждения.</string>

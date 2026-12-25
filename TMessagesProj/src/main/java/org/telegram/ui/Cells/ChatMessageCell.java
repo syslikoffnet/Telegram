@@ -389,6 +389,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         updateCurrentUserAndChat();
         setAvatar(msg);
         msg.resetLayout();
+        // Тихо принимаем новую раскладку имени/аватарки как устоявшуюся:
+        // иначе animateChange() на следующем проходе анимирует строку ника —
+        // аватарка и премиум-звезда уезжают вниз и обратно (дёргание при
+        // входе в публичную группу), хотя пузырь остаётся на месте.
+        transitionParams.lastDrawNameLayout = drawNameLayout;
+        transitionParams.lastDrawAvatar = drawNameAvatar;
+        transitionParams.lastDrawTopic = drawTopic;
+        transitionParams.animateDrawNameLayout = false;
+        transitionParams.animateDrawAvatar = false;
+        transitionParams.animateDrawTopic = false;
+        transitionParams.animateChangeProgress = 1f;
         requestLayout();
         org.telegram.messenger.PengramSenderHydrator.invalidateCellAndParent(this);
     }

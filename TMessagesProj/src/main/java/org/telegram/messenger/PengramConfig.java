@@ -4189,7 +4189,7 @@ public class PengramConfig {
             "penguinSize", "penguinSkin", "penguinSleepGhost", "penguinTips",
             "playerAccent", "playerAccentColor", "playerBeat", "playerBg", "playerBlur",
             "playerEmptyCover", "playerHeaderLiquidGlass", "playerPenguinDance",
-            "playerRotate", "playerSeekStyle", "playerStyle", "playerSwipe", "playerTracksView", "playerWave",
+            "playerRotate", "playerSeekStyle", "playerScrubPreview", "playerStyle", "playerSwipe", "playerTracksView", "playerWave",
             "profileHistoryAvatars", "profileHistoryBio", "profileHistoryCloudFormat",
             "profileHistoryEnabled", "profileHistoryLimitDays", "profileHistoryLimitMb",
             "profileHistoryScope", "profileHistoryStorage",
@@ -5408,6 +5408,15 @@ public class PengramConfig {
             case PLAYER_SEEK_STYLE_CLASSIC:
             default: return org.telegram.messenger.R.string.PengramPlayerSeekStyleClassic;
         }
+    }
+
+    public static final String KEY_PLAYER_SCRUB_PREVIEW = "playerScrubPreview";
+
+    /** Пузырь с обложкой и временем поверх линии перемотки при зажатии.
+     *  По умолчанию выключен: чёрная плашка посреди плеера раздражает. */
+    public static boolean isPlayerScrubPreview() {
+        init();
+        return getBool(KEY_PLAYER_SCRUB_PREVIEW, false);
     }
 
     public static int getPlayerStyle() {

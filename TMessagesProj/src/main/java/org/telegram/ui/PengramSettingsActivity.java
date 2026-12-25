@@ -4268,6 +4268,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asSettingsCell(BTN_PLAYER_SEEK_STYLE, R.drawable.msg_played,
                 getString(R.string.PengramPlayerSeekStyle),
                 getString(PengramConfig.getPlayerSeekStyleName(PengramConfig.getPlayerSeekStyle()))));
+        items.add(check(PengramConfig.KEY_PLAYER_SCRUB_PREVIEW, false, getString(R.string.PengramPlayerScrubPreview)));
         if (PengramConfig.isNewPlayer()) {
             items.add(UItem.asSettingsCell(BTN_PLAYER_BG, R.drawable.msg_theme, getString(R.string.PengramPlayerBg), getString(PengramConfig.getPlayerBgName(PengramConfig.getPlayerBg()))));
             items.add(UItem.asSettingsCell(BTN_PLAYER_ACCENT, R.drawable.msg_palette,

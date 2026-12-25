@@ -237,6 +237,7 @@ public final class PengramSearchIndex {
             {R.string.PauseMusicOnMedia, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
             {R.string.PengramPlayerLook, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerLookInfo},
             {R.string.PengramPlayerSeekStyle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramPlayerScrubPreview, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
             {R.string.PengramPlayerBg, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
             {R.string.PengramPlayerAccent, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerAccentInfo},
             {R.string.PengramCoverShape, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
@@ -725,6 +726,7 @@ public final class PengramSearchIndex {
             0x1fad4089, // PauseMusicOnMedia (SECTION_MEDIA)
             0x3c501d7f, // PengramPlayerLook (SECTION_PLAYER)
             0x19018469, // PengramPlayerSeekStyle (SECTION_PLAYER)
+            0x19d5ae83, // PengramPlayerScrubPreview (SECTION_PLAYER)
             0x3e1af43e, // PengramPlayerBg (SECTION_PLAYER)
             0x1d49324c, // PengramPlayerAccent (SECTION_PLAYER)
             0x1c854da3, // PengramCoverShape (SECTION_PLAYER)
