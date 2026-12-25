@@ -310,7 +310,9 @@ public final class PengramTypingEffects {
 
         // ---------------------------------------------------------- курсор
         float cursorX = -1, cursorY;
-        float cursorVelX, cursorVelY;        // скорость пружины каретки (px/s): из неё растёт жидкое растяжение
+        float cursorVelX, cursorVelY;        // скорость пружины каретки (px/s)
+        float tailX, tailY;                  // якорь жидкого хвоста: мягкая пружина за головкой (px)
+        float tailVelX, tailVelY;
         long lastAdvanceMs;                  // точный dt без двойного шага в run() + draw()
         long lastCursorMove;                 // последнее изменение позиции/текста
         long lastTextEdit;                   // реальная правка IME, не кадр анимации
@@ -819,6 +821,20 @@ public final class PengramTypingEffects {
             scheduleAfter(0);
         }
 
+        /** Разбудить цикл немедленно, отменив даже отложенный кадр.
+         *  Без этого тап по тексту во время «невидимой» фазы дыхания каретки
+         *  не мог стартовать анимацию: schedule() упирался в уже висящий
+         *  отложенный пост, и каретка ползла к новому месту с задержкой. */
+        void wake() {
+            final EditText edit = ref.get();
+            if (edit == null) {
+                return;
+            }
+            edit.removeCallbacks(this);
+            scheduled = false;
+            schedule();
+        }
+
         void scheduleAfter(long delayMs) {
             if (scheduled) {
                 return;
@@ -841,6 +857,12 @@ public final class PengramTypingEffects {
         }
 
         private boolean isCursorMoving() {
+            if (PengramConfig.isTypingCursorLiquid() && tailX >= 0) {
+                final float headCY = cursorY - Math.max(0f, targetBottom - targetTop) * 0.37f;
+                if (Math.hypot(tailX - cursorX, tailY - headCY) > 0.6f) {
+                    return true;
+                }
+            }
             return Math.abs(targetX - cursorX) > 0.25f
                     || Math.abs(targetY - cursorY) > 0.25f
                     || (PengramConfig.isTypingCursorLiquid()
@@ -988,6 +1010,13 @@ public final class PengramTypingEffects {
             targetValid = true;
         }
 
+        /** хвост сидит точно в головке каретки (инициализация / большой прыжок) */
+        private void snapTailToHead() {
+            tailX = cursorX;
+            tailY = cursorY - Math.max(0f, targetBottom - targetTop) * 0.37f;
+            tailVelX = tailVelY = 0;
+        }
+
         void advanceCursor(long now) {
             if (!cursorActive()) {
                 cursorX = -1; cursorVelX = cursorVelY = 0;
@@ -1016,6 +1045,7 @@ public final class PengramTypingEffects {
                 cursorX = targetX;
                 cursorY = targetY;
                 cursorVelX = cursorVelY = 0;
+                snapTailToHead();
                 lastAdvanceMs = now;
                 return;
             }
@@ -1031,6 +1061,7 @@ public final class PengramTypingEffects {
                 cursorX = targetX;
                 cursorY = targetY;
                 cursorVelX = cursorVelY = 0;
+                snapTailToHead();
                 lastAdvanceMs = now;
                 return;
             }
@@ -1044,12 +1075,13 @@ public final class PengramTypingEffects {
             lastAdvanceMs = now;
 
             final int speedSlider = PengramConfig.getTypingCursorSpeed(); // 1..60
-            // Критически задемпфированная пружина: без перелёта, без вязкого
-            // отставания и без отдельной отстающей точки хвоста. Скорость
-            // пружины — единственный источник жидкого растяжения в отрисовке:
-            // при реверсе направления растяжение разворачивается мгновенно,
-            // а в покое каретка ровно круглая. Подшаги ≤8 мс держат устойчивость
-            // полунеявного Эйлера при любой частоте экрана.
+            // Критически задемпфированная пружина головки: без перелёта и без
+            // вязкого отставания. Жидкий хвост рисуется не из скорости, а из
+            // второй пружины-якоря за головкой (шаг ниже): её отставание само
+            // пропорционально скорости на ходу и сходится в ноль в покое, а при
+            // реверсе перемычка просто переворачивается следом за головкой.
+            // Подшаги ≤8 мс держат устойчивость полунеявного Эйлера при любой
+            // частоте экрана.
             final float omega = 16f + speedSlider * 0.95f;
             // Шаг интегрирования не крупнее 0.3/omega: полунеявный Эйлер остаётся
             // строго без перелёта даже на максимальной скорости ползунка.
@@ -1071,6 +1103,46 @@ public final class PengramTypingEffects {
             if (Math.abs(targetY - cursorY) < 0.2f && Math.abs(cursorVelY) < 24f) {
                 cursorY = targetY;
                 cursorVelY = 0;
+            }
+
+            // Жидкий хвост: вторая, более мягкая пружина гонится за головкой.
+            // На ходу отставание само растёт пропорционально скорости — тянется
+            // упругая перемычка; в покое якорь догоняет головку и хвост сходится
+            // в ноль. Реверс направления перемычку просто переворачивает — без
+            // отдельных отстающих точек и без «догоняющего» хвостика.
+            final int liquidScaleNow = PengramConfig.getTypingCursorLiquidScale();
+            if (!PengramConfig.isTypingCursorLiquid() || liquidScaleNow <= 0) {
+                snapTailToHead();
+            } else {
+                final float headCY = cursorY - Math.max(0f, targetBottom - targetTop) * 0.37f;
+                final float omegaTail = Math.max(10f, Math.min(30f, 9f + liquidScaleNow * 0.5f));
+                final float maxStepTail = Math.min(0.008f, 0.3f / omegaTail);
+                final int tailSteps = Math.max(1, Math.min(24, (int) Math.ceil(dt / maxStepTail)));
+                final float ht = dt / tailSteps;
+                for (int step = 0; step < tailSteps; ++step) {
+                    final float atx = -2f * omegaTail * tailVelX - omegaTail * omegaTail * (tailX - cursorX);
+                    final float aty = -2f * omegaTail * tailVelY - omegaTail * omegaTail * (tailY - headCY);
+                    tailVelX += atx * ht;
+                    tailVelY += aty * ht;
+                    tailX += tailVelX * ht;
+                    tailY += tailVelY * ht;
+                }
+                // длина хвоста ограничена настройкой «жидкость»
+                final float maxSpanNow = dp(5f + liquidScaleNow * 1.4f);
+                final float dxh = tailX - cursorX;
+                final float dyh = tailY - headCY;
+                final float distNow = (float) Math.hypot(dxh, dyh);
+                if (distNow > maxSpanNow && distNow > 0.001f) {
+                    final float k = maxSpanNow / distNow;
+                    tailX = cursorX + dxh * k;
+                    tailY = headCY + dyh * k;
+                }
+                if (Math.abs(tailX - cursorX) < 0.25f && Math.abs(tailY - headCY) < 0.25f
+                        && Math.abs(tailVelX) < 20f && Math.abs(tailVelY) < 20f) {
+                    tailX = cursorX;
+                    tailY = headCY;
+                    tailVelX = tailVelY = 0;
+                }
             }
 
             if (cursorBounce != 0) {
@@ -1239,9 +1311,17 @@ public final class PengramTypingEffects {
             syncNativeCursor(edit, cursorDrawn);
 
             canvas.restoreToCount(clip);
-            // цикл кадров запускает run() сам; отсюда лишь будим его, если вдруг стоит
+            // Цикл кадров ведёт run() сам; отсюда лишь будим его, если вдруг стоит.
+            // Именно wake (с отменой отложенного поста), а не schedule: иначе тап
+            // по тексту во время «невидимой» фазы дыхания каретки не мог разбудить
+            // цикл — schedule() упирался в уже висящий отложенный кадр, и каретка
+            // ползла к новому месту с задержкой вместо следующего VSync.
             if (cursorActive() || !glyphs.isEmpty() || !particles.isEmpty()) {
-                schedule();
+                if (isCursorMoving() || !glyphs.isEmpty() || !particles.isEmpty()) {
+                    wake();
+                } else {
+                    schedule();
+                }
             }
         }
 
@@ -1594,17 +1674,14 @@ public final class PengramTypingEffects {
                 final float rHead = barW * .5f;
                 final int liquidScale = PengramConfig.getTypingCursorLiquidScale();
                 final boolean liquid = PengramConfig.isTypingCursorLiquid() && liquidScale > 0;
-                final float velSpeed = (float) Math.hypot(cursorVelX, cursorVelY);
-                final float maxSpan = dp(5f + liquidScale * 1.4f);
-                final float spanLen = velSpeed > 0.001f
-                        ? Math.min(maxSpan, velSpeed * 0.012f * (0.35f + liquidScale / 22f)) : 0f;
-                final float rawTailDx = velSpeed > 0.001f ? -cursorVelX / velSpeed * spanLen : 0f;
-                final float rawTailDy = velSpeed > 0.001f ? -cursorVelY / velSpeed * spanLen : 0f;
-                final float clampK = 1f;
-                final float tx = x + rawTailDx * clampK;
-                final float tyCenter = (yTop + yBottom) * .5f + rawTailDy * clampK;
+                // Хвост берётся из якоря мягкой пружины (см. advanceCursor), а не
+                // из мгновенной скорости: перемычка красиво тянется на ходу, при
+                // реверсе переворачивается следом за головкой и в покое схлопывается.
+                final float headCenterYAll = (yTop + yBottom) * .5f;
+                final float tx = tailX;
+                final float tyCenter = tailY;
                 final float spanX = Math.abs(tx - x);
-                final float spanY = Math.abs(rawTailDy * clampK);
+                final float spanY = Math.abs(tyCenter - headCenterYAll);
 
                 if (liquid && (spanX > dp(0.75f) || spanY > dp(0.9f))) {
                     // Настоящая жидкая капля (сохранение объёма): головка слегка сжимается

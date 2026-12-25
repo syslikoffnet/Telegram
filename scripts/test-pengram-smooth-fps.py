@@ -29,11 +29,16 @@ def main() -> None:
         "private static boolean wantsCustomCursor(EditText edit)",
         "public static void clearGlyphsOnly(EditText edit)",
         "liquidPath.quadTo(midX, midCY - waistHalfH",
-        # Пин пружины: критически задемпфированная каретка без отстающего хвоста.
+        # Пин пружины: критически задемпфированная головка + мягкая пружина хвоста;
+        # тап будит цикл через wake() (отмена отложенного кадра), иначе каретка
+        # ползёт к новому месту во время «невидимой» фазы дыхания.
         "2f * omega * cursorVelX",
         "- omega * omega * (cursorX - targetX)",
         "cursorVelX",
-        "velSpeed",
+        "omegaTail * omegaTail * (tailX - cursorX)",
+        "snapTailToHead()",
+        "void wake()",
+        "edit.removeCallbacks(this)",
         "edit.postOnAnimation(this)",
     ):
         require(typing, token, "PengramTypingEffects")
