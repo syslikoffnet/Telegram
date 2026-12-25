@@ -42,6 +42,14 @@ public class PengramLyrics {
     /** сколько ждать до следующей попытки, если текст не нашёлся */
     private static final long RETRY_AFTER = 30L * 60 * 1000;
 
+    /**
+     * Версия кэша неудачных поисков. Поднимать при любом улучшении поиска или
+     * гейтов: иначе треки, помеченные «нет текста» старой логикой, продолжают
+     * получать отказ до истечения RETRY_AFTER, и починка подбора до них не
+     * доходит. Ключи старых версий просто перестают читаться.
+     */
+    private static final String FAIL_CACHE_VERSION = "v2";
+
     public static final int STATE_NONE = 0;
     public static final int STATE_LOADING = 1;
     public static final int STATE_FOUND = 2;
@@ -295,7 +303,7 @@ public class PengramLyrics {
                 return STATE_LOADING;
             }
         }
-        final long failed = prefs().getLong("fail_" + key, 0);
+        final long failed = prefs().getLong(failKey(key), 0);
         return failed > 0 && System.currentTimeMillis() - failed < RETRY_AFTER ? STATE_NOT_FOUND : STATE_NONE;
     }
 
@@ -355,8 +363,12 @@ public class PengramLyrics {
         return cacheIdentityValue(artist, title, duration) + "|" + hashOf(raw);
     }
 
+    private static String failKey(String key) {
+        return "fail_" + FAIL_CACHE_VERSION + "_" + key;
+    }
+
     private static String failMetaKey(String key) {
-        return "fail_meta_" + key;
+        return "fail_meta_" + FAIL_CACHE_VERSION + "_" + key;
     }
 
     private static boolean cacheMatches(String key, String raw, String artist, String title, int duration) {
@@ -401,13 +413,13 @@ public class PengramLyrics {
             } catch (Throwable ignore) {
             }
             if (online && !hadText) {
-                editor.putLong("fail_" + key, System.currentTimeMillis())
+                editor.putLong(failKey(key), System.currentTimeMillis())
                         .putString(failMetaKey(key), cacheIdentityValue(artist, title, duration));
             }
         } else {
             editor.putString(key, raw)
                     .putString(cacheMetaKey(key), cacheMetaValue(raw, artist, title, duration))
-                    .remove("fail_" + key).remove(failMetaKey(key));
+                    .remove(failKey(key)).remove(failMetaKey(key));
             memory.put(key, raw);
         }
         editor.apply();
@@ -523,14 +535,14 @@ public class PengramLyrics {
             log("кэш: запись для «" + key + "» не подтверждена для этой версии/длительности, ищем заново");
         }
         if (!force) {
-            final long failed = prefs().getLong("fail_" + key, 0);
+            final long failed = prefs().getLong(failKey(key), 0);
             final String failedIdentity = prefs().getString(failMetaKey(key), null);
             final boolean sameFailedRequest = cacheIdentityValue(artist, title, cachedDuration).equals(failedIdentity);
             if (sameFailedRequest && failed > 0 && System.currentTimeMillis() - failed < RETRY_AFTER) {
                 if (callback != null) callback.onLyrics(key, null, STATE_NOT_FOUND);
                 return;
             } else if (failed > 0) {
-                prefs().edit().remove("fail_" + key).remove(failMetaKey(key)).apply();
+                prefs().edit().remove(failKey(key)).remove(failMetaKey(key)).apply();
             }
         }
         synchronized (loading) {
@@ -627,7 +639,7 @@ public class PengramLyrics {
                 return;
             }
         }
-        final long failed = prefs().getLong("fail_" + key, 0);
+        final long failed = prefs().getLong(failKey(key), 0);
         if (failed > 0 && System.currentTimeMillis() - failed < RETRY_AFTER) {
             return;
         }
@@ -769,6 +781,60 @@ public class PengramLyrics {
             cleaned.append(token);
         }
         return cleaned.toString();
+    }
+
+    /**
+     * Кириллица → латиница (каноническая транслитерация для сравнения).
+     * Каталоги пишут русские имена то кириллицей, то латиницей («Трофимов»
+     * против «Trofimov») — без этого гейты честно отклоняли верного кандидата.
+     * Используется только как дополнительная форма равенства при сравнении.
+     */
+    private static String transliterate(String value) {
+        if (value == null) {
+            return "";
+        }
+        final String lowered = value.toLowerCase(Locale.ROOT);
+        final StringBuilder out = new StringBuilder(lowered.length() * 2);
+        for (int a = 0; a < lowered.length(); ++a) {
+            final char c = lowered.charAt(a);
+            switch (c) {
+                case 'а': out.append('a'); break;
+                case 'б': out.append('b'); break;
+                case 'в': out.append('v'); break;
+                case 'г': out.append('g'); break;
+                case 'д': out.append('d'); break;
+                case 'е': out.append('e'); break;
+                case 'ё': out.append('e'); break;
+                case 'ж': out.append("zh"); break;
+                case 'з': out.append('z'); break;
+                case 'и': out.append('i'); break;
+                case 'й': out.append('y'); break;
+                case 'к': out.append('k'); break;
+                case 'л': out.append('l'); break;
+                case 'м': out.append('m'); break;
+                case 'н': out.append('n'); break;
+                case 'о': out.append('o'); break;
+                case 'п': out.append('p'); break;
+                case 'р': out.append('r'); break;
+                case 'с': out.append('s'); break;
+                case 'т': out.append('t'); break;
+                case 'у': out.append('u'); break;
+                case 'ф': out.append('f'); break;
+                case 'х': out.append("kh"); break;
+                case 'ц': out.append("ts"); break;
+                case 'ч': out.append("ch"); break;
+                case 'ш': out.append("sh"); break;
+                case 'щ': out.append("shch"); break;
+                case 'ъ': break;
+                case 'ы': out.append('y'); break;
+                case 'ь': break;
+                case 'э': out.append('e'); break;
+                case 'ю': out.append("yu"); break;
+                case 'я': out.append("ya"); break;
+                default: out.append(c); break;
+            }
+        }
+        return out.toString();
     }
 
     private static boolean isNoiseToken(String token) {
@@ -949,6 +1015,22 @@ public class PengramLyrics {
         return out;
     }
 
+    /**
+     * Совпадение токенов с учётом транслита: кириллический токен равен
+     * латинскому, если транслитерация одного совпала с другим («трофимов»
+     * ↔ «trofimov»). Размеры списков токенов не меняются — размерные условия
+     * гейтов (common ≥ small и подобные) работают как раньше.
+     */
+    private static boolean tokenMatch(String left, String right) {
+        if (left.equals(right)) {
+            return true;
+        }
+        if (left.length() >= 5 && right.length() >= 5 && editDistanceAtMostOne(left, right) <= 1) {
+            return true;
+        }
+        return transliterate(left).equals(right) || transliterate(right).equals(left);
+    }
+
     private static int commonTokens(ArrayList<String> a, ArrayList<String> b) {
         final java.util.HashSet<Integer> used = new java.util.HashSet<>();
         int common = 0;
@@ -956,7 +1038,7 @@ public class PengramLyrics {
             for (int i = 0; i < b.size(); ++i) {
                 if (used.contains(i)) continue;
                 final String right = b.get(i);
-                if (left.equals(right) || (left.length() >= 5 && right.length() >= 5 && editDistanceAtMostOne(left, right) <= 1)) {
+                if (tokenMatch(left, right)) {
                     used.add(i);
                     common++;
                     break;
@@ -979,9 +1061,7 @@ public class PengramLyrics {
             for (int i = 0; i < b.size(); ++i) {
                 if (used.contains(i)) continue;
                 final String right = b.get(i);
-                if (left.equals(right)
-                        || (left.length() >= 5 && right.length() >= 5 && editDistanceAtMostOne(left, right) <= 1)
-                        || artistPrefixMatch(left, right)) {
+                if (tokenMatch(left, right) || artistPrefixMatch(left, right)) {
                     used.add(i);
                     common++;
                     break;
@@ -996,7 +1076,13 @@ public class PengramLyrics {
         if (min < 4 || Math.abs(a.length() - b.length()) > 3) {
             return false;
         }
-        return a.startsWith(b) || b.startsWith(a);
+        if (a.startsWith(b) || b.startsWith(a)) {
+            return true;
+        }
+        // «Трофим» ↔ «Trofimov»: префикс сравниваем и в транслит-форме
+        final String latinA = transliterate(a);
+        final String latinB = transliterate(b);
+        return latinA.startsWith(latinB) || latinB.startsWith(latinA);
     }
 
     private static boolean titleGate(String wantTitle, String gotTitle) {
@@ -1014,6 +1100,8 @@ public class PengramLyrics {
     private static boolean titleGateExact(String wantTitle, String gotTitle) {
         if (!versionCompatible(wantTitle, gotTitle)) return false;
         if (norm(wantTitle).equals(norm(gotTitle))) return true;
+        if (transliterate(norm(wantTitle)).equals(norm(gotTitle))
+                || transliterate(norm(gotTitle)).equals(norm(wantTitle))) return true;
         final ArrayList<String> want = tokens(coreTitle(wantTitle));
         final ArrayList<String> got = tokens(coreTitle(gotTitle));
         if (want.isEmpty() || got.isEmpty()) return false;
@@ -1044,6 +1132,7 @@ public class PengramLyrics {
         final String wantNorm = norm(wantLead);
         final String gotNorm = norm(gotLead);
         if (wantNorm.equals(gotNorm)) return true;
+        if (transliterate(wantNorm).equals(gotNorm) || transliterate(gotNorm).equals(wantNorm)) return true;
         final ArrayList<String> want = tokens(stripParenGroups(wantLead));
         final ArrayList<String> got = tokens(stripParenGroups(gotLead));
         if (want.isEmpty() || got.isEmpty()) return false;
@@ -1297,7 +1386,7 @@ public class PengramLyrics {
             editor.putString("rej_" + key, hashOf(cached));
             editor.remove("txt_" + hashOf(cached));
         }
-        editor.remove(key).remove(cacheMetaKey(key)).remove("fail_" + key).remove(failMetaKey(key)).apply();
+        editor.remove(key).remove(cacheMetaKey(key)).remove(failKey(key)).remove(failMetaKey(key)).apply();
         memory.remove(key);
     }
 
@@ -2066,6 +2155,10 @@ public class PengramLyrics {
         // ложных срабатываний это не добавляет, а треки с иным написанием исполнителя находит
         addVariant(out, "", stripPresentationNoise(title));
         addVariant(out, "", title);
+        // Транслит: каталоги часто держат русские имена латиницей — тот же запрос
+        // другой письменностью; дедуп в addVariant отсекает совпавшие с обычными.
+        addVariant(out, transliterate(stripFeat(artist)), transliterate(stripPresentationNoise(title)));
+        addVariant(out, "", transliterate(stripPresentationNoise(title)));
         return out;
     }
 
@@ -2392,6 +2485,12 @@ public class PengramLyrics {
             final String headQuery = headBeforeDash(title);
             if (headQuery != null && !TextUtils.isEmpty(artist)) {
                 queries.add(artist + " " + headQuery);
+            }
+            // Транслит: Genius часто держит русские имена латиницей — запрос другой
+            // письменностью находит то, что кириллический запрос теряет.
+            final String latinQuery = (transliterate(artist) + " " + transliterate(title)).trim();
+            if (!latinQuery.isEmpty() && !latinQuery.equalsIgnoreCase(fullQuery)) {
+                queries.add(latinQuery);
             }
             if (!TextUtils.isEmpty(artist)) {
                 queries.add(title);
