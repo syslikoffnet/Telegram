@@ -79,7 +79,11 @@ def main():
         'guard записи в saveSavedBatch потерян'
     assert '|| isUserDeleted(account, dialogId, messageId)) return;' in hist, 'guard enqueueSave потерян'
     assert 'if (isUserDeleted(account, dialogId, messageId)) return;' in hist, 'guard save() потерян'
-    assert 'if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED) || isUserDeleted(account, dialogId, message.id)) return false;' in hist, \
+    # Гейт saveDeletedSnapshot — единая политика canRetainDeletedMessage
+    # (внутри: isUserDeleted + архивируемость/эфемерность/once-политика).
+    # Раньше пинилась инлайн-строка с isArchivableSnapshot, из-за которой
+    # once-медиа никогда не получало снимок на UI-пути живого удаления.
+    assert 'if (!canRetainDeletedMessage(account, dialogId, message)) return false;' in hist, \
         'guard saveDeletedSnapshot потерян'
     assert 'if (isUserDeleted(account, dialogId, id)) return;' in hist, 'guard publishDeletedMark потерян'
     storage = read('TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java')

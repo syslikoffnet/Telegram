@@ -14394,6 +14394,11 @@
     <string name="PengramPlayerSeekStyleSegmented">Segmented</string>
     <string name="PengramPlayerSeekStyleGradient">Gradient</string>
     <string name="PengramPlayerSeekStylePill">Pill</string>
+    <string name="PengramPlayerSeekStyleAurora">Aurora flow</string>
+    <string name="PengramPlayerSeekStylePulse">Pulse glow</string>
+    <string name="PengramPlayerSeekStyleWave">Living wave</string>
+    <string name="PengramPlayerSeekStyleBubble">Bubble glass</string>
+    <string name="PengramPlayerSeekStyleRainbow">Rainbow flow</string>
     <string name="PengramDeleteHeader">Deleting messages</string>
     <string name="PengramDeleteForPeerDefault">Also delete for the other person by default</string>
     <string name="PengramDeleteForPeerDefaultInfo">When on, the “also delete for …” checkbox in the delete dialog starts checked. Nothing is deleted until you confirm.</string>

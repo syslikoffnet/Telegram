@@ -2589,6 +2589,11 @@
     <string name="PengramPlayerSeekStyleSegmented">Сегменты</string>
     <string name="PengramPlayerSeekStyleGradient">Градиент</string>
     <string name="PengramPlayerSeekStylePill">Пилюля</string>
+    <string name="PengramPlayerSeekStyleAurora">Аврора</string>
+    <string name="PengramPlayerSeekStylePulse">Пульс</string>
+    <string name="PengramPlayerSeekStyleWave">Живая волна</string>
+    <string name="PengramPlayerSeekStyleBubble">Стеклянная капсула</string>
+    <string name="PengramPlayerSeekStyleRainbow">Радуга</string>
     <string name="PengramDeleteHeader">Удаление сообщений</string>
     <string name="PengramDeleteForPeerDefault">По умолчанию также удалять у собеседника</string>
     <string name="PengramDeleteForPeerDefaultInfo">Когда включено, галочка «также удалить у собеседника» в диалоге удаления стартует включённой. Само удаление по-прежнему требует подтверждения.</string>

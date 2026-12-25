@@ -979,7 +979,62 @@ public class PengramLyrics {
         final int common = commonTokens(want, got);
         final int min = Math.min(want.size(), got.size());
         final int max = Math.max(want.size(), got.size());
-        return common >= min && common / (float) max >= 0.5f;
+        // Числовые токены имени («Baby 19») — отличительный признак исполнителя:
+        // кандидат без такого токена или с другим — другой исполнитель, даже
+        // если все слова совпали («Baby» проходил в «Baby 19» и приносил
+        // чужой текст на трек с похожей длительностью).
+        if (!digitTokensEqual(want, got)) {
+            return false;
+        }
+        return common >= min && common / (float) max >= 0.6f;
+    }
+
+    private static boolean digitTokensEqual(ArrayList<String> want, ArrayList<String> got) {
+        boolean wantHas = false;
+        boolean gotHas = false;
+        for (int i = 0; i < want.size(); ++i) {
+            if (isAllDigits(want.get(i))) {
+                wantHas = true;
+                break;
+            }
+        }
+        for (int i = 0; i < got.size(); ++i) {
+            if (isAllDigits(got.get(i))) {
+                gotHas = true;
+                break;
+            }
+        }
+        if (wantHas != gotHas) {
+            return false;
+        }
+        if (!wantHas) {
+            return true;
+        }
+        for (int i = 0; i < want.size(); ++i) {
+            final String token = want.get(i);
+            if (isAllDigits(token) && !got.contains(token)) {
+                return false;
+            }
+        }
+        for (int i = 0; i < got.size(); ++i) {
+            final String token = got.get(i);
+            if (isAllDigits(token) && !want.contains(token)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAllDigits(String token) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < token.length(); ++i) {
+            if (!Character.isDigit(token.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean durationGate(int wantSeconds, int gotSeconds) {
@@ -1864,9 +1919,18 @@ public class PengramLyrics {
                     + (duration > 0 ? "&duration=" + duration : "")), candidates);
         }
 
+        // 1б. тот же точный запрос без хвостовых кредитов в названии —
+        // каталожные теги вида «(prod. by X)» LRCLIB в запросах не переваривает
+        final String creditlessTitle = stripCredits(title);
+        if (!creditlessTitle.equals(title)) {
+            requests++;
+            collectOne(get("/api/get?artist_name=" + enc(artist) + "&track_name=" + enc(creditlessTitle)
+                    + (duration > 0 ? "&duration=" + duration : "")), candidates);
+        }
+
         // 2. до двух поисков по вариантам написания
         final ArrayList<String[]> variants = queryVariants(artist, title);
-        for (int a = 0; a < variants.size() && requests < 6; ++a) {
+        for (int a = 0; a < variants.size() && requests < 8; ++a) {
             final String[] variant = variants.get(a);
             if (variant[0].equalsIgnoreCase(artist) && variant[1].equalsIgnoreCase(title)) {
                 continue;
@@ -1913,6 +1977,8 @@ public class PengramLyrics {
     private static ArrayList<String[]> queryVariants(String artist, String title) {
         final ArrayList<String[]> out = new ArrayList<>();
         addVariant(out, artist, title);
+        addVariant(out, artist, stripCredits(title));
+        addVariant(out, stripFeat(artist), stripCredits(stripPresentationNoise(title)));
         addVariant(out, stripFeat(artist), stripPresentationNoise(title));
         addVariant(out, norm(stripFeat(artist)), norm(stripPresentationNoise(title)));
         // поиск только по названию: кандидат всё равно обязан пройти artistGate,
@@ -1953,6 +2019,52 @@ public class PengramLyrics {
 
     private static String stripPresentationNoise(String title) {
         return cleanTitle(title);
+    }
+
+    /**
+     * Срезать хвостовые скобочные кредиты («(prod. by X)», «(produced by X)»,
+     * «(created by X)», «(feat. X)») и бесскобочный суффикс «prod. by X»:
+     * каталожные названия их не содержат, а LRCLIB на запросы с ними отдаёт
+     * пусто, хотя сам трек в каталоге есть. Используется только для запросов;
+     * приём кандидатов прежний (гейты работают по coreTitle и без того).
+     */
+    private static String stripCredits(String title) {
+        if (TextUtils.isEmpty(title)) {
+            return title;
+        }
+        String result = title.trim();
+        result = result.replaceAll("(?i)\\s+prod\\.?\\s+by\\s+.+$", "");
+        while (true) {
+            final int open = Math.max(result.lastIndexOf('('), result.lastIndexOf('['));
+            if (open < 0) {
+                break;
+            }
+            final char closeChar = result.charAt(open) == '(' ? ')' : ']';
+            final int close = result.indexOf(closeChar, open);
+            if (close < 0 || close != result.length() - 1) {
+                break;
+            }
+            if (!isCreditGroup(result.substring(open + 1, close))) {
+                break;
+            }
+            result = result.substring(0, open).trim();
+        }
+        return result.isEmpty() ? title.trim() : result;
+    }
+
+    private static boolean isCreditGroup(String group) {
+        final String text = norm(group);
+        if (text.isEmpty()) {
+            return false;
+        }
+        for (String token : text.split(" ")) {
+            if (token.equals("prod") || token.equals("produced") || token.equals("producer")
+                    || token.equals("created") || token.equals("creator") || token.equals("by")
+                    || token.equals("feat") || token.equals("ft") || token.equals("featuring")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** почему кандидат не подходит; null — подходит */

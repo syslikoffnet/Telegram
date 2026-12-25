@@ -13,6 +13,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -102,6 +103,12 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     private LinearGradient pengramGradient;
     private int pengramGradientWidth;
     private int pengramGradientColor;
+    /** кэш «текучего» градиента (аврора/радуга): матрица сдвигается по времени */
+    private LinearGradient pengramFlowGradient;
+    private final Matrix pengramMatrix = new Matrix();
+    private int pengramFlowWidth;
+    private int pengramFlowColor;
+    private int pengramFlowStyle = -1;
 
     private boolean twoSided;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -492,6 +499,11 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
                 : pengramProgressStyle == 4 ? Math.max(lineWidthDp, 5)
                 : pengramProgressStyle == 5 ? Math.max(lineWidthDp, 6)
                 : pengramProgressStyle == 6 ? Math.max(lineWidthDp, 10)
+                : pengramProgressStyle == 7 ? Math.max(lineWidthDp, 6)
+                : pengramProgressStyle == 8 ? Math.max(lineWidthDp, 5)
+                : pengramProgressStyle == 9 ? Math.max(lineWidthDp, 9)
+                : pengramProgressStyle == 10 ? Math.max(lineWidthDp, 10)
+                : pengramProgressStyle == 11 ? Math.max(lineWidthDp, 6)
                 : lineWidthDp;
         float top = centerY - AndroidUtilities.dp(progressLineWidthDp) / 2f, bottom = centerY + AndroidUtilities.dp(progressLineWidthDp) / 2f;
 
@@ -531,7 +543,7 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
             hoverDrawable.draw(canvas);
         }
         boolean needInvalidate = false;
-        int newRad = AndroidUtilities.dp(pengramProgressStyle == 6 ? (pressed ? 12 : 10) : pressed ? 8 : 6);
+        int newRad = AndroidUtilities.dp(pengramProgressStyle == 6 || pengramProgressStyle == 10 ? (pressed ? 12 : 10) : pressed ? 8 : 6);
         long newUpdateTime = SystemClock.elapsedRealtime();
         long dt = newUpdateTime - lastUpdateTime;
         if (dt > 18) {
@@ -573,7 +585,11 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
         drawTimestampLabel(canvas);
 
-        if (needInvalidate) {
+        // анимированные стили перемотки (аврора/пульс/волна/радуга) живут по
+        // времени, а не по прогрессу: картинка должна обновляться каждый кадр,
+        // пока плеер открыт
+        if (needInvalidate || pengramProgressStyle == 7 || pengramProgressStyle == 8
+                || pengramProgressStyle == 9 || pengramProgressStyle == 11) {
             postInvalidateOnAnimation();
         }
     }
@@ -700,6 +716,11 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
     private void drawProgressBar(Canvas canvas, RectF rect, Paint paint) {
         float radius = AndroidUtilities.dp(2);
+        if (pengramProgressStyle == 6 || pengramProgressStyle == 10) {
+            // «капсула» обязана быть круглой по торцам: радиус = высоте/2,
+            // иначе толстая полоса с радиусом 2dp выглядит грязной блямбой
+            radius = (rect.bottom - rect.top) / 2f;
+        }
         if (pengramProgressStyle == 3 && (timestamps == null || timestamps.isEmpty())) {
             final float dotRadius = AndroidUtilities.dp(1.5f);
             final float gap = AndroidUtilities.dp(9);
@@ -754,6 +775,117 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
                 pengramGradientPaint.setAlpha(paint.getAlpha());
                 final float gr = (rect.bottom - rect.top) / 2f;
                 canvas.drawRoundRect(rect, gr, gr, pengramGradientPaint);
+                return;
+            }
+            if (pengramProgressStyle == 7 && paint == outerPaint1) {
+                // Аврора: градиент-«поток» из цвета темы, ползущий по ходу трека
+                final int color = paint.getColor();
+                final int w = getMeasuredWidth();
+                if (pengramFlowGradient == null || pengramFlowWidth != w || pengramFlowColor != color || pengramFlowStyle != 7) {
+                    pengramFlowWidth = w;
+                    pengramFlowColor = color;
+                    pengramFlowStyle = 7;
+                    pengramFlowGradient = new LinearGradient(0, 0, Math.max(1, w), 0,
+                            new int[]{ColorUtils.blendARGB(color, 0xFF000000, 0.30f), color,
+                                    ColorUtils.blendARGB(color, 0xFFFFFFFF, 0.50f), color,
+                                    ColorUtils.blendARGB(color, 0xFF000000, 0.30f)},
+                            new float[]{0f, 0.30f, 0.50f, 0.70f, 1f}, Shader.TileMode.CLAMP);
+                }
+                final long offset = SystemClock.elapsedRealtime() % 6000L;
+                pengramMatrix.reset();
+                pengramMatrix.setTranslate(-(offset / 6000f) * Math.max(1, w) * 0.5f, 0);
+                pengramFlowGradient.setLocalMatrix(pengramMatrix);
+                pengramGradientPaint.setShader(pengramFlowGradient);
+                pengramGradientPaint.setAlpha(paint.getAlpha());
+                canvas.drawRoundRect(rect, radius, radius, pengramGradientPaint);
+                return;
+            }
+            if (pengramProgressStyle == 11 && paint == outerPaint1) {
+                // Радуга: семь цветов текут по полосе и бесшовно замыкаются
+                final int w = getMeasuredWidth();
+                if (pengramFlowGradient == null || pengramFlowWidth != w || pengramFlowStyle != 11) {
+                    pengramFlowWidth = w;
+                    pengramFlowStyle = 11;
+                    pengramFlowGradient = new LinearGradient(0, 0, Math.max(1, w), 0,
+                            new int[]{0xFFE5484D, 0xFFFF8A3D, 0xFFFFD60A, 0xFF46A758, 0xFF3E9BE9, 0xFF8E6FE8, 0xFFE5484D},
+                            null, Shader.TileMode.REPEAT);
+                }
+                final float segment = Math.max(1, w) / 6f;
+                final long offset = SystemClock.elapsedRealtime() % 5000L;
+                pengramMatrix.reset();
+                pengramMatrix.setTranslate(-(offset / 5000f) * segment, 0);
+                pengramFlowGradient.setLocalMatrix(pengramMatrix);
+                pengramGradientPaint.setShader(pengramFlowGradient);
+                pengramGradientPaint.setAlpha(paint.getAlpha());
+                canvas.drawRoundRect(rect, radius, radius, pengramGradientPaint);
+                return;
+            }
+            if (pengramProgressStyle == 8 && paint == outerPaint1) {
+                // Пульс: мягкое «дыхание» свечения вокруг заполненной части
+                final float gr = (rect.bottom - rect.top) / 2f;
+                final float pulse = 0.5f + 0.5f * (float) Math.sin(SystemClock.elapsedRealtime() / 320.0);
+                final int oldAlpha = paint.getAlpha();
+                final float grow = AndroidUtilities.dp(2.5f) * (0.5f + pulse);
+                paint.setAlpha((int) (oldAlpha * (0.10f + 0.12f * pulse)));
+                canvas.drawRoundRect(rect.left, rect.top - grow, rect.right, rect.bottom + grow, gr + grow, gr + grow, paint);
+                paint.setAlpha((int) (oldAlpha * (0.86f + 0.14f * pulse)));
+                canvas.drawRoundRect(rect, gr, gr, paint);
+                paint.setAlpha(oldAlpha);
+                return;
+            }
+            if (pengramProgressStyle == 9) {
+                // Живая волна: заполнение — бегущая лента-синус, дорожка — тонкая линия
+                final float centerY = rect.centerY();
+                final float height = rect.bottom - rect.top;
+                if (paint == outerPaint1) {
+                    final float amp = height * 0.34f;
+                    final float phase = (SystemClock.elapsedRealtime() % 4000L) / 4000f * (float) (Math.PI * 2);
+                    if (tmpPath == null) {
+                        tmpPath = new Path();
+                    }
+                    tmpPath.reset();
+                    final float len = Math.max(1f, rect.right - rect.left);
+                    final float step = AndroidUtilities.dp(3);
+                    for (float x = rect.left; x <= rect.right; x += step) {
+                        final float frac = (x - rect.left) / len;
+                        final float env = (float) Math.sin(Math.PI * frac);
+                        final float yw = centerY + (float) Math.sin(frac * 14.0 - phase) * amp * env;
+                        if (x == rect.left) {
+                            tmpPath.moveTo(x, yw);
+                        } else {
+                            tmpPath.lineTo(x, yw);
+                        }
+                    }
+                    for (float x = rect.right; x >= rect.left; x -= step) {
+                        final float frac = (x - rect.left) / len;
+                        final float env = (float) Math.sin(Math.PI * frac);
+                        final float yw = centerY + (float) Math.sin(frac * 14.0 - phase + 2.2) * amp * env;
+                        tmpPath.lineTo(x, yw);
+                    }
+                    tmpPath.close();
+                    canvas.drawPath(tmpPath, paint);
+                    return;
+                }
+                final float thin = height * 0.3f;
+                canvas.drawRoundRect(rect.left, centerY - thin / 2f, rect.right, centerY + thin / 2f, thin / 2f, thin / 2f, paint);
+                return;
+            }
+            if (pengramProgressStyle == 10) {
+                // Стеклянная капсула: круглые торцы + светлый блик по верху
+                canvas.drawRoundRect(rect, radius, radius, paint);
+                if (paint == outerPaint1) {
+                    final int oldAlpha = paint.getAlpha();
+                    final int oldColor = paint.getColor();
+                    final float gr = (rect.bottom - rect.top) / 2f;
+                    final float sheenH = (rect.bottom - rect.top) * 0.38f;
+                    paint.setColor(0xFFFFFFFF);
+                    paint.setAlpha((int) (oldAlpha * 0.28f));
+                    canvas.drawRoundRect(rect.left + gr * 0.4f, rect.top + AndroidUtilities.dp(1),
+                            rect.right - gr * 0.4f, rect.top + AndroidUtilities.dp(1) + sheenH,
+                            sheenH / 2f, sheenH / 2f, paint);
+                    paint.setColor(oldColor);
+                    paint.setAlpha(oldAlpha);
+                }
                 return;
             }
             canvas.drawRoundRect(rect, radius, radius, paint);

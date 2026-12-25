@@ -5254,7 +5254,17 @@ public class PengramConfig {
     public static final int PLAYER_SEEK_STYLE_SEGMENTED = 4;
     public static final int PLAYER_SEEK_STYLE_GRADIENT = 5;
     public static final int PLAYER_SEEK_STYLE_PILL = 6;
-    public static final int PLAYER_SEEK_STYLE_COUNT = 7;
+    /** живая переливающаяся волна-градиент (аврора) */
+    public static final int PLAYER_SEEK_STYLE_AURORA = 7;
+    /** «дыхание»: мягкое пульсирующее свечение у линии прогресса */
+    public static final int PLAYER_SEEK_STYLE_PULSE = 8;
+    /** живая лента-синус, бегущая по ходу трека */
+    public static final int PLAYER_SEEK_STYLE_WAVE = 9;
+    /** улучшенная «капсула»: круглые торцы и стеклянный блик */
+    public static final int PLAYER_SEEK_STYLE_BUBBLE = 10;
+    /** бегущая радуга по линии прогресса */
+    public static final int PLAYER_SEEK_STYLE_RAINBOW = 11;
+    public static final int PLAYER_SEEK_STYLE_COUNT = 12;
     public static final String KEY_LYRICS_AUTOSCROLL = "lyricsAutoScroll";
     public static final String KEY_LYRICS_BOLD = "lyricsBold";
     public static final String KEY_LYRICS_SHADOW = "lyricsShadow";
@@ -5359,6 +5369,11 @@ public class PengramConfig {
             case PLAYER_SEEK_STYLE_SEGMENTED: return org.telegram.messenger.R.string.PengramPlayerSeekStyleSegmented;
             case PLAYER_SEEK_STYLE_GRADIENT: return org.telegram.messenger.R.string.PengramPlayerSeekStyleGradient;
             case PLAYER_SEEK_STYLE_PILL: return org.telegram.messenger.R.string.PengramPlayerSeekStylePill;
+            case PLAYER_SEEK_STYLE_AURORA: return org.telegram.messenger.R.string.PengramPlayerSeekStyleAurora;
+            case PLAYER_SEEK_STYLE_PULSE: return org.telegram.messenger.R.string.PengramPlayerSeekStylePulse;
+            case PLAYER_SEEK_STYLE_WAVE: return org.telegram.messenger.R.string.PengramPlayerSeekStyleWave;
+            case PLAYER_SEEK_STYLE_BUBBLE: return org.telegram.messenger.R.string.PengramPlayerSeekStyleBubble;
+            case PLAYER_SEEK_STYLE_RAINBOW: return org.telegram.messenger.R.string.PengramPlayerSeekStyleRainbow;
             case PLAYER_SEEK_STYLE_CLASSIC:
             default: return org.telegram.messenger.R.string.PengramPlayerSeekStyleClassic;
         }

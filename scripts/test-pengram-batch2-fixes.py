@@ -88,10 +88,16 @@ check("9 rutube hls fallback", "extractFirstHlsUrl(page)" in resolver)
 check("9 reddit html fallback", "resolveRedditFromHtml" in resolver and "DASH_AUDIO_" in resolver)
 check("9 yandex layer3", "страница трека — downloadInfoUrl может лежать прямо в разметке" in resolver)
 
+# COUNT 7 -> 12: five animated styles added (aurora/pulse/wave/bubble/rainbow)
 check("8b seek styles count", "PLAYER_SEEK_STYLE_SEGMENTED = 4" in config
       and "PLAYER_SEEK_STYLE_GRADIENT = 5" in config
       and "PLAYER_SEEK_STYLE_PILL = 6" in config
-      and "PLAYER_SEEK_STYLE_COUNT = 7" in config)
+      and "PLAYER_SEEK_STYLE_AURORA = 7" in config
+      and "PLAYER_SEEK_STYLE_PULSE = 8" in config
+      and "PLAYER_SEEK_STYLE_WAVE = 9" in config
+      and "PLAYER_SEEK_STYLE_BUBBLE = 10" in config
+      and "PLAYER_SEEK_STYLE_RAINBOW = 11" in config
+      and "PLAYER_SEEK_STYLE_COUNT = 12" in config)
 seek = read("TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarView.java")
 check("8b seekbar draw styles", "pengramProgressStyle == 4" in seek and "pengramProgressStyle == 5" in seek
       and "pengramProgressStyle == 6" in seek and "PLAYER_SEEK_STYLE_COUNT" in seek)
@@ -103,4 +109,14 @@ check("9b island linkTrash simplified", "isMessageIslandLinkTrash()\n           
 if FAILED:
     print(f"\n{len(FAILED)} FAILED: {FAILED}")
     raise SystemExit(1)
+
+check("8c animated seek styles drawn by time", "pengramProgressStyle == 7" in seek
+      and "pengramProgressStyle == 8" in seek and "pengramProgressStyle == 9" in seek
+      and "pengramProgressStyle == 11" in seek and "setLocalMatrix" in seek)
+check("8c bubble glass sheen + pill ends", "pengramProgressStyle == 10" in seek
+      and "radius = (rect.bottom - rect.top) / 2f" in seek)
+check("8c animated styles keep invalidating", "pengramProgressStyle == 7 || pengramProgressStyle == 8" in seek)
+check("8c seek style names RU+EN", "PengramPlayerSeekStyleWave" in config
+      and "PengramPlayerSeekStyleBubble" in config and "PengramPlayerSeekStyleRainbow" in config)
+
 print("\nALL BATCH-2 CHECKS PASSED")
