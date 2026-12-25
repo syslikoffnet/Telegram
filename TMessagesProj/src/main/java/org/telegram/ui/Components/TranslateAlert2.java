@@ -321,7 +321,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();
-        if ("alternative".equalsIgnoreCase(method) || org.telegram.messenger.PengramChatTranslator.isEnabled()) {
+        if ("alternative".equalsIgnoreCase(method) || org.telegram.messenger.PengramChatTranslator.shouldUseExternalForDialog(currentAccount, 0)) {
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {
@@ -495,7 +495,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 }
             }
         };
-        if (org.telegram.messenger.PengramChatTranslator.isEnabled()) {
+        if (org.telegram.messenger.PengramChatTranslator.shouldUseExternalForDialog(currentAccount, 0)) {
             org.telegram.messenger.PengramChatTranslator.getInstance(currentAccount).translate(text, fromLng, toLng, 0, (res2, rateLimit2, cancelled) -> altDone.run(res2, rateLimit2));
         } else {
             alternativeTranslate(text, fromLng, toLng, altDone);

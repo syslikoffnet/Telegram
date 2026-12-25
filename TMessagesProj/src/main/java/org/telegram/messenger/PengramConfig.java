@@ -3118,7 +3118,10 @@ public class PengramConfig {
 
     /** внешний переводчик чатов; по умолчанию — только Telegram */
     public static int getExternalTranslator() {
-        int value = getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_TELEGRAM);
+        // Pengram: по умолчанию Auto-цепочка внешних провайдеров, чтобы перевод
+        // чатов работал без Premium из коробки. Явно выбранный Telegram (для
+        // Premium) или конкретный провайдер сохраняются как есть.
+        int value = getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_AUTO);
         return value == EXTERNAL_TRANSLATOR_GOOGLE || value == EXTERNAL_TRANSLATOR_YANDEX
                 || value == EXTERNAL_TRANSLATOR_MICROSOFT || value == EXTERNAL_TRANSLATOR_AUTO
                 ? value : EXTERNAL_TRANSLATOR_TELEGRAM;

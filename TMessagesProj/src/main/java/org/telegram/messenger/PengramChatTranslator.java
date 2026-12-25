@@ -97,6 +97,27 @@ public class PengramChatTranslator {
         return isEnabled() && !DialogObject.isEncryptedDialog(dialogId);
     }
 
+    /**
+     * Должен ли перевод идти внешним провайдером, а не сервером Telegram.
+     * Premium-аккаунт переводит сервером Telegram, как в стоке. Внешний путь —
+     * для бесплатных аккаунтов (режим Auto теперь по умолчанию: иначе перевод
+     * чатов без Premium недоступен вовсе) и всегда, когда пользователь явно
+     * выбрал конкретный внешний провайдер в настройках Pengram.
+     */
+    public static boolean shouldUseExternalForDialog(int account, long dialogId) {
+        if (!isEnabledForDialog(dialogId)) {
+            return false;
+        }
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT
+                || !UserConfig.getInstance(account).isPremium()) {
+            return true;
+        }
+        final int provider = PengramConfig.getExternalTranslator();
+        return provider == PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE
+            || provider == PengramConfig.EXTERNAL_TRANSLATOR_YANDEX
+            || provider == PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT;
+    }
+
     private static class Request {
         String text;
         String fromLng;

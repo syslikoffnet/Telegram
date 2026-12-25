@@ -1573,7 +1573,7 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                if (!isTranscription && PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                if (!isTranscription && PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId)) {
                     pengramTranslateMessagesExternal(pendingTranslation1, dialogId);
                     return;
                 }
@@ -1801,7 +1801,7 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                if (PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                if (PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId)) {
                     pengramTranslatePollsExternal(pendingTranslation1, dialogId);
                     return;
                 }
@@ -1884,7 +1884,7 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                if (PengramChatTranslator.isEnabledForDialog(dialogId)) {
+                if (PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId)) {
                     pengramTranslateRichExternal(pendingTranslation1, dialogId);
                     return;
                 }
@@ -2083,8 +2083,14 @@ public class TranslateController extends BaseController {
     }
 
     private boolean isLanguageRestricted(String lng) {
+        // Pengram: список «не переводить этот язык» работает и без Premium
+        // (в стоке он целиком Premium). Для платных аккаунтов — только список,
+        // как раньше; для бесплатных дополнительно не переводим язык интерфейса.
+        if (RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(lng)) {
+            return true;
+        }
         if (getUserConfig().isPremium()) {
-            return RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(lng);
+            return false;
         }
         try {
             return TextUtils.equals(LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode, lng);

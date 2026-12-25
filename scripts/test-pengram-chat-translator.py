@@ -39,7 +39,7 @@ for token in [
     '"externalTranslator", "swipeMessageAction"',
 ]:
     check(token in cfg, f"PengramConfig: {token}")
-check("getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_TELEGRAM)" in cfg, "default = Telegram only")
+check("getIntCached(KEY_EXTERNAL_TRANSLATOR, EXTERNAL_TRANSLATOR_AUTO)" in cfg, "default = external Auto chain")
 
 # --- translator class ---
 for token in [
@@ -89,10 +89,10 @@ for token in [
 check('"alternative".equals(method) || "system".equals(method)' in tc, "stock alternative path preserved")
 check("TL_messages_translateText req = new TLRPC.TL_messages_translateText()" in tc, "telegram request preserved")
 check("TL_messages_translateRichMessage req = new TLRPC.TL_messages_translateRichMessage()" in tc, "telegram rich request preserved")
-check("!isTranscription && PengramChatTranslator.isEnabledForDialog(dialogId)" in tc, "transcriptions excluded from external")
+check("!isTranscription && PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId)" in tc, "transcriptions excluded from external")
 
 # --- manual translation (TranslateAlert2) ---
-check("PengramChatTranslator.isEnabled())" in ta, "TranslateAlert2 routes manual translate to external")
+check("PengramChatTranslator.shouldUseExternalForDialog(currentAccount, 0)" in ta, "TranslateAlert2 routes manual translate to external")
 check("alternativeTranslate(text, fromLng, toLng, altDone)" in ta, "TranslateAlert2 stock fallback preserved")
 
 # --- chat exit hook ---

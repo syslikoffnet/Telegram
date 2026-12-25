@@ -5673,10 +5673,17 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
-                    getMessagesController().getTranslateController().setHideTranslateDialog(getDialogId(), false, true);
-                    if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
-                        updateTopPanel(true);
+                    // Pengram: пункт меню двусторонний — «Перевести» /
+                    // «Показать оригинал», как плашка под шапкой.
+                    if (getMessagesController().getTranslateController().isTranslatingDialog(getDialogId())) {
+                        getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), false);
+                    } else {
+                        getMessagesController().getTranslateController().setHideTranslateDialog(getDialogId(), false, true);
+                        if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
+                            updateTopPanel(true);
+                        }
                     }
+                    updateTranslateItemVisibility();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -11824,12 +11831,8 @@ public class ChatActivity extends BaseFragment implements
         translateButton = new TranslateButton(getContext(), this, themeDelegate) {
             @Override
             protected void onButtonClick() {
-                if (getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation) {
-                    getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId());
-                } else {
-                    MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), 14).commit();
-                    showDialog(new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_TRANSLATIONS, false));
-                }
+                // Pengram: перевод чата целиком одним касанием, без Premium.
+                getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId());
                 updateTopPanel(true);
             }
 
@@ -13708,7 +13711,20 @@ public class ChatActivity extends BaseFragment implements
         if (translateItem == null) {
             return;
         }
-        translateItem.setVisibility(getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId()) && getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) ? View.VISIBLE : View.GONE);
+        // Pengram: пункт перевода чата в меню из трёх точек виден всегда, пока
+        // доступна фича (Premium или внешний переводчик) и переводы не запрещены
+        // администрацией. Раньше он появлялся только после распознавания языка
+        // диалога и только у Premium — найти его было невозможно. Когда чат уже
+        // переводится, подпись становится «Показать оригинал».
+        final boolean translating = getMessagesController().getTranslateController().isTranslatingDialog(getDialogId());
+        translateItem.setText(LocaleController.getString(translating ? R.string.ShowOriginalButton : R.string.TranslateMessage));
+        translateItem.setVisibility(
+            !PengramConfig.hideChatTranslate
+                && getMessagesController().getTranslateController().isFeatureAvailable(getDialogId())
+                && !getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId())
+                && !DialogObject.isEncryptedDialog(getDialogId())
+                && getDialogId() != getUserConfig().getClientUserId()
+            ? View.VISIBLE : View.GONE);
     }
 
     private Animator infoTopViewAnimator;
@@ -34190,10 +34206,14 @@ public class ChatActivity extends BaseFragment implements
         }
 
         boolean showRestartTopic = !isInPreviewMode() && forumTopic != null && forumTopic.closed && !forumTopic.hidden && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic);
+        // Pengram: плашка «Перевести на …» появляется сама в чатах на чужом
+        // языке — как у Premium, но без подписки (бесплатным аккаунтам раньше
+        // вместо перевода показывали Premium-обходчик). Секретные чаты и
+        // диалоги себе исключены внутри isDialogTranslatable.
         boolean showTranslate = (
-            getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation ?
-                getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) && !getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId()) :
-                !getMessagesController().premiumFeaturesBlocked() && preferences.getInt("dialog_show_translate_count" + did, 5) <= 0
+            !PengramConfig.hideChatTranslate &&
+            getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) &&
+            !getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId())
         ) || DEBUG_TOP_PANELS;
         boolean showAddProfilePicture = UserObject.isBot(currentUser) && currentUser.bot_can_edit && currentUser.photo == null;
         boolean showBizBot = currentEncryptedChat == null && preferences.getLong("dialog_botid" + did, 0) != 0 || DEBUG_TOP_PANELS;
