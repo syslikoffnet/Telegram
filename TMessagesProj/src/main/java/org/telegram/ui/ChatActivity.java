@@ -2486,9 +2486,12 @@ public class ChatActivity extends BaseFragment implements
         if (getUserConfig().getClientUserId() == deletedDialogId) {
             return empty;
         }
-        if (!org.telegram.messenger.PengramHistory.keepInChat(currentAccount, deletedDialogId, ids)) {
-            return empty;
-        }
+        // Пакетный гейт keepInChat действует для обычных призраков (как в
+        // storage). Одноразовые удерживаются по собственной политике —
+        // storage добавляет их безусловно (onceRetained), а UI обязан
+        // зеркалить это решение, иначе просмотренное once-медиа при
+        // удалении отправителем прямо на глазах исчезало.
+        final boolean batchKeep = org.telegram.messenger.PengramHistory.keepInChat(currentAccount, deletedDialogId, ids);
         // In migrated/channel chats the same positive message ID can exist in
         // both histories. Resolve the deletion against its source dialog, not
         // always messagesDict[0]/dialog_id, or merge-history deletes lose their
@@ -2508,6 +2511,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             if (obj != null && obj.messageOwner != null
+                    && (batchKeep || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))
                     && org.telegram.messenger.PengramHistory.canRetainDeletedMessage(currentAccount, deletedDialogId, obj.messageOwner)
                     && org.telegram.messenger.PengramHistory.saveDeletedSnapshot(currentAccount, deletedDialogId, obj.messageOwner)) {
                 org.telegram.messenger.PengramSenderHydrator.rememberMessageSender(currentAccount, obj.messageOwner);

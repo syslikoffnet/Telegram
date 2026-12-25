@@ -98,6 +98,15 @@ check("10 single ID selectors", "PengramProfileIdMore" not in settings
 reg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramRegDate.java")
 check("11 regdate anchor", "5015082244L" in reg and "1638230400L" in reg)
 
+
+check("3b selectedTabText is the on-container color",
+      "selectedTabText" in md3 and "key_windowBackgroundWhiteBlackText" in md3 and "0.18f" in md3)
+check("3b active tab text overridden on the MD3 pill, before emoji filter",
+      "PengramMD3.selectedTabText(resourcesProvider)" in tabs
+      and tabs.index("PengramMD3.selectedTabText(resourcesProvider)")
+          < tabs.index("emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor()")
+      and "PengramMD3.tonalRows() && currentTab.id == id1" in tabs)
+
 if FAILED:
     print(f"\n{len(FAILED)} FAILED: {FAILED}")
     raise SystemExit(1)

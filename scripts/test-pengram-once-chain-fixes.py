@@ -112,6 +112,22 @@ check("deleted ghosts wire private copy at bind",
       and "getSavedAttachPath(currentAccount, message.messageOwner)" in chat
       and "message.attachPathExists = true;" in chat)
 
+
+# Realtime in-chat retention (the path the docstring above promised but the
+# UI side never implemented): saveDeletedSnapshot gated on
+# isArchivableSnapshot, which once-media (TTL) can never satisfy, and
+# pengramKeepDeletedMessages bailed out on the batch keepInChat gate — so a
+# viewed once-photo deleted by the sender vanished from the open chat and
+# only reappeared after re-entering it.
+snap = hist[hist.index("public static boolean saveDeletedSnapshot"):hist.index("public static boolean saveDeletedSnapshot") + 2500]
+check("UI snapshot gate is the unified retention policy",
+      "if (!canRetainDeletedMessage(account, dialogId, message)) return false;" in snap
+      and "isArchivableSnapshot(dialogId, message, ACTION_DELETED)" not in snap)
+keep_slice = chat[chat.index("private ArrayList<Integer> pengramKeepDeletedMessages"):chat.index("private ArrayList<Integer> pengramKeepDeletedMessages") + 4200]
+check("once-media bypasses the batch keepInChat gate in chat (mirrors storage)",
+      "final boolean batchKeep" in keep_slice
+      and "(batchKeep || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))" in keep_slice)
+
 if FAILED:
     print(f"\n{len(FAILED)} FAILED: {', '.join(FAILED)}")
     raise SystemExit(1)

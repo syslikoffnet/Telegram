@@ -361,6 +361,15 @@ public class FilterTabsView extends FrameLayout {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
             }
+            // Pengram MD3: на тональной «таблетке» активный цвет стока
+            // (белый под акцент) нечитаем — плавно заменяем его на
+            // on-container цвет материала по мере анимации индикатора.
+            if (org.telegram.messenger.PengramMD3.tonalRows() && currentTab.id == id1) {
+                final float t = (animatingIndicator || manualScrollingToId != -1 || manualScrollingToPosition != -1)
+                        ? animatingIndicatorProgress : 1f;
+                textPaint.setColor(ColorUtils.blendARGB(textPaint.getColor(),
+                        org.telegram.messenger.PengramMD3.selectedTabText(resourcesProvider), t));
+            }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
             float counterWidth;

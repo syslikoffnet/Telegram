@@ -362,4 +362,18 @@ public final class PengramMD3 {
     public static int selectedTabContainer(Theme.ResourcesProvider resourcesProvider) {
         return surface(resourcesProvider, 0.32f);
     }
+
+    /**
+     * Текст выбранной вкладки поверх selectedTabContainer. Стоковый
+     * actionBarTabActiveText — белый (он рассчитан на акцентную линию
+     * индикатора), на светлой тональной таблетке он нечитаем: подпись
+     * выбранной папки просто пропадала. Здесь — on-container в духе
+     * Material 3: основной текстовый цвет темы с лёгким оттенком акцента,
+     * контраст держится и в светлой, и в тёмной теме.
+     */
+    public static int selectedTabText(Theme.ResourcesProvider resourcesProvider) {
+        final int base = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        final int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+        return ColorUtils.blendARGB(base, accent, 0.18f);
+    }
 }

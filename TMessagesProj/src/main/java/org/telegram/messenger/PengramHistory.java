@@ -1060,7 +1060,12 @@ public class PengramHistory extends SQLiteOpenHelper {
     /** Снимок только из уже имеющейся памяти. Не загружает сообщения/медиа из сети. */
     public static boolean saveDeletedSnapshot(int account, long dialogId, TLRPC.Message message) {
         try {
-            if (!isArchivableSnapshot(dialogId, message, ACTION_DELETED) || isUserDeleted(account, dialogId, message.id)) return false;
+            // Гейт — единая политика удержания, а не «архивируемости»: раньше
+            // здесь стоял isArchivableSnapshot, из-за чего одноразовое медиа
+            // (TTL ⇒ никогда не архивируемо) и эфемерное не получали снимок на
+            // UI-пути живого удаления и пропадали из открытого чата до
+            // переоткрытия, хотя storage их удерживал.
+            if (!canRetainDeletedMessage(account, dialogId, message)) return false;
             final byte[] data = serialize(message);
             if (data == null) return false;
             final long from = message.from_id == null ? dialogId : DialogObject.getPeerDialogId(message.from_id);
