@@ -1628,6 +1628,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         boolean pushOpened = false;
         long push_user_id = 0;
+        long pengramOpenDialogId = 0;
         long push_chat_id = 0;
         long[] push_story_dids = null;
         int push_story_id = -1;
@@ -2890,6 +2891,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         }
 
                                         return pushOpened;
+                                    } else if (url.startsWith("tg:user") || url.startsWith("tg://user")
+                                            || url.startsWith("tg:chat") || url.startsWith("tg://chat")
+                                            || url.startsWith("tg:profile") || url.startsWith("tg://profile")) {
+                                        // Pengram: tg://user?id=410373334 («скопировать ссылку» в
+                                        // профиле и подобные) раньше падали в unsupportedUrl.
+                                        // Парсим ID здесь, открываем профиль/чат ниже — после
+                                        // того как PengramPeerId поднимет пира (память/БД/сеть).
+                                        pengramOpenDialogId = org.telegram.messenger.PengramPeerId.parseDialogId(url);
                                     } else {
                                         unsupportedUrl = url.replace("tg://", "").replace("tg:", "");
                                         int index;
@@ -3096,6 +3105,33 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else if (push_story_dids != null) {
                 NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                 openStories(push_story_dids, true);
+            } else if (pengramOpenDialogId != 0) {
+                // Pengram: ссылка вида tg://user?id=… — открыть профиль по ID.
+                // Сначала поднимаем пир (память → локальная БД → сервер): иначе
+                // незнакомый ID откроется пустым; нашёл — тут же профиль/чат.
+                final long pengramDialogId = pengramOpenDialogId;
+                final int pengramAccount = intentAccount[0];
+                org.telegram.messenger.PengramPeerId.resolve(pengramAccount, pengramDialogId, peer -> {
+                    try {
+                        if (peer == null) {
+                            Toast.makeText(LaunchActivity.this, LocaleController.getString(R.string.PengramOpenByIdNotFound), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (pengramDialogId > 0) {
+                            Bundle args = new Bundle();
+                            args.putLong("user_id", pengramDialogId);
+                            getActionBarLayout().presentFragment(new INavigationLayout.NavigationParams(new ProfileActivity(args)).setNoAnimation(true));
+                        } else {
+                            Bundle args = new Bundle();
+                            args.putLong("chat_id", -pengramDialogId);
+                            getActionBarLayout().presentFragment(new INavigationLayout.NavigationParams(new ChatActivity(args)).setNoAnimation(true));
+                        }
+                        LaunchActivity.dismissAllWeb();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                });
+                pushOpened = true;
             } else if (push_user_id != 0) {
                 if (audioCallUser || videoCallUser) {
                     if (needCallAlert) {

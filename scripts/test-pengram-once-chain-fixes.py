@@ -126,7 +126,7 @@ check("UI snapshot gate is the unified retention policy",
 keep_slice = chat[chat.index("private ArrayList<Integer> pengramKeepDeletedMessages"):chat.index("private ArrayList<Integer> pengramKeepDeletedMessages") + 4200]
 check("once-media bypasses the batch keepInChat gate in chat (mirrors storage)",
       "final boolean batchKeep" in keep_slice
-      and "(batchKeep || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))" in keep_slice)
+      and "(batchKeep || org.telegram.messenger.PengramHistory.keepInChat(currentAccount, deletedDialogId, java.util.Collections.singletonList(mid)) || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))" in keep_slice)
 
 if FAILED:
     print(f"\n{len(FAILED)} FAILED: {', '.join(FAILED)}")

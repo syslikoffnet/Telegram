@@ -8170,7 +8170,12 @@ public class AlertsCreator {
                     if (pengramSaveLocal[0]) {
                         org.telegram.messenger.PengramHistory.guardSaveForMyself(currentAccount, thisDialogId, ids);
                     } else {
-                        org.telegram.messenger.PengramHistory.guardUserDeleted(currentAccount, thisDialogId, ids);
+                        // Pengram: без галочки «сохранить у себя» решает глобальная
+                        // политика (сохранение удалённых / локальная копия / свои
+                        // сообщения): включено — свои удалённые остаются призраком
+                        // с меткой и прозрачностью, выключено — удаляются штатно.
+                        // Жёсткое «не сохранять локально» — только отдельный purge-путь.
+                        org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, thisDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, thisDialogId, topicId, deleteForAll[0], mode);
                 }
@@ -8197,7 +8202,10 @@ public class AlertsCreator {
                     if (pengramSaveLocal[0]) {
                         org.telegram.messenger.PengramHistory.guardSaveForMyself(currentAccount, targetDialogId, ids);
                     } else {
-                        org.telegram.messenger.PengramHistory.guardUserDeleted(currentAccount, targetDialogId, ids);
+                        // Pengram: та же глобальная политика, что и выше, — без
+                        // галочки НЕ ставим guardUserDeleted и не затираем
+                        // включённое сохранение; чистим только устаревшие гарды.
+                        org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, targetDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, targetDialogId, topicId, deleteForAll[0], mode);
                     selectedMessages[a].clear();

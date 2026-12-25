@@ -104,7 +104,11 @@ def main():
     alerts = read('TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java')
     assert 'PengramHistory.guardSaveForMyself(currentAccount, thisDialogId, ids);' in alerts, \
         'прецедент scoped guardSaveForMyself в основном диалоге должен остаться'
-    assert 'PengramHistory.guardUserDeleted(currentAccount, thisDialogId, ids);' in alerts
+    assert 'PengramHistory.guardUserDeleted(currentAccount, thisDialogId, ids);' not in alerts, \
+        'обычный диалог больше НЕ ставит guardUserDeleted: без галочки решает глобальная политика сохранения'
+    assert 'PengramHistory.forgetGuard(currentAccount, thisDialogId, ids);' in alerts
+    assert 'PengramHistory.forgetGuard(currentAccount, targetDialogId, ids);' in alerts
+    assert 'PengramHistory.guardUserDeleted(currentAccount, targetDialogId, ids);' not in alerts
     assert 'PengramHistory.guardSaveForMyself(currentAccount, targetDialogId, ids);' in alerts
 
     print('OK: опция «удалить не сохраняя локально» — чекбокс, guard+purge до delete, '

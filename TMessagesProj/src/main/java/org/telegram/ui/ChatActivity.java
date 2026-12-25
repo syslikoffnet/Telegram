@@ -2544,8 +2544,10 @@ public class ChatActivity extends BaseFragment implements
                     obj = candidate;
                 }
             }
+            // Пакетный keepInChat — быстрый путь; per-id проверка страхует
+            // смешанные пакеты, где пакетный гейт отказал целиком.
             if (obj != null && obj.messageOwner != null
-                    && (batchKeep || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))
+                    && (batchKeep || org.telegram.messenger.PengramHistory.keepInChat(currentAccount, deletedDialogId, java.util.Collections.singletonList(mid)) || org.telegram.messenger.PengramHistory.isOnceMedia(obj.messageOwner))
                     && org.telegram.messenger.PengramHistory.canRetainDeletedMessage(currentAccount, deletedDialogId, obj.messageOwner)
                     && org.telegram.messenger.PengramHistory.saveDeletedSnapshot(currentAccount, deletedDialogId, obj.messageOwner)) {
                 org.telegram.messenger.PengramSenderHydrator.rememberMessageSender(currentAccount, obj.messageOwner);
