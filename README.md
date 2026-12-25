@@ -582,7 +582,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   экран настроек с разделами и превью; `PengramSearchIndex`/`PengramSearchMetadata` —
   поисковый индекс настроек (482 пункта, генерируется `scripts/gen-search-index.py`);
   `PengramVersion` — версия сборки; `PengramBackup`/`PengramBackupOpener` — бэкап `.pen`;
-  `PengramLocalKeep` — локальное хранение.
+  `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится.
 - **Профиль и история**: `PengramHistory` — база удалёнок/изменёнок и сохранение медиа;
   `PengramHistoryActivity` и `PengramHistoryChatActivity` — просмотр списком и «как чат»;
   `PengramSpyAccountStripView` — «уголок» аккаунтов; `PengramProfileHistory`,
@@ -607,7 +607,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramConstructorActivity`, `PengramInteractivePreviewView`, `PengramMD3PreviewView`,
   `PengramDialogPreviewView`, `PengramMessagePreviewView`, `PengramSectionHero`,
   `PengramTabsMockView` — превью и конструктор.
-- **Меню, островок и кнопки**: `PengramChatMenuWrapper` — остров в меню чата;
+- **Меню, островок и кнопки**: `PengramChatMenuWrapper` — остров в меню чата (нативная попап-страница, «Назад» как у штатных «Уведомлений»);
   `PengramMessageIslandView` — остров сообщения; `PengramMenuItemsActivity` — перетаскивание
   пунктов; `PengramQuickToggles`, `PengramAccountOrder`; `PengramCylinderScroll`,
   `PengramCylinderWarp`, `PengramSwipePreview` — свайп-превью.

@@ -5,7 +5,6 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -16,6 +15,7 @@ import org.telegram.messenger.PengramHistory;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -26,11 +26,14 @@ import java.util.List;
  * Что именно внутри — решает пользователь: любой наш пункт можно перетащить
  * из основного меню в остров и обратно (Настройки → Pengram → Пункты меню чата).
  *
- * <p>Страница — САМАЯ ПРОСТАЯ вёрстка: ScrollView → вертикальный LinearLayout
- * с обычными пунктами. Никаких ActionBarPopupWindowLayout/fitItems/вложенных
- * scrollView — весь этот слой чужой механики уже один раз оставил страницу
- * пустой и чёрной. Фон и цвета пунктов считаются от одного источника
- * ({@link #pageBackground()}) — текст виден при любом разрешении темы.
+ * <p>Страница построена ровно как штатная страница «Уведомлений»
+ * ({@link ChatNotificationsPopupWrapper}): нативный
+ * {@link ActionBarPopupWindow.ActionBarPopupWindowLayout} с фитом пунктов и
+ * фоном попапа, а кнопка «Назад» закрывает только саму страницу острова через
+ * {@link PopupSwipeBackLayout#closeForeground()} — с той же анимацией, что у
+ * натива, и без закрытия всего меню. Раньше страница была голым ScrollView:
+ * стиль отличался от меню, «Назад» закрывала всё меню целиком, а аппаратная
+ * кнопка могла улететь в активность и выкинуть пользователя из чата.
  *
  * <p>Состав пересобирается прямо на открытом чате через {@link #setItems(List)},
  * а если штатная сборка вдруг упадёт — {@link #buildEmergencyPage} отдаёт
@@ -39,9 +42,7 @@ import java.util.List;
 public class PengramChatMenuWrapper {
 
     /** Корень страницы — то, что уходит в swipe-back попапа. */
-    public final ScrollView page;
-    /** Контент страницы (тёлка для пунктов) — поле сохранено для контрактов. */
-    public final LinearLayout windowLayout;
+    public final ActionBarPopupWindow.ActionBarPopupWindowLayout page;
 
     public interface Callback {
         void dismiss();
@@ -52,21 +53,20 @@ public class PengramChatMenuWrapper {
     private final long dialogId;
     private final Theme.ResourcesProvider resourcesProvider;
     private final Callback callback;
+    private final PopupSwipeBackLayout swipeBackLayout;
     private final ArrayList<Integer> items = new ArrayList<>();
 
     public PengramChatMenuWrapper(Context context, int account, long dialogId,
-                                  List<Integer> items, Theme.ResourcesProvider resourcesProvider, Callback callback) {
+                                  List<Integer> items, Theme.ResourcesProvider resourcesProvider, Callback callback,
+                                  PopupSwipeBackLayout swipeBackLayout) {
         this.account = account;
         this.dialogId = dialogId;
         this.resourcesProvider = resourcesProvider;
         this.callback = callback;
-        page = new ScrollView(context);
-        windowLayout = new LinearLayout(context);
-        windowLayout.setOrientation(LinearLayout.VERTICAL);
-        windowLayout.setBackground(new android.graphics.drawable.ColorDrawable(pageBackground()));
-        windowLayout.setMinimumWidth(AndroidUtilities.dp(220));
-        page.addView(windowLayout, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        this.swipeBackLayout = swipeBackLayout;
+        page = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, R.drawable.popup_fixed_alert2, resourcesProvider);
+        page.setFitItems(true);
+        page.setMinimumWidth(AndroidUtilities.dp(220));
         setItems(items);
     }
 
@@ -85,14 +85,22 @@ public class PengramChatMenuWrapper {
 
     private void rebuild() {
         // Сборка по-элементно: исключение на одном пункте не должно оставлять
-        // пустую чёрную страницу — остальные пункты и кнопка закрытия обязаны
+        // пустую чёрную страницу — остальные пункты и кнопка «Назад» обязаны
         // присутствовать всегда.
-        windowLayout.removeAllViews();
+        page.removeInnerViews();
         try {
-            final ActionBarMenuSubItem closeItem = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_arrow_back,
+            final ActionBarMenuSubItem backItem = ActionBarMenuItem.addItem(page, R.drawable.msg_arrow_back,
                     LocaleController.getString(R.string.Back), false, resourcesProvider);
-            closeItem.setOnClickListener(view -> callback.dismiss());
-            applyContrastColors(closeItem);
+            backItem.setOnClickListener(view -> {
+                // Как у штатных «Уведомлений»: назад — на предыдущую панель
+                // меню с анимацией, а не закрыть всё меню целиком.
+                if (swipeBackLayout != null) {
+                    swipeBackLayout.closeForeground();
+                } else {
+                    callback.dismiss();
+                }
+            });
+            applyContrastColors(backItem);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -121,7 +129,7 @@ public class PengramChatMenuWrapper {
                 icon = markIcon;
             }
         }
-        final ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, icon,
+        final ActionBarMenuSubItem item = ActionBarMenuItem.addItem(page, icon,
                 LocaleController.getString(PengramConfig.getChatItemTitle(id)), false, resourcesProvider);
         if (id == PengramConfig.CHAT_ITEM_VIEW_DELETED) {
             // меню должно открыться мгновенно, поэтому число берём из кэша
@@ -146,7 +154,7 @@ public class PengramChatMenuWrapper {
     private void addQuickAction(final int index) {
         final int icon = PengramConfig.getQuickActionType(index) == PengramConfig.QUICK_ACTION_FORWARD
                 ? R.drawable.msg_forward : R.drawable.msg_message;
-        final ActionBarMenuSubItem quick = ActionBarMenuItem.addItem(windowLayout, icon,
+        final ActionBarMenuSubItem quick = ActionBarMenuItem.addItem(page, icon,
                 PengramConfig.getQuickActionName(index), false, resourcesProvider);
         quick.setOnClickListener(view -> {
             callback.dismiss();
@@ -157,10 +165,10 @@ public class PengramChatMenuWrapper {
 
     /**
      * Контрастный цвет текста и иконки пункта страницы острова.
-     * Фон страницы задан в конструкторе цветом key_actionBarDefaultSubmenuBackground
-     * с тем же resourcesProvider; по этому же фону выбираем белый или почти-чёрный
-     * цвет пункта. Считаем контраст прямо от фактического фона, чтобы
-     * видимость была гарантирована при любом разрешении темы.
+     * Фон страницы — нативный попап (key_actionBarDefaultSubmenuBackground
+     * с тем же resourcesProvider); по этому же фону выбираем белый или
+     * почти-чёрный цвет пункта. Считаем контраст прямо от фактического фона,
+     * чтобы видимость была гарантирована при любом разрешении темы.
      */
     private int contrastForegroundColor() {
         final int bg = pageBackground();
@@ -169,7 +177,7 @@ public class PengramChatMenuWrapper {
     }
 
     /** Фактический фон страницы: провайдер темы чата, а при пустом ключе —
-     * базовая тема. Один источник и для заливки, и для расчёта контраста —
+     * базовая тема. Один источник и для фона попапа, и для расчёта контраста —
      * текст пунктов всегда виден на своём фоне. */
     private int pageBackground() {
         int bg = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
@@ -189,10 +197,12 @@ public class PengramChatMenuWrapper {
      * Неуязвимая страница на чистых TextView: её отдаёт фабрика, если штатная
      * сборка по какой-то причине упала. Раньше фабрика возвращала пустую
      * заглушку — пользователь видел «пусто, всё чёрное». Теперь даже сбой даёт
-     * рабочие кнопки закрытия и пунктов.
+     * рабочие кнопки «Назад» (той же страницы — через swipeBack, если он есть)
+     * и пунктов.
      */
     public static View buildEmergencyPage(Context context, Theme.ResourcesProvider provider,
-                                          List<Integer> islandItems, Callback callback) {
+                                          List<Integer> islandItems, Callback callback,
+                                          PopupSwipeBackLayout swipeBackLayout) {
         final LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setMinimumWidth(AndroidUtilities.dp(220));
@@ -204,7 +214,13 @@ public class PengramChatMenuWrapper {
         final int lumBg = ((bg >> 16) & 0xFF) * 299 + ((bg >> 8) & 0xFF) * 587 + (bg & 0xFF) * 114;
         final int fg = lumBg / 1000 < 140 ? 0xFFFFFFFF : 0xFF1C1C1E;
         addSimpleRow(context, root, LocaleController.getString(R.string.Back), fg,
-                v -> callback.dismiss());
+                v -> {
+                    if (swipeBackLayout != null) {
+                        swipeBackLayout.closeForeground();
+                    } else {
+                        callback.dismiss();
+                    }
+                });
         if (islandItems != null) {
             for (Integer id : islandItems) {
                 if (id == null) {

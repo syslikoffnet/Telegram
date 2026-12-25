@@ -28,7 +28,7 @@ settings = (java / 'ui/PengramSettingsActivity.java').read_text()
 # --- 4: остров — гарантированный контраст пунктов ---------------------------
 # цвет каждого пункта (назад, пункты меню, быстрые действия) считается
 # от фактического фона страницы
-assert 'applyContrastColors(closeItem)' in wrapper  # run421: одна кнопка «Назад/закрыть»
+assert 'applyContrastColors(backItem)' in wrapper  # кнопка «Назад» страницы острова
 assert 'applyContrastColors(item)' in wrapper
 assert 'applyContrastColors(quick)' in wrapper
 # run421: закрытие+пункты+быстрые = три вызова + определение

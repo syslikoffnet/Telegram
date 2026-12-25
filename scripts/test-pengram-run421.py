@@ -73,13 +73,14 @@ def main():
           and "setChildWarp(scroll.warp)" in cy and "child.setRotationX" not in cy)
 
     print("== Меню: страница без чужой механики + неуязвимая фабрика")
-    check("wrap: корень — ScrollView, контент — простой LinearLayout",
-          "public final ScrollView page;" in wr and "public final LinearLayout windowLayout;" in wr
-          and "windowLayout = new LinearLayout(context);" in wr)
-    check("wrap: фон и контраст — один источник pageBackground()",
-          "ColorDrawable(pageBackground())" in wr and "final int bg = pageBackground();" in wr)
-    check("wrap: кнопка закрытия всегда + по-элементные guard'ы",
-          "closeItem.setOnClickListener(view -> callback.dismiss());" in wr
+    check("wrap: корень — нативный попап-лейаут (как у «Уведомлений»)",
+          "public final ActionBarPopupWindow.ActionBarPopupWindowLayout page;" in wr
+          and "page = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, R.drawable.popup_fixed_alert2, resourcesProvider);" in wr
+          and "page.setFitItems(true);" in wr)
+    check("wrap: фон попапа нативный, контраст — от pageBackground()",
+          "R.drawable.popup_fixed_alert2" in wr and "final int bg = pageBackground();" in wr)
+    check("wrap: кнопка «Назад» через swipeBack + по-элементные guard'ы",
+          "swipeBackLayout.closeForeground();" in wr
           and wr.count("catch (Throwable e)") >= 4)
     check("wrap: emergency-страница на чистых TextView с пунктами",
           "public static View buildEmergencyPage(" in wr
@@ -88,9 +89,10 @@ def main():
     check("chat: фабрика возвращает wrapper.page, при сбое — emergency",
           "return wrapper.page;" in chat
           and "return org.telegram.ui.Components.PengramChatMenuWrapper.buildEmergencyPage(" in chat)
-    check("chat: фабрика больше не трогает getPopupLayout (убран NPE-источник)",
+    check("chat: фабрика передаёт swipeBack странице острова (как «Уведомления»)",
           "pengramCreateIslandView" in chat
-          and "headerItem.getPopupLayout().getSwipeBack()" not in chat.split("pengramCreateIslandView", 1)[1].split("\n    };", 1)[0])
+          and "headerItem.getPopupLayout().getSwipeBack()" in chat.split("pengramCreateIslandView", 1)[1].split("\n    };", 1)[0]
+          and "pengramMenuCallback, pengramSwipeBack)" in chat)
 
     print("== AMI: guard'ы штатной цепочки")
     check("ami: createPopupLayout — blur-фон под try/catch",

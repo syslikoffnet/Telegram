@@ -1991,6 +1991,19 @@ public class ChatActivity extends BaseFragment implements
         // исключение здесь превращало остров в пустую чёрную заглушку
         // («нету меню, всё чёрное»). Любая ошибка — в лог, на экран идёт
         // полноценная неуязвимая страница с кнопками.
+        // Как штатные «Уведомления»: странице острова нужен сам swipeBackLayout —
+        // его «Назад» закрывает только страницу (анимация назад к списку меню),
+        // а не всё меню целиком. getPopupLayout() создаёт лейаут при
+        // необходимости, поэтому вызов здесь безопасен (та же цепочка, что у
+        // фабрики уведомлений в этом же меню).
+        org.telegram.ui.Components.PopupSwipeBackLayout pengramSwipeBack = null;
+        try {
+            if (headerItem != null) {
+                pengramSwipeBack = headerItem.getPopupLayout().getSwipeBack();
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
         try {
             final org.telegram.ui.Components.PengramChatMenuWrapper wrapper =
                     new org.telegram.ui.Components.PengramChatMenuWrapper(
@@ -1999,7 +2012,7 @@ public class ChatActivity extends BaseFragment implements
                             getDialogId(),
                             org.telegram.messenger.PengramConfig.getChatIslandItems(),
                             themeDelegate,
-                            pengramMenuCallback);
+                            pengramMenuCallback, pengramSwipeBack);
             pengramMenuWrapper = wrapper;
             return wrapper.page;
         } catch (Throwable e) {
@@ -2007,7 +2020,7 @@ public class ChatActivity extends BaseFragment implements
             return org.telegram.ui.Components.PengramChatMenuWrapper.buildEmergencyPage(
                     getContext(), themeDelegate,
                     org.telegram.messenger.PengramConfig.getChatIslandItems(),
-                    pengramMenuCallback);
+                    pengramMenuCallback, pengramSwipeBack);
         }
     };
 
@@ -32648,7 +32661,7 @@ public class ChatActivity extends BaseFragment implements
         boolean showSuggestButton = false;
         boolean showSearchButton = chatMode == MODE_DEFAULT && ChatObject.isChannelOrGiga(currentChat);
         boolean showGigaGroupButton = false;
-        if (org.telegram.messenger.PengramLocalKeep.isLocalOnly(currentAccount)) {
+        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, dialogId)) {
             // Revoked account: keep the conversation read-only and never queue sends.
             if (bottomOverlayStartButton != null) {
                 bottomOverlayStartButton.setVisibility(View.INVISIBLE);
@@ -40267,6 +40280,24 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null && channelMembershipMenu.isShowing()) {
             if (invoked) channelMembershipMenu.dismiss();
             return false;
+        }
+        // Pengram: открыта вложенная страница меню шапки (остров «трёх точек»
+        // или «Уведомления») — «назад» возвращает на предыдущую панель меню с
+        // анимацией и ни в коем случае не выкидывает из чата. Страховка на
+        // случай, если фокус попапа потерян и событие дошло до активности.
+        if (headerItem != null) {
+            try {
+                final org.telegram.ui.Components.PopupSwipeBackLayout swipeBack =
+                        headerItem.getPopupLayout().getSwipeBack();
+                if (swipeBack != null && swipeBack.isForegroundOpen()) {
+                    if (invoked) {
+                        swipeBack.closeForeground(true);
+                    }
+                    return false;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
         }
         final Bulletin bulletin = Bulletin.getVisibleBulletin();
         if (bulletin != null && bulletin.getLayout() instanceof Bulletin.LottieLayoutWithReactions) {

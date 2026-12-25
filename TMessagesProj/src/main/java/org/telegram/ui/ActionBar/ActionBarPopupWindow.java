@@ -449,6 +449,13 @@ public class ActionBarPopupWindow extends PopupWindow {
         public boolean dispatchKeyEvent(KeyEvent event) {
             if (mOnDispatchKeyEventListener != null) {
                 mOnDispatchKeyEventListener.onDispatchKeyEvent(event);
+                // Слушатель уже отреагировал (закрыл вложенную страницу попапа
+                // или всё меню). «Назад» обязана считаться потреблённой здесь:
+                // иначе она уходит в активность и выкидывает пользователя с
+                // экрана, хотя попап уже всё закрыл сам.
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    return true;
+                }
             }
             return super.dispatchKeyEvent(event);
         }

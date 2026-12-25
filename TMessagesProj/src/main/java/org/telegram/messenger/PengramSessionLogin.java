@@ -97,11 +97,56 @@ public final class PengramSessionLogin {
      * Вход по уже разобранной сессии. Режим принимается только для
      * совместимости: любой из них означает прямой вход ключом.
      */
+    /** Идёт импорт именно в этот слот — события отзыва чужого ключа игнорируются локальной копией. */
+    public static boolean isImporting(int account) {
+        final Flow flow = active;
+        return flow != null && flow.account == account;
+    }
+
+    private static boolean slotHasAuthKeyId(int slot, long keyId) {
+        if (keyId == 0) {
+            return false;
+        }
+        final byte[] key = new byte[256];
+        try {
+            if (ConnectionsManager.getInstance(slot).copyAuthKey(key) == 0) {
+                return false;
+            }
+            return authKeyId(key) == keyId;
+        } catch (Throwable e) {
+            return false;
+        } finally {
+            java.util.Arrays.fill(key, (byte) 0);
+        }
+    }
+
     public static void start(final int targetAccount, final PengramSessionFormats.Account session,
                              final String mode, final Listener listener) {
         if (session == null || !session.isUsable() || authKeyId(session.authKey) == 0) {
             listener.onError("invalid_key");
             return;
+        }
+        final long keyId = authKeyId(session.authKey);
+        // Один ключ — один слот. Тот же постоянный ключ, уже живущий в другом
+        // слоте, импортировать нельзя: сервер отзовёт его у обоих, и живой
+        // аккаунт умрёт молча. Пользователь просто переключится на него.
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != targetAccount && UserConfig.getInstance(a).getClientUserId() != 0
+                    && slotHasAuthKeyId(a, keyId)) {
+                listener.onError("key_duplicated");
+                return;
+            }
+        }
+        // Слот занят живым аккаунтом: ни в коем случае не сносим его мёртвым
+        // файлом. Разрешаем только тот же ключ или тот же аккаунт из файла.
+        if (targetAccount >= 0 && targetAccount < UserConfig.MAX_ACCOUNT_COUNT
+                && UserConfig.getInstance(targetAccount).isClientActivated()
+                && !slotHasAuthKeyId(targetAccount, keyId)) {
+            final long slotUserId = UserConfig.getInstance(targetAccount).getClientUserId();
+            if (session.userId == 0 || session.userId != slotUserId) {
+                listener.onError("no_slot");
+                return;
+            }
         }
         cancel();
         final Flow flow = new Flow(targetAccount, session, listener);
@@ -182,6 +227,9 @@ public final class PengramSessionLogin {
 
     private static void succeed(Flow flow, TLRPC.TL_auth_authorization authorization) {
         active = null;
+        // Свежий живой вход: stale-маркер офлайн-копии слота обязан исчезнуть,
+        // сеть — проснуться, иначе новый аккаунт родился бы мёртвым.
+        PengramLocalKeep.clearLocalOnly(flow.account, true);
         flow.session.clear();
         flow.listener.onSuccess(authorization);
     }

@@ -71,9 +71,12 @@ assert 'removeView(view)' in menu.split('private void detach()', 1)[1].split('pu
 
 # --- 5. островок пересобирается без пересоздания попапа ------------------------
 assert 'public void setItems(List<Integer> newItems)' in wrapper
-assert 'windowLayout.removeAllViews();' in wrapper
-# run421: страница на простых View — одна кнопка «Назад» (всегда закрывает)
-assert wrapper.count('ActionBarMenuItem.addItem(windowLayout') == 3, 'пункты и быстрые действия должны добавляться в одном месте'
+assert 'page.removeInnerViews();' in wrapper
+# Страница — нативный попап-лейаут (как у штатных «Уведомлений»); «Назад»
+# закрывает только страницу острова через swipeBack, а не всё меню.
+assert wrapper.count('ActionBarMenuItem.addItem(page') == 3, 'пункты и быстрые действия должны добавляться в одном месте'
+assert 'swipeBackLayout.closeForeground();' in wrapper
+assert 'page.setFitItems(true);' in wrapper
 assert 'private void rebuild()' in wrapper
 assert 'getQuickActionCount()' in wrapper
 

@@ -172,6 +172,48 @@ public class ConnectionsManager extends BaseController {
         });
     }
 
+    // Pengram: локальная копия не должна душить сеть по одному событию натива.
+    // Отправляем запрос за сессию: сервер отвечает по-настоящему (сессия жива —
+    // ложный отзыв), AUTH_KEY_UNREGISTERED/DUPLICATED (сессия мертва) либо
+    // не отвечает по сетевым причинам (решение принимает вызывающий).
+    public void pengramConfirmSessionRevoked(java.util.function.Consumer<Integer> callback) {
+        try {
+            final java.util.concurrent.atomic.AtomicBoolean answered =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            TLRPC.TL_help_getNearestDc nearestDc = new TLRPC.TL_help_getNearestDc();
+            sendRequest(nearestDc, (response, error) -> {
+                if (!answered.compareAndSet(false, true)) {
+                    return;
+                }
+                int result = -1;
+                if (response != null) {
+                    result = 0;
+                } else if (error != null) {
+                    String text = error.text != null ? error.text.toLowerCase(java.util.Locale.US) : "";
+                    if (text.contains("auth_key_unregistered") || text.contains("session_revoked")
+                            || text.contains("auth_key_duplicated") || text.contains("session_password_needed")
+                            || error.code == 401 || text.contains("auth_key_invalid")) {
+                        result = 1;
+                    }
+                }
+                if (callback != null) {
+                    callback.accept(result);
+                }
+            }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagEnableUnauthorized);
+            // Никакого вывода при недоступной сети: вызывающий повторит позже.
+            AndroidUtilities.runOnUIThread(() -> {
+                if (callback != null && answered.compareAndSet(false, true)) {
+                    callback.accept(-1);
+                }
+            }, 30000);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            if (callback != null) {
+                callback.accept(-1);
+            }
+        }
+    }
+
     public void failNotRunningRequest(int requestToken) {
         Utilities.stageQueue.postRunnable(() -> {
             native_failNotRunningRequest(currentAccount, requestToken);

@@ -97,8 +97,13 @@ assert 'PengramHistory.removeChangeListener(pengramMarksListener)' in chat
 assert 'R.string.PengramOfflineCopy' in dialogs_ui
 assert 'R.string.PengramOfflineCopy' in avatar
 assert 'R.string.PengramOfflineCopy' in chat
-assert 'PengramLocalKeep.isLocalOnly(currentAccount)' in avatar
-assert 'PengramLocalKeep.isLocalOnly(currentAccount)' in chat
+# офлайн-копия — на уровне диалога: заявка на вход (не участник чата) ею не является
+assert 'PengramLocalKeep.isOfflineCopyDialog(currentAccount, parentFragment.getDialogId())' in avatar
+assert 'PengramLocalKeep.isOfflineCopyDialog(currentAccount, dialogId)' in chat
+assert 'public static boolean isOfflineCopyDialog(int account, long dialogId)' in keep
+# отзыв подтверждается живым запросом за сессию, а не душит сеть по событию натива
+assert 'pengramConfirmSessionRevoked' in connections
+assert 'scheduleRevocationCheck' in keep
 # явное «удалить у себя» сильнее локальной копии
 assert 'userDeletedGuard.containsKey(guardKey(account, dialogId, id))' in history
 assert 'account + ":" + dialogId + ":" + messageId' in history

@@ -1360,8 +1360,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             useOnlineColor = true;
             setTypingAnimation(true);
         }
-        if (org.telegram.messenger.PengramLocalKeep.isLocalOnly(currentAccount)
-                || chat != null && ChatObject.isNotInChat(chat)) {
+        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, parentFragment.getDialogId())) {
             newSubtitle = getString(R.string.PengramOfflineCopy);
             useOnlineColor = false;
             setTypingAnimation(false);

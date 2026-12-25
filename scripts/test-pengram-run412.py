@@ -31,9 +31,9 @@ profile = (java / 'ui/ProfileActivity.java').read_text()
 calllog = (java / 'ui/CallLogActivity.java').read_text()
 
 # --- 1. Меню Pengram: анти-чёрная страница ----------------------------------
-assert 'ColorDrawable(' in wrapper
+assert 'R.drawable.popup_fixed_alert2' in wrapper  # нативный фон попапа
 assert 'Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider)' in wrapper
-assert 'windowLayout.setBackground(' in wrapper
+assert 'page.setFitItems(true);' in wrapper
 
 # --- 2. Ключи: по умолчанию стекло шапки выкл, цилиндр выкл ------------------
 # Дубль-стекла больше нет ни ключа, ни сеттера: единственным механизмом

@@ -1,18 +1,33 @@
 package org.telegram.messenger;
 
+import org.telegram.tgnet.ConnectionsManager;
+
 /**
  * Pengram: локальная копия аккаунта.
  *
  * <p>Серверные удаления чатов и сообщений не должны стирать уже полученную
- * локальную историю. Если сервер отзывает сессию, аккаунт остаётся доступен
- * только для чтения из локального кэша; состояние офлайн-копии сохраняется
- * между перезапусками приложения.
+ * локальную историю. Если сервер действительно отзывает сессию, аккаунт
+ * остаётся доступен только для чтения из локального кэша; состояние
+ * офлайн-копии сохраняется между перезапусками приложения.
+ *
+ * <p>Маркер локальной копии ставится не по одному событию отзыва: нативный
+ * onLogout приходит и по транзиентам (пересоздание ключа при входе по файлу
+ * сессии, смена бэкенда, гонка «старый logout после свежего входа»). Поэтому
+ * отзыв сначала подтверждается живым запросом за сессию
+ * ({@link ConnectionsManager#pengramConfirmSessionRevoked}): сеть душим только
+ * когда сервер сам сказал «сессия мертва». Если сессия жива — маркер снимается
+ * сам, в том числе после перезапуска с ложным маркером от старой сборки.
+ * При недоступной сети выводов не делаем: проверка повторяется позже.
  */
 public final class PengramLocalKeep {
 
     /** включена ли локальная копия (по умолчанию — да) */
     public static final String KEY_ENABLED = "localKeep";
     private static final String KEY_LOCAL_ONLY_PREFIX = "localOnlyRevokedAccount_";
+
+    /** Идёт проверка живости сессии по слоту (антидубликат событий onLogout). */
+    private static final java.util.Set<Integer> revocationChecks =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     private PengramLocalKeep() {
     }
@@ -28,6 +43,13 @@ public final class PengramLocalKeep {
     public static void setEnabled(boolean value) {
         PengramConfig.setBool(KEY_ENABLED, value);
         if (value) {
+            // Маркер мог остаться от ложного срабатывания: при включении все
+            // помеченные слоты перепроверяются — живые сессии лечатся сами.
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (isLocalOnly(account) && UserConfig.getInstance(account).getClientUserId() != 0) {
+                    scheduleRevocationCheck(account, true, 0);
+                }
+            }
             return;
         }
         // Turning the feature off intentionally resumes those sessions and removes
@@ -56,28 +78,140 @@ public final class PengramLocalKeep {
     }
 
     /**
-     * Сессия отозвана. Возвращает true, если аккаунт надо оставить локальной
-     * копией. Маркер привязан к слоту и сохраняется между перезапусками, чтобы
-     * запуск приложения не возобновлял сеть для отозванной сессии.
+     * Этот диалог — офлайн-копия: либо весь аккаунт в локальном режиме, либо
+     * сервер больше не считает нас участником этого чата (выгнали/вышли), а
+     * строка диалога удержана локальной копией. Чаты, в которые мы никогда не
+     * вступали и заявки на которые ещё не одобрены, сюда НЕ попадают: у них
+     * нет строки диалога, и там работает штатная логика вступления.
+     */
+    public static boolean isOfflineCopyDialog(int account, long dialogId) {
+        if (!isEnabled() || dialogId == 0 || account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) {
+            return false;
+        }
+        if (isLocalOnly(account)) {
+            return true;
+        }
+        if (dialogId > 0) {
+            return false;
+        }
+        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+        if (chat == null || !ChatObject.isNotInChat(chat)) {
+            return false;
+        }
+        return MessagesController.getInstance(account).getDialog(dialogId) != null;
+    }
+
+    /**
+     * Сессия отозвана (событие натива). Возвращает true, если ответственность
+     * за слот мы взяли: штатный logout пропускается, а подтверждение отзыва
+     * запросом к серверу решает, душить ли сеть маркером локальной копии.
+     * Возвращает false только когда фича выключена или слот пуст — тогда
+     * работает штатный выход из аккаунта.
      */
     public static boolean keepRevokedAccount(int account) {
         if (!isEnabled() || account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT
                 || UserConfig.getInstance(account).getClientUserId() == 0) {
             return false;
         }
-        PengramConfig.setBool(localOnlyKey(account), true);
-        try {
-            org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
-            notifyLocalOnlyChanged(account);
+        if (PengramSessionLogin.isImporting(account)) {
+            // Идёт вход по файлу сессии (или только что завершился): событие
+            // отзыва старого ключа к живому слоту отношения не имеет, а его
+            // дальнейшую судьбу ведёт поток импорта.
             return true;
-        } catch (Throwable e) {
-            FileLog.e(e);
-            clearLocalOnly(account, false);
-            return false;
         }
+        if (isLocalOnly(account)) {
+            try {
+                org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            return true;
+        }
+        scheduleRevocationCheck(account, false, 0);
+        return true;
     }
 
-    /** Re-apply the native network pause after process restart/native re-init. */
+    /**
+     * Ручная перепроверка из интерфейса офлайн-копии: снимаем маркер, сеть
+     * возобновляем; если сервер подтвердит отзыв — слот снова станет копией.
+     */
+    public static void retryRevokedAccount(int account) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) {
+            return;
+        }
+        clearLocalOnly(account, true);
+        scheduleRevocationCheck(account, false, 0);
+    }
+
+    /**
+     * Проверка живости сессии с отсрочкой и повторами при недоступной сети.
+     * alreadyMarked — слот уже был помечен (старт приложения, ручная проверка):
+     * если подтвердить живость не удалось из-за сети, старый маркер не снимаем.
+     */
+    private static void scheduleRevocationCheck(final int account, final boolean alreadyMarked, final int attempt) {
+        synchronized (revocationChecks) {
+            if (!revocationChecks.add(account)) {
+                return;
+            }
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                // Маркер мог переживать паузу сети (рестарт, исчерпанные повторы):
+                // пробный запрос обязан физически уйти, иначе вердикт не получить
+                // никогда. Сеть будим, маркер до вердикта не снимаем — интерфейс
+                // продолжит показывать офлайн-копию, а подтверждённый отзыв
+                // заново поставит паузу.
+                if (isLocalOnly(account)) {
+                    try {
+                        org.telegram.tgnet.ConnectionsManager.native_resumeNetwork(account, false);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                }
+                ConnectionsManager.getInstance(account).pengramConfirmSessionRevoked(result -> {
+                    synchronized (revocationChecks) {
+                        revocationChecks.remove(account);
+                    }
+                    if (result != null && result.intValue() == 1) {
+                        // Сервер подтвердил: сессию отозвали по-настоящему.
+                        if (isEnabled() && !PengramSessionLogin.isImporting(account)
+                                && UserConfig.getInstance(account).getClientUserId() != 0) {
+                            PengramConfig.setBool(localOnlyKey(account), true);
+                            try {
+                                org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
+                            } catch (Throwable e) {
+                                FileLog.e(e);
+                            }
+                            notifyLocalOnlyChanged(account);
+                        }
+                    } else if (result != null && result.intValue() == 0) {
+                        // Сессия жива: ложный маркер (если был) снимается сам.
+                        if (alreadyMarked || isLocalOnly(account)) {
+                            clearLocalOnly(account, true);
+                        }
+                    } else if (attempt < 5) {
+                        // Сеть недоступна — выводов не делаем, повторяем позже.
+                        scheduleRevocationCheck(account, alreadyMarked, attempt + 1);
+                    } else if (alreadyMarked) {
+                        // Опровергнуть старый маркер не смогли — остаёмся офлайн
+                        // до следующего запуска или ручной проверки.
+                        try {
+                            org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    }
+                });
+            } catch (Throwable e) {
+                FileLog.e(e);
+                synchronized (revocationChecks) {
+                    revocationChecks.remove(account);
+                }
+            }
+        }, attempt == 0 ? 2500 : 30000);
+    }
+
+    /** Re-check the persisted marker after process restart/native re-init: never pause on faith again. */
     public static boolean restoreLocalOnlyNetwork(int account) {
         if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) {
             return false;
@@ -89,13 +223,8 @@ public final class PengramLocalKeep {
         if (!isLocalOnly(account) || UserConfig.getInstance(account).getClientUserId() == 0) {
             return false;
         }
-        try {
-            org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
-            return true;
-        } catch (Throwable e) {
-            FileLog.e(e);
-            return false;
-        }
+        scheduleRevocationCheck(account, true, 0);
+        return true;
     }
 
     /** Clear the marker when the slot is intentionally logged out or reused. */
