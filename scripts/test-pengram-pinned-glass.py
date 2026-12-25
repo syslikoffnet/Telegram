@@ -85,6 +85,7 @@ assert 'setIslandStyle(style)' in ctx and 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне
 assert 'FileLoader.getInstance(UserConfig.selectedAccount)' in ctx
 assert 'FileLoader.getInstance()' not in ctx  # getInstance требует номер аккаунта (CI #570)
+assert 'getPathToAttach(thumb, true)' in ctx  # перегрузка (TLObject, boolean); (thumb, String) не существует
 assert 'BTN_HEADER_ISLAND_STYLE' in settings
 for locale in ('values', 'values-ru'):
     resources = ET.parse(root / f'TMessagesProj/src/main/res/{locale}/strings.xml')

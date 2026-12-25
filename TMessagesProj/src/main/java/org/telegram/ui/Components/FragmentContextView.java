@@ -2481,7 +2481,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         try {
             if (document.thumbs != null && !document.thumbs.isEmpty()) {
                 final TLRPC.PhotoSize thumb = document.thumbs.get(0);
-                final java.io.File thumbFile = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(thumb, FileLoader.getAttachFileName(thumb));
+                final java.io.File thumbFile = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(thumb, true);
                 if (thumbFile != null && thumbFile.exists()) {
                     final Bitmap bitmap = BitmapFactory.decodeFile(thumbFile.getAbsolutePath());
                     if (bitmap != null && !bitmap.isRecycled()) {
