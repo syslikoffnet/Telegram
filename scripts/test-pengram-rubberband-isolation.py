@@ -63,6 +63,7 @@ def main():
 
     # 5. Тестовый workflow отдельный и ручной; основная сборка не тронута.
     assert 'workflow_dispatch' in workflow
+    assert 'rubberband-engine/**' in workflow
     assert '-PuseRubberBand' in workflow
     assert 'useRubberBand' not in main_workflow
 

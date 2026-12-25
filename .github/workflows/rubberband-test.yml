@@ -5,6 +5,21 @@ name: Rubber Band test build
 
 on:
   workflow_dispatch:
+  # Пуш-триггер по путям модуля: GitHub не даёт запустить workflow_dispatch
+  # для workflow, которого нет на default-ветке, а так любая правка модуля
+  # сразу проверяется сборкой. Основную CI этот workflow не трогает.
+  push:
+    branches:
+      - "arena/*"
+      - master
+    paths:
+      - "rubberband-engine/**"
+      - ".github/workflows/rubberband-test.yml"
+      - "scripts/test-pengram-rubberband-isolation.py"
+      - "TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceChanger.java"
+      - "TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceEngine.java"
+      - "settings.gradle"
+      - "TMessagesProj_AppStandalone/build.gradle"
 
 permissions:
   actions: read
