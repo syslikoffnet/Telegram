@@ -99,7 +99,7 @@ assert 'R.string.PengramOfflineCopy' in avatar
 assert 'R.string.PengramOfflineCopy' in chat
 # офлайн-копия — на уровне диалога: заявка на вход (не участник чата) ею не является
 assert 'PengramLocalKeep.isOfflineCopyDialog(currentAccount, parentFragment.getDialogId())' in avatar
-assert 'PengramLocalKeep.isOfflineCopyDialog(currentAccount, dialogId)' in chat
+assert 'PengramLocalKeep.isOfflineCopyDialog(currentAccount, getDialogId())' in chat
 assert 'public static boolean isOfflineCopyDialog(int account, long dialogId)' in keep
 # отзыв подтверждается живым запросом за сессию, а не душит сеть по событию натива
 assert 'pengramConfirmSessionRevoked' in connections

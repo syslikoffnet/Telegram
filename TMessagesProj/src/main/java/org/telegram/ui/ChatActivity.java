@@ -32661,7 +32661,7 @@ public class ChatActivity extends BaseFragment implements
         boolean showSuggestButton = false;
         boolean showSearchButton = chatMode == MODE_DEFAULT && ChatObject.isChannelOrGiga(currentChat);
         boolean showGigaGroupButton = false;
-        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, dialogId)) {
+        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, getDialogId())) {
             // Revoked account: keep the conversation read-only and never queue sends.
             if (bottomOverlayStartButton != null) {
                 bottomOverlayStartButton.setVisibility(View.INVISIBLE);
