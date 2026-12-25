@@ -966,7 +966,52 @@ public class PengramLyrics {
         return common;
     }
 
+    /**
+     * Совпадение токенов имени исполнителя: как commonTokens, плюс префиксное
+     * совпадение («Трофим» из ID3 против «Трофимов» в каталоге). Только здесь:
+     * названия песен такой вольности не получают, а чужое имя всё равно
+     * отсекают название трека и длительность.
+     */
+    private static int commonArtistTokens(ArrayList<String> a, ArrayList<String> b) {
+        final java.util.HashSet<Integer> used = new java.util.HashSet<>();
+        int common = 0;
+        for (String left : a) {
+            for (int i = 0; i < b.size(); ++i) {
+                if (used.contains(i)) continue;
+                final String right = b.get(i);
+                if (left.equals(right)
+                        || (left.length() >= 5 && right.length() >= 5 && editDistanceAtMostOne(left, right) <= 1)
+                        || artistPrefixMatch(left, right)) {
+                    used.add(i);
+                    common++;
+                    break;
+                }
+            }
+        }
+        return common;
+    }
+
+    private static boolean artistPrefixMatch(String a, String b) {
+        final int min = Math.min(a.length(), b.length());
+        if (min < 4 || Math.abs(a.length() - b.length()) > 3) {
+            return false;
+        }
+        return a.startsWith(b) || b.startsWith(a);
+    }
+
     private static boolean titleGate(String wantTitle, String gotTitle) {
+        if (titleGateExact(wantTitle, gotTitle)) return true;
+        // «Поручик - Трофимов Сергей» в ID3 против каталожного «Поручик»:
+        // хвост после последнего « - » — оформление файла (автор, часть
+        // серии), а не часть названия. Пробуем голову с обеих сторон;
+        // издание (live/remix/…) обязано совпасть уже в titleGateExact.
+        final String wantHead = headBeforeDash(wantTitle);
+        if (wantHead != null && titleGateExact(wantHead, gotTitle)) return true;
+        final String gotHead = headBeforeDash(gotTitle);
+        return gotHead != null && titleGateExact(wantTitle, gotHead);
+    }
+
+    private static boolean titleGateExact(String wantTitle, String gotTitle) {
         if (!versionCompatible(wantTitle, gotTitle)) return false;
         if (norm(wantTitle).equals(norm(gotTitle))) return true;
         final ArrayList<String> want = tokens(coreTitle(wantTitle));
@@ -976,6 +1021,19 @@ public class PengramLyrics {
         final int small = Math.min(want.size(), got.size());
         final int big = Math.max(want.size(), got.size());
         return common >= small && big - small <= 1;
+    }
+
+    /** голова названия до последнего « - »; null, если разделителя нет */
+    private static String headBeforeDash(String title) {
+        if (TextUtils.isEmpty(title)) {
+            return null;
+        }
+        final int dash = title.lastIndexOf(" - ");
+        if (dash <= 0) {
+            return null;
+        }
+        final String head = title.substring(0, dash).trim();
+        return head.isEmpty() ? null : head;
     }
 
     private static boolean artistGate(String wantArtist, String gotArtist) {
@@ -989,7 +1047,7 @@ public class PengramLyrics {
         final ArrayList<String> want = tokens(stripParenGroups(wantLead));
         final ArrayList<String> got = tokens(stripParenGroups(gotLead));
         if (want.isEmpty() || got.isEmpty()) return false;
-        final int common = commonTokens(want, got);
+        final int common = commonArtistTokens(want, got);
         final int min = Math.min(want.size(), got.size());
         final int max = Math.max(want.size(), got.size());
         // Числовые токены имени («Baby 19») — отличительный признак исполнителя:
@@ -1995,6 +2053,12 @@ public class PengramLyrics {
         final ArrayList<String[]> out = new ArrayList<>();
         addVariant(out, artist, title);
         addVariant(out, artist, stripCredits(title));
+        // «Название - Автор» в ID3: каталог ищет по чистому названию
+        final String headTitle = headBeforeDash(title);
+        if (headTitle != null) {
+            addVariant(out, artist, headTitle);
+            addVariant(out, "", headTitle);
+        }
         addVariant(out, stripFeat(artist), stripCredits(stripPresentationNoise(title)));
         addVariant(out, stripFeat(artist), stripPresentationNoise(title));
         addVariant(out, norm(stripFeat(artist)), norm(stripPresentationNoise(title)));
@@ -2324,6 +2388,10 @@ public class PengramLyrics {
             final String coreQuery = stripParenGroups(title).trim();
             if (!coreQuery.equalsIgnoreCase(title) && !coreQuery.isEmpty()) {
                 queries.add((TextUtils.isEmpty(artist) ? "" : artist + " ") + coreQuery);
+            }
+            final String headQuery = headBeforeDash(title);
+            if (headQuery != null && !TextUtils.isEmpty(artist)) {
+                queries.add(artist + " " + headQuery);
             }
             if (!TextUtils.isEmpty(artist)) {
                 queries.add(title);

@@ -2411,7 +2411,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 return;
             }
             if (state == PengramLyrics.STATE_FOUND && !TextUtils.isEmpty(raw)) {
-                pengramTicker.setLyrics(raw, duration);
+                // Без таймкодов первая строка в шапке висит там весь трек —
+                // показываем вместо неё название (бегущая строка пронесёт
+                // его, если не помещается).
+                final String tickerLyrics = PengramLyrics.hasTimings(PengramLyrics.parse(raw))
+                        ? raw : PengramLyrics.titleOf(messageObject);
+                pengramTicker.setLyrics(tickerLyrics, duration);
                 if (pengramTicker.isEmpty()) {
                     pengramHideTicker();
                     return;

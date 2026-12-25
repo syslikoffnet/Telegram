@@ -475,11 +475,17 @@ public class PengramLyricsView extends View {
             }
             return result;
         }
-        // Без реальных таймкодов нельзя угадывать, какая строка звучит:
-        // в полном экране оставляем обычный читаемый текст, в компактной шапке — первую строку.
+        // Без таймкодов строку оцениваем равномерно по прогрессу трека — та же
+        // модель, что в lineProgress(): полный экран получает анимацию и
+        // автоскролл вместо замершего текста. В компактной шапке оценку не
+        // показываем: для текста без таймкодов туда приходит название трека.
         // В витрине анимаций строка всегда одна и она всегда «активная» — иначе
         // предпросмотр рисовался бы обычным текстом и анимация была не видна.
-        return tickerMode || previewMode ? 0 : -1;
+        if (tickerMode || previewMode) {
+            return 0;
+        }
+        final int estimated = (int) (progress * lines.size());
+        return Math.max(0, Math.min(lines.size() - 1, estimated));
     }
 
     @Override
@@ -504,7 +510,7 @@ public class PengramLyricsView extends View {
         final int line = currentLine();
         if (line != activeLine) {
             activeLine = line;
-            enterAnim = timed ? 0 : 1;
+            enterAnim = 0;
             if (tickerMode) {
                 // Новая строка всегда начинает показываться с первого символа.
                 tickerScrollX = tickerTargetX = 0;
@@ -569,7 +575,7 @@ public class PengramLyricsView extends View {
             }
             canvas.save();
             canvas.translate(0, top);
-            if (!timed && !(previewMode && a == activeLine)) {
+            if (!timed && (a != activeLine || tickerMode)) {
                 textPaint.setColor(baseColor);
                 textPaint.clearShadowLayer();
                 layout.draw(canvas);
@@ -609,7 +615,7 @@ public class PengramLyricsView extends View {
                 // подсветка, бегущая строка и анимации не должны зависеть от
                 // того, нашлись ли таймкоды и какая открыта вкладка.
                 || (tickerMode && playing && !layouts.isEmpty())
-                || (playing && interpolate && (timed || animated(anim)));
+                || (playing && interpolate && (timed || animated(anim) || (!tickerMode && !previewMode && activeLine >= 0)));
         // Экономию «подсветка не сдвинулась — кадр не нужен» в шапке не
         // применяем: там двигается ещё и бегущая строка.
         if (moving && playing && !previewMode && !tickerMode && !animated(anim)
