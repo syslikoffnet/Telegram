@@ -4460,6 +4460,14 @@ public class PengramConfig {
         return true;
     }
 
+    /** Ручные правки синхронизации текстов: личные сдвиги (off_*), отказы (rej_*)
+     *  и итог обучения. Сами тексты песен — кеш, токен сервиса — секрет:
+     *  они в бэкап не едут, только поправки пользователя. */
+    private static boolean isLyricsFixKey(String key) {
+        return key.startsWith("off_") || key.startsWith("rej_")
+                || "learned_offset".equals(key) || "learned_count".equals(key);
+    }
+
     private static boolean isWellFormedSettingKey(String key) {
         if (key == null || key.isEmpty() || key.length() > 128) {
             return false;
@@ -4665,6 +4673,15 @@ public class PengramConfig {
             final SharedPreferences mainPrefs = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
             if (mainPrefs.contains("bubbleRadius")) count++;
             if (mainPrefs.contains("fons_size")) count++;
+            if (mainPrefs.contains("useSystemEmoji")) count++;
+            if (mainPrefs.contains("view_animations")) count++;
+            count += ApplicationLoader.applicationContext.getSharedPreferences("pengram_music_favorites", Context.MODE_PRIVATE).getAll().size();
+            final SharedPreferences lyricsCountPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_lyrics", Context.MODE_PRIVATE);
+            for (String key : lyricsCountPrefs.getAll().keySet()) {
+                if (isLyricsFixKey(key)) {
+                    count++;
+                }
+            }
         }
         return count;
     }
@@ -4747,8 +4764,40 @@ public class PengramConfig {
                     visualObj.put("fons_size", mainPrefs.getInt("fons_size", SharedConfig.fontSize));
                     count++;
                 }
+                if (mainPrefs.contains("useSystemEmoji")) {
+                    visualObj.put("useSystemEmoji", mainPrefs.getBoolean("useSystemEmoji", SharedConfig.useSystemEmoji));
+                    count++;
+                }
+                if (mainPrefs.contains("view_animations")) {
+                    visualObj.put("view_animations", mainPrefs.getBoolean("view_animations", SharedConfig.animationsEnabled()));
+                    count++;
+                }
                 if (visualObj.length() > 0) {
                     root.put("visual", visualObj);
+                }
+                final SharedPreferences favoritesPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_music_favorites", Context.MODE_PRIVATE);
+                final org.json.JSONObject favoritesObj = new org.json.JSONObject();
+                final org.json.JSONObject favoritesTypes = new org.json.JSONObject();
+                for (java.util.Map.Entry<String, ?> entry : favoritesPrefs.getAll().entrySet()) {
+                    if (isWellFormedSettingKey(entry.getKey())) {
+                        count += putTypedJsonEntry(favoritesObj, favoritesTypes, entry.getKey(), entry.getValue());
+                    }
+                }
+                if (favoritesObj.length() > 0) {
+                    root.put("musicFavorites", favoritesObj);
+                    root.put("musicFavoritesTypes", favoritesTypes);
+                }
+                final SharedPreferences lyricsPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_lyrics", Context.MODE_PRIVATE);
+                final org.json.JSONObject lyricsObj = new org.json.JSONObject();
+                final org.json.JSONObject lyricsTypes = new org.json.JSONObject();
+                for (java.util.Map.Entry<String, ?> entry : lyricsPrefs.getAll().entrySet()) {
+                    if (isLyricsFixKey(entry.getKey())) {
+                        count += putTypedJsonEntry(lyricsObj, lyricsTypes, entry.getKey(), entry.getValue());
+                    }
+                }
+                if (lyricsObj.length() > 0) {
+                    root.put("lyricsFixes", lyricsObj);
+                    root.put("lyricsFixesTypes", lyricsTypes);
                 }
             }
             root.put("count", count);
@@ -4885,6 +4934,52 @@ public class PengramConfig {
                         }
                     }
                 }
+                final org.json.JSONObject favoritesObj = root.optJSONObject("musicFavorites");
+                if (favoritesObj != null && favoritesObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject favoritesTypes = root.optJSONObject("musicFavoritesTypes");
+                    final java.util.Map<String, ?> currentFavorites = ApplicationLoader.applicationContext
+                            .getSharedPreferences("pengram_music_favorites", Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> favoriteKeys = favoritesObj.keys();
+                    while (favoriteKeys.hasNext()) {
+                        final String k = favoriteKeys.next();
+                        if (!isWellFormedSettingKey(k)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        final String dt = favoritesTypes != null ? favoritesTypes.optString(k, null) : null;
+                        final Object importedValue = favoritesObj.get(k);
+                        if (!isCompatibleImportValue(currentFavorites.get(k), importedValue, dt)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentFavorites.get(k), importedValue, dt)) {
+                            preview.changed++;
+                        }
+                    }
+                }
+                final org.json.JSONObject lyricsObj = root.optJSONObject("lyricsFixes");
+                if (lyricsObj != null && lyricsObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject lyricsTypes = root.optJSONObject("lyricsFixesTypes");
+                    final java.util.Map<String, ?> currentLyrics = ApplicationLoader.applicationContext
+                            .getSharedPreferences("pengram_lyrics", Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> lyricsKeys = lyricsObj.keys();
+                    while (lyricsKeys.hasNext()) {
+                        final String k = lyricsKeys.next();
+                        if (!isLyricsFixKey(k)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        final String dt = lyricsTypes != null ? lyricsTypes.optString(k, null) : null;
+                        final Object importedValue = lyricsObj.get(k);
+                        if (!isCompatibleImportValue(currentLyrics.get(k), importedValue, dt)) {
+                            preview.skipped++;
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentLyrics.get(k), importedValue, dt)) {
+                            preview.changed++;
+                        }
+                    }
+                }
             }
             preview.valid = true;
             return preview;
@@ -4956,6 +5051,48 @@ public class PengramConfig {
                         }
                     }
                 }
+                final org.json.JSONObject favoritesObj = root.optJSONObject("musicFavorites");
+                if (favoritesObj != null && favoritesObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject favoritesTypes = root.optJSONObject("musicFavoritesTypes");
+                    final java.util.Map<String, ?> currentFavorites = ApplicationLoader.applicationContext
+                            .getSharedPreferences("pengram_music_favorites", Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> favoriteKeys = favoritesObj.keys();
+                    while (favoriteKeys.hasNext()) {
+                        final String k = favoriteKeys.next();
+                        if (!isWellFormedSettingKey(k)) {
+                            continue;
+                        }
+                        final String dt = favoritesTypes != null ? favoritesTypes.optString(k, null) : null;
+                        final Object importedValue = favoritesObj.get(k);
+                        if (!isCompatibleImportValue(currentFavorites.get(k), importedValue, dt)) {
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentFavorites.get(k), importedValue, dt)) {
+                            diff++;
+                        }
+                    }
+                }
+                final org.json.JSONObject lyricsObj = root.optJSONObject("lyricsFixes");
+                if (lyricsObj != null && lyricsObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject lyricsTypes = root.optJSONObject("lyricsFixesTypes");
+                    final java.util.Map<String, ?> currentLyrics = ApplicationLoader.applicationContext
+                            .getSharedPreferences("pengram_lyrics", Context.MODE_PRIVATE).getAll();
+                    final java.util.Iterator<String> lyricsKeys = lyricsObj.keys();
+                    while (lyricsKeys.hasNext()) {
+                        final String k = lyricsKeys.next();
+                        if (!isLyricsFixKey(k)) {
+                            continue;
+                        }
+                        final String dt = lyricsTypes != null ? lyricsTypes.optString(k, null) : null;
+                        final Object importedValue = lyricsObj.get(k);
+                        if (!isCompatibleImportValue(currentLyrics.get(k), importedValue, dt)) {
+                            continue;
+                        }
+                        if (!importedValueEqualsCurrent(currentLyrics.get(k), importedValue, dt)) {
+                            diff++;
+                        }
+                    }
+                }
             }
             return diff;
         } catch (Throwable e) {
@@ -5016,6 +5153,12 @@ public class PengramConfig {
         java.util.ArrayList<String> importMainRemovable = null;
         java.util.Map<String, Object> importAiSnapshot = null;
         SharedPreferences importAiPrefs = null;
+        java.util.Map<String, Object> importFavoritesSnapshot = null;
+        java.util.ArrayList<String> importFavoritesRemovable = null;
+        SharedPreferences importFavoritesPrefs = null;
+        java.util.Map<String, Object> importLyricsSnapshot = null;
+        java.util.ArrayList<String> importLyricsRemovable = null;
+        SharedPreferences importLyricsPrefs = null;
         try {
             final org.json.JSONObject root = new org.json.JSONObject(json.trim());
             if (!root.has("pengram") || !root.has("values")) {
@@ -5115,9 +5258,80 @@ public class PengramConfig {
                         mainEdit.putInt("fons_size", fontSize);
                         visualChanged = true;
                     }
+                    if (visualObj.has("useSystemEmoji")) {
+                        SharedConfig.useSystemEmoji = visualObj.optBoolean("useSystemEmoji", SharedConfig.useSystemEmoji);
+                        mainEdit.putBoolean("useSystemEmoji", SharedConfig.useSystemEmoji);
+                        visualChanged = true;
+                    }
+                    if (visualObj.has("view_animations")) {
+                        final boolean animations = visualObj.optBoolean("view_animations", SharedConfig.animationsEnabled());
+                        SharedConfig.setAnimationsEnabled(animations);
+                        mainEdit.putBoolean("view_animations", animations);
+                        visualChanged = true;
+                    }
                     if (visualChanged) {
                         mainEdit.apply();
                     }
+                }
+                final org.json.JSONObject favoritesObj = root.optJSONObject("musicFavorites");
+                if (favoritesObj != null && favoritesObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject favoritesTypes = root.optJSONObject("musicFavoritesTypes");
+                    final SharedPreferences favoritesPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_music_favorites", Context.MODE_PRIVATE);
+                    importFavoritesPrefs = favoritesPrefs;
+                    importFavoritesSnapshot = new java.util.HashMap<>();
+                    for (java.util.Map.Entry<String, ?> entry : favoritesPrefs.getAll().entrySet()) {
+                        importFavoritesSnapshot.put(entry.getKey(), copyPrefValue(entry.getValue()));
+                    }
+                    importFavoritesRemovable = new java.util.ArrayList<>();
+                    final SharedPreferences.Editor favoritesEdit = favoritesPrefs.edit();
+                    final java.util.Map<String, ?> currentFavorites = favoritesPrefs.getAll();
+                    final java.util.Iterator<String> favoriteKeys = favoritesObj.keys();
+                    while (favoriteKeys.hasNext()) {
+                        final String k = favoriteKeys.next();
+                        if (!isWellFormedSettingKey(k)) {
+                            continue;
+                        }
+                        importFavoritesRemovable.add(k);
+                        favoritesEdit.remove(k);
+                        final String dt = favoritesTypes != null ? favoritesTypes.optString(k, null) : null;
+                        final Object importedValue = favoritesObj.get(k);
+                        if (!isCompatibleImportValue(currentFavorites.get(k), importedValue, dt)) {
+                            continue;
+                        }
+                        applyTypedJsonEntry(favoritesEdit, k, importedValue, dt);
+                    }
+                    favoritesEdit.apply();
+                }
+                final org.json.JSONObject lyricsObj = root.optJSONObject("lyricsFixes");
+                if (lyricsObj != null && lyricsObj.length() <= MAX_IMPORT_KEYS) {
+                    final org.json.JSONObject lyricsTypes = root.optJSONObject("lyricsFixesTypes");
+                    final SharedPreferences lyricsPrefs = ApplicationLoader.applicationContext.getSharedPreferences("pengram_lyrics", Context.MODE_PRIVATE);
+                    importLyricsPrefs = lyricsPrefs;
+                    importLyricsSnapshot = new java.util.HashMap<>();
+                    for (java.util.Map.Entry<String, ?> entry : lyricsPrefs.getAll().entrySet()) {
+                        if (isLyricsFixKey(entry.getKey())) {
+                            importLyricsSnapshot.put(entry.getKey(), copyPrefValue(entry.getValue()));
+                        }
+                    }
+                    importLyricsRemovable = new java.util.ArrayList<>();
+                    final SharedPreferences.Editor lyricsEdit = lyricsPrefs.edit();
+                    final java.util.Map<String, ?> currentLyrics = lyricsPrefs.getAll();
+                    final java.util.Iterator<String> lyricsKeys = lyricsObj.keys();
+                    while (lyricsKeys.hasNext()) {
+                        final String k = lyricsKeys.next();
+                        if (!isLyricsFixKey(k)) {
+                            continue;
+                        }
+                        importLyricsRemovable.add(k);
+                        lyricsEdit.remove(k);
+                        final String dt = lyricsTypes != null ? lyricsTypes.optString(k, null) : null;
+                        final Object importedValue = lyricsObj.get(k);
+                        if (!isCompatibleImportValue(currentLyrics.get(k), importedValue, dt)) {
+                            continue;
+                        }
+                        applyTypedJsonEntry(lyricsEdit, k, importedValue, dt);
+                    }
+                    lyricsEdit.apply();
                 }
             }
 
@@ -5143,6 +5357,14 @@ public class PengramConfig {
                 if (importAiSnapshot != null && importAiPrefs != null) {
                     restorePrefsSnapshot(importAiPrefs,
                             new java.util.ArrayList<>(EXPORTABLE_AI_KEYS), importAiSnapshot);
+                }
+                if (importFavoritesSnapshot != null && importFavoritesPrefs != null) {
+                    restorePrefsSnapshot(importFavoritesPrefs,
+                            importFavoritesRemovable, importFavoritesSnapshot);
+                }
+                if (importLyricsSnapshot != null && importLyricsPrefs != null) {
+                    restorePrefsSnapshot(importLyricsPrefs,
+                            importLyricsRemovable, importLyricsSnapshot);
                 }
                 if (importMainSnapshot != null) {
                     reload();

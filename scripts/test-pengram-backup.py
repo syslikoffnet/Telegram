@@ -72,6 +72,13 @@ assert 'includeAiKeys && hasPassword(password)' in backup
 assert 'return exportToJsonInternal(null, true, false);' in config
 assert 'public static void packAsync' in backup and 'packAsync(password, includeAiKeys' in settings
 assert config.count('isCompatibleImportValue(') >= 3
+# Player favorites store and manual lyrics sync corrections ride in the backup;
+# lyric texts are a cache and the service token is a secret — neither may leak in.
+for token in ('"musicFavorites"', '"musicFavoritesTypes"', '"lyricsFixes"', '"lyricsFixesTypes"',
+              'isLyricsFixKey', '"pengram_music_favorites"', '"pengram_lyrics"',
+              'importFavoritesSnapshot', 'importLyricsSnapshot', '"useSystemEmoji"', '"view_animations"'):
+    assert token in config, token
+assert 'mxm_' + 'token' not in config
 # Exhaustively verify every KEY_* constant across all Pengram*.java files is accounted for
 ai_exported = set(re.findall(r'"([^"]+)"', config.split('EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(', 1)[1].split('));', 1)[0]))
 ephemeral_keys = {

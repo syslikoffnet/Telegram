@@ -74,6 +74,11 @@ def main():
     assert 'rubberband-engine/**' in workflow
     assert '-PuseRubberBand' in workflow
     assert 'useRubberBand' not in main_workflow
+    # Тестовая APK подписана тем же ключом владельца, что и основная:
+    # иначе её нельзя поставить поверх основной без удаления приложения.
+    assert 'Prepare signing key' in workflow
+    assert 'KEYSTORE_BASE64' in workflow
+    assert 'KEYSTORE_PASSWORD' in workflow
 
     print('PASS test-pengram-rubberband-isolation')
 
