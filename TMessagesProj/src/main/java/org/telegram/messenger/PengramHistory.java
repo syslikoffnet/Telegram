@@ -159,17 +159,11 @@ public class PengramHistory extends SQLiteOpenHelper {
     @Override
     public void onOpen(SQLiteDatabase db) {
         super.onOpen(db);
-        final android.content.SharedPreferences preferences = ApplicationLoader.applicationContext
-                .getSharedPreferences("pengram_history_health", android.content.Context.MODE_PRIVATE);
-        final int openings = preferences.getInt("openings", 0);
-        preferences.edit().putInt("openings", openings + 1).apply();
-        if (openings % 10 != 0) return;
-        try (Cursor check = db.rawQuery("PRAGMA quick_check(1)", null)) {
-            if (!check.moveToFirst() || !"ok".equals(check.getString(0))) {
-                storageError = true;
-                throw new android.database.sqlite.SQLiteDatabaseCorruptException("History integrity check failed; original retained");
-            }
-        }
+        // Pengram: открытие базы — как в стоке, без работы. Здесь раньше жил
+        // PRAGMA quick_check по ВСЕЙ базе (сотни мегабайт с блобами): первый же
+        // доступ к нашей базе со storage-потока при правке сообщения мог
+        // повесить загрузку чатов на минуты. Реальное повреждение базы и так
+        // ловит SQLiteOpenHelper при настоящем открытии.
     }
 
     /** Аддитивные индексы: открытие базы и миграция происходят на history executor. */
@@ -270,6 +264,9 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     /** Capture our own edit BEFORE Telegram optimistically overwrites the local row. */
     public static void rememberPendingEdit(int account, TLRPC.Message message) {
+        // Вызывается со стоковых потоков (SendMessagesHelper): сбой Pengram не
+        // должен ломать штатную отправку/правку.
+        try {
         if (message == null || (!isArchivableSnapshot(MessageObject.getDialogId(message), message, ACTION_EDITED)
                 && !isRetainableEphemeral(MessageObject.getDialogId(message), message))) return;
         final byte[] snapshot = serialize(message);
@@ -297,6 +294,9 @@ public class PengramHistory extends SQLiteOpenHelper {
                 FileLog.e(e);
             }
         });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     /** Available on the storage queue, even after a process restart during an edit. */
@@ -332,6 +332,7 @@ public class PengramHistory extends SQLiteOpenHelper {
     }
 
     public static void clearPendingEdit(int account, long dialogId, int messageId) {
+        try {
         pendingEdits.remove(pendingKey(account, dialogId, messageId));
         final PengramHistory history = getInstance();
         if (history == null) return;
@@ -340,6 +341,53 @@ public class PengramHistory extends SQLiteOpenHelper {
                 history.getWritableDatabase().delete(TABLE_PENDING,
                         "account = ? AND dialog_id = ? AND message_id = ?",
                         new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(messageId)});
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Pengram: сохранение предыдущей версии правки. Полностью на history
+     * executor (см. MessagesController.pengramSaveEdited): pending-снапшот и
+     * запись в нашу базу не должны выполняться на storage-потоке Telegram —
+     * ни блокировать его нашей базой, ни умирать его смертью.
+     */
+    public static void saveEditedVersion(final int account, final long dialogId, final int messageId,
+                                         final long fromId, final int date, final boolean out,
+                                         final String newText, final byte[] data,
+                                         final TLRPC.Message telegramSnapshot) {
+        executor.execute(() -> {
+            try {
+                // Own edits optimistically replace the storage row before the server
+                // confirms them. Prefer the durable pre-edit snapshot in that case.
+                TLRPC.Message previous = pendingEditSnapshot(account, dialogId, messageId);
+                if (previous == null) {
+                    previous = telegramSnapshot;
+                }
+                if (previous == null) {
+                    // Do not publish an edited-version record/mark when Telegram has
+                    // already replaced the row and no durable before-image survived.
+                    clearPendingEdit(account, dialogId, messageId);
+                    return;
+                }
+                String oldText = describe(previous);
+                if (oldText == null) {
+                    oldText = getLastKnownText(account, dialogId, messageId);
+                }
+                final TLRPC.Message current = deserialize(data, account);
+                final boolean changedMedia = current != null && isEditedPhotoOrVideo(previous, current);
+                // Formatting-only and caption/media edits can leave the summary
+                // unchanged. Save the full revision; the archive deduplicates exact
+                // server updates instead of discarding meaningful same-text edits.
+                save(account, dialogId, messageId, fromId, date,
+                        ACTION_EDITED, newText, oldText, out, data, previous,
+                        changedMedia && PengramConfig.isSavingEditedMedia(account));
+                // The history executor saves first and deletes the pending copy second.
+                clearPendingEdit(account, dialogId, messageId);
             } catch (Throwable e) {
                 FileLog.e(e);
             }

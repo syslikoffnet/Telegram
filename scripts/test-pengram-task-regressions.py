@@ -44,10 +44,12 @@ assert "h.action=0 AND h.data IS NOT NULL" in history
 
 # Edits with no recoverable before-image must not create a fabricated version.
 edit = controller.split("private void pengramSaveEdited(", 1)[1].split("private ", 1)[0]
-assert "pendingEditSnapshot(account, dialogId, messageId)" in edit
-assert "if (previous == null)" in edit
-assert edit.index("if (previous == null)") < edit.index("PengramHistory.save(account, dialogId, messageId")
-assert "clearPendingEdit(account, dialogId, messageId);\n                    return;" in edit
+assert "PengramHistory.saveEditedVersion(account, dialogId, messageId" in edit
+version_save = history.split("public static void saveEditedVersion(", 1)[1].split("public static void save(", 1)[0]
+assert "pendingEditSnapshot(account, dialogId, messageId)" in version_save
+assert "if (previous == null)" in version_save
+assert version_save.index("if (previous == null)") < version_save.index("save(account, dialogId, messageId, fromId, date,")
+assert "clearPendingEdit(account, dialogId, messageId);\n                    return;" in version_save
 
 # Favorites use indexed title search for fast dedupe, recent empty-query fallback,
 # and full music-history pagination for unlike cleanup.

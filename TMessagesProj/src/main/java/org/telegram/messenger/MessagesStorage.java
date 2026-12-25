@@ -12915,6 +12915,9 @@ public class MessagesStorage extends BaseController {
         // одном пути. Исходящее, опустошённое сервером после просмотра получателем,
         // восстанавливаем из существующей строки; живое исходящее заранее копируем
         // в приватное хранилище — получатель может сжечь его в любую секунду.
+        // Pengram: весь блок под защитой — сбой нашей логики не должен
+        // ронять штатную putMessages (и storage-поток под ней).
+        try {
         if (messages != null && PengramConfig.isKeepingOnceMedia()) {
             for (TLRPC.Message message : messages) {
                 if (message == null || message.id <= 0 || message.media == null
@@ -12935,14 +12938,21 @@ public class MessagesStorage extends BaseController {
                 }
             }
         }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
 
         // Pengram: полная история переписки живёт в собственной базе — дублируем
         // всё, что Telegram пишет в свой кэш (загрузки истории, апдейты,
         // отправленные сообщения). Сериализация и вставка идут на потоке
         // истории, здесь только лёгкий отсев и постановка батча.
-        if (messages != null && !messages.isEmpty() && mode != ChatActivity.MODE_SCHEDULED
-                && mode != ChatActivity.MODE_WELCOME_MESSAGES && !MessageObject.isWelcomeMessage(messages.get(0))) {
-            pengramArchiveMessages(messages);
+        try {
+            if (messages != null && !messages.isEmpty() && mode != ChatActivity.MODE_SCHEDULED
+                    && mode != ChatActivity.MODE_WELCOME_MESSAGES && !MessageObject.isWelcomeMessage(messages.get(0))) {
+                pengramArchiveMessages(messages);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
 
         boolean databaseInTransaction = false;
@@ -15982,11 +15992,26 @@ public class MessagesStorage extends BaseController {
                 long currentUser = getUserConfig().getClientUserId();
 
                 final ArrayList<Integer> onceRetainedDeleted = new ArrayList<>();
-                final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted);
+                // Pengram: сбой нашего архивирования никогда не ломает штатное
+                // удаление и storage-поток под ним — откатываемся к стоку.
+                ArrayList<Integer> retainableDeleted;
+                try {
+                    retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    retainableDeleted = new ArrayList<>();
+                    onceRetainedDeleted.clear();
+                }
 
                 final HashSet<Integer> pengramRetainedIds = new HashSet<>();
-                if (currentUser != dialogId && !retainableDeleted.isEmpty()
-                        && PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)) {
+                boolean pengramKeepRetained = false;
+                try {
+                    pengramKeepRetained = currentUser != dialogId && !retainableDeleted.isEmpty()
+                            && PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                if (pengramKeepRetained) {
                     pengramRetainedIds.addAll(retainableDeleted);
                 }
                 // Одноразовые с включённым сохранением остаются призраками при
@@ -17524,7 +17549,11 @@ public class MessagesStorage extends BaseController {
                 final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
                 final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
                 if (!scheduled && !welcomeMessages) {
-                    pengramArchiveMessages(messages.messages);
+                    try {
+                        pengramArchiveMessages(messages.messages);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
                 if (welcomeMessages) {
                     state_messages = database.executeFast("REPLACE INTO welcome_messages VALUES(?, ?, ?, ?, ?, ?, NULL, 0)");

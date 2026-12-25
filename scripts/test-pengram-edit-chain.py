@@ -23,12 +23,15 @@ assert 'PengramHistory.clearPendingEdit(currentAccount, objects.get(0).getDialog
 assert 'TABLE_PENDING = "pending_edits"' in history
 assert 'PRIMARY KEY (account, dialog_id, message_id)' in history
 assert 'SQLiteDatabase.CONFLICT_REPLACE' in history
-assert 'PengramHistory.pendingEditSnapshot(account, dialogId, messageId)' in controller
+assert 'PengramHistory.saveEditedVersion(account, dialogId, messageId, fromId, date, out, newText, data, telegramSnapshot)' in controller
+assert 'pendingEditSnapshot(account, dialogId, messageId)' in history
 edit_save = controller.split('private void pengramSaveEdited(', 1)[1].split('private ', 1)[0]
-assert edit_save.index('PengramHistory.pendingEditSnapshot(account, dialogId, messageId)') < edit_save.index('pengramGetMessageSnapshot(messageId, dialogId)')
-assert 'if (previous == null)' in edit_save
-assert edit_save.index('if (previous == null)') < edit_save.index('PengramHistory.save(account, dialogId, messageId, fromId, date,')
-assert edit_save.index('PengramHistory.save(account, dialogId, messageId, fromId, date,') < edit_save.rindex('PengramHistory.clearPendingEdit(account, dialogId, messageId)')
+assert edit_save.index('pengramGetMessageSnapshot(messageId, dialogId)') < edit_save.index('PengramHistory.saveEditedVersion(')
+version_save = history.split('public static void saveEditedVersion(', 1)[1].split('public static void save(', 1)[0]
+assert version_save.index('pendingEditSnapshot(account, dialogId, messageId)') < version_save.index('previous = telegramSnapshot')
+assert 'if (previous == null)' in version_save
+assert version_save.index('if (previous == null)') < version_save.index('save(account, dialogId, messageId, fromId, date,')
+assert version_save.index('save(account, dialogId, messageId, fromId, date,') < version_save.rindex('clearPendingEdit(account, dialogId, messageId)')
 assert 'if (action == ACTION_EDITED && messageId != 0' in history and 'isSameLastEdit(account, dialogId, messageId, text, data)' in history
 assert 'byte[] oldData = serialize(previous)' in history
 assert 'if (keepMedia)' in history

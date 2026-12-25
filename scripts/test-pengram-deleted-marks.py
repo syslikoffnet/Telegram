@@ -33,7 +33,7 @@ assert controller.count('deletedMessages.put(dialogId, arrayList)') == 1
 
 # --- 2. хранилище решает судьбу сообщения -----------------------------------
 assert 'PengramHistory.keepInChat(currentAccount, dialogId, retainableDeleted)' in storage
-assert 'final ArrayList<Integer> retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted)' in storage
+assert 'retainableDeleted = pengramSaveDeleted(dialogId, messages, onceRetainedDeleted);' in storage
 assert 'PengramHistory.canRetainDeletedMessage(currentAccount, did, message)' in storage
 assert 'PengramConfig.isSavingDeleted(currentAccount)' in storage       # архив по настройке
 assert 'PengramLocalKeep.keepDeletedMessages()' in storage              # снимок остаётся в чате

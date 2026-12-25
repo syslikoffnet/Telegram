@@ -19,11 +19,11 @@ assert 'DB_VERSION = 8' in history and 'if (oldVersion < 6)' in history and 'if 
 for column in ('prev_data BLOB', 'prev_media_path TEXT'):
     assert column in history
 assert 'e.prevData = c.getBlob(12)' in history and 'e.prevMediaPath = c.getString(13)' in history
-assert 'isEditedPhotoOrVideo(previous, message)' in controller
+assert 'isEditedPhotoOrVideo(previous, current)' in history
 assert 'pengramGetMessageSnapshot(messageId, dialogId)' in controller
 assert 'getStorageQueue().postRunnable(() -> {' in controller
 assert 'SELECT data FROM messages_v2 WHERE mid = ? AND uid = ?' in storage
-assert 'isSavingEditedMedia(account)' in controller and 'saveEditedMedia = false' in config
+assert 'isSavingEditedMedia(account)' in history and 'saveEditedMedia = false' in config
 assert 'savePrivateCopy(source, filename, PengramConfig.getMediaFolder())' in history
 assert 'isEditHistoryMarkEnabled() ? R.drawable.pengram_mark_pencil : 0' in config
 assert 'message.attachPath = entry.prevMediaPath' in screen

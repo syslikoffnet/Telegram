@@ -9709,31 +9709,20 @@ public class MessagesController extends BaseController implements NotificationCe
             final boolean out = message.out;
             final byte[] data = PengramHistory.serialize(message);
             getMessagesStorage().getStorageQueue().postRunnable(() -> {
-                // Own edits optimistically replace the storage row before the server
-                // confirms them. Prefer the durable pre-edit snapshot in that case.
-                TLRPC.Message previous = PengramHistory.pendingEditSnapshot(account, dialogId, messageId);
-                if (previous == null) {
-                    previous = getMessagesStorage().pengramGetMessageSnapshot(messageId, dialogId);
+                // Pengram: на storage-потоке — только снимок из базы Telegram и
+                // только до того, как putMessages перезапишет строку (FIFO
+                // очереди). Всё остальное (pending-снапшот, наша база, запись)
+                // делает history executor в saveEditedVersion: storage-поток
+                // никогда не ждёт нашу базу и не может умереть от нашего
+                // исключения — DispatchQueue постит Runnable прямо в Handler
+                // без защиты, и одна необработанная ошибка убивала поток со
+                // всей загрузкой чатов до перезапуска приложения.
+                try {
+                    final TLRPC.Message telegramSnapshot = getMessagesStorage().pengramGetMessageSnapshot(messageId, dialogId);
+                    PengramHistory.saveEditedVersion(account, dialogId, messageId, fromId, date, out, newText, data, telegramSnapshot);
+                } catch (Throwable e) {
+                    FileLog.e(e);
                 }
-                if (previous == null) {
-                    // Do not publish an edited-version record/mark when Telegram has
-                    // already replaced the row and no durable before-image survived.
-                    PengramHistory.clearPendingEdit(account, dialogId, messageId);
-                    return;
-                }
-                String oldText = PengramHistory.describe(previous);
-                if (oldText == null) {
-                    oldText = PengramHistory.getLastKnownText(account, dialogId, messageId);
-                }
-                final boolean changedMedia = PengramHistory.isEditedPhotoOrVideo(previous, message);
-                // Formatting-only and caption/media edits can leave the summary
-                // unchanged. Save the full revision; the archive deduplicates exact
-                // server updates instead of discarding meaningful same-text edits.
-                PengramHistory.save(account, dialogId, messageId, fromId, date,
-                        PengramHistory.ACTION_EDITED, newText, oldText, out, data, previous,
-                        changedMedia && PengramConfig.isSavingEditedMedia(account));
-                // The history executor saves first and deletes the pending copy second.
-                PengramHistory.clearPendingEdit(account, dialogId, messageId);
             });
         } catch (Throwable e) {
             FileLog.e(e);
