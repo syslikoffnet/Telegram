@@ -12187,7 +12187,7 @@ public class MessageObject {
     }
 
     public boolean canEditMessage(TLRPC.Chat chat) {
-        return !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
+        return !pengramDeleted && !pengramArchived && !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
     }
 
     public boolean canEditMessageScheduleTime(TLRPC.Chat chat) {
@@ -12195,6 +12195,7 @@ public class MessageObject {
     }
 
     public boolean canForwardMessage() {
+        if (pengramDeleted || pengramArchived) return false;
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
         if (PengramConfig.isBypassingForwardRestrictions()) {
@@ -12223,7 +12224,7 @@ public class MessageObject {
     }
 
     public boolean canEditMessageAnytime(TLRPC.Chat chat) {
-        return canEditMessageAnytime(currentAccount, messageOwner, chat);
+        return !pengramDeleted && !pengramArchived && canEditMessageAnytime(currentAccount, messageOwner, chat);
     }
 
     public static boolean canEditMessageAnytime(int currentAccount, TLRPC.Message message, TLRPC.Chat chat) {

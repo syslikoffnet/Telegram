@@ -1422,6 +1422,45 @@ public class PengramHistory extends SQLiteOpenHelper {
                 } finally {
                     if (c != null) try { c.close(); } catch (Throwable ignore) {}
                 }
+                // Pengram: самолечение меток. Призраки, удержанные до
+                // появления таблицы меток (или потерявшие метку), иначе
+                // навсегда рисовались бы живыми сообщениями со всеми
+                // живыми действиями. Добираем id из архива (снимок
+                // обязателен — как в markDeleted) и дописываем метки.
+                final java.util.HashSet<Integer> healed = new java.util.HashSet<>();
+                Cursor hc = null;
+                try {
+                    hc = history.getReadableDatabase().rawQuery(
+                            "SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL",
+                            new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(ACTION_DELETED)});
+                    while (hc.moveToNext()) {
+                        final int mid = hc.getInt(0);
+                        if (isRealId(mid) && !set.contains(mid) && !isUserDeleted(account, dialogId, mid)) {
+                            healed.add(mid);
+                        }
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                } finally {
+                    if (hc != null) try { hc.close(); } catch (Throwable ignore) {}
+                }
+                if (!healed.isEmpty()) {
+                    set.addAll(healed);
+                    try {
+                        final SQLiteDatabase db = history.getWritableDatabase();
+                        db.beginTransaction();
+                        try {
+                            for (Integer mid : healed) {
+                                insertDeletedMark(db, account, dialogId, mid);
+                            }
+                            db.setTransactionSuccessful();
+                        } finally {
+                            db.endTransaction();
+                        }
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                }
                 boolean published = false;
                 synchronized (marksCache) {
                     java.util.Set<Integer> existing = accountMarks(account).get(dialogId);

@@ -40,9 +40,9 @@ public final class PengramDeletedReply {
             if (params == null || params.retryMessageObject != null) {
                 return;   // повтор отправки: текст уже собран, второй раз цитату не клеим
             }
-            if (TextUtils.isEmpty(params.message)) {
-                return;
-            }
+            // Носителем текста может быть caption (медиа-ответы): не
+            // выходим раньше времени, иначе ответ на призрака с фото
+            // или стикером уйдёт с мёртвым reply_to.
             // Цель ответа приходит двумя путями: штатный replyToMsg или replyQuote
             // (быстрая ответ-панель). decorate() вызывается раньше, чем sendMessage
             // подставляет replyQuote.message в replyToMsg, — если смотреть только
@@ -67,38 +67,47 @@ public final class PengramDeletedReply {
                 return;   // секрет-чаты не трогаем: текст цитаты не должен уходить в них
             }
             final String quote = quoteText(target);
-            if (TextUtils.isEmpty(quote)) {
-                return;
-            }
-            final String name = PengramConfig.isDeletedReplySigned() ? senderName(target) : null;
-            final ArrayList<TLRPC.MessageEntity> quoteEntities = new ArrayList<>();
-            final String head = signedBlock(name, quote, quoteEntities);
-            final String prefix = head + "\n";
-            if (prefix.length() + params.message.length() > MAX_TOTAL) {
-                return;   // вместе не влезают — лучше отправить как есть, чем обрезать мысль
-            }
-
-            // цитата становится началом сообщения, поэтому все метки исходного
-            // текста (жирный, ссылки, эмодзи) уезжают вправо ровно на её длину
-            final int shift = prefix.length();
-            if (params.entities != null) {
-                for (int a = 0; a < params.entities.size(); a++) {
-                    final TLRPC.MessageEntity entity = params.entities.get(a);
-                    if (entity != null) {
-                        entity.offset += shift;
+            if (!TextUtils.isEmpty(quote)) {
+                // текст-носитель: у текстовых отправок это message, у медиа — caption
+                final boolean textMode = !TextUtils.isEmpty(params.message);
+                final String holder = textMode ? params.message : params.caption;
+                if (!TextUtils.isEmpty(holder)) {
+                    final String name = PengramConfig.isDeletedReplySigned() ? senderName(target) : null;
+                    final ArrayList<TLRPC.MessageEntity> quoteEntities = new ArrayList<>();
+                    final String head = signedBlock(name, quote, quoteEntities);
+                    final String prefix = head + "\n";
+                    if (prefix.length() + holder.length() <= MAX_TOTAL) {
+                        // цитата становится началом текста, поэтому все метки
+                        // исходного текста (жирный, ссылки, эмодзи) уезжают
+                        // вправо ровно на её длину
+                        final int shift = prefix.length();
+                        if (params.entities != null) {
+                            for (int a = 0; a < params.entities.size(); a++) {
+                                final TLRPC.MessageEntity entity = params.entities.get(a);
+                                if (entity != null) {
+                                    entity.offset += shift;
+                                }
+                            }
+                        } else {
+                            params.entities = new ArrayList<>();
+                        }
+                        params.entities.addAll(0, quoteEntities);
+                        if (textMode) {
+                            params.message = prefix + holder;
+                        } else {
+                            params.caption = prefix + holder;
+                        }
                     }
+                    // вместе не влезают — цитату не клеим, мысль не режем;
+                    // нативный ответ ниже всё равно снимем
                 }
-            } else {
-                params.entities = new ArrayList<>();
             }
-            params.entities.addAll(0, quoteEntities);
-            params.message = prefix + params.message;
 
-            // Цитата теперь лежит прямо в тексте, поэтому нативный «ответ»
-            // снимаем: иначе у отправителя сообщение рисовалось бы дважды —
-            // шапка-ответ (удалённое система отображает только локально) плюс
-            // втиснутая цитата. Собеседник и так не видел ответ на удалённое,
-            // для него ничего не меняется.
+            // Нативный «ответ» на мёртвый id снимаем всегда (фича включена):
+            // цитата либо уже лежит прямо в тексте выше, либо — медиа без
+            // текста, слишком длинная цитата — сообщение уходит обычным,
+            // без ссылки на удалённое. Оставленный reply_to собеседник
+            // содержательно не увидит, а отправка может упасть на сервере.
             params.replyToMsg = null;
             params.replyQuote = null;
         } catch (Throwable e) {
