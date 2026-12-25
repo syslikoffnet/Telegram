@@ -2481,7 +2481,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         try {
             if (document.thumbs != null && !document.thumbs.isEmpty()) {
                 final TLRPC.PhotoSize thumb = document.thumbs.get(0);
-                final java.io.File thumbFile = FileLoader.getInstance().getPathToAttach(thumb, FileLoader.getAttachFileName(thumb));
+                final java.io.File thumbFile = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(thumb, FileLoader.getAttachFileName(thumb));
                 if (thumbFile != null && thumbFile.exists()) {
                     final Bitmap bitmap = BitmapFactory.decodeFile(thumbFile.getAbsolutePath());
                     if (bitmap != null && !bitmap.isRecycled()) {
@@ -2493,7 +2493,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         android.media.MediaMetadataRetriever retriever = null;
         try {
-            final java.io.File mediaFile = FileLoader.getInstance().getPathToAttach(document, true);
+            final java.io.File mediaFile = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(document, true);
             if (mediaFile == null || !mediaFile.exists()) {
                 return null;
             }

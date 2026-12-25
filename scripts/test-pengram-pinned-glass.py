@@ -83,6 +83,8 @@ for mode in ('HEADER_ISLAND_GLASS', 'HEADER_ISLAND_COVER_BLUR',
     assert mode in lyrics_view, f'стиль островка не рисуется: {mode}'
 assert 'setIslandStyle(style)' in ctx and 'pengramLoadIslandCover' in ctx
 assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне
+assert 'FileLoader.getInstance(UserConfig.selectedAccount)' in ctx
+assert 'FileLoader.getInstance()' not in ctx  # getInstance требует номер аккаунта (CI #570)
 assert 'BTN_HEADER_ISLAND_STYLE' in settings
 for locale in ('values', 'values-ru'):
     resources = ET.parse(root / f'TMessagesProj/src/main/res/{locale}/strings.xml')
