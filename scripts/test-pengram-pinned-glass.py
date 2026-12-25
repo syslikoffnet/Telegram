@@ -10,6 +10,11 @@
   * островок плеера вырезан целиком: ни класса, ни ключа, ни строки, ни
     крепления в LaunchActivity; PengramSurfaceGlass вернулся к исходному
     гейту isSettingsSurfaceGlass.
+  * НОВОЕ (23.12, запрос пользователя): подложка строки песни в шапке
+    (ticker в PengramLyricsView) получила выбор стиля — стекло / размытая
+    обложка / градиент обложки / тема / без подложки. Это НЕ воскрешение
+    PengramMusicIsland: оверлей по-прежнему отсутствует, а новые имена —
+    HeaderIsland*, чтобы старые запреты выше остались в силе.
 """
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -64,6 +69,26 @@ assert 'KEY_PLAYER_ISLAND_GLASS' not in cfg
 assert not (root / 'scripts/test-pengram-player-island.py').exists()
 # PengramSurfaceGlass вернулся к исходному условию
 assert 'return PengramConfig.isSettingsSurfaceGlass() && applicable.call();' in surface
+
+
+# --- 6. Подложка островка строки в шапке: выбор стиля (HeaderIsland*) -------
+lyrics_view = (java / 'ui/Components/PengramLyricsView.java').read_text()
+ctx = (java / 'ui/Components/FragmentContextView.java').read_text()
+assert 'HEADER_ISLAND_GLASS = 1' in cfg and 'HEADER_ISLAND_COVER_BLUR = 2' in cfg
+assert 'HEADER_ISLAND_COVER_GRADIENT = 3' in cfg and 'HEADER_ISLAND_COUNT = 5' in cfg
+assert 'getHeaderIslandStyle()' in cfg or 'getHeaderIslandStyle(' in cfg
+assert 'private void drawTickerIsland' in lyrics_view
+for mode in ('HEADER_ISLAND_GLASS', 'HEADER_ISLAND_COVER_BLUR',
+             'HEADER_ISLAND_COVER_GRADIENT', 'HEADER_ISLAND_NONE'):
+    assert mode in lyrics_view, f'стиль островка не рисуется: {mode}'
+assert 'setIslandStyle(style)' in ctx and 'pengramLoadIslandCover' in ctx
+assert 'Utilities.stackBlurBitmap' in ctx  # обложка блюрится один раз на трек, в фоне
+assert 'BTN_HEADER_ISLAND_STYLE' in settings
+for locale in ('values', 'values-ru'):
+    resources = ET.parse(root / f'TMessagesProj/src/main/res/{locale}/strings.xml')
+    names = {x.get('name') for x in resources.iter('string')}
+    assert 'PengramHeaderIslandGlass' in names, f'{locale}: нет PengramHeaderIslandGlass'
+    assert 'PengramPlayerIslandGlass' not in names, f'{locale}: старое имя островка вернулось'
 
 print('Стекло закрепа: chatPinnedGlass выключен по умолчанию, слой на плашке; '
       'островок плеера вырезан целиком: OK')

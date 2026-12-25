@@ -293,6 +293,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_CONSTRUCTOR = 1433;
     private static final int BTN_VISUAL_EDITOR = 1502;
     private static final int BTN_HEADER_LYRICS_ANIM = 1434;
+    private static final int BTN_HEADER_ISLAND_STYLE = 1436;
     private static final int BTN_LYRICS_SOURCE = 1435;
 
     // время поверх медиа (стикеры / кружки / фото)
@@ -4463,6 +4464,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                         PengramConfig.getHeaderLyricsAnim() < 0
                                 ? getString(R.string.PengramHeaderLyricsAnimSame)
                                 : getString(PengramConfig.getLyricsAnimName(PengramConfig.getHeaderLyricsAnim()))));
+                items.add(UItem.asSettingsCell(BTN_HEADER_ISLAND_STYLE, R.drawable.msg_customize, getString(R.string.PengramHeaderIslandStyle),
+                        getString(PengramConfig.getHeaderIslandStyleName(PengramConfig.getHeaderIslandStyle()))));
                 items.add(checkInfo(PengramConfig.KEY_HEADER_LYRICS_MARQUEE, true, getString(R.string.PengramHeaderLyricsMarquee), getString(R.string.PengramHeaderLyricsMarqueeInfo)));
                 items.add(check(PengramConfig.KEY_HEADER_LYRICS_WORDS, true, getString(R.string.PengramHeaderLyricsWords)));
                 items.add(check(PengramConfig.KEY_HEADER_LYRICS_BOLD, false, getString(R.string.PengramHeaderLyricsBold)));
@@ -6716,6 +6719,18 @@ public class PengramSettingsActivity extends UniversalFragment {
                             PengramConfig.setLyricsSource(value);
                             PengramLyrics.clearAll();
                             listView.adapter.update(true);
+                        });
+                return;
+            }
+            case BTN_HEADER_ISLAND_STYLE: {
+                final CharSequence[] options = new CharSequence[PengramConfig.HEADER_ISLAND_COUNT];
+                for (int a = 0; a < options.length; ++a) {
+                    options[a] = getString(PengramConfig.getHeaderIslandStyleName(a));
+                }
+                showChoicePicker(getString(R.string.PengramHeaderIslandStyle), options, PengramConfig.getHeaderIslandStyle(),
+                        value -> {
+                            PengramConfig.setHeaderIslandStyle(value);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
             }

@@ -1685,6 +1685,12 @@
     <string name="PengramHeaderLyricsOn">Показывать строку, которая звучит</string>
     <string name="PengramHeaderLyricsInfo">Мини-плеер вверху чата показывает текущую строку песни с подсветкой слов.</string>
     <string name="PengramHeaderLyricsAnim">Анимация в шапке</string>
+    <string name="PengramHeaderIslandStyle">Островок со строкой песни</string>
+    <string name="PengramHeaderIslandTheme">Как тема</string>
+    <string name="PengramHeaderIslandGlass">Стекло</string>
+    <string name="PengramHeaderIslandCoverBlur">Размытая обложка</string>
+    <string name="PengramHeaderIslandCoverGradient">Градиент обложки</string>
+    <string name="PengramHeaderIslandNone">Без подложки</string>
     <string name="PengramHeaderLyricsAnimSame">Как в плеере</string>
     <string name="PengramPlayerTracks">Треки в этом чате</string>
     <string name="PengramPlayerTracksEmpty">Других треков в этом чате нет.</string>

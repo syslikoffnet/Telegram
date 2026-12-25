@@ -12968,6 +12968,12 @@
     <string name="PengramHeaderLyricsOn">Show the line being sung</string>
     <string name="PengramHeaderLyricsInfo">The mini player at the top of a chat shows the current line of the song with the words lighting up.</string>
     <string name="PengramHeaderLyricsAnim">Animation in the header</string>
+    <string name="PengramHeaderIslandStyle">Header lyrics island</string>
+    <string name="PengramHeaderIslandTheme">As theme</string>
+    <string name="PengramHeaderIslandGlass">Glass</string>
+    <string name="PengramHeaderIslandCoverBlur">Blurred cover</string>
+    <string name="PengramHeaderIslandCoverGradient">Cover gradient</string>
+    <string name="PengramHeaderIslandNone">No backing</string>
     <string name="PengramHeaderLyricsAnimSame">Same as in the player</string>
     <string name="PengramPlayerTracks">Tracks in this chat</string>
     <string name="PengramPlayerTracksEmpty">No other tracks in this chat.</string>

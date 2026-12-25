@@ -1466,6 +1466,37 @@ public class PengramConfig {
         putInt("headerLyricsSize", Math.max(11, Math.min(20, value)));
     }
 
+    // Подложка островка со строкой песни в шапке (свёрнутый плеер).
+    // По умолчанию — «стекло»: полупрозрачная плита, а не глухая тёмная плашка.
+    public static final String KEY_HEADER_ISLAND_STYLE = "headerIslandStyle";
+    public static final int HEADER_ISLAND_THEME = 0;
+    public static final int HEADER_ISLAND_GLASS = 1;
+    public static final int HEADER_ISLAND_COVER_BLUR = 2;
+    public static final int HEADER_ISLAND_COVER_GRADIENT = 3;
+    public static final int HEADER_ISLAND_NONE = 4;
+    public static final int HEADER_ISLAND_COUNT = 5;
+
+    public static int getHeaderIslandStyle() {
+        init();
+        final int value = getIntCached(KEY_HEADER_ISLAND_STYLE, HEADER_ISLAND_GLASS);
+        return value < 0 || value >= HEADER_ISLAND_COUNT ? HEADER_ISLAND_GLASS : value;
+    }
+
+    public static void setHeaderIslandStyle(int value) {
+        setIntValue(KEY_HEADER_ISLAND_STYLE, value < 0 || value >= HEADER_ISLAND_COUNT ? HEADER_ISLAND_GLASS : value);
+    }
+
+    public static int getHeaderIslandStyleName(int value) {
+        switch (value) {
+            case HEADER_ISLAND_GLASS: return org.telegram.messenger.R.string.PengramHeaderIslandGlass;
+            case HEADER_ISLAND_COVER_BLUR: return org.telegram.messenger.R.string.PengramHeaderIslandCoverBlur;
+            case HEADER_ISLAND_COVER_GRADIENT: return org.telegram.messenger.R.string.PengramHeaderIslandCoverGradient;
+            case HEADER_ISLAND_NONE: return org.telegram.messenger.R.string.PengramHeaderIslandNone;
+            case HEADER_ISLAND_THEME:
+            default: return org.telegram.messenger.R.string.PengramHeaderIslandTheme;
+        }
+    }
+
     public static final String KEY_KEEP_FORMATTING = "keepFormatting";
 
     /** продолжать оформление (жирный, курсив…) при наборе и при правке сообщения */
@@ -4109,7 +4140,7 @@ public class PengramConfig {
             "ghostAutoOffline", "ghostDontSendReactions", "ghostDontSendVoiceRead",
             "ghostMode", "ghostReadOnReply", "ghostSendDelay", "ghostStoriesWarn", "groupAvatarPos", "localVoiceTranscription",
             "headerLyrics", "headerLyricsAnim", "headerLyricsArtist", "headerLyricsBold",
-            "headerLyricsMarquee", "headerLyricsSize", "headerLyricsSpeed", "headerLyricsWords",
+            "headerLyricsMarquee", "headerLyricsSize", "headerLyricsSpeed", "headerLyricsWords", "headerIslandStyle",
             "hideAds", "hideBubbleTail", "hideChatAutoDelete", "hideChatCall", "hideChatClearHistory",
             "hideChatReport", "hideChatSearch", "hideChatShareMyNumber", "hideChatShortcut",
             "hideChatTranslate", "hideChatWallpaper", "hideEditedLabel",

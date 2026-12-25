@@ -23,6 +23,8 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
@@ -65,6 +67,7 @@ import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.PengramConfig;
@@ -75,6 +78,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.voip.GroupCallMessage;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPService;
@@ -138,6 +142,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private PengramPlayerSwipe pengramSwipe;   // Pengram: смена трека свайпом по шапке
     private String pengramLyricsKey;
     private int pengramLyricsToken;
+    private Bitmap pengramIslandCover;
+    private int pengramIslandToken;
+    private int pengramIslandStyleApplied = -1;
     private AudioPlayerAlert.ClippingTextViewSwitcher titleTextView;
     private AudioPlayerAlert.ClippingTextViewSwitcher subtitleTextView;
     private AnimatorSet animatorSet;
@@ -2345,6 +2352,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             pengramLyricsKey = key;
             pengramTicker.clear();
             pengramHideTicker();
+            pengramIslandStyleApplied = -1;
         }
         if (messageObject == null || !isMusic || !PengramConfig.isHeaderLyrics()) {
             pengramHideTicker();
@@ -2353,6 +2361,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         pengramTicker.setTickerMode(true, PengramConfig.getHeaderLyricsSize(), PengramConfig.getHeaderLyricsAnim());
         pengramTicker.setColors(getThemedColor(Theme.key_inappPlayerPerformer), getThemedColor(Theme.key_inappPlayerTitle));
         pengramTicker.setIslandSurfaceColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        pengramApplyIslandStyle(messageObject);
         pengramTicker.setOffsetKey(key);
         pengramTicker.setTrackIdentity(messageObject);
         final long duration = (long) (messageObject.getDuration() * 1000);
@@ -2384,6 +2393,157 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private boolean pengramTickerShown;
 
     /**
+     * Островок бегущей строки: стиль подложки из настроек применяется сразу
+     * (насос шапки дёргает это дважды в секунду — смена в настройках видна
+     * без смены трека), а обложка для «размытой»/«градиентной» подложек
+     * грузится один раз на трек в фоне; на кадр остаётся drawBitmap.
+     */
+    private void pengramApplyIslandStyle(MessageObject messageObject) {
+        if (pengramTicker == null) {
+            return;
+        }
+        final int style = PengramConfig.getHeaderIslandStyle();
+        pengramTicker.setIslandStyle(style);
+        if (style == pengramIslandStyleApplied) {
+            return;
+        }
+        pengramIslandStyleApplied = style;
+        pengramLoadIslandCover(messageObject);
+    }
+
+    private void pengramLoadIslandCover(MessageObject messageObject) {
+        final int token = ++pengramIslandToken;
+        if (pengramIslandCover != null && !pengramIslandCover.isRecycled()) {
+            pengramIslandCover.recycle();
+        }
+        pengramIslandCover = null;
+        if (pengramTicker != null) {
+            pengramTicker.clearIslandCover();
+        }
+        final int style = PengramConfig.getHeaderIslandStyle();
+        if ((style != PengramConfig.HEADER_ISLAND_COVER_BLUR && style != PengramConfig.HEADER_ISLAND_COVER_GRADIENT)
+                || messageObject == null || messageObject.getDocument() == null) {
+            return;
+        }
+        final TLRPC.Document document = messageObject.getDocument();
+        Utilities.globalQueue.postRunnable(() -> {
+            Bitmap decoded = null;
+            Bitmap blurred = null;
+            int color1 = 0;
+            int color2 = 0;
+            try {
+                decoded = pengramDecodeCoverBitmap(document);
+                if (decoded != null && !decoded.isRecycled()) {
+                    final int[] colors = pengramSampleCoverColors(decoded);
+                    color1 = colors[0];
+                    color2 = colors[1];
+                    if (style == PengramConfig.HEADER_ISLAND_COVER_BLUR) {
+                        Bitmap small = Bitmap.createScaledBitmap(decoded, 96, 96, true);
+                        if (small == decoded) {
+                            small = decoded.copy(Bitmap.Config.ARGB_8888, true);
+                        }
+                        if (small != null) {
+                            Utilities.stackBlurBitmap(small, 8);
+                            blurred = small;
+                        }
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+            if (decoded != null && !decoded.isRecycled()) {
+                decoded.recycle();
+            }
+            final Bitmap readyBlurred = blurred;
+            final int readyColor1 = color1;
+            final int readyColor2 = color2;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (token != pengramIslandToken || pengramTicker == null) {
+                    if (readyBlurred != null && !readyBlurred.isRecycled()) {
+                        readyBlurred.recycle();
+                    }
+                    return;
+                }
+                if (readyBlurred != null) {
+                    pengramIslandCover = readyBlurred;
+                    final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
+                    pengramTicker.setIslandCover(readyBlurred, ColorUtils.setAlphaComponent(surface, 128));
+                }
+                if (readyColor1 != 0 && readyColor2 != 0) {
+                    pengramTicker.setIslandCoverColors(readyColor1, readyColor2);
+                }
+                pengramTicker.invalidate();
+            });
+        });
+    }
+
+    /** Миниатюра обложки аудиофайла: превью документа, иначе встроенная картинка тега. */
+    private static Bitmap pengramDecodeCoverBitmap(TLRPC.Document document) {
+        try {
+            if (document.thumbs != null && !document.thumbs.isEmpty()) {
+                final TLRPC.PhotoSize thumb = document.thumbs.get(0);
+                final java.io.File thumbFile = FileLoader.getInstance().getPathToAttach(thumb, FileLoader.getAttachFileName(thumb));
+                if (thumbFile != null && thumbFile.exists()) {
+                    final Bitmap bitmap = BitmapFactory.decodeFile(thumbFile.getAbsolutePath());
+                    if (bitmap != null && !bitmap.isRecycled()) {
+                        return bitmap;
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        android.media.MediaMetadataRetriever retriever = null;
+        try {
+            final java.io.File mediaFile = FileLoader.getInstance().getPathToAttach(document, true);
+            if (mediaFile == null || !mediaFile.exists()) {
+                return null;
+            }
+            retriever = new android.media.MediaMetadataRetriever();
+            retriever.setDataSource(mediaFile.getAbsolutePath());
+            final byte[] picture = retriever.getEmbeddedPicture();
+            if (picture != null && picture.length > 0) {
+                return BitmapFactory.decodeByteArray(picture, 0, picture.length);
+            }
+        } catch (Throwable ignore) {
+        } finally {
+            if (retriever != null) {
+                try {
+                    retriever.release();
+                } catch (Throwable ignore) {
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Два тона обложки для градиента: средние цвета верхней и нижней половин кадра. */
+    private static int[] pengramSampleCoverColors(Bitmap bitmap) {
+        final int w = bitmap.getWidth();
+        final int h = bitmap.getHeight();
+        long r1 = 0, g1 = 0, b1 = 0, n1 = 0;
+        long r2 = 0, g2 = 0, b2 = 0, n2 = 0;
+        for (int y = 0; y < h; y += 3) {
+            final boolean top = y < h / 2;
+            for (int x = 0; x < w; x += 3) {
+                final int c = bitmap.getPixel(x, y);
+                if (top) {
+                    r1 += Color.red(c);
+                    g1 += Color.green(c);
+                    b1 += Color.blue(c);
+                    n1++;
+                } else {
+                    r2 += Color.red(c);
+                    g2 += Color.green(c);
+                    b2 += Color.blue(c);
+                    n2++;
+                }
+            }
+        }
+        final int color1 = n1 > 0 ? Color.rgb((int) (r1 / n1), (int) (g1 / n1), (int) (b1 / n1)) : 0;
+        final int color2 = n2 > 0 ? Color.rgb((int) (r2 / n2), (int) (g2 / n2), (int) (b2 / n2)) : 0;
+        return new int[]{color1, color2};
+    }
+
+    /**
      * Насос шапки: пока в списке чатов играет музыка, раз в полсекунды
      * подкидываем строке свежий прогресс и повторяем поиск текста, если он ещё
      * не показан. В списке чатов события плеера приходят редко (а иногда не
@@ -2408,6 +2568,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
             if (playing != null) {
                 pengramTicker.setProgress(playing.audioProgress);
+                pengramApplyIslandStyle(playing);
                 if (!pengramTickerShown) {
                     // Поиск текста — не чаще раза в две секунды. Каждый вызов
                     // поднимает токен, и ответ, который уже в пути, был бы
