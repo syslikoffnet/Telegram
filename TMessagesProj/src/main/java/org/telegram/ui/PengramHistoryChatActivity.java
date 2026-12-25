@@ -81,6 +81,20 @@ public class PengramHistoryChatActivity extends BaseFragment {
     private int pageLimit = 500;
     private int loadGeneration;
     private boolean loadingEntries;
+    /** троттлинг перезагрузок: notifyChanged приходит гроздьями */
+    private long lastReloadStartedAt;
+    private boolean reloadQueued;
+    private boolean reloadKeepScroll = true;
+    private final Runnable queuedReloadRunnable = () -> {
+        if (reloadQueued) {
+            reloadQueued = false;
+            final boolean keep = reloadKeepScroll;
+            reloadKeepScroll = true;
+            reload(keep);
+        }
+    };
+    /** сообщения, собранные в фоне до applyEntries (ключ: rowId*2 + previous) */
+    private java.util.HashMap<Long, MessageObject> prebuiltMessages;
     private boolean hasOlderEntries;
     private final ArrayList<Item> items = new ArrayList<>();
     private final Runnable historyChanged = () -> {
@@ -195,7 +209,9 @@ public class PengramHistoryChatActivity extends BaseFragment {
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 if (dy < 0 && !loadingEntries && hasOlderEntries && layoutManager != null
                         && layoutManager.findFirstVisibleItemPosition() <= 3) {
-                    pageLimit += 500;
+                    // кап: без него каждая догрузка пересобирала бы весь список,
+                    // а при очень длинной истории память росла бы без предела
+                    pageLimit = Math.min(pageLimit + 500, 5000);
                     reload(true);
                 }
             }
@@ -294,6 +310,20 @@ public class PengramHistoryChatActivity extends BaseFragment {
     }
 
     private void reload(boolean keepScroll) {
+        final long nowMs = System.currentTimeMillis();
+        if (loadingEntries || nowMs - lastReloadStartedAt < 300) {
+            // загрузка уже идёт (или только что стартовала): не плодим
+            // параллельных чтений базы и не пересобираем экран по каждой
+            // серии notifyChanged — запрос выполнится следующим.
+            reloadQueued = true;
+            if (!keepScroll) {
+                reloadKeepScroll = false;
+            }
+            AndroidUtilities.cancelRunOnUIThread(queuedReloadRunnable);
+            AndroidUtilities.runOnUIThread(queuedReloadRunnable, 320);
+            return;
+        }
+        lastReloadStartedAt = nowMs;
         final int generation = ++loadGeneration;
         loadingEntries = true;
         // A single message normally has only a handful of revisions; never show a
@@ -330,6 +360,11 @@ public class PengramHistoryChatActivity extends BaseFragment {
             if (!senderIds.isEmpty()) {
                 org.telegram.messenger.PengramSenderHydrator.preloadPeersBlocking(currentAccount, senderIds);
             }
+            // Сообщения собираем здесь, в фоновом потоке. Раньше deserialize +
+            // new MessageObject + resetLayout для каждой записи выполнялись в
+            // applyEntries на UI-потоке — при сотнях удалёнок главный поток
+            // был занят целиком, и приложение выглядело полностью зависшим.
+            final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries);
             AndroidUtilities.runOnUIThread(() -> {
                 if (generation != loadGeneration || fragmentView == null) return;
                 loadingEntries = false;
@@ -338,7 +373,13 @@ public class PengramHistoryChatActivity extends BaseFragment {
                             getString(R.string.PengramHistoryReadFailed)).show();
                 }
                 hasOlderEntries = entries.size() == limit;
+                prebuiltMessages = builtMessages;
                 applyEntries(entries, query, keepScroll);
+                prebuiltMessages = null;
+                if (reloadQueued) {
+                    reloadQueued = false;
+                    reload(reloadKeepScroll);
+                }
             });
         });
     }
@@ -460,7 +501,14 @@ public class PengramHistoryChatActivity extends BaseFragment {
     }
 
     private boolean addItem(PengramHistory.Entry entry, String text, CharSequence service, boolean previous) {
-        final MessageObject messageObject = buildMessage(entry, text, previous);
+        MessageObject messageObject = null;
+        if (prebuiltMessages != null) {
+            messageObject = prebuiltMessages.get(entry.rowId * 2 + (previous ? 1 : 0));
+        }
+        if (messageObject == null) {
+            // запасной путь (например, вызовы вне фоновой сборки)
+            messageObject = buildMessage(entry, text, previous);
+        }
         if (messageObject == null) {
             return false;
         }
@@ -474,6 +522,80 @@ public class PengramHistoryChatActivity extends BaseFragment {
         item.serviceText = service;
         items.add(item);
         return true;
+    }
+
+    /**
+     * Собирает готовые MessageObject для всех записей на вызывающем (фоновом)
+     * потоке. Тело повторяет buildMessage: варианты «текущая» и «предыдущая»
+     * версии нужны разным режимам экрана, поэтому собираем оба, когда есть prevData.
+     */
+    private java.util.HashMap<Long, MessageObject> buildMessages(ArrayList<PengramHistory.Entry> entries) {
+        final java.util.HashMap<Long, MessageObject> built = new java.util.HashMap<>(Math.max(16, entries.size() * 2));
+        for (int i = 0; i < entries.size(); i++) {
+            final PengramHistory.Entry entry = entries.get(i);
+            if (entry == null) {
+                continue;
+            }
+            final MessageObject current = buildMessageVariant(entry, entry.text, false);
+            if (current != null) {
+                built.put(entry.rowId * 2, current);
+            }
+            if (entry.prevData != null) {
+                final MessageObject prev = buildMessageVariant(entry, entry.prevText, true);
+                if (prev != null) {
+                    built.put(entry.rowId * 2 + 1, prev);
+                }
+            }
+        }
+        return built;
+    }
+
+    private MessageObject buildMessageVariant(PengramHistory.Entry entry, String text, boolean previous) {
+        try {
+            TLRPC.Message message = null;
+            if (previous && entry.prevData != null) {
+                message = PengramHistory.deserialize(entry.prevData, currentAccount);
+                if (message != null && !TextUtils.isEmpty(entry.prevMediaPath)) {
+                    message.attachPath = entry.prevMediaPath;
+                }
+            } else if (!previous && entry.data != null && TextUtils.equals(text, entry.text)) {
+                message = PengramHistory.deserialize(entry.data, currentAccount);
+            }
+            if (message == null) {
+                if (TextUtils.isEmpty(text)) {
+                    return null;
+                }
+                TLRPC.TL_message msg = new TLRPC.TL_message();
+                msg.id = entry.messageId;
+                msg.message = text;
+                msg.date = entry.date != 0 ? entry.date : entry.savedAt;
+                msg.dialog_id = entry.dialogId;
+                msg.peer_id = getMessagesController().getPeer(entry.dialogId);
+                msg.from_id = getMessagesController().getPeer(entry.fromId != 0 ? entry.fromId : entry.dialogId);
+                msg.out = entry.out;
+                msg.unread = false;
+                msg.media = new TLRPC.TL_messageMediaEmpty();
+                msg.flags |= TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
+                if (entry.action == PengramHistory.ACTION_EDITED && !previous) {
+                    msg.flags |= TLRPC.MESSAGE_FLAG_EDITED;
+                    msg.edit_date = entry.savedAt;
+                }
+                message = msg;
+            } else {
+                message.dialog_id = entry.dialogId;
+                if (entry.action == PengramHistory.ACTION_EDITED && !previous) {
+                    message.flags |= TLRPC.MESSAGE_FLAG_EDITED;
+                    if (message.edit_date == 0) {
+                        message.edit_date = entry.savedAt;
+                    }
+                }
+            }
+            MessageObject messageObject = new MessageObject(currentAccount, message, true, true);
+            messageObject.resetLayout();
+            return messageObject;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     private MessageObject buildMessage(PengramHistory.Entry entry, String text, boolean previous) {

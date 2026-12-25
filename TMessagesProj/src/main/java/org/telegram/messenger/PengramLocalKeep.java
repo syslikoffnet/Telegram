@@ -30,6 +30,16 @@ public final class PengramLocalKeep {
     private static final java.util.Set<Integer> revocationChecks =
             java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
+    /**
+     * Слоты с первым вердиктом «сессия отозвана», ожидающие подтверждения.
+     * Один вердикт ничего не значит: перепривязка ключа при входе по файлу,
+     * гонка домашних DC и транзиенты натива дают AUTH_KEY_UNREGISTERED на
+     * секунду-другую — а цена ложного вердикта — «мёртвый» аккаунт до
+     * переустановки. Маркер ставим только по двум вердиктам подряд.
+     */
+    private static final java.util.Set<Integer> revocationSuspects =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
     private PengramLocalKeep() {
     }
 
@@ -121,11 +131,12 @@ public final class PengramLocalKeep {
             return true;
         }
         if (isLocalOnly(account)) {
-            try {
-                org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
+            // Раньше здесь сеть просто душилась повторно — и на этом всё:
+            // ложный маркер жил до перезапуска (а пробы бывают недоступны и
+            // после него). Теперь каждое событие отзыва запускает живую
+            // перепроверку: она разбудит сеть для пробы и снимет маркер,
+            // если сессия на самом деле жива.
+            scheduleRevocationCheck(account, true, 0);
             return true;
         }
         scheduleRevocationCheck(account, false, 0);
@@ -150,6 +161,10 @@ public final class PengramLocalKeep {
      * если подтвердить живость не удалось из-за сети, старый маркер не снимаем.
      */
     private static void scheduleRevocationCheck(final int account, final boolean alreadyMarked, final int attempt) {
+        scheduleRevocationCheck(account, alreadyMarked, attempt, attempt == 0 ? 2500 : 30000);
+    }
+
+    private static void scheduleRevocationCheck(final int account, final boolean alreadyMarked, final int attempt, final long delayMs) {
         synchronized (revocationChecks) {
             if (!revocationChecks.add(account)) {
                 return;
@@ -174,7 +189,27 @@ public final class PengramLocalKeep {
                         revocationChecks.remove(account);
                     }
                     if (result != null && result.intValue() == 1) {
-                        // Сервер подтвердил: сессию отозвали по-настоящему.
+                        final boolean suspect;
+                        synchronized (revocationSuspects) {
+                            suspect = revocationSuspects.contains(account);
+                        }
+                        if (!alreadyMarked && !isLocalOnly(account) && !suspect) {
+                            // Первый вердикт «отозвана» по ещё не помеченному
+                            // слоту. Не хороним аккаунт по одному событию:
+                            // подтверждаем второй пробой через 15 секунд.
+                            // Сеть в это время не душим — живой аккаунт
+                            // продолжает работать как обычно.
+                            synchronized (revocationSuspects) {
+                                revocationSuspects.add(account);
+                            }
+                            scheduleRevocationCheck(account, false, 0, 15000);
+                            return;
+                        }
+                        synchronized (revocationSuspects) {
+                            revocationSuspects.remove(account);
+                        }
+                        // Сервер дважды сказал «сессия мертва» (или маркер уже
+                        // стоял): слот уходит в локальную копию.
                         if (isEnabled() && !PengramSessionLogin.isImporting(account)
                                 && UserConfig.getInstance(account).getClientUserId() != 0) {
                             PengramConfig.setBool(localOnlyKey(account), true);
@@ -184,22 +219,39 @@ public final class PengramLocalKeep {
                                 FileLog.e(e);
                             }
                             notifyLocalOnlyChanged(account);
+                            // Периодическая перепроверка, пока жив процесс:
+                            // если вердикт всё же был ложным или сессию
+                            // восстановили новым входом, аккаунт оживёт сам,
+                            // без переустановки и перезахода.
+                            scheduleRevocationCheck(account, true, 0, 300000);
                         }
                     } else if (result != null && result.intValue() == 0) {
                         // Сессия жива: ложный маркер (если был) снимается сам.
+                        synchronized (revocationSuspects) {
+                            revocationSuspects.remove(account);
+                        }
                         if (alreadyMarked || isLocalOnly(account)) {
                             clearLocalOnly(account, true);
                         }
                     } else if (attempt < 5) {
                         // Сеть недоступна — выводов не делаем, повторяем позже.
                         scheduleRevocationCheck(account, alreadyMarked, attempt + 1);
-                    } else if (alreadyMarked) {
-                        // Опровергнуть старый маркер не смогли — остаёмся офлайн
-                        // до следующего запуска или ручной проверки.
-                        try {
-                            org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
-                        } catch (Throwable e) {
-                            FileLog.e(e);
+                    } else {
+                        synchronized (revocationSuspects) {
+                            revocationSuspects.remove(account);
+                        }
+                        if (alreadyMarked && isLocalOnly(account)) {
+                            // Опровергнуть старый маркер не смогли — сеть снова
+                            // на паузе, но это не приговор: повторяем пробу
+                            // через пять минут, пока жив процесс. Раньше после
+                            // исчерпания повторов аккаунт оставался «мёртвым»
+                            // до следующего запуска.
+                            try {
+                                org.telegram.tgnet.ConnectionsManager.native_pauseNetwork(account);
+                            } catch (Throwable e) {
+                                FileLog.e(e);
+                            }
+                            scheduleRevocationCheck(account, true, 0, 300000);
                         }
                     }
                 });
@@ -209,7 +261,7 @@ public final class PengramLocalKeep {
                     revocationChecks.remove(account);
                 }
             }
-        }, attempt == 0 ? 2500 : 30000);
+        }, delayMs);
     }
 
     /** Re-check the persisted marker after process restart/native re-init: never pause on faith again. */

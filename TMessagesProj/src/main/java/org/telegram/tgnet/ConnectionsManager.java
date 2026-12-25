@@ -173,15 +173,19 @@ public class ConnectionsManager extends BaseController {
     }
 
     // Pengram: локальная копия не должна душить сеть по одному событию натива.
-    // Отправляем запрос за сессию: сервер отвечает по-настоящему (сессия жива —
-    // ложный отзыв), AUTH_KEY_UNREGISTERED/DUPLICATED (сессия мертва) либо
-    // не отвечает по сетевым причинам (решение принимает вызывающий).
+    // Проба обязана идти за сессию: users.getFullUser(self) без флага
+    // EnableUnauthorized. Старый вариант (help.getNearestDc с unauthorized)
+    // сервер отвечал и без живой сессии, то есть вердикт «жива» ничего не
+    // доказывал. Теперь: ответ — сессия жива; AUTH_KEY_UNREGISTERED /
+    // session_revoked / 401 — сессия мертва; таймаут или прочие ошибки —
+    // выводов не делаем (решение принимает вызывающий).
     public void pengramConfirmSessionRevoked(java.util.function.Consumer<Integer> callback) {
         try {
             final java.util.concurrent.atomic.AtomicBoolean answered =
                     new java.util.concurrent.atomic.AtomicBoolean(false);
-            TLRPC.TL_help_getNearestDc nearestDc = new TLRPC.TL_help_getNearestDc();
-            sendRequest(nearestDc, (response, error) -> {
+            TLRPC.TL_users_getFullUser selfCheck = new TLRPC.TL_users_getFullUser();
+            selfCheck.id = new TLRPC.TL_inputUserSelf();
+            sendRequest(selfCheck, (response, error) -> {
                 if (!answered.compareAndSet(false, true)) {
                     return;
                 }
@@ -199,7 +203,7 @@ public class ConnectionsManager extends BaseController {
                 if (callback != null) {
                     callback.accept(result);
                 }
-            }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagEnableUnauthorized);
+            }, ConnectionsManager.RequestFlagFailOnServerErrors);
             // Никакого вывода при недоступной сети: вызывающий повторит позже.
             AndroidUtilities.runOnUIThread(() -> {
                 if (callback != null && answered.compareAndSet(false, true)) {
