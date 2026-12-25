@@ -23,6 +23,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -100,6 +101,32 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
 
     public void setListSurface(int surface) {
         listSurface = surface;
+        applyListLayout();
+    }
+
+    /** Менеджер списка следует выбранному дизайну поверхности: ряды — линейно, сетка/карточки — сеткой. */
+    private void applyListLayout() {
+        if (listView == null) {
+            return;
+        }
+        final int variant = org.telegram.messenger.PengramConfig.trackListStyle(listSurface).variant;
+        if (variant == org.telegram.messenger.PengramConfig.TRACK_LIST_GRID
+                || variant == org.telegram.messenger.PengramConfig.TRACK_LIST_CARDS) {
+            final int span = variant == org.telegram.messenger.PengramConfig.TRACK_LIST_GRID ? 3 : 2;
+            final GridLayoutManager manager = new GridLayoutManager(getContext(), span);
+            manager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return position >= 0 && position < items.size() && items.get(position) instanceof MessageObject ? 1 : span;
+                }
+            });
+            listView.setLayoutManager(manager);
+        } else {
+            listView.setLayoutManager(new LinearLayoutManager(getContext()));
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
     }
 
     public PengramChatMusicSheet(Context context, Theme.ResourcesProvider resourcesProvider, int currentAccount, long dialogId, CharSequence chatName, OnShowInChat showInChat) {
@@ -206,11 +233,11 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
 
         // ---------- список ----------
         listView = new RecyclerListView(context);
-        listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setClipToPadding(false);
         listView.setPadding(0, AndroidUtilities.statusBarHeight, 0, dp(16));
         adapter = new Adapter();
         listView.setAdapter(adapter);
+        applyListLayout();
         listView.setOnItemClickListener((view, position) -> {
             if (position < 0 || position >= items.size() || !(items.get(position) instanceof MessageObject)) {
                 return;
@@ -573,6 +600,12 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
                 header.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                 return new RecyclerListView.Holder(header);
             }
+            final int variant = org.telegram.messenger.PengramConfig.trackListStyle(listSurface).variant;
+            if (variant == org.telegram.messenger.PengramConfig.TRACK_LIST_GRID
+                    || variant == org.telegram.messenger.PengramConfig.TRACK_LIST_CARDS) {
+                return new RecyclerListView.Holder(new PengramTrackTileView(context, listSurface,
+                        variant == org.telegram.messenger.PengramConfig.TRACK_LIST_CARDS));
+            }
             return new RecyclerListView.Holder(new PengramTrackListRow(context, listSurface));
         }
 
@@ -580,9 +613,15 @@ public class PengramChatMusicSheet extends BottomSheet implements NotificationCe
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             final Object item = items.get(position);
             if (item instanceof MessageObject) {
-                final PengramTrackListRow row = (PengramTrackListRow) holder.itemView;
-                row.setAccentColor(accentColor);
-                row.setTrack((MessageObject) item);
+                if (holder.itemView instanceof PengramTrackTileView) {
+                    final PengramTrackTileView tile = (PengramTrackTileView) holder.itemView;
+                    tile.setAccentColor(accentColor);
+                    tile.setTrack((MessageObject) item);
+                } else {
+                    final PengramTrackListRow row = (PengramTrackListRow) holder.itemView;
+                    row.setAccentColor(accentColor);
+                    row.setTrack((MessageObject) item);
+                }
             } else {
                 ((TextView) holder.itemView).setText(String.valueOf(item));
             }

@@ -263,6 +263,7 @@ public final class PengramSearchIndex {
             {R.string.PengramTrackCardBrand, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
             {R.string.PengramSmartTrackRecognition, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramSmartTrackRecognitionInfo},
             {R.string.PengramMusicSmartArtist, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramMusicSmartArtistInfo},
+            {R.string.PengramTrackListVariant, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
             {R.string.PengramTrackListRowHeight, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
             {R.string.PengramTrackListCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
             {R.string.PengramTrackListCoverRadius, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
@@ -761,6 +762,7 @@ public final class PengramSearchIndex {
             0x1d762679, // PengramTrackCardBrand (SECTION_PLAYER)
             0x1462e83d, // PengramSmartTrackRecognition (SECTION_PLAYER)
             0x13ce56d8, // PengramMusicSmartArtist (SECTION_PLAYER)
+            0x3da9159e, // PengramTrackListVariant (SECTION_PLAYER)
             0x3f745ebe, // PengramTrackListRowHeight (SECTION_PLAYER)
             0x13778e47, // PengramTrackListCover (SECTION_PLAYER)
             0x3f509940, // PengramTrackListCoverRadius (SECTION_PLAYER)

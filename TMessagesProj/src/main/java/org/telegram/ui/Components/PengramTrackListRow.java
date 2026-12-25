@@ -58,6 +58,7 @@ public class PengramTrackListRow extends FrameLayout {
 
     private final int surface;
     private PengramConfig.TrackListStyle style;
+    private int effectiveRowHeightDp = 64;
     private int accentColor = 0xFF5FD0A0;
     private boolean active;
     private MessageObject boundMessage;
@@ -156,6 +157,9 @@ public class PengramTrackListRow extends FrameLayout {
 
     /** сердечко видно, только если ряд это разрешает и тумблеры включены */
     private boolean heartShown() {
+        if (style.variant != PengramConfig.TRACK_LIST_FULL) {
+            return false;
+        }
         if (previewMode) {
             return style.favorite && PengramConfig.isPlayerFavoritesEnabled();
         }
@@ -165,39 +169,50 @@ public class PengramTrackListRow extends FrameLayout {
     /** Перечитать стиль поверхности в геометрию ряда (вызывается при смене настроек). */
     public void applyStyle() {
         final PengramConfig.TrackListStyle fresh = PengramConfig.trackListStyle(surface);
-        final boolean changed = style == null
+        final boolean changed = style == null || fresh.variant != style.variant
                 || fresh.rowHeightDp != style.rowHeightDp || fresh.coverDp != style.coverDp
                 || fresh.coverRadiusDp != style.coverRadiusDp || fresh.titleSizeSp != style.titleSizeSp
                 || fresh.subtitle != style.subtitle || fresh.duration != style.duration
                 || fresh.favorite != style.favorite;
         style = fresh;
-        final int textLeft = 12 + style.coverDp + 12;
+        // Дизайн задаёт структуру, стиль поверхности — размеры: компактный
+        // ряд уже и ниже полного, «только названия» без обложки и второй строки.
+        final boolean compact = style.variant == PengramConfig.TRACK_LIST_COMPACT;
+        final boolean titles = style.variant == PengramConfig.TRACK_LIST_TITLES;
+        final int effCover = titles ? 0 : compact
+                ? Math.max(28, Math.min(44, style.coverDp * 2 / 3)) : style.coverDp;
+        effectiveRowHeightDp = titles
+                ? Math.max(36, Math.min(54, style.rowHeightDp * 2 / 3))
+                : compact ? Math.max(44, Math.min(60, style.rowHeightDp * 3 / 4)) : style.rowHeightDp;
+        final int effTitle = compact ? Math.max(12, style.titleSizeSp - 1) : style.titleSizeSp;
+        cover.setVisibility(titles ? GONE : VISIBLE);
+        final int textLeft = titles ? 16 : 12 + effCover + 12;
         final FrameLayout.LayoutParams coverLp = (FrameLayout.LayoutParams) cover.getLayoutParams();
-        coverLp.width = dp(style.coverDp);
-        coverLp.height = dp(style.coverDp);
+        coverLp.width = dp(Math.max(1, effCover));
+        coverLp.height = dp(Math.max(1, effCover));
         coverLp.leftMargin = dp(12);
         cover.setLayoutParams(coverLp);
         cover.setRoundRadius(dp(style.coverRadiusDp));
         final FrameLayout.LayoutParams eqLp = (FrameLayout.LayoutParams) equalizer.getLayoutParams();
-        eqLp.width = dp(style.coverDp);
-        eqLp.height = dp(style.coverDp);
+        eqLp.width = coverLp.width;
+        eqLp.height = coverLp.height;
         eqLp.leftMargin = dp(12);
         equalizer.setLayoutParams(eqLp);
 
-        final int textTop = Math.max(6, (style.rowHeightDp - style.titleSizeSp * 2 - 4) / 2);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, style.titleSizeSp);
+        final int textTop = Math.max(6, (effectiveRowHeightDp - effTitle * 2 - 4) / 2);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, effTitle);
         final FrameLayout.LayoutParams titleLp = (FrameLayout.LayoutParams) title.getLayoutParams();
         if (titleLp.leftMargin != dp(textLeft) || titleLp.topMargin != dp(textTop)) {
             titleLp.leftMargin = dp(textLeft);
             titleLp.topMargin = dp(textTop);
             title.setLayoutParams(titleLp);
         }
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(10, style.titleSizeSp - 2));
-        subtitle.setVisibility(style.subtitle ? VISIBLE : GONE);
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(10, effTitle - 2));
+        subtitle.setVisibility(style.subtitle && !titles ? VISIBLE : GONE);
         final FrameLayout.LayoutParams subtitleLp = (FrameLayout.LayoutParams) subtitle.getLayoutParams();
         if (subtitleLp.leftMargin != dp(textLeft) || subtitleLp.topMargin != dp(textTop + style.titleSizeSp + 4)) {
             subtitleLp.leftMargin = dp(textLeft);
-            subtitleLp.topMargin = dp(textTop + style.titleSizeSp + 4);
+            subtitleLp.topMargin = dp(textTop + effTitle + 4);
             subtitle.setLayoutParams(subtitleLp);
         }
         duration.setVisibility(style.duration ? VISIBLE : GONE);
@@ -238,7 +253,7 @@ public class PengramTrackListRow extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        final int rowHeight = style != null ? style.rowHeightDp : 64;
+        final int rowHeight = effectiveRowHeightDp;
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(rowHeight), MeasureSpec.EXACTLY));
     }
 
@@ -264,30 +279,10 @@ public class PengramTrackListRow extends FrameLayout {
         duration.setText(AndroidUtilities.formatShortDuration((int) messageObject.getDuration()));
         updateHeart(messageObject);
 
-        cover.setTag(messageObject);
-        final TLRPC.Document document = messageObject.getDocument();
-        final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
-        final ImageLocation thumbLocation = thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive
-                ? ImageLocation.getForDocument(thumb, document) : null;
-        final String artworkUrl = messageObject.getArtworkUrl(true);
-        final int coverSize = style != null ? style.coverDp : 48;
-        if (!TextUtils.isEmpty(artworkUrl)) {
-            cover.setImage(ImageLocation.getForPath(artworkUrl), coverSize + "_" + coverSize, thumbLocation, null, null, 0, 1, messageObject);
-        } else if (thumbLocation != null) {
-            cover.setImage(null, null, thumbLocation, null, null, 0, 1, messageObject);
-        } else {
-            cover.setImageDrawable(coverPlaceholder);
-            // Живая обложка без чужих ключей: сначала заглушка, затем keyless-источник.
-            PengramMusicMeta.fetchLiveArtwork(getContext(), pair[0], pair[1], url -> {
-                if (TextUtils.isEmpty(url) || cover.getTag() != messageObject) {
-                    return;
-                }
-                cover.setImage(ImageLocation.getForPath(url), coverSize + "_" + coverSize, null, null, null, 0, 1, messageObject);
-            });
-        }
+        loadCover(cover, messageObject, pair, style != null ? style.coverDp : 48, coverPlaceholder);
 
         final boolean playingNow = active && !MediaController.getInstance().isMessagePaused();
-        equalizer.setVisibility(active ? VISIBLE : GONE);
+        equalizer.setVisibility(active && style.variant != PengramConfig.TRACK_LIST_TITLES ? VISIBLE : GONE);
         equalizer.setPlaying(playingNow);
         invalidate();
     }
@@ -310,10 +305,34 @@ public class PengramTrackListRow extends FrameLayout {
         } else {
             cover.setImageDrawable(coverPlaceholder);
         }
-        equalizer.setVisibility(active ? VISIBLE : GONE);
+        equalizer.setVisibility(active && style.variant != PengramConfig.TRACK_LIST_TITLES ? VISIBLE : GONE);
         equalizer.setPlaying(false); // в превью столбики статичны — без вечных перерисовок
         updateHeartVisibility();
         invalidate();
+    }
+
+    /** Общая загрузка обложки ряда и плитки: артворк/тамбнейл, иначе заглушка + живая подгрузка. */
+    static void loadCover(BackupImageView cover, MessageObject messageObject, String[] pair, int coverSize, Drawable placeholder) {
+        cover.setTag(messageObject);
+        final TLRPC.Document document = messageObject.getDocument();
+        final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
+        final ImageLocation thumbLocation = thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive
+                ? ImageLocation.getForDocument(thumb, document) : null;
+        final String artworkUrl = messageObject.getArtworkUrl(true);
+        if (!TextUtils.isEmpty(artworkUrl)) {
+            cover.setImage(ImageLocation.getForPath(artworkUrl), coverSize + "_" + coverSize, thumbLocation, null, null, 0, 1, messageObject);
+        } else if (thumbLocation != null) {
+            cover.setImage(null, null, thumbLocation, null, null, 0, 1, messageObject);
+        } else {
+            cover.setImageDrawable(placeholder);
+            // Живая обложка без чужих ключей: сначала заглушка, затем keyless-источник.
+            PengramMusicMeta.fetchLiveArtwork(cover.getContext(), pair[0], pair[1], url -> {
+                if (TextUtils.isEmpty(url) || cover.getTag() != messageObject) {
+                    return;
+                }
+                cover.setImage(ImageLocation.getForPath(url), coverSize + "_" + coverSize, null, null, null, 0, 1, messageObject);
+            });
+        }
     }
 
     @Override

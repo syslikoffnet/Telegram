@@ -43,7 +43,7 @@ assert 'playlist.get(a).getDialogId() == playing.getDialogId()' in queue
 # still resolves the scroll target; the row itself derives its playing
 # state from the playing message (id AND dialog id) inside setTrack.
 assert 'queueAdapter.setTracks(display, current, null, false);' in queue
-assert 'row.setTrack(messageObject);' in sheet
+assert 'trackRow.setTrack(messageObject);' in sheet and 'tile.setTrack(messageObject);' in sheet
 _track_row = (root / 'ui/Components/PengramTrackListRow.java').read_text()
 assert 'playing.getId() == messageObject.getId()' in _track_row and 'playing.getDialogId() == messageObject.getDialogId()' in _track_row
 assert 'scrollToPositionWithOffset(pos, -dp(120))' in queue  # active row offset in every layout

@@ -30,6 +30,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -78,6 +79,29 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
 
     public void setListSurface(int surface) {
         listSurface = surface;
+        applyListLayout();
+    }
+
+    /** Менеджер очереди следует дизайну поверхности: ряды — линейно, сетка/карточки — сеткой на всю ширину для служебных строк. */
+    private void applyListLayout() {
+        if (queueRecyclerView == null) {
+            return;
+        }
+        final int variant = PengramConfig.trackListStyle(listSurface).variant;
+        if (variant == PengramConfig.TRACK_LIST_GRID || variant == PengramConfig.TRACK_LIST_CARDS) {
+            final int span = variant == PengramConfig.TRACK_LIST_GRID ? 3 : 2;
+            final GridLayoutManager manager = new GridLayoutManager(getContext(), span);
+            manager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return queueAdapter != null && position >= 0 && position < queueAdapter.getItemCount()
+                            && queueAdapter.getItemViewType(position) == QueueAdapter.TYPE_TRACK ? 1 : span;
+                }
+            });
+            queueRecyclerView.setLayoutManager(manager);
+        } else {
+            queueRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+        }
     }
     private ImageView queueButton;
     private boolean queueShown;
@@ -973,6 +997,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         if (queueRecyclerView == null || queueAdapter == null) {
             return;
         }
+        applyListLayout();
         if (panelTab == 1) {
             updateChatTracks();
             return;
@@ -1191,17 +1216,32 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
                 return;
             }
             final MessageObject messageObject = items.get(position);
-            // Единый ряд списка (тот же, что в чатовом окне из свёрнутого
-            // плеера): внешний вид задаёт поверхность списка, а не режим вида.
-            final PengramTrackListRow row = new PengramTrackListRow(container.getContext(), listSurface);
-            row.setAccentColor(accentColor);
-            row.setTrack(messageObject);
-            row.setOnClickListener(v -> playTrack(messageObject, clickPlaylist));
+            // Единый список (тот же дизайн, что в чатовом окне из свёрнутого
+            // плеера): внешний вид задаёт поверхность списка.
+            final int variant = PengramConfig.trackListStyle(listSurface).variant;
+            final View row;
             final RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(
                     RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = dp(8);
-            lp.rightMargin = dp(8);
-            lp.bottomMargin = dp(2);
+            if (variant == PengramConfig.TRACK_LIST_GRID || variant == PengramConfig.TRACK_LIST_CARDS) {
+                final PengramTrackTileView tile = new PengramTrackTileView(container.getContext(), listSurface,
+                        variant == PengramConfig.TRACK_LIST_CARDS);
+                tile.setAccentColor(accentColor);
+                tile.setTrack(messageObject);
+                tile.setOnClickListener(v -> playTrack(messageObject, clickPlaylist));
+                row = tile;
+                lp.leftMargin = dp(3);
+                lp.rightMargin = dp(3);
+                lp.bottomMargin = dp(6);
+            } else {
+                final PengramTrackListRow trackRow = new PengramTrackListRow(container.getContext(), listSurface);
+                trackRow.setAccentColor(accentColor);
+                trackRow.setTrack(messageObject);
+                trackRow.setOnClickListener(v -> playTrack(messageObject, clickPlaylist));
+                row = trackRow;
+                lp.leftMargin = dp(8);
+                lp.rightMargin = dp(8);
+                lp.bottomMargin = dp(2);
+            }
             container.addView(row, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             container.setLayoutParams(lp);

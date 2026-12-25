@@ -1155,6 +1155,7 @@
     <string name="PengramSearchParentOff">Настройка появится после включения «%1$s»</string>
     <string name="PengramSearchHistoryClear">Очистить историю поиска</string>
         <string name="PengramTracksViewList">Списком</string>
+        <string name="PengramTrackListVariant">Вид списка</string>
         <string name="PengramTrackListMiniTitle">Список треков — из свёрнутого плеера</string>
         <string name="PengramTrackListPlayerTitle">Список треков — из открытого плеера</string>
         <string name="PengramTrackListRowHeight">Высота строки</string>

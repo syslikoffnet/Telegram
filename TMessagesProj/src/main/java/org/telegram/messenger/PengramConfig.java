@@ -5408,8 +5408,18 @@ public class PengramConfig {
         return trackListPrefix(surface) + suffix;
     }
 
+    /** дизайны списка треков: пользователь выбирает сам, отдельно для каждой поверхности */
+    public static final int TRACK_LIST_FULL = 0;
+    public static final int TRACK_LIST_COMPACT = 1;
+    public static final int TRACK_LIST_TITLES = 2;
+    public static final int TRACK_LIST_GRID = 3;
+    public static final int TRACK_LIST_CARDS = 4;
+    public static final int TRACK_LIST_VARIANT_COUNT = 5;
+
     /** Настройки внешнего вида одного ряда списка треков. */
     public static final class TrackListStyle {
+        /** выбранный дизайн: FULL/COMPACT/TITLES — ряды, GRID/CARDS — плитки */
+        public int variant;
         public int rowHeightDp;
         public int coverDp;
         public int coverRadiusDp;
@@ -5423,6 +5433,7 @@ public class PengramConfig {
         init();
         final String prefix = trackListPrefix(surface);
         final TrackListStyle style = new TrackListStyle();
+        style.variant = clampInt(getIntCached(prefix + "Variant", TRACK_LIST_FULL), 0, TRACK_LIST_VARIANT_COUNT - 1);
         style.rowHeightDp = clampInt(getIntCached(prefix + "RowH", 64), 52, 92);
         style.coverDp = clampInt(getIntCached(prefix + "Cover", 48), 32, 64);
         style.coverRadiusDp = clampInt(getIntCached(prefix + "CoverR", 10), 0, 20);
@@ -5435,6 +5446,21 @@ public class PengramConfig {
 
     private static int clampInt(int value, int min, int max) {
         return value < min ? min : (value > max ? max : value);
+    }
+
+    public static void setTrackListVariant(int surface, int value) {
+        putInt(trackListKey(surface, "Variant"), clampInt(value, 0, TRACK_LIST_VARIANT_COUNT - 1));
+    }
+
+    public static int getTrackListVariantName(int value) {
+        switch (value) {
+            case TRACK_LIST_COMPACT: return org.telegram.messenger.R.string.PengramTracksViewCompact;
+            case TRACK_LIST_TITLES: return org.telegram.messenger.R.string.PengramTracksViewTitles;
+            case TRACK_LIST_GRID: return org.telegram.messenger.R.string.PengramTracksViewGrid;
+            case TRACK_LIST_CARDS: return org.telegram.messenger.R.string.PengramTracksViewCards;
+            case TRACK_LIST_FULL:
+            default: return org.telegram.messenger.R.string.PengramTracksViewList;
+        }
     }
 
     public static void setTrackListRowHeight(int surface, int value) {

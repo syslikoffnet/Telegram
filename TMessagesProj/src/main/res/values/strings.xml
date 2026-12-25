@@ -12438,6 +12438,7 @@
     <string name="PengramSearchParentOff">This setting appears after you turn on “%1$s”</string>
     <string name="PengramSearchHistoryClear">Clear search history</string>
         <string name="PengramTracksViewList">List</string>
+        <string name="PengramTrackListVariant">List design</string>
         <string name="PengramTrackListMiniTitle">Track list — from collapsed player</string>
         <string name="PengramTrackListPlayerTitle">Track list — from open player</string>
         <string name="PengramTrackListRowHeight">Row height</string>

@@ -5,10 +5,10 @@ Verifies, statically:
   - the queue panel uses RecyclerView (QueueAdapter) instead of
     ScrollView+LinearLayout; no 120-track window anywhere (full playlist
     and full chat-track list go to the adapter; windowStart is gone);
-  - one unified row design (PengramTrackListRow) everywhere; the old
-    five tracksView modes (list/compact/titles/grid/cards) and their
-    GridLayoutManager spans were removed deliberately — the user asked
-    for a single track list with per-surface settings instead;
+  - one unified track row (PengramTrackListRow) plus tiles
+    (PengramTrackTileView) for the grid/cards designs; the design is a
+    per-surface user choice (TRACK_LIST_* variant in config), and the
+    layout manager follows the variant — no in-player cycling button;
   - signature-based rebuilds and scroll-to-active survive the migration;
   - chat-track pagination footer became an adapter footer item;
   - live covers: keyless iTunes fetch in PengramMusicMeta
@@ -34,8 +34,8 @@ def chk(cond, msg):
 # --- RecyclerView queue ---
 chk("import androidx.recyclerview.widget.RecyclerView;" in sheet, "RecyclerView import")
 chk("import androidx.recyclerview.widget.LinearLayoutManager;" in sheet, "LinearLayoutManager import")
-chk("GridLayoutManager" not in sheet, "grid spans gone with the five view modes")
-chk("import androidx.recyclerview.widget.GridLayoutManager;" not in sheet, "GridLayoutManager import removed")
+chk("applyListLayout()" in sheet and "TRACK_LIST_GRID" in sheet, "layout manager follows the surface variant")
+chk("import androidx.recyclerview.widget.GridLayoutManager;" in sheet, "GridLayoutManager import for grid/card variants")
 chk("private RecyclerView queueRecyclerView;" in sheet, "queueRecyclerView field")
 chk("private QueueAdapter queueAdapter;" in sheet, "queueAdapter field")
 chk("ScrollView" not in sheet, "no ScrollView left in the sheet")
@@ -46,7 +46,7 @@ chk("queueRecyclerView.setLayoutManager(new LinearLayoutManager(context))" in sh
 chk("applyQueueLayoutManager" not in sheet and "queueLayoutMode" not in sheet, "no mode-following layout manager")
 chk("cyclePanelView" not in sheet and "viewModeView" not in sheet, "view-mode cycling button removed")
 chk("new PengramTrackListRow(container.getContext(), listSurface)" in sheet, "adapter binds the unified row")
-chk("row.setTrack(messageObject);" in sheet, "unified row bound per holder")
+chk("trackRow.setTrack(messageObject);" in sheet and "tile.setTrack(messageObject);" in sheet, "unified row/tile bound per holder")
 chk("onViewRecycled" in sheet, "holders cleared on recycle")
 
 # --- no 120 window ---
@@ -76,7 +76,7 @@ chk("liveArtworkMemory" in meta and "liveArtworkMisses" in meta, "memory + miss 
 chk("liveArtworkWaiters" in meta, "in-flight dedupe waiters")
 chk("pengram-live-artwork" in meta, "disk cache directory for artwork urls")
 row = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTrackListRow.java")
-chk("fetchLiveArtwork(getContext(), pair[0], pair[1]" in row, "row requests live artwork")
+chk("fetchLiveArtwork(cover.getContext(), pair[0], pair[1]" in row, "row requests live artwork")
 chk("cover.setTag(messageObject);" in row, "cover tag set before async fetch")
 chk("cover.getTag() != messageObject" in row, "stale artwork dropped after rebinding")
 chk("cover.setImage(ImageLocation.getForPath(url)" in row, "live artwork loaded via ImageLoader")

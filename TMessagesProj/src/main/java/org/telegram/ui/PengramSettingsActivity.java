@@ -294,6 +294,8 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_VISUAL_EDITOR = 1502;
     private static final int BTN_HEADER_LYRICS_ANIM = 1434;
     private static final int BTN_HEADER_ISLAND_STYLE = 1436;
+    private static final int BTN_TRACKLIST_VARIANT_MINI = 1520;
+    private static final int BTN_TRACKLIST_VARIANT_PLAYER = 1521;
     private static final int BTN_LYRICS_SOURCE = 1435;
 
     // время поверх медиа (стикеры / кружки / фото)
@@ -4383,6 +4385,8 @@ public class PengramSettingsActivity extends UniversalFragment {
             trackListPlayerPreview = new org.telegram.ui.Components.PengramTrackListPreviewView(getContext(), PengramConfig.TRACK_LIST_PLAYER);
         }
         items.add(UItem.asHeader(getString(R.string.PengramTrackListMiniTitle)));
+        items.add(UItem.asSettingsCell(BTN_TRACKLIST_VARIANT_MINI, R.drawable.msg_customize, getString(R.string.PengramTrackListVariant),
+                getString(PengramConfig.getTrackListVariantName(PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).variant))));
         items.add(UItem.asCustom(trackListMiniPreview));
         items.add(UItem.asHeader(getString(R.string.PengramTrackListRowHeight)));
         items.add(UItem.asIntSlideView(1, 52, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_MINI).rowHeightDp, 92,
@@ -4410,6 +4414,8 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.PengramTrackListInfo)));
 
         items.add(UItem.asHeader(getString(R.string.PengramTrackListPlayerTitle)));
+        items.add(UItem.asSettingsCell(BTN_TRACKLIST_VARIANT_PLAYER, R.drawable.msg_customize, getString(R.string.PengramTrackListVariant),
+                getString(PengramConfig.getTrackListVariantName(PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).variant))));
         items.add(UItem.asCustom(trackListPlayerPreview));
         items.add(UItem.asHeader(getString(R.string.PengramTrackListRowHeight)));
         items.add(UItem.asIntSlideView(1, 52, PengramConfig.trackListStyle(PengramConfig.TRACK_LIST_PLAYER).rowHeightDp, 92,
@@ -6798,6 +6804,20 @@ public class PengramSettingsActivity extends UniversalFragment {
                             PengramConfig.setLyricsSource(value);
                             PengramLyrics.clearAll();
                             listView.adapter.update(true);
+                        });
+                return;
+            }
+            case BTN_TRACKLIST_VARIANT_MINI:
+            case BTN_TRACKLIST_VARIANT_PLAYER: {
+                final int surface = item.id == BTN_TRACKLIST_VARIANT_MINI ? PengramConfig.TRACK_LIST_MINI : PengramConfig.TRACK_LIST_PLAYER;
+                final CharSequence[] options = new CharSequence[PengramConfig.TRACK_LIST_VARIANT_COUNT];
+                for (int a = 0; a < options.length; ++a) {
+                    options[a] = getString(PengramConfig.getTrackListVariantName(a));
+                }
+                showChoicePicker(getString(R.string.PengramTrackListVariant), options, PengramConfig.trackListStyle(surface).variant,
+                        value -> {
+                            PengramConfig.setTrackListVariant(surface, value);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
             }

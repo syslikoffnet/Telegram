@@ -619,7 +619,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramPlayerMockView`, `PengramPlayerSwipe`; `PengramLyrics`, `PengramLyricsView`,
   `PengramLyricsPreviewView`, `PengramLyricsTiming`; `PengramCovers`, `PengramMusicMeta`,
   `PengramMusicFavorites`, `PengramChatMusicSheet`, `PengramTrackListRow` (единый ряд списка треков),
-  `PengramTrackListPreviewView` (его живое превью), `PengramNowPlayingCard`,
+  `PengramTrackListPreviewView` (его живое превью), `PengramTrackTileView` (плитки сетки/карточек), `PengramNowPlayingCard`,
   `PengramTrackButton`, `PengramTrackForward`, `PengramTrackRecognizer`,
   `PengramAudioPulse`, `PengramBeatHalo`.
 - **Нейросети и перевод**: `PengramAI`, `PengramAIClient`, `PengramAITransport`,
