@@ -140,6 +140,13 @@ jobs:
             --no-daemon --continue --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" 2>&1 | tee build.log
 
+      - name: Report compile errors
+        if: failure()
+        run: |
+          grep -nE 'error:|symbol:|location:' build.log 2>/dev/null | head -n 40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done || true
+
       - name: Test microphone PCM
         run: python3 scripts/test-voice-studio.py
 

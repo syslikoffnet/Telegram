@@ -124,6 +124,13 @@ jobs:
           fi
           exit $STATUS
 
+      - name: Report build errors
+        if: failure() && hashFiles('build-rubberband.log') != ''
+        run: |
+          grep -nE 'error:|Error|FAILED|What went wrong|Execution failed|CMake Error|ninja' build-rubberband.log | head -n 40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done || true
+
       - name: Collect APK
         if: success()
         run: |
