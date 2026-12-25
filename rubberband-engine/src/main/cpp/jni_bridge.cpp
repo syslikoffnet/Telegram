@@ -51,7 +51,7 @@ Java_org_telegram_rubberband_RubberBandEngine_nativeFeed(JNIEnv *env, jobject th
                                                            jshortArray input, jint off, jint len) {
     (void) thiz;
     RubberBandStretcher *stretcher = fromPtr(ptr);
-    jshort *data = env->GetPrimitiveArrayCritical(input, nullptr);
+    jshort *data = reinterpret_cast<jshort *>(env->GetPrimitiveArrayCritical(input, nullptr));
     std::vector<float> in(len);
     const float scale = 1.0f / 32768.0f;
     for (int i = 0; i < len; ++i) {
