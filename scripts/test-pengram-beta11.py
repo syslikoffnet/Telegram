@@ -33,6 +33,12 @@ assert "8500000000L" in reg_src and "9000000000L" in reg_src, "2028 ID anchor po
 assert "5015082244L" in reg_src and "1638230400L" in reg_src, "user regdate anchor (2021-11-30) missing"
 assert "pengramNeedDetailDivider" in profile_src, "Profile detail divider helper missing"
 assert "pengramRegDateText(estimate)" in profile_src, "RegDate copy helper missing"
+# Диалог «создан в …»: русский месяц — предложный падеж с «года» («в мае 2024 года»),
+# а не родительный от форматтера («в мая 2024»)
+assert "public static String formatMonthYearIn(long unixtime)" in reg_src
+assert '"январе", "феврале", "марте", "апреле", "мае", "июне"' in reg_src
+assert '" года"' in reg_src and "RU_MONTHS_PREPOSITIONAL" in reg_src
+assert "PengramRegDate.formatMonthYearIn(estimate)" in profile_src
 
 # 3. Typing & Delete-Scatter Emoji/Grapheme Engine
 for sym in (

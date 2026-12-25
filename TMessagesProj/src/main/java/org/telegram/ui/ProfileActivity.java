@@ -8204,7 +8204,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (getParentActivity() == null) {
             return;
         }
-        String date = PengramRegDate.formatMonthYear(estimate);
+        // Предложение с предлогом («создан в …»): месяц в нужном падеже локали.
+        String date = PengramRegDate.formatMonthYearIn(estimate);
         if (date == null) {
             return;
         }

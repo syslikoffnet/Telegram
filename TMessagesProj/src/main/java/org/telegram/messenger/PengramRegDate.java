@@ -610,6 +610,43 @@ public class PengramRegDate {
         }
     }
 
+    /** Русские месяцы в предложном падеже — после предлога «в» нужна именно эта форма. */
+    private static final String[] RU_MONTHS_PREPOSITIONAL = {
+            "январе", "феврале", "марте", "апреле", "мае", "июне",
+            "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"
+    };
+
+    private static boolean isRussianUi() {
+        try {
+            final Locale loc = LocaleController.getInstance().getCurrentLocale();
+            final String lang = loc != null && loc.getLanguage() != null ? loc.getLanguage() : "";
+            return "ru".equalsIgnoreCase(lang);
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
+    /**
+     * Дата для предложения с предлогом («создан в …»): по-русски — месяц в
+     * предложном падеже с «года» («в мае 2024 года», а не «в мая 2024»),
+     * в остальных локалях — обычная formatMonthYear.
+     */
+    public static String formatMonthYearIn(long unixtime) {
+        if (unixtime <= 0) {
+            return null;
+        }
+        if (isRussianUi()) {
+            try {
+                final Calendar c = Calendar.getInstance();
+                c.setTimeInMillis(unixtime * 1000L);
+                final String month = RU_MONTHS_PREPOSITIONAL[c.get(Calendar.MONTH)];
+                return month.substring(0, 1).toUpperCase(Locale.getDefault()) + month.substring(1)
+                        + " " + c.get(Calendar.YEAR) + " года";
+            } catch (Throwable ignore) {}
+        }
+        return formatMonthYear(unixtime);
+    }
+
     public static String formatMonthYear(long unixtime) {
         if (unixtime <= 0) return null;
         try {
