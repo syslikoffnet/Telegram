@@ -11,10 +11,16 @@ public class PengramLyricsTimingTest {
         // On by default is a preference decision. Off MUST leave original LRC
         // timestamps untouched even for a half-speed or double-speed recording.
         close(PengramLyricsTiming.scale(false, true, 60_000, 120_000, 115_000), 1f);
-        close(PengramLyricsTiming.scale(true, true, 60_000, 120_000, 115_000), .5f);
-        close(PengramLyricsTiming.scale(true, true, 180_000, 120_000, 115_000), 1.5f);
+        // declared ratio outside the sane band is a different recording
+        // structure — stretching to it only manufactures drift
+        close(PengramLyricsTiming.scale(true, true, 60_000, 120_000, 115_000), 1f);
+        close(PengramLyricsTiming.scale(true, true, 180_000, 120_000, 115_000), 1f);
         close(PengramLyricsTiming.scale(true, false, 60_000, 120_000, 0), 1f);
-        close(PengramLyricsTiming.scale(true, true, 120_000, 0, 98_000), 120_000f / 101_000f);
+        // declared within the band remaps proportionally
+        close(PengramLyricsTiming.scale(true, true, 132_000, 120_000, 115_000), 1.1f);
+        // without a declared length we never guess from the last syllable:
+        // an outro makes the tail estimate stretch matching timestamps
+        close(PengramLyricsTiming.scale(true, true, 120_000, 0, 98_000), 1f);
         close(PengramLyricsTiming.scale(true, true, 120_000, 0, 10_000), 1f);
         close(PengramLyricsTiming.scale(true, true, 120_000, 120_000, 115_000), 1f);
         if (PengramLyricsTiming.sample(10_439, false, true) != 10_000

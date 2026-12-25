@@ -2045,7 +2045,7 @@ public class PengramLyrics {
             return null;
         }
         log("lrclib: выбран " + best.artist + " — " + best.title + " (Δ=" + best.delta + ")");
-        return withLength(best.lyrics, best.duration);
+        return withLength(best.lyrics, best.duration, duration);
     }
 
     /** Query aliases remove only presentation noise; remix/live/edit markers remain intact. */
@@ -2307,7 +2307,7 @@ public class PengramLyrics {
                     final String text = subtitle == null ? null : subtitle.optString("subtitle_body", null);
                     if (!TextUtils.isEmpty(text) && text.trim().length() > 10) {
                         final int length = subtitle.optInt("subtitle_length", 0);
-                        return withLength(text.replace("\r", "").trim(), length);
+                        return withLength(text.replace("\r", "").trim(), length, duration);
                     }
                 }
             }
@@ -2656,11 +2656,18 @@ public class PengramLyrics {
      * Запоминаем, под какую длительность написаны таймкоды.
      * Для ускоренных и замедленных версий это единственный способ попасть в такт.
      */
-    private static String withLength(String raw, int seconds) {
-        if (TextUtils.isEmpty(raw) || seconds <= 0 || raw.contains("[length:")) {
+    private static String withLength(String raw, int catalogSeconds, int fileSeconds) {
+        if (TextUtils.isEmpty(raw) || catalogSeconds <= 0 || raw.contains("[length:")) {
             return raw;
         }
-        return String.format(Locale.US, "[length:%02d:%02d.00]%n", seconds / 60, seconds % 60) + raw;
+        // Длительность из каталога подставляем, только если она сходится с
+        // файлом: расхождение больше пары процентов означает другую версию
+        // записи, а масштаб по чужой длине уводит текст от голоса всё
+        // дальше к концу трека. Без [length:] таймкоды остаются как есть.
+        if (fileSeconds > 0 && Math.abs(catalogSeconds - fileSeconds) > Math.max(3, fileSeconds * 0.02)) {
+            return raw;
+        }
+        return String.format(Locale.US, "[length:%02d:%02d.00]%n", catalogSeconds / 60, catalogSeconds % 60) + raw;
     }
 
     private static String lyricsOf(JSONObject record) {

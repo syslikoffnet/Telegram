@@ -4,17 +4,23 @@ package org.telegram.messenger;
 public final class PengramLyricsTiming {
     private PengramLyricsTiming() {}
 
-    /** Map track time onto the original LRC clock. A declared [length:] is
-     * authoritative; without one, the last timed syllable is only an estimate.
-     * Never stretch plain text or an implausibly incomplete transcript. */
+    /** Map track time onto the original LRC clock. Stretching is the drift
+     * factory: when the timestamps already belong to this recording, any
+     * ratio != 1 is metadata noise and the highlight walks away from the
+     * voice progressively, ahead or behind depending on the sign. So we
+     * only remap when a declared [length:] disagrees with the file by a
+     * sane proportional amount (2%..25%) — plausibly the same recording
+     * trimmed proportionally. Without a declared length we never guess
+     * from the last timed syllable: an outro or an incomplete transcript
+     * makes that guess stretch matching timestamps into drift. A constant
+     * mismatch remains fixable with the per-track offset.
+     * lastTimedMs is retained for call-site compatibility; intentionally unused. */
     public static float scale(boolean enabled, boolean timed, long trackMs,
                               long declaredMs, long lastTimedMs) {
         if (!enabled || !timed || trackMs <= 30000) return 1f;
-        final boolean declared = declaredMs > 30000;
-        if (!declared && (lastTimedMs < 30000 || lastTimedMs < trackMs * 0.4)) return 1f;
-        final long sourceMs = declared ? declaredMs : lastTimedMs + 3000;
-        final float ratio = trackMs / (float) sourceMs;
-        if (ratio < 0.25f || ratio > 4f || Math.abs(ratio - 1f) < (declared ? 0.02f : 0.12f)) {
+        if (declaredMs <= 30000) return 1f;
+        final float ratio = trackMs / (float) declaredMs;
+        if (ratio < 0.8f || ratio > 1.25f || Math.abs(ratio - 1f) < 0.02f) {
             return 1f;
         }
         return ratio;

@@ -72,6 +72,8 @@ public class PengramLyricsView extends View {
     private String offsetKey;
     private long lyricsLength;
     private float timeScale = 1f;
+    /** границы строк во времени для текста без таймкодов (доли трека) */
+    private float[] untimedCuts;
     private boolean stretchEnabled = true;
     private long lastTimedMs;
     private long progressMs;
@@ -146,6 +148,7 @@ public class PengramLyricsView extends View {
         lines.clear();
         lines.addAll(PengramLyrics.parse(raw));
         timed = PengramLyrics.hasTimings(lines);
+        buildUntimedCuts();
         this.durationMs = durationMs;
         lyricsLength = PengramLyrics.lengthOf(raw);
         // Keep the last timed word as a fallback when the source omits [length:].
@@ -168,6 +171,40 @@ public class PengramLyricsView extends View {
         invalidate();
     }
 
+    /**
+     * Без таймкодов время строки оцениваем по длине её текста: длинная
+     * строка звучит дольше короткой реплики. Равномерное «поровну на
+     * строку» уводило текст от голоса на куплетах из длинных строк
+     * и припевах из коротких.
+     */
+    private void buildUntimedCuts() {
+        untimedCuts = null;
+        if (timed || lines.isEmpty()) {
+            return;
+        }
+        float total = 0f;
+        for (PengramLyrics.Line line : lines) {
+            total += untimedWeight(line);
+        }
+        if (total <= 0) {
+            return;
+        }
+        untimedCuts = new float[lines.size() + 1];
+        float acc = 0f;
+        for (int i = 0; i < lines.size(); ++i) {
+            untimedCuts[i] = acc / total;
+            acc += untimedWeight(lines.get(i));
+        }
+        untimedCuts[lines.size()] = 1f;
+    }
+
+    private static float untimedWeight(PengramLyrics.Line line) {
+        final String text = line.text == null ? "" : line.text.trim();
+        // Корень — компромисс между «поровну» и «строго по буквам»:
+        // распевы и мелизмы длинные строки не растягивают бесконечно.
+        return (float) Math.sqrt(Math.max(1, text.length()));
+    }
+
     /** мгновенно забыть предыдущую песню — чтобы старый текст не «бежал» поверх новой */
     public void clear() {
         lines.clear();
@@ -184,6 +221,7 @@ public class PengramLyricsView extends View {
         tickerScrollX = tickerTargetX = 0;
         charFractions = null;
         fractionsLine = -1;
+        untimedCuts = null;
         builtWidth = 0;
         invalidate();
     }
@@ -457,6 +495,13 @@ public class PengramLyricsView extends View {
             final long now = positionMs();
             return Utilities.clamp((now - start) / (float) (end - start), 1f, 0f);
         }
+        if (untimedCuts != null && index + 1 < untimedCuts.length) {
+            final float span = untimedCuts[index + 1] - untimedCuts[index];
+            if (span <= 0) {
+                return 1f;
+            }
+            return Utilities.clamp((progress - untimedCuts[index]) / span, 1f, 0f);
+        }
         final float per = 1f / Math.max(1, lines.size());
         return Utilities.clamp((progress - index * per) / per, 1f, 0f);
     }
@@ -483,6 +528,17 @@ public class PengramLyricsView extends View {
         // предпросмотр рисовался бы обычным текстом и анимация была не видна.
         if (tickerMode || previewMode) {
             return 0;
+        }
+        if (untimedCuts != null) {
+            int result = 0;
+            for (int a = 1; a < lines.size(); ++a) {
+                if (untimedCuts[a] <= progress) {
+                    result = a;
+                } else {
+                    break;
+                }
+            }
+            return result;
         }
         final int estimated = (int) (progress * lines.size());
         return Math.max(0, Math.min(lines.size() - 1, estimated));
