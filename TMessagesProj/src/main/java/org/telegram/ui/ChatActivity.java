@@ -2110,13 +2110,19 @@ public class ChatActivity extends BaseFragment implements
                     || (mergeDialogId != 0 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, mergeDialogId, message.getId())));
         } catch (Throwable ignore) {}
         // пока метки диалога не подгружены, «не удалено» ещё ничего не значит —
-        // раньше из-за этого сообщения теряли прозрачность до перезахода в чат
-        if (deleted || known) {
+        // раньше из-за этого сообщения теряли прозрачность до перезахода в чат.
+        // Обратная сторона: уже выставленный флаг промахом кэша не сносим.
+        // Хук живого удаления ставит его синхронно, а метка долетает в кэш
+        // асинхронно через executor — снос по «known» давал мерцание
+        // «удалено/обычное» на каждом живом удалении. Понижать флаг
+        // разрешено только когда фича выключена (тогда known по !enabled).
+        if (deleted || (known && !enabled)) {
             message.pengramDeleted = deleted;
         }
         // Сожжённое одноразовое медиа: значок огня на месте значка удалёнки.
         // Как и у удалёнок, пока метки диалога не подгружены, «не сожжено»
-        // ещё ничего не значит — флаг не трогаем.
+        // ещё ничего не значит — флаг не трогаем. И не понижаем промахом
+        // кэша (sticky-true, как у удалёнок выше).
         boolean burned = false;
         boolean burnedKnown = false;
         try {
@@ -2128,7 +2134,7 @@ public class ChatActivity extends BaseFragment implements
                     || (burnedMsgDid != dialog_id && org.telegram.messenger.PengramHistory.isBurned(currentAccount, burnedMsgDid, message.getId()))
                     || (mergeDialogId != 0 && org.telegram.messenger.PengramHistory.isBurned(currentAccount, mergeDialogId, message.getId())));
         } catch (Throwable ignore) {}
-        if (burned || burnedKnown) {
+        if (burned || (burnedKnown && !enabled)) {
             message.pengramBurned = burned;
         }
         if (message.pengramDeleted || message.pengramBurned) {
@@ -2264,9 +2270,17 @@ public class ChatActivity extends BaseFragment implements
             if (message == null) {
                 continue;
             }
+            final boolean wasDeleted = message.pengramDeleted;
+            final boolean wasBurned = message.pengramBurned;
             pengramApplyDeletedState(message, cell);
-            cell.forceResetMessageObject();
-            cell.invalidate();
+            // Сбрасываем разметку только реально изменившихся ячеек: этот
+            // метод дёргается на каждое сохранение истории (слушатель
+            // общий), и безусловный forceReset по всем видимым ячейкам
+            // давал лаги в открытом чате на синк-волнах.
+            if (message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) {
+                cell.forceResetMessageObject();
+                cell.invalidate();
+            }
         }
     }
 

@@ -59,6 +59,18 @@ def main():
     assert "insertWithOnConflict(TABLE_MARKS" in heal
     assert "insertDeletedMark(db, account, dialogId, mid)" not in heal
 
+    # 6. Живое удаление в открытом чате: флаг не сносится промахом кэша
+    #    (sticky-true), иначе призрак мерцает «удалено/обычное», пока метка
+    #    долетает в кэш через executor. Понижение — только при выключённой фиче.
+    chat = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
+    assert "if (deleted || (known && !enabled)) {" in chat
+    assert "if (burned || (burnedKnown && !enabled)) {" in chat
+    assert "if (deleted || known) {" not in chat
+    # Перерисовка видимых ячеек — только изменившихся (анти-лаг на синк-волнах).
+    assert "            pengramApplyDeletedState(message, cell);\n            cell.forceResetMessageObject();" not in chat
+    refresh = chat.split("private void pengramRefreshMarkedCells()", 1)[1].split("private final Runnable pengramMarksListener", 1)[0]
+    assert "if (message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) {" in refresh
+
     print("PASS test-pengram-deleted-marks-integrity")
 
 
