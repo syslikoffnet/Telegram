@@ -86,6 +86,16 @@ def main():
     assert "loadBurnedMarks(account, dialogId, null), 50)" not in hist
     assert "refreshMarksUiPosted" in chat
 
+    # 9. Перерисовка видимых ячеек троттлится (250 мс, коалесценция): общий
+    #    слушатель fires на каждое сохранение, без лимита проход по ячейкам
+    #    топит главный поток и forceReset рвёт анимацию GIF. Синк флага
+    #    продублирован на входе бинда ячейки — иначе пути мимо adapter-apply
+    #    и measureTime рисовали призрак обычным сообщением.
+    assert "pengramRefreshMarkedCellsNow" in chat and "pengramRefreshMarksPosted" in chat
+    msgcell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java")
+    assert "messageObject.getDialogId(), messageObject.getId())) {" in msgcell
+    assert "messageObject.pengramDeleted = true;" in msgcell.split("public void setMessageObject(MessageObject messageObject,", 1)[1].split("private boolean frozen;", 1)[0]
+
     print("PASS test-pengram-deleted-marks-integrity")
 
 

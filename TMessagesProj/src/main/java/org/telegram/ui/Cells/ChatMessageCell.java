@@ -12433,6 +12433,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
+        // Pengram: центральный синк меток на входе бинда — adapter-apply и
+        // measureTime покрывают не все пути (группы, превью, редкие типы),
+        // и без этого призрак порой рисовался обычным сообщением.
+        if (messageObject != null && !messageObject.pengramArchived
+                && !messageObject.pengramDeleted
+                && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
+                && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, messageObject.getDialogId(), messageObject.getId())) {
+            messageObject.pengramDeleted = true;
+        }
+        if (messageObject != null && !messageObject.pengramBurned
+                && org.telegram.messenger.PengramHistory.isBurned(currentAccount, messageObject.getDialogId(), messageObject.getId())) {
+            messageObject.pengramBurned = true;
+        }
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
             pengramUpdateFade();

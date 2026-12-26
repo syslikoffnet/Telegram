@@ -2246,6 +2246,9 @@ public class ChatActivity extends BaseFragment implements
      * другого устройства, локальная копия только что включилась и т. п.) —
      * без перезахода в чат.
      */
+    private long pengramRefreshMarksLastRun;
+    private boolean pengramRefreshMarksPosted;
+
     private void pengramRefreshMarkedCells() {
         if (chatMode == MODE_DEFAULT && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
             // Settings can enable local retention while this fragment is already
@@ -2257,6 +2260,24 @@ public class ChatActivity extends BaseFragment implements
                 org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, mergeDialogId, null);
             }
         }
+        // Слушатель общий и fires на каждое сохранение истории: проход по
+        // видимым ячейкам не чаще раза в 250 мс (остальное коалесцируем) —
+        // иначе на синк-волнах/отправке медиа главный поток тонет в
+        // apply-вызовах, а редкие forceReset рвут анимацию GIF на ходу.
+        final long delay = 250L - (System.currentTimeMillis() - pengramRefreshMarksLastRun);
+        if (delay <= 0) {
+            pengramRefreshMarkedCellsNow();
+        } else if (!pengramRefreshMarksPosted) {
+            pengramRefreshMarksPosted = true;
+            AndroidUtilities.runOnUIThread(() -> {
+                pengramRefreshMarksPosted = false;
+                pengramRefreshMarkedCellsNow();
+            }, delay);
+        }
+    }
+
+    private void pengramRefreshMarkedCellsNow() {
+        pengramRefreshMarksLastRun = System.currentTimeMillis();
         if (chatListView == null || !chatListView.isAttachedToWindow()) {
             return;
         }
