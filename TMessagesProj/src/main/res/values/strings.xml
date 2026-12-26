@@ -13418,6 +13418,12 @@
     <string name="PengramVoiceSourcesInfo">All sources are on by default. Pitch shift adds about 16–32 ms of buffering; device and network delay varies. Screen-share audio is unchanged.</string>
     <string name="PengramVoiceRubberBand">Rubber Band engine (native test)</string>
     <string name="PengramVoiceRubberBandInfo">Independent pitch and formant shift without the chipmunk effect, for melodic modes. Available only in test builds compiled with -PuseRubberBand.</string>
+    <string name="PengramVoiceStudioHeader">Voice self-preview</string>
+    <string name="PengramVoiceRecordStart">Record yourself (up to 10 s)</string>
+    <string name="PengramVoiceRecordStop">Stop recording</string>
+    <string name="PengramVoicePlayJava">Play through built-in engine</string>
+    <string name="PengramVoicePlayRubber">Play through Rubber Band</string>
+    <string name="PengramVoiceStudioInfo">Tap record, say a few words, stop — then play the same take through either engine with your current mode and sliders. A/B playback does not change your engine switch. Pick a voice mode first: with the changer off, playback is the raw recording.</string>
     <string name="PengramLinkAssistant">Link Assistant</string>
     <string name="PengramLinkAssistantInfo">Replaces pasted TikTok, Reels, YouTube, X, Pinterest, VK, Rutube, Reddit, SoundCloud &amp; Yandex Music links with real media.</string>
     <string name="PengramLinkSuggestTitle">Send media instead of link</string>

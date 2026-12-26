@@ -235,6 +235,9 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_VOICE_GAIN_MAXIMUM = 1333;
     private static final int BTN_VOICE_PROFILE_COPY = 1331;
     private static final int BTN_VOICE_PROFILE_IMPORT = 1332;
+    private static final int BTN_VOICE_SELF_RECORD = 1334;
+    private static final int BTN_VOICE_SELF_PLAY_JAVA = 1335;
+    private static final int BTN_VOICE_SELF_PLAY_RB = 1336;
 
     private static final int BTN_HIDE_PHONE = 1100;
     private static final int BTN_SAVE_IN_BOTS = 1101;
@@ -4234,6 +4237,26 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asIntSlideView(1, 0, PengramConfig.getVoiceStudioMix(), 100,
                     value -> value + "%", value -> PengramConfig.setIntValue(PengramConfig.KEY_VOICE_STUDIO_MIX, value)));
         }
+        items.add(UItem.asHeader(getString(R.string.PengramVoiceStudioHeader)));
+        PengramVoiceSelfPreview.setOnStateChanged(() -> AndroidUtilities.runOnUIThread(this::updateList));
+        // Движок переключается здесь, в студии: строка видна только в сборке с
+        // модулем rubberband-engine (-PuseRubberBand) и реально загруженной .so.
+        if (PengramVoiceChanger.isRubberBandAvailable()) {
+            items.add(check(PengramConfig.KEY_VOICE_RUBBER_BAND, true, getString(R.string.PengramVoiceRubberBand)));
+            items.add(UItem.asShadow(getString(R.string.PengramVoiceRubberBandInfo)));
+        }
+        final boolean selfRecording = PengramVoiceSelfPreview.isRecording();
+        items.add(UItem.asButton(BTN_VOICE_SELF_RECORD, selfRecording ? R.drawable.msg_block : R.drawable.msg_tone_on,
+                getString(selfRecording ? R.string.PengramVoiceRecordStop : R.string.PengramVoiceRecordStart)));
+        if (!selfRecording && PengramVoiceSelfPreview.hasRecording()) {
+            items.add(UItem.asButton(BTN_VOICE_SELF_PLAY_JAVA, R.drawable.msg_played,
+                    getString(R.string.PengramVoicePlayJava)));
+            if (PengramVoiceChanger.isRubberBandAvailable()) {
+                items.add(UItem.asButton(BTN_VOICE_SELF_PLAY_RB, R.drawable.msg_played,
+                        getString(R.string.PengramVoicePlayRubber)));
+            }
+        }
+        items.add(UItem.asShadow(getString(R.string.PengramVoiceStudioInfo)));
         items.add(UItem.asButton(BTN_VOICE_PROFILE_COPY, R.drawable.msg_copy,
                 getString(R.string.PengramVoiceProfileCopy)));
         items.add(UItem.asButton(BTN_VOICE_PROFILE_IMPORT, R.drawable.msg_download,
@@ -4290,12 +4313,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(check(PengramConfig.KEY_VOICE_ROUND, true, getString(R.string.PengramVoiceRound)));
         items.add(check(PengramConfig.KEY_VOICE_CALLS, true, getString(R.string.PengramVoiceCalls)));
         items.add(UItem.asShadow(getString(R.string.PengramVoiceSourcesInfo)));
-        // Тестовый нативный движок: строка видна только в сборке с модулем
-        // rubberband-engine (-PuseRubberBand), в обычной сборке её нет.
-        if (PengramVoiceChanger.isRubberBandAvailable()) {
-            items.add(check(PengramConfig.KEY_VOICE_RUBBER_BAND, true, getString(R.string.PengramVoiceRubberBand)));
-            items.add(UItem.asShadow(getString(R.string.PengramVoiceRubberBandInfo)));
-        }
         items.add(UItem.asHeader(getString(R.string.PengramVoiceGate)));
         items.add(UItem.asIntSlideView(1, 0, PengramConfig.getVoiceGate(), 3,
                 value -> "" + value, value -> PengramConfig.setIntValue(PengramConfig.KEY_VOICE_GATE, value)));
@@ -6722,6 +6739,16 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_VOICE_AMBIENCE_PREVIEW:
                 org.telegram.ui.Components.PengramVoiceAmbiencePlayer.toggle(this::updateList);
+                return;
+            case BTN_VOICE_SELF_RECORD:
+                PengramVoiceSelfPreview.toggleRecording();
+                updateList();
+                return;
+            case BTN_VOICE_SELF_PLAY_JAVA:
+                PengramVoiceSelfPreview.playProcessed(false);
+                return;
+            case BTN_VOICE_SELF_PLAY_RB:
+                PengramVoiceSelfPreview.playProcessed(true);
                 return;
             case BTN_PLAYER_FAV_TARGET:
                 showChoicePicker(getString(R.string.PengramPlayerFavTarget), new CharSequence[]{
