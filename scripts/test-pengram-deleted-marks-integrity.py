@@ -71,6 +71,12 @@ def main():
     refresh = chat.split("private void pengramRefreshMarkedCells()", 1)[1].split("private final Runnable pengramMarksListener", 1)[0]
     assert "if (message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) {" in refresh
 
+    # 7. Реакции на призраке запрещены, закреплённый призрак прозрачен
+    #    и пинбар обновляется после загрузки меток при входе в чат.
+    assert "if (primaryMessage.pengramDeleted || primaryMessage.pengramArchived)" in chat
+    assert "pengramPinnedAlpha" in chat and "PENGRAM_DELETED_ALPHA" in chat
+    assert "updatePinnedMessageView(false);" in chat.split("final Runnable refreshMarksUi", 1)[1].split("loadMarks(currentAccount, dialog_id", 1)[0]
+
     print("PASS test-pengram-deleted-marks-integrity")
 
 

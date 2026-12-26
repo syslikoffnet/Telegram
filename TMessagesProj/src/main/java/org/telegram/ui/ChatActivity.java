@@ -5202,6 +5202,7 @@ public class ChatActivity extends BaseFragment implements
                     } else if (chatListView != null) {
                         chatListView.invalidateViews();
                     }
+                    updatePinnedMessageView(false);
                 } catch (Throwable ignore) {}
             }, 50);
             org.telegram.messenger.PengramHistory.loadMarks(currentAccount, dialog_id, refreshMarksUi);
@@ -33769,6 +33770,13 @@ public class ChatActivity extends BaseFragment implements
                     }
                     messageTextView.setText(AnimatedEmojiSpan.cloneSpans(pinnedText));
                 }
+                // Pengram: закреплённое сообщение-призрак показываем
+                // полупрозрачным, как в ленте (иконку метки в пинбаре не ставим).
+                final float pengramPinnedAlpha = (pinnedMessageObject.pengramDeleted || pinnedMessageObject.pengramArchived)
+                        && org.telegram.messenger.PengramConfig.isFadingDeleted()
+                        ? org.telegram.ui.Cells.ChatMessageCell.PENGRAM_DELETED_ALPHA : 1f;
+                nameTextView.setAlpha(pengramPinnedAlpha);
+                messageTextView.setAlpha(pengramPinnedAlpha);
                 if (animateToNext != 0) {
                     pinnedNextAnimation[0] = new AnimatorSet();
                     pinnedNextAnimation[1] = new AnimatorSet();
@@ -38406,6 +38414,10 @@ public class ChatActivity extends BaseFragment implements
 
     public void selectReaction(View cell, MessageObject primaryMessage, ReactionsContainerLayout reactionsLayout, View fromView, float x, float y, ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean fromDoubleTap, boolean bigEmoji, boolean addToRecent, boolean withoutAnimation) {
         if (isInScheduleMode() || primaryMessage == null) {
+            return;
+        }
+        // Pengram: призрачные (удалённое у нас) сообщения не участвуют в реакциях.
+        if (primaryMessage.pengramDeleted || primaryMessage.pengramArchived) {
             return;
         }
         if (getMessagesController().isFrozen()) {
