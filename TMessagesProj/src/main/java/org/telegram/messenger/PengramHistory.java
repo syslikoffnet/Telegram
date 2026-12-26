@@ -821,6 +821,10 @@ public class PengramHistory extends SQLiteOpenHelper {
             java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
     private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> marksLoadFailures =
             new java.util.concurrent.ConcurrentHashMap<>();
+    /** после исчерпания попыток загрузки — тишина по диалогу, иначе кики
+     *  слушателя на каждое сохранение долбят БД вечно */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> marksLoadCooldownUntil =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.atomic.AtomicLong marksCacheGeneration =
             new java.util.concurrent.atomic.AtomicLong();
 
@@ -836,6 +840,8 @@ public class PengramHistory extends SQLiteOpenHelper {
     private static final java.util.Set<Long> burnedLoadingDialogs =
             java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
     private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> burnedLoadFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> burnedLoadCooldownUntil =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Long marksKey(int account, long dialogId) {
@@ -1189,6 +1195,11 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (done != null) AndroidUtilities.runOnUIThread(done);
             return;
         }
+        final Long burnedCooldownUntil = burnedLoadCooldownUntil.get(key);
+        if (burnedCooldownUntil != null && burnedCooldownUntil > System.currentTimeMillis()) {
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+            return;
+        }
         final PengramHistory history = getInstance();
         if (history == null) {
             if (done != null) AndroidUtilities.runOnUIThread(done);
@@ -1237,16 +1248,28 @@ public class PengramHistory extends SQLiteOpenHelper {
                 burnedLoadingDialogs.remove(key);
                 if (published) {
                     burnedLoadFailures.remove(key);
+                    burnedLoadCooldownUntil.remove(key);
                     notifyMarksChanged();
                 } else if (querySucceeded) {
                     // Чистка обогнала запрос — перечитать после её записи.
-                    AndroidUtilities.runOnUIThread(() -> loadBurnedMarks(account, dialogId, null), 50);
+                    // Лимит попыток тот же, что у ветки провалов: без него
+                    // спин на generation-чехарде крутится вечно.
+                    final Integer previous = burnedLoadFailures.get(key);
+                    final int attempt = previous == null ? 1 : previous + 1;
+                    burnedLoadFailures.put(key, attempt);
+                    if (attempt <= 3) {
+                        AndroidUtilities.runOnUIThread(() -> loadBurnedMarks(account, dialogId, null), 50L * attempt);
+                    } else {
+                        burnedLoadCooldownUntil.put(key, System.currentTimeMillis() + 3000L);
+                    }
                 } else {
                     final Integer previous = burnedLoadFailures.get(key);
                     final int attempt = previous == null ? 1 : previous + 1;
                     burnedLoadFailures.put(key, attempt);
                     if (attempt <= 3) {
                         AndroidUtilities.runOnUIThread(() -> loadBurnedMarks(account, dialogId, null), 250L * attempt);
+                    } else {
+                        burnedLoadCooldownUntil.put(key, System.currentTimeMillis() + 3000L);
                     }
                 }
                 if (done != null) {
@@ -1390,6 +1413,11 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (done != null) AndroidUtilities.runOnUIThread(done);
             return;
         }
+        final Long marksCooldownUntil = marksLoadCooldownUntil.get(key);
+        if (marksCooldownUntil != null && marksCooldownUntil > System.currentTimeMillis()) {
+            if (done != null) AndroidUtilities.runOnUIThread(done);
+            return;
+        }
         final PengramHistory history = getInstance();
         if (history == null) {
             if (done != null) AndroidUtilities.runOnUIThread(done);
@@ -1491,17 +1519,30 @@ public class PengramHistory extends SQLiteOpenHelper {
                 marksLoadingDialogs.remove(key);
                 if (published) {
                     marksLoadFailures.remove(key);
+                    marksLoadCooldownUntil.remove(key);
                     notifyMarksChanged();
                 } else if (querySucceeded) {
                     // A clear/unmark raced this query. Re-read after its queued
                     // database write so stale marks cannot be resurrected.
-                    AndroidUtilities.runOnUIThread(() -> loadMarks(account, dialogId, null), 50);
+                    // Bound the retry like the failure path: under generation
+                    // churn an unbounded 50ms reschedule spun forever,
+                    // hammering the DB and repainting the chat.
+                    final Integer previous = marksLoadFailures.get(key);
+                    final int attempt = previous == null ? 1 : previous + 1;
+                    marksLoadFailures.put(key, attempt);
+                    if (attempt <= 3) {
+                        AndroidUtilities.runOnUIThread(() -> loadMarks(account, dialogId, null), 50L * attempt);
+                    } else {
+                        marksLoadCooldownUntil.put(key, System.currentTimeMillis() + 3000L);
+                    }
                 } else {
                     final Integer previous = marksLoadFailures.get(key);
                     final int attempt = previous == null ? 1 : previous + 1;
                     marksLoadFailures.put(key, attempt);
                     if (attempt <= 3) {
                         AndroidUtilities.runOnUIThread(() -> loadMarks(account, dialogId, null), 250L * attempt);
+                    } else {
+                        marksLoadCooldownUntil.put(key, System.currentTimeMillis() + 3000L);
                     }
                 }
                 if (done != null) {

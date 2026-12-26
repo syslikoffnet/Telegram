@@ -77,6 +77,15 @@ def main():
     assert "pengramPinnedAlpha" in chat and "PENGRAM_DELETED_ALPHA" in chat
     assert "updatePinnedMessageView(false);" in chat.split("final Runnable refreshMarksUi", 1)[1].split("loadMarks(currentAccount, dialog_id", 1)[0]
 
+    # 8. Анти-лаг: generation-retry в загрузчиках ограничен попытками (был
+    #    безлимитный спин на 50мс), после исчерпания — cooldown, иначе кики
+    #    слушателя на каждое сохранение долбят БД и перерисовывают чат вечно.
+    #    refreshMarksUi коалесцируется в одну перерисовку на пачку done.
+    assert "marksLoadCooldownUntil" in hist and "burnedLoadCooldownUntil" in hist
+    assert "loadMarks(account, dialogId, null), 50)" not in hist
+    assert "loadBurnedMarks(account, dialogId, null), 50)" not in hist
+    assert "refreshMarksUiPosted" in chat
+
     print("PASS test-pengram-deleted-marks-integrity")
 
 

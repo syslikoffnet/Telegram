@@ -5195,16 +5195,26 @@ public class ChatActivity extends BaseFragment implements
         resetPengramSurfaceSignatures();
 
         if (dialog_id != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
-            final Runnable refreshMarksUi = () -> AndroidUtilities.runOnUIThread(() -> {
-                try {
-                    if (chatAdapter != null) {
-                        chatAdapter.notifyDataSetChanged();
-                    } else if (chatListView != null) {
-                        chatListView.invalidateViews();
-                    }
-                    updatePinnedMessageView(false);
-                } catch (Throwable ignore) {}
-            }, 50);
+            // done от loadMarks/loadBurnedMarks (и merge-диалога) приходит
+            // пачкой: одна полная перерисовка на пачку, а не до четырёх.
+            final boolean[] refreshMarksUiPosted = {false};
+            final Runnable refreshMarksUi = () -> {
+                if (refreshMarksUiPosted[0]) {
+                    return;
+                }
+                refreshMarksUiPosted[0] = true;
+                AndroidUtilities.runOnUIThread(() -> {
+                    refreshMarksUiPosted[0] = false;
+                    try {
+                        if (chatAdapter != null) {
+                            chatAdapter.notifyDataSetChanged();
+                        } else if (chatListView != null) {
+                            chatListView.invalidateViews();
+                        }
+                        updatePinnedMessageView(false);
+                    } catch (Throwable ignore) {}
+                }, 50);
+            };
             org.telegram.messenger.PengramHistory.loadMarks(currentAccount, dialog_id, refreshMarksUi);
             org.telegram.messenger.PengramHistory.loadBurnedMarks(currentAccount, dialog_id, refreshMarksUi);
             if (mergeDialogId != 0) {
