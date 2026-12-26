@@ -44,13 +44,20 @@ def main():
     # Каскад только после коммита чистки и пересоздания кэша меток.
     assert hist.index("cascadeDeleteGhosts(account, ghostPairs)") > hist.index("forgetCommittedMarks(account, dialogId)")
 
-    # 4. Список диалогов/поиск: DialogCell помечает призрака по кэшу меток
-    #    (с подгрузкой меток его диалога) и префиксует подзаголовок мусоркой.
+    # 4. Список диалогов/поиск: DialogCell помечает призрака ТОЛЬКО по кэшу
+    #    меток и префиксует подзаголовок мусоркой. loadMarks из горячего пути
+    #    бинда дёргать нельзя: кики flooding'ат единственный executor и
+    #    душат вход в чат (регрессия сборки 621).
     cell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java")
     assert "pengramDeletedPrefix(stringBuilder, restrictionReason)" in cell
     assert cell.count("return pengramDeletedPrefix(stringBuilder, restrictionReason);") == 2
-    assert "org.telegram.messenger.PengramHistory.loadMarks(currentAccount, msgDid, null)" in cell
     assert "message.pengramDeleted = true;" in cell
+    assert "loadMarks(currentAccount, msgDid, null)" not in cell
+
+    # 5. Heal вставляет метки пакетно, без COUNT-проверки на строку.
+    heal = hist.split("final java.util.HashSet<Integer> healed", 1)[1].split("boolean published", 1)[0]
+    assert "insertWithOnConflict(TABLE_MARKS" in heal
+    assert "insertDeletedMark(db, account, dialogId, mid)" not in heal
 
     print("PASS test-pengram-deleted-marks-integrity")
 

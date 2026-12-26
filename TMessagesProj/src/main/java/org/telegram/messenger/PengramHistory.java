@@ -1453,8 +1453,15 @@ public class PengramHistory extends SQLiteOpenHelper {
                         final SQLiteDatabase db = history.getWritableDatabase();
                         db.beginTransaction();
                         try {
+                            // Пакетно и без COUNT-проверки на строку: транзакция
+                            // атомарна, а недовставленное доберёт следующий heal.
                             for (Integer mid : healed) {
-                                insertDeletedMark(db, account, dialogId, mid);
+                                ContentValues mark = new ContentValues();
+                                mark.put("account", account);
+                                mark.put("dialog_id", dialogId);
+                                mark.put("message_id", mid);
+                                mark.put("date", (int) (System.currentTimeMillis() / 1000L));
+                                db.insertWithOnConflict(TABLE_MARKS, null, mark, SQLiteDatabase.CONFLICT_REPLACE);
                             }
                             db.setTransactionSuccessful();
                         } finally {

@@ -38,7 +38,7 @@ def main():
     #    доказывает удаление (контент — из базы Telegram).
     assert '"SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ?"' in hist
     assert 'AND data IS NOT NULL"' not in hist.split("SELECT DISTINCT message_id")[1].split("\n")[0]
-    assert 'insertDeletedMark(db, account, dialogId, mid);' in hist
+    assert 'db.insertWithOnConflict(TABLE_MARKS, null, mark, SQLiteDatabase.CONFLICT_REPLACE);' in hist
     assert '!isUserDeleted(account, dialogId, mid)' in hist
 
     # 4. decorate: медиа больше не выходит на раннем return по пустому

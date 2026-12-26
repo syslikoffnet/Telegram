@@ -6166,18 +6166,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public SpannableStringBuilder getMessageStringFormatted(int messageFormatType, String restrictionReason, CharSequence messageNameString, boolean applyThumbs) {
         SpannableStringBuilder stringBuilder;
-        // Pengram: призрак в списке диалогов — тоже «удалённое», а не обычное:
-        // подгружаем метки его диалога и помечаем объект по кэшу, иначе
-        // строка последнего сообщения выглядит как живая переписка.
+        // Pengram: призрак в списке диалогов — тоже «удалённое», а не обычное.
+        // Только чтение кэша: loadMarks здесь дёргать нельзя — горячий путь
+        // бинда списка диалогов, каждый кик ставит фоновый heal в очередь
+        // единственного executor'а и душит вход в чат. Метки диалога грузит
+        // вход в сам чат; после этого кэш начинает работать и здесь.
         if (message != null && message.getId() > 0 && !message.pengramDeleted && !message.pengramArchived
                 && !(message.messageOwner instanceof TLRPC.TL_messageService)) {
             try {
                 final long msgDid = message.getDialogId();
-                if (msgDid != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
-                    org.telegram.messenger.PengramHistory.loadMarks(currentAccount, msgDid, null);
-                    if (org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId())) {
-                        message.pengramDeleted = true;
-                    }
+                if (msgDid != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
+                        && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId())) {
+                    message.pengramDeleted = true;
                 }
             } catch (Throwable ignore) {}
         }
