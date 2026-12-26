@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Pengram: целостность цепочки «удалённое сообщение».
+
+Покрывает фикс «удалённые отображаются как обычные»:
+1. Читающая сторона (loadMarks/самолечение/reconcile) принимает строки
+   ACTION_DELETED без сериализованного снимка (data IS NULL): сама строка
+   доказывает удаление, контент берётся из базы Telegram. Пишущая сторона
+   (hasDeletedSnapshot для новых меток) остаётся строгой.
+2. Обрезка архива (лимит записей / срок хранения) никогда не вырезает
+   строки удалённых сообщений с живой меткой — иначе призрак в базе
+   Telegram «оживает» обычным сообщением.
+3. clear()/deleteEntry()/purgeMessages() каскадно удаляют строки-призраки
+   из базы Telegram (guard + cacheOnly), а не отпускают их в чат обычными.
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def main():
+    hist = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
+
+    # 1. Читающая сторона: без требования data IS NOT NULL.
+    assert "h.message_id=m.message_id AND h.action=0)" in hist
+    assert "h.message_id=deleted_marks.message_id AND h.action=0)" in hist
+    # Пишущая сторона осталась строгой: новую метку без снимка не ставим.
+    assert "AND data IS NOT NULL LIMIT 1" in hist
+
+    # 2. Обрезка архива щадит строки удалённых с живой меткой.
+    assert hist.count("AND NOT (action = 0 AND EXISTS (SELECT 1 FROM \" + TABLE_MARKS + \" m\"") == 2
+
+    # 3. Каскад при ручных чистках: guard + cacheOnly-удаление из базы Telegram.
+    assert "private static void cascadeDeleteGhosts" in hist
+    assert "guardUserDeleted(account, e.getKey(), e.getValue())" in hist
+    assert "controller.deleteMessages(e.getValue(), null, null, e.getKey(), 0, false, 0, true)" in hist
+    assert hist.count("cascadeDeleteGhosts(account, ghostPairs)") == 3
+    assert hist.count("collectDeletedPairs(db,") == 3
+    # Каскад только после коммита чистки и пересоздания кэша меток.
+    assert hist.index("cascadeDeleteGhosts(account, ghostPairs)") > hist.index("forgetCommittedMarks(account, dialogId)")
+
+    # 4. Список диалогов/поиск: DialogCell помечает призрака по кэшу меток
+    #    (с подгрузкой меток его диалога) и префиксует подзаголовок мусоркой.
+    cell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java")
+    assert "pengramDeletedPrefix(stringBuilder, restrictionReason)" in cell
+    assert cell.count("return pengramDeletedPrefix(stringBuilder, restrictionReason);") == 2
+    assert "org.telegram.messenger.PengramHistory.loadMarks(currentAccount, msgDid, null)" in cell
+    assert "message.pengramDeleted = true;" in cell
+
+    print("PASS test-pengram-deleted-marks-integrity")
+
+
+if __name__ == "__main__":
+    main()

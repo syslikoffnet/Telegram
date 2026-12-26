@@ -40,7 +40,11 @@ assert "if (action == ACTION_DELETED && data == null) return;" in history
 assert "hasDeletedSnapshot(account, dialogId, id)" in history.split("public static void markDeleted", 1)[1].split("public static", 1)[0]
 assert "Только после COMMIT" in history
 assert "markDeleted(currentAccount, marksByDialog.keyAt(a)" not in storage
-assert "h.action=0 AND h.data IS NOT NULL" in history
+# Display-side mark loading accepts legacy data-less deleted rows (the row
+# itself proves deletion; content comes from Telegram's DB), while the WRITE
+# gate for new marks (hasDeletedSnapshot) stays strict.
+assert "h.message_id=m.message_id AND h.action=0)" in history
+assert "AND data IS NOT NULL LIMIT 1" in history
 
 # Edits with no recoverable before-image must not create a fabricated version.
 edit = controller.split("private void pengramSaveEdited(", 1)[1].split("private ", 1)[0]

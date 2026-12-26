@@ -32,9 +32,12 @@ def main():
     #    лица» — отдельный путь Pengram и canForwardMessage не использует).
     assert 'public boolean canForwardMessage() {\n        if (pengramDeleted || pengramArchived) return false;' in mo
 
-    # 3. Самолечение меток в loadMarks: id добираются из архива со снимком
-    #    и дописываются в таблицу меток.
-    assert '"SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL"' in hist
+    # 3. Самолечение меток в loadMarks: id добираются из архива и
+    #    дописываются в таблицу меток. data IS NOT NULL НЕ требуем:
+    #    у до-v3 призраков снимок отсутствует, но строка action=0
+    #    доказывает удаление (контент — из базы Telegram).
+    assert '"SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ?"' in hist
+    assert 'AND data IS NOT NULL"' not in hist.split("SELECT DISTINCT message_id")[1].split("\n")[0]
     assert 'insertDeletedMark(db, account, dialogId, mid);' in hist
     assert '!isUserDeleted(account, dialogId, mid)' in hist
 

@@ -1411,7 +1411,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                     c = history.getReadableDatabase().rawQuery(
                             "SELECT m.message_id FROM " + TABLE_MARKS + " m WHERE m.account = ? AND m.dialog_id = ?"
                                     + " AND EXISTS (SELECT 1 FROM history h WHERE h.account=m.account"
-                                    + " AND h.dialog_id=m.dialog_id AND h.message_id=m.message_id AND h.action=0 AND h.data IS NOT NULL)",
+                                    + " AND h.dialog_id=m.dialog_id AND h.message_id=m.message_id AND h.action=0)",
                             new String[]{String.valueOf(account), String.valueOf(dialogId)});
                     while (c.moveToNext()) {
                         set.add(c.getInt(0));
@@ -1425,13 +1425,16 @@ public class PengramHistory extends SQLiteOpenHelper {
                 // Pengram: самолечение меток. Призраки, удержанные до
                 // появления таблицы меток (или потерявшие метку), иначе
                 // навсегда рисовались бы живыми сообщениями со всеми
-                // живыми действиями. Добираем id из архива (снимок
-                // обязателен — как в markDeleted) и дописываем метки.
+                // живыми действиями. Добираем id из архива и дописываем
+                // метки. data IS NOT NULL здесь НЕ требуем: у призраков,
+                // удержанных до схемы v3, строки лежат без сериализованного
+                // снимка, но сама строка action=0 доказывает удаление, а
+                // содержимое для чата берётся из базы Telegram, не из снимка.
                 final java.util.HashSet<Integer> healed = new java.util.HashSet<>();
                 Cursor hc = null;
                 try {
                     hc = history.getReadableDatabase().rawQuery(
-                            "SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL",
+                            "SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ?",
                             new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(ACTION_DELETED)});
                     while (hc.moveToNext()) {
                         final int mid = hc.getInt(0);
@@ -1774,6 +1777,7 @@ public class PengramHistory extends SQLiteOpenHelper {
             try {
                 final SQLiteDatabase db = history.getWritableDatabase();
                 final java.util.HashSet<String> files = new java.util.HashSet<>();
+                final ArrayList<long[]> ghostPairs = new ArrayList<>();
                 db.beginTransaction();
                 try {
                     final int chunkSize = 400;
@@ -1793,6 +1797,8 @@ public class PengramHistory extends SQLiteOpenHelper {
                         final String where = "account = ? AND dialog_id = ? AND message_id IN (" + placeholders + ")";
                         // Кандидатов на удаление файлов собираем ДО вырезания строк —
                         // после удаления пути уже не прочитать.
+                        ghostPairs.addAll(collectDeletedPairs(db,
+                                "SELECT dialog_id, message_id FROM " + TABLE + " WHERE " + where + " AND action = " + ACTION_DELETED, whereArgs));
                         files.addAll(collectMediaPaths(db, where, whereArgs));
                         try (Cursor c = db.rawQuery("SELECT attach_path FROM " + TABLE_PENDING + " WHERE " + where, whereArgs)) {
                             while (c.moveToNext()) {
@@ -1812,6 +1818,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                     db.endTransaction();
                 }
                 forgetCommittedMarks(account, dialogId);
+                cascadeDeleteGhosts(account, ghostPairs);
                 cleanupUnreferencedMedia(db, files);
                 invalidateCounts(dialogId);
                 notifyChanged();
@@ -2324,7 +2331,7 @@ public class PengramHistory extends SQLiteOpenHelper {
     private static void reconcilePrunedMarks(SQLiteDatabase db) {
         db.execSQL("DELETE FROM deleted_marks WHERE NOT EXISTS (SELECT 1 FROM history h"
                 + " WHERE h.account=deleted_marks.account AND h.dialog_id=deleted_marks.dialog_id"
-                + " AND h.message_id=deleted_marks.message_id AND h.action=0 AND h.data IS NOT NULL)");
+                + " AND h.message_id=deleted_marks.message_id AND h.action=0)");
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) forgetCommittedMarks(account, 0);
         notifyChanged();
     }
@@ -2363,7 +2370,13 @@ public class PengramHistory extends SQLiteOpenHelper {
         final int edge = (int) (System.currentTimeMillis() / 1000L) - days * 86400;
         int removed = 0;
         try {
-            removed = history.getWritableDatabase().delete(TABLE, "saved_at > 0 AND saved_at < ?", new String[]{String.valueOf(edge)});
+            // Строки удалённых с живой меткой не режем по возрасту (см. enforceEntryLimit)
+            removed = history.getWritableDatabase().delete(TABLE,
+                    "saved_at > 0 AND saved_at < ?"
+                            + " AND NOT (action = 0 AND EXISTS (SELECT 1 FROM " + TABLE_MARKS + " m"
+                            + " WHERE m.account = " + TABLE + ".account AND m.dialog_id = " + TABLE + ".dialog_id"
+                            + " AND m.message_id = " + TABLE + ".message_id))",
+                    new String[]{String.valueOf(edge)});
             invalidateCounts(0);
             if (removed > 0) reconcilePrunedMarks(history.getWritableDatabase());
         } catch (Throwable e) {
@@ -2541,9 +2554,14 @@ public class PengramHistory extends SQLiteOpenHelper {
             if (total <= limit) {
                 return;
             }
-            // оставляем ровно limit самых свежих записей
+            // оставляем ровно limit самых свежих записей; строки удалённых
+            // сообщений с живой меткой не трогаем — без снимка призрак в базе
+            // Telegram «оживёт» обычным сообщением
             final int removed = history.getWritableDatabase().delete(TABLE,
-                    "id NOT IN (SELECT id FROM " + TABLE + " ORDER BY id DESC LIMIT " + limit + ")", null);
+                    "id NOT IN (SELECT id FROM " + TABLE + " ORDER BY id DESC LIMIT " + limit + ")"
+                            + " AND NOT (action = 0 AND EXISTS (SELECT 1 FROM " + TABLE_MARKS + " m"
+                            + " WHERE m.account = " + TABLE + ".account AND m.dialog_id = " + TABLE + ".dialog_id"
+                            + " AND m.message_id = " + TABLE + ".message_id))", null);
             invalidateCounts(0);
             statsDirty = true;
             if (removed > 0) {
@@ -2583,6 +2601,8 @@ public class PengramHistory extends SQLiteOpenHelper {
                 final String[] args = dialogId == 0 ? new String[]{String.valueOf(account)}
                         : new String[]{String.valueOf(account), String.valueOf(dialogId)};
                 final java.util.HashSet<String> files = collectMediaPaths(db, where, args);
+                final ArrayList<long[]> ghostPairs = collectDeletedPairs(db,
+                        "SELECT dialog_id, message_id FROM " + TABLE + " WHERE " + where + " AND action = " + ACTION_DELETED, args);
                 db.beginTransaction();
                 try {
                     if (dialogId == 0) {
@@ -2595,6 +2615,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                     db.setTransactionSuccessful();
                 } finally { db.endTransaction(); }
                 forgetCommittedMarks(account, dialogId);
+                cascadeDeleteGhosts(account, ghostPairs);
                 cleanupUnreferencedMedia(db, files);
                 invalidateCounts(dialogId);
                 notifyChanged();
@@ -2610,22 +2631,87 @@ public class PengramHistory extends SQLiteOpenHelper {
                 SQLiteDatabase db = history.getWritableDatabase();
                 final String[] args = {String.valueOf(account), String.valueOf(rowId)};
                 final java.util.HashSet<String> files = collectMediaPaths(db, "account = ? AND id = ?", args);
+                final ArrayList<long[]> ghostPairs = collectDeletedPairs(db,
+                        "SELECT dialog_id, message_id FROM " + TABLE + " WHERE account = ? AND id = ? AND action = " + ACTION_DELETED, args);
                 db.beginTransaction();
                 try {
                     db.delete(TABLE, "account = ? AND id = ?", args);
                     // Только запись ACTION_DELETED даёт право на метку, не история правок.
                     db.execSQL("DELETE FROM deleted_marks WHERE account = ? AND NOT EXISTS"
                             + " (SELECT 1 FROM history h WHERE h.account=deleted_marks.account"
-                            + " AND h.dialog_id=deleted_marks.dialog_id AND h.message_id=deleted_marks.message_id AND h.action=0 AND h.data IS NOT NULL)",
+                            + " AND h.dialog_id=deleted_marks.dialog_id AND h.message_id=deleted_marks.message_id AND h.action=0)",
                             new Object[]{account});
                     db.setTransactionSuccessful();
                 } finally { db.endTransaction(); }
                 forgetCommittedMarks(account, 0);
+                cascadeDeleteGhosts(account, ghostPairs);
                 cleanupUnreferencedMedia(db, files);
                 invalidateCounts(0);
                 notifyChanged();
             } catch (Throwable e) { FileLog.e(e); }
         });
+    }
+
+    private static ArrayList<long[]> collectDeletedPairs(SQLiteDatabase db, String query, String[] args) {
+        final ArrayList<long[]> pairs = new ArrayList<>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery(query, args);
+            while (c.moveToNext()) {
+                pairs.add(new long[]{c.getLong(0), c.getLong(1)});
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignore) {}
+        }
+        return pairs;
+    }
+
+    /**
+     * Pengram: строки удалённых сообщений, чьи снимки и метки только что
+     * вычищены из архива, обязаны исчезнуть и из базы Telegram. Иначе
+     * призрак, потерявший метку, «оживёт» обычным сообщением со всеми
+     * обычными действиями. Guard user-deleted запрещает стоковым хукам
+     * повторно снимать эти сообщения; cacheOnly — без серверного запроса
+     * (сервер их уже удалил).
+     */
+    private static void cascadeDeleteGhosts(final int account, final ArrayList<long[]> pairs) {
+        if (pairs == null || pairs.isEmpty()) {
+            return;
+        }
+        try {
+            final java.util.HashMap<Long, ArrayList<Integer>> byDialog = new java.util.HashMap<>();
+            for (long[] p : pairs) {
+                if (p == null || p.length < 2 || p[0] == 0 || DialogObject.isEncryptedDialog(p[0]) || !isRealId((int) p[1])) {
+                    continue;
+                }
+                ArrayList<Integer> ids = byDialog.get(p[0]);
+                if (ids == null) {
+                    ids = new ArrayList<>();
+                    byDialog.put(p[0], ids);
+                }
+                ids.add((int) p[1]);
+            }
+            if (byDialog.isEmpty()) {
+                return;
+            }
+            for (java.util.Map.Entry<Long, ArrayList<Integer>> e : byDialog.entrySet()) {
+                guardUserDeleted(account, e.getKey(), e.getValue());
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    MessagesController controller = MessagesController.getInstance(account);
+                    for (java.util.Map.Entry<Long, ArrayList<Integer>> e : byDialog.entrySet()) {
+                        controller.deleteMessages(e.getValue(), null, null, e.getKey(), 0, false, 0, true);
+                    }
+                } catch (Throwable ex) {
+                    FileLog.e(ex);
+                }
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     private static void forgetCommittedMarks(int account, long dialogId) {

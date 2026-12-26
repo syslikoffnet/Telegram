@@ -6150,8 +6150,37 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
     }
 
+    /** Pengram: «мусорка» перед текстом удалённого в строке диалога/поиска */
+    private SpannableStringBuilder pengramDeletedPrefix(SpannableStringBuilder builder, String restrictionReason) {
+        try {
+            if (builder != null && builder.length() > 0 && TextUtils.isEmpty(restrictionReason)
+                    && message != null && (message.pengramDeleted || message.pengramArchived)
+                    && !(message.messageOwner instanceof TLRPC.TL_messageService)) {
+                if (builder.charAt(0) != '\uD83D') {
+                    builder.insert(0, "\uD83D\uDDD1 ");
+                }
+            }
+        } catch (Throwable ignore) {}
+        return builder;
+    }
+
     public SpannableStringBuilder getMessageStringFormatted(int messageFormatType, String restrictionReason, CharSequence messageNameString, boolean applyThumbs) {
         SpannableStringBuilder stringBuilder;
+        // Pengram: призрак в списке диалогов — тоже «удалённое», а не обычное:
+        // подгружаем метки его диалога и помечаем объект по кэшу, иначе
+        // строка последнего сообщения выглядит как живая переписка.
+        if (message != null && message.getId() > 0 && !message.pengramDeleted && !message.pengramArchived
+                && !(message.messageOwner instanceof TLRPC.TL_messageService)) {
+            try {
+                final long msgDid = message.getDialogId();
+                if (msgDid != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
+                    org.telegram.messenger.PengramHistory.loadMarks(currentAccount, msgDid, null);
+                    if (org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId())) {
+                        message.pengramDeleted = true;
+                    }
+                }
+            } catch (Throwable ignore) {}
+        }
         MessageObject captionMessage = getCaptionMessage();
         CharSequence msgText = message != null ? message.messageText : null;
         applyName = true;
@@ -6241,7 +6270,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     FileLog.e(e);
                 }
             }
-            return stringBuilder;
+            return pengramDeletedPrefix(stringBuilder, restrictionReason);
         } else if (message.messageOwner.media != null && !message.isMediaEmpty()) {
             currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
             CharSequence innerMessage;
@@ -6345,7 +6374,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } else {
             stringBuilder = new SpannableStringBuilder();
         }
-        return stringBuilder;
+        return pengramDeletedPrefix(stringBuilder, restrictionReason);
     }
 
     @Override
