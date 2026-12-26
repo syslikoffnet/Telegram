@@ -43,6 +43,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.PengramHistory;
 import org.telegram.messenger.PengramTextStyle;
 import org.telegram.messenger.PengramVoiceChanger;
+import org.telegram.messenger.PengramVoiceSelfPreview;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;

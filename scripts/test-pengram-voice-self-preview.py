@@ -40,7 +40,8 @@ for token in ('BTN_VOICE_SELF_RECORD = 1334', 'BTN_VOICE_SELF_PLAY_JAVA = 1335',
               'case BTN_VOICE_SELF_PLAY_RB:', 'PengramVoiceSelfPreview.toggleRecording()',
               'PengramVoiceSelfPreview.playProcessed(false)',
               'PengramVoiceSelfPreview.playProcessed(true)',
-              'PengramVoiceSelfPreview.setOnStateChanged'):
+              'PengramVoiceSelfPreview.setOnStateChanged',
+              'import org.telegram.messenger.PengramVoiceSelfPreview;'):
     assert token in settings, token
 assert settings.count('KEY_VOICE_RUBBER_BAND, true') == 1, 'engine toggle must appear exactly once'
 # studio block sits above the profile buttons (hear result right after picking a mode)
