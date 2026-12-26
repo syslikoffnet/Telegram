@@ -144,7 +144,6 @@ public class PengramVoiceChanger {
     private static long retryAfter;
     private static float gateGain = 1f;
     private static int frameFormant, frameEcho, frameDrive, frameRobot;
-    private static boolean rbActive;
     private static float frameMix, frameDriveGain, frameDriveScale;
     private static float limiterGain = 1f;
     private static float dryEnv;
@@ -247,13 +246,6 @@ public class PengramVoiceChanger {
             formant2.setPeaking(sampleRate, 2700f, 1.2f, -3.0f);
         }
         LIVE_AMBIENCE.reset(sampleRate);
-        PengramVoiceEngine engine = pengramVoiceEngine();
-        if (engine != null) {
-            try {
-                engine.reset();
-            } catch (Throwable ignore) {
-            }
-        }
         initialized = true;
     }
 
@@ -392,101 +384,6 @@ public class PengramVoiceChanger {
         }
     }
 
-    // --- Pengram (тест): опциональный нативный движок Rubber Band ---
-    // Собирается только с -PuseRubberBand (модуль rubberband-engine) и
-    // грузится рефлексией: в обычной сборке класса нет, работает
-    // встроенный Java-DSP, поведение не меняется. Режимы ниже —
-    // мелодические, где раздельные pitch/formant имеют смысл;
-    // робот/аноним/эффекты остаются на Java.
-    private static PengramVoiceEngine pengramVoiceEngine;
-    private static boolean pengramVoiceEngineTried;
-
-    private static PengramVoiceEngine pengramVoiceEngine() {
-        if (!pengramVoiceEngineTried) {
-            pengramVoiceEngineTried = true;
-            try {
-                Class<?> clazz = Class.forName("org.telegram.rubberband.RubberBandEngine");
-                Object instance = clazz.getDeclaredConstructor().newInstance();
-                if (instance instanceof PengramVoiceEngine) {
-                    pengramVoiceEngine = (PengramVoiceEngine) instance;
-                    FileLog.d("pengram: Rubber Band engine loaded");
-                }
-            } catch (ClassNotFoundException ignore) {
-                // модуля нет в сборке — встроенный движок
-            } catch (Throwable t) {
-                FileLog.e("pengram: Rubber Band engine failed to load", t);
-            }
-        }
-        return pengramVoiceEngine;
-    }
-
-    /** Собран ли в APK тестовый нативный движок (модуль rubberband-engine). */
-    public static boolean isRubberBandAvailable() {
-        final PengramVoiceEngine engine = pengramVoiceEngine();
-        return engine != null && engine.isNativeLoaded();
-    }
-
-    private static boolean pengramRbMode(int mode) {
-        switch (mode) {
-            case MODE_HELIUM:
-            case MODE_CHILD:
-            case MODE_FEMALE:
-            case MODE_MALE:
-            case MODE_DEEP:
-            case MODE_MONSTER:
-            case MODE_DEMON:
-            case MODE_ALIEN:
-            case MODE_CUSTOM:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    private static float pengramRbFormant(int mode) {
-        switch (mode) {
-            case MODE_HELIUM: return 1.45f;
-            case MODE_CHILD: return 1.28f;
-            case MODE_FEMALE: return 1.12f;
-            case MODE_MALE: return 0.93f;
-            case MODE_DEEP: return 0.86f;
-            case MODE_MONSTER: return 0.74f;
-            case MODE_DEMON: return 0.68f;
-            case MODE_ALIEN: return 1.06f;
-            case MODE_CUSTOM: {
-                // слайдер формантов ±6 — полутон огибающей ±6
-                float ratio = (float) Math.pow(2.0, PengramConfig.getVoiceFormant() / 12.0);
-                return Math.max(0.6f, Math.min(1.8f, ratio));
-            }
-            default: return 1f;
-        }
-    }
-
-    /** Применяет нативный движок к блоку на месте; true — применён (цикл дальше идёт с pitch=1). */
-    private static boolean pengramRbApply(int mode, ByteBuffer buffer, int count, int rate) {
-        if (!PengramConfig.isVoiceRubberBand()) {
-            return false;
-        }
-        if (!pengramRbMode(mode)) {
-            return false;
-        }
-        final float pitch = getPitchFactor(mode);
-        if (Math.abs(pitch - 1f) < 0.0005f) {
-            return false;
-        }
-        PengramVoiceEngine engine = pengramVoiceEngine();
-        if (engine == null) {
-            return false;
-        }
-        try {
-            return engine.processBlock(buffer, count, rate, pitch, pengramRbFormant(mode));
-        } catch (Throwable e) {
-            FileLog.e(e);
-            pengramVoiceEngine = null;
-            return false;
-        }
-    }
-
     /** An advisory UI status; no latency-sensitive code waits on this. */
     public static boolean isBypassedForPerformance() {
         return overloaded || disabledForSession;
@@ -618,11 +515,6 @@ public class PengramVoiceChanger {
             final ByteOrder previousOrder = buffer.order();
             buffer.order(ByteOrder.LITTLE_ENDIAN);
 
-            // Pengram (тест): нативный Rubber Band до цикла — преобразит
-            // блок на месте; цикл ниже пойдёт с pitch=1, формантные
-            // биквады в applyMode пропускаются (rbActive). Нет модуля в
-            // сборке — rbActive=false и работает штатный гранулярный путь.
-            rbActive = pengramRbApply(mode, buffer, count, rate);
             final float basePitch = getPitchFactor(mode);
             final boolean anonymous = mode == MODE_ANONYMOUS;
             final int gate = PengramConfig.getVoiceGate();
@@ -653,7 +545,7 @@ public class PengramVoiceChanger {
                 delay[writePos] = (short) (in * gateGain);
                 writePos = (writePos + 1) & DELAY_MASK;
 
-                float pitch = rbActive ? 1f : basePitch;
+                float pitch = basePitch;
                 if (anonymous) {
                     pitch = anonymousPitch();
                 }
@@ -769,7 +661,7 @@ public class PengramVoiceChanger {
     private static float applyMode(int mode, float x, float dry) {
         switch (mode) {
             case MODE_CUSTOM: {
-                if (frameFormant != 0 && !rbActive) {
+                if (frameFormant != 0) {
                     x = formant2.process(formant1.process(x));
                 }
                 final int echoLevel = frameEcho;
@@ -825,7 +717,7 @@ public class PengramVoiceChanger {
             case MODE_HELIUM:
             case MODE_MALE:
             case MODE_DEEP:
-                return rbActive ? x : formant2.process(formant1.process(x));
+                return formant2.process(formant1.process(x));
             case MODE_ROBOT: {
                 lfoPhase += 2.0 * Math.PI * 75.0 / sampleRate;
                 final float mod = (float) (0.55 + 0.45 * sine(lfoPhase + Math.PI / 2));
@@ -834,7 +726,7 @@ public class PengramVoiceChanger {
             case MODE_MONSTER: {
                 lfoPhase += 2.0 * Math.PI * 32.0 / sampleRate;
                 final float mod = (float) (0.6 + 0.4 * sine(lfoPhase + Math.PI / 2));
-                return clip((rbActive ? x : formant2.process(formant1.process(x))) * mod * 1.25f, 26000f);
+                return clip(formant2.process(formant1.process(x)) * mod * 1.25f, 26000f);
             }
             case MODE_DEMON: {
                 lfoPhase += 2.0 * Math.PI * 24.0 / sampleRate;

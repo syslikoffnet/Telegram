@@ -206,10 +206,8 @@ public final class PengramSearchIndex {
             {R.string.PengramVoiceStudioDrive, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
             {R.string.PengramVoiceStudioRobot, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
             {R.string.PengramVoiceStudioMix, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceRubberBand, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, R.string.PengramVoiceRubberBandInfo},
             {R.string.PengramVoiceRecordStop, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoicePlayJava, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoicePlayRubber, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
+            {R.string.PengramVoicePlayPreview, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
             {R.string.PengramVoiceProfileCopy, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
             {R.string.PengramVoiceProfileImport, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
             {R.string.PengramVoiceGainPreset, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
@@ -712,10 +710,8 @@ public final class PengramSearchIndex {
             0x1d5dc964, // PengramVoiceStudioDrive (SECTION_MEDIA)
             0x1ab3fe21, // PengramVoiceStudioRobot (SECTION_MEDIA)
             0x18a7fa0b, // PengramVoiceStudioMix (SECTION_MEDIA)
-            0x1ed61d1f, // PengramVoiceRubberBand (SECTION_MEDIA)
             0x1ee71a9c, // PengramVoiceRecordStop (SECTION_MEDIA)
-            0x16834ced, // PengramVoicePlayJava (SECTION_MEDIA)
-            0x3c75ccfb, // PengramVoicePlayRubber (SECTION_MEDIA)
+            0x358a3a75, // PengramVoicePlayPreview (SECTION_MEDIA)
             0x1388ea49, // PengramVoiceProfileCopy (SECTION_MEDIA)
             0x188f6593, // PengramVoiceProfileImport (SECTION_MEDIA)
             0x1c7862aa, // PengramVoiceGainPreset (SECTION_MEDIA)

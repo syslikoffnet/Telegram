@@ -23,7 +23,6 @@ with tempfile.TemporaryDirectory(prefix="pengram-voice-test-") as directory:
     root = Path(directory)
     put(root, "org/telegram/messenger/PengramVoiceChanger.java", SOURCE.read_text())
     put(root, "org/telegram/messenger/AudioEffectBridge.java", (SOURCE.parent / "AudioEffectBridge.java").read_text())
-    put(root, "org/telegram/messenger/PengramVoiceEngine.java", (SOURCE.parent / "PengramVoiceEngine.java").read_text())
     names = sorted(set(re.findall(r"R\.string\.([A-Za-z0-9_]+)", SOURCE.read_text())))
     put(root, "org/telegram/messenger/R.java", "package org.telegram.messenger; public class R { public static class string { "
         + " ".join(f"public static final int {name} = {i + 1};" for i, name in enumerate(names)) + " } }")

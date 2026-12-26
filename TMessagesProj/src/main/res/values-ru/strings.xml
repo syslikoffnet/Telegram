@@ -2133,14 +2133,11 @@
     <string name="PengramVoiceRound">Кружочки</string>
     <string name="PengramVoiceCalls">Звонки и групповые голосовые чаты</string>
     <string name="PengramVoiceSourcesInfo">Все источники включены по умолчанию. Сдвиг тона добавляет около 16–32 мс буферизации; задержка устройства и сети зависит от условий. Звук демонстрации экрана не меняется.</string>
-    <string name="PengramVoiceRubberBand">Движок Rubber Band (нативный тест)</string>
-    <string name="PengramVoiceRubberBandInfo">Независимый сдвиг высоты тона и формантов без «чипмункового» эффекта — для мелодических режимов. Доступен только в тестовых сборках с -PuseRubberBand.</string>
     <string name="PengramVoiceStudioHeader">Предпрослушка своего голоса</string>
     <string name="PengramVoiceRecordStart">Записать себя (до 10 с)</string>
     <string name="PengramVoiceRecordStop">Остановить запись</string>
-    <string name="PengramVoicePlayJava">Прослушать: встроенный движок</string>
-    <string name="PengramVoicePlayRubber">Прослушать: Rubber Band</string>
-    <string name="PengramVoiceStudioInfo">Нажмите запись, скажите что-нибудь и остановите запись — затем прослушайте один и тот же дубль через любой из движков с текущим режимом и настройками. A/B-прослушка не меняет основную настройку движка. Сначала выберите режим голоса: при выключенном сменщике играет сырая запись.</string>
+    <string name="PengramVoicePlayPreview">Прослушать с эффектами</string>
+    <string name="PengramVoiceStudioInfo">Нажмите запись, скажите что-нибудь и остановите запись — затем прослушайте тот же дубль с текущим режимом и настройками, как будет звучать голосовое сообщение. Сначала выберите режим голоса: при выключенном сменщике играет сырая запись.</string>
     <string name="PengramLinkAssistant">Помощник ссылок</string>
     <string name="PengramLinkAssistantInfo">Заменяет ссылки TikTok, Reels, YouTube, X, Pinterest, VK, Rutube, Reddit, SoundCloud и Яндекс.Музыки на готовое медиа прямо в чате.</string>
     <string name="PengramLinkSuggestTitle">Отправить медиа вместо ссылки</string>

@@ -15,13 +15,10 @@ import java.util.Arrays;
  * Pengram: предпрослушка своего голоса в настройках голосового сменщика.
  *
  * Записывает до {@link #MAX_SECONDS} секунд с микрофона в память, затем
- * офлайн прогоняет ту же запись через {@link PengramVoiceChanger} дважды —
- * со встроенным Java-DSP и (если собран модуль) с Rubber Band — чтобы
- * режимы и движки можно было сравнить на собственной речи, не записывая
- * голосовые сообщения. Временная смена ключа voiceRubberBand на время
- * офлайн-прохода основную настройку не меняет: прежнее значение
- * восстанавливается в finally, а сам проход сериализован synchronized-методами
- * сменщика.
+ * офлайн прогоняет ту же запись через {@link PengramVoiceChanger} с текущим
+ * режимом и настройками — как будет звучать голосовое сообщение. Проход
+ * целиком на встроенном движке и сериализован synchronized-методами
+ * сменщика; состояние сменщика сбрасывается до и после.
  */
 public class PengramVoiceSelfPreview {
 
@@ -144,7 +141,7 @@ public class PengramVoiceSelfPreview {
         notifyChanged();
     }
 
-    public static void playProcessed(boolean useRubberBand) {
+    public static void playProcessed() {
         final byte[] pcm;
         final int rate;
         synchronized (PengramVoiceSelfPreview.class) {
@@ -157,7 +154,7 @@ public class PengramVoiceSelfPreview {
         stopPlayback();
         playStop = false;
         playThread = new Thread(() -> {
-            final byte[] out = processOffline(pcm, rate, useRubberBand);
+            final byte[] out = processOffline(pcm, rate);
             if (out == null || out.length == 0 || playStop) {
                 return;
             }
@@ -232,15 +229,13 @@ public class PengramVoiceSelfPreview {
      * Офлайн-проход записи через сменщик чанками по фиксированной сетке:
      * каждый чанк — отдельный буфер с абсолютной индексацией от нуля,
      * как контракту processForSource. В конец добавлена тишина под
-     * латентность стретчера, чтобы хвост записи не терялся.
+     * латентность обработки, чтобы хвост записи не терялся.
      */
-    private static byte[] processOffline(byte[] pcm, int rate, boolean useRubberBand) {
+    private static byte[] processOffline(byte[] pcm, int rate) {
         if (pcm == null || pcm.length < 2 || rate <= 0) {
             return pcm;
         }
-        final boolean previous = PengramConfig.getBool(PengramConfig.KEY_VOICE_RUBBER_BAND, true);
         try {
-            PengramConfig.setBool(PengramConfig.KEY_VOICE_RUBBER_BAND, useRubberBand);
             PengramVoiceChanger.reset();
             final int samples = pcm.length / 2;
             final byte[] work = Arrays.copyOf(pcm, pcm.length + TAIL_SAMPLES * 2);
@@ -259,7 +254,6 @@ public class PengramVoiceSelfPreview {
             FileLog.e(t);
             return pcm;
         } finally {
-            PengramConfig.setBool(PengramConfig.KEY_VOICE_RUBBER_BAND, previous);
             PengramVoiceChanger.reset();
         }
     }
