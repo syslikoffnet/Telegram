@@ -127,6 +127,38 @@ public class PengramHistory extends SQLiteOpenHelper {
         return instance;
     }
 
+    private static volatile boolean warmedUp;
+    private static final java.util.concurrent.atomic.AtomicBoolean warmUpScheduled = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * Pengram: база архива открывается и мигрируется в фоне на старте приложения.
+     * Иначе первый доступ (merge призраков при входе в чат, экран удалёнок)
+     * платил полную цену открытия/миграций на главном потоке — вход в чат
+     * выглядел бесконечной загрузкой, а экран удалёнок висел на «Loading».
+     */
+    public static void warmUp() {
+        if (warmedUp || !warmUpScheduled.compareAndSet(false, true)) {
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                final PengramHistory history = getInstance();
+                if (history != null) {
+                    history.getReadableDatabase();
+                    warmedUp = true;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                warmUpScheduled.set(false);
+            }
+        });
+    }
+
+    public static boolean isWarmedUp() {
+        return warmedUp;
+    }
+
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE + " (" +
@@ -1598,6 +1630,12 @@ public class PengramHistory extends SQLiteOpenHelper {
     public static ArrayList<Entry> getDeletedSnapshotsInRange(int account, long dialogId, int minId, int maxId, int limit) {
         final ArrayList<Entry> result = new ArrayList<>();
         if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId == 0 || minId <= 0 || maxId < minId) {
+            return result;
+        }
+        if (!warmedUp) {
+            // База ещё открывается/мигрирует в фоне: не платим открытием на
+            // главном потоке, призрак достроится на следующей загрузке батча.
+            warmUp();
             return result;
         }
         final PengramHistory history = getInstance();

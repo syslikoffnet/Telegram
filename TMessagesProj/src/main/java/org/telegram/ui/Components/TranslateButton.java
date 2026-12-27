@@ -376,22 +376,34 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         ThemeBind.textColor(cocoonButton, Theme.key_dialogTextBlack, resourcesProvider);
         ThemeBind.linkTextColor(cocoonButton, Theme.key_chat_messageLinkIn, resourcesProvider);
         cocoonButton.setEmojiColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
-        CharSequence cocoonText = TextUtils.concat(AndroidUtilities.replaceTags(getString(R.string.CocoonPoweredBy)), " ", AndroidUtilities.premiumText(getString(R.string.CocoonPoweredByLink), () -> {
-            popupWindow.dismiss();
-            showCocoonAlert(getContext(), resourcesProvider);
-        }));
-        SpannableStringBuilder egg = new SpannableStringBuilder("🥚");
-        egg.setSpan(new AnimatedEmojiSpan(5197252827247841976L, cocoonButton.getPaint().getFontMetricsInt()), 0, egg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        SpannableStringBuilder eggSpaced = new SpannableStringBuilder(egg);
-        eggSpaced.append(" ");
-        cocoonText = AndroidUtilities.replaceCharSequence("🥚 ", cocoonText, eggSpaced);
-        cocoonText = AndroidUtilities.replaceCharSequence("🥚", cocoonText, egg);
-        cocoonButton.setText(HintView2.cutInFancyHalfText(cocoonText, cocoonButton.getPaint()));
-        ThemeBind.selectorBackground(cocoonButton, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 12), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        cocoonButton.setOnClickListener(v -> {
-            popupWindow.dismiss();
-            showCocoonAlert(getContext(), resourcesProvider);
-        });
+        // Pengram: когда переводит неофициальный внешний движок, подвал честно
+        // называет его, а не приписывает перевод Telegram/Cocoon.
+        final boolean pengramExternal = org.telegram.messenger.PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId);
+        if (pengramExternal) {
+            cocoonButton.setText(HintView2.cutInFancyHalfText(
+                    LocaleController.formatString(R.string.PengramTranslationPoweredExternal,
+                            org.telegram.messenger.PengramChatTranslator.getExternalProviderLabel()),
+                    cocoonButton.getPaint()));
+            ThemeBind.selectorBackground(cocoonButton, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 12), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+            cocoonButton.setOnClickListener(v -> popupWindow.dismiss());
+        } else {
+            CharSequence cocoonText = TextUtils.concat(AndroidUtilities.replaceTags(getString(R.string.CocoonPoweredBy)), " ", AndroidUtilities.premiumText(getString(R.string.CocoonPoweredByLink), () -> {
+                popupWindow.dismiss();
+                showCocoonAlert(getContext(), resourcesProvider);
+            }));
+            SpannableStringBuilder egg = new SpannableStringBuilder("🥚");
+            egg.setSpan(new AnimatedEmojiSpan(5197252827247841976L, cocoonButton.getPaint().getFontMetricsInt()), 0, egg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            SpannableStringBuilder eggSpaced = new SpannableStringBuilder(egg);
+            eggSpaced.append(" ");
+            cocoonText = AndroidUtilities.replaceCharSequence("🥚 ", cocoonText, eggSpaced);
+            cocoonText = AndroidUtilities.replaceCharSequence("🥚", cocoonText, egg);
+            cocoonButton.setText(HintView2.cutInFancyHalfText(cocoonText, cocoonButton.getPaint()));
+            ThemeBind.selectorBackground(cocoonButton, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 12), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+            cocoonButton.setOnClickListener(v -> {
+                popupWindow.dismiss();
+                showCocoonAlert(getContext(), resourcesProvider);
+            });
+        }
         popupLayout.addView(cocoonButton);
 
         popupWindow.setPauseNotifications(true);

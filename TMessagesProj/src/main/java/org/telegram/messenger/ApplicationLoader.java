@@ -252,6 +252,9 @@ public class ApplicationLoader extends Application {
         }
 
         PengramConfig.init();
+        // Pengram: открыть базу архива в фоне на старте — вход в чат и экран
+        // удалёнок не должны платить за открытие/миграции на главном потоке
+        PengramHistory.warmUp();
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
         // Pengram: слотов под аккаунты много, но на старте поднимаем только занятые.

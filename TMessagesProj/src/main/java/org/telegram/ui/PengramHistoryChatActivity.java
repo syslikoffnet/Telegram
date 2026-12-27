@@ -341,6 +341,9 @@ public class PengramHistoryChatActivity extends BaseFragment {
         lastReloadStartedAt = nowMs;
         final int generation = ++loadGeneration;
         loadingEntries = true;
+        // Pengram: страховка от вечной загрузки — если фоновая задача не
+        // вернулась за 8 секунд, watchdog честно сбросит состояние экрана
+        AndroidUtilities.runOnUIThread(() -> pengramLoadingWatchdog(generation), 8000);
         // A single message normally has only a handful of revisions; never show a
         // partial chain or label the first row of a page as the original text.
         final int limit = singleMessageId != 0 ? Integer.MAX_VALUE : pageLimit;
@@ -385,8 +388,9 @@ public class PengramHistoryChatActivity extends BaseFragment {
             // был занят целиком, и приложение выглядело полностью зависшим.
             final java.util.HashMap<Long, MessageObject> builtMessages = buildMessages(entries);
             AndroidUtilities.runOnUIThread(() -> {
-                if (generation != loadGeneration || fragmentView == null) return;
+                if (generation != loadGeneration) return;
                 loadingEntries = false;
+                if (fragmentView == null) return;
                 if (PengramHistory.hasStorageError()) {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete,
                             getString(R.string.PengramHistoryReadFailed)).show();
@@ -404,8 +408,9 @@ public class PengramHistoryChatActivity extends BaseFragment {
             } catch (Throwable e) {
                 org.telegram.messenger.FileLog.e(e);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (generation != loadGeneration || fragmentView == null) return;
+                    if (generation != loadGeneration) return;
                     loadingEntries = false;
+                    if (fragmentView == null) return;
                     // экран не должен показывать немую пустоту при сбое чтения:
                     // emptyView выставляется только из applyEntries, который не выполнился
                     if (items.isEmpty() && emptyView != null) {
@@ -422,6 +427,32 @@ public class PengramHistoryChatActivity extends BaseFragment {
                 });
             }
         });
+    }
+
+    /**
+     * Pengram: если фоновая загрузка не вернулась вовремя (база ещё
+     * открывается/мигрирует, очередь встала), сбрасываем состояние на
+     * UI-потоке — экран покажет ошибку чтения вместо бесконечного
+     * «Loading». Поздний результат всё равно применится: его generation
+     * не менялся, только если не стартовала новая загрузка.
+     */
+    private void pengramLoadingWatchdog(int generation) {
+        if (generation != loadGeneration || !loadingEntries) {
+            return;
+        }
+        loadingEntries = false;
+        FileLog.e("pengram history load watchdog: stale load reset, dialogId=" + dialogId);
+        if (items.isEmpty() && emptyView != null) {
+            emptyView.setText(getString(R.string.PengramHistoryReadFailed));
+            emptyView.setVisibility(View.VISIBLE);
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+        if (reloadQueued) {
+            reloadQueued = false;
+            reload(reloadKeepScroll);
+        }
     }
 
     private void applyEntries(ArrayList<PengramHistory.Entry> entries, String query, boolean keepScroll) {
@@ -630,8 +661,8 @@ public class PengramHistoryChatActivity extends BaseFragment {
                     }
                 }
             }
-            MessageObject messageObject = new MessageObject(currentAccount, message, true, true);
-            messageObject.resetLayout();
+            MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+
             return messageObject;
         } catch (Throwable e) {
             return null;

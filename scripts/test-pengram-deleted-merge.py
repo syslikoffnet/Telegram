@@ -10,6 +10,7 @@ def read(p):
 
 H = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
 C = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
+AL = read("TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java")
 
 fails = []
 def check(name, cond):
@@ -44,6 +45,12 @@ main_loop = C.index("for (int a = 0; a < messArr.size(); a++) {", ci)
 check("14 call site before main loop", ci < main_loop)
 check("15 gates: default mode, not secret, own dialog", "chatMode == MODE_DEFAULT && currentEncryptedChat == null" in C)
 check("16 count adjusted after merge", "pengramMessSizeBefore == count" in C and "count = messArr.size()" in C)
+
+# 4) База прогрета в фоне на старте: merge не платит открытием/миграцией на UI-потоке
+check("17 warmUp() exists + flag", "public static void warmUp()" in H and "public static boolean isWarmedUp()" in H)
+check("18 snapshots loader gated on warmedUp", "if (!warmedUp)" in H and "getDeletedSnapshotsInRange" in H)
+check("19 ApplicationLoader warms at start", "PengramHistory.warmUp();" in AL)
+check("20 merge call site triggers warmUp", "PengramHistory.warmUp();" in C)
 
 print()
 if fails:

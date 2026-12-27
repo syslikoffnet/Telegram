@@ -24392,6 +24392,7 @@ public class ChatActivity extends BaseFragment implements
         layOutWidgetsForSideMenu(messArr);
         final int pengramMessSizeBefore = messArr != null ? messArr.size() : -1;
         // Pengram: призраки из снимков в окне батча — до основной обработки (AyuGram-механика)
+        org.telegram.messenger.PengramHistory.warmUp();
         if (chatMode == MODE_DEFAULT && currentEncryptedChat == null && dialog_id != 0 && messArr != null && !messArr.isEmpty() && (Long) args[0] == dialog_id) {
             pengramMergeDeletedSnapshots(messArr);
         }

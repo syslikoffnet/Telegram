@@ -118,6 +118,26 @@ public class PengramChatTranslator {
             || provider == PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT;
     }
 
+    /**
+     * Pengram: подпись реально используемого внешнего переводчика для плашки
+     * перевода — честнее стокового «Powered by Cocoon», когда переводит
+     * неофициальный движок.
+     */
+    public static String getExternalProviderLabel() {
+        switch (PengramConfig.getExternalTranslator()) {
+            case PengramConfig.EXTERNAL_TRANSLATOR_GOOGLE:
+                return LocaleController.getString(R.string.PengramExternalTranslatorGoogle);
+            case PengramConfig.EXTERNAL_TRANSLATOR_YANDEX:
+                return LocaleController.getString(R.string.PengramExternalTranslatorYandex);
+            case PengramConfig.EXTERNAL_TRANSLATOR_MICROSOFT:
+                return LocaleController.getString(R.string.PengramExternalTranslatorMicrosoft);
+            case PengramConfig.EXTERNAL_TRANSLATOR_AUTO:
+                return LocaleController.getString(R.string.PengramExternalTranslatorAuto);
+            default:
+                return LocaleController.getString(R.string.PengramExternalTranslatorTelegram);
+        }
+    }
+
     private static class Request {
         String text;
         String fromLng;
@@ -152,6 +172,12 @@ public class PengramChatTranslator {
 
     /** Перевести одну строку. fromLng == null — язык определит провайдер. */
     public void translate(String text, String fromLng, String toLng, long dialogId, TranslationCallback<String> done) {
+        // Pengram: у Premium-аккаунта источник всегда определяет провайдер (auto) —
+        // явный язык из одиночного перевода может врать, а плашке нужен настоящий ориг.
+        if (fromLng != null && accountNum >= 0 && accountNum < UserConfig.MAX_ACCOUNT_COUNT
+                && UserConfig.getInstance(accountNum).isPremium()) {
+            fromLng = null;
+        }
         if (TextUtils.isEmpty(text)) {
             if (done != null) {
                 done.onResult(text, false, false);
