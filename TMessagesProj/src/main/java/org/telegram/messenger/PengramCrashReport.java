@@ -10,12 +10,18 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Debug;
+import android.os.Looper;
 
+import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.text.SimpleDateFormat;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -52,6 +58,13 @@ public final class PengramCrashReport {
     private static final String KEY_NATIVE_EXIT_SEEN = "nativeExitSeen";
     private static final long MAX_PENDING_AGE_MS = 24L * 3600000L;
     private static final String SEPARATOR = "\n=== pengram crash ===\n";
+    private static final byte[] SEPARATOR_BYTES = "\n=== pengram crash ===\n".getBytes(StandardCharsets.UTF_8);
+    private static final int BREADCRUMB_RING_LIMIT = 60;
+    private static final long BREADCRUMB_MAX_BYTES = 65536L;
+    private static final ArrayDeque<String> breadcrumbRing = new ArrayDeque<>();
+    private static BufferedWriter breadcrumbWriter;
+    private static boolean watchdogStarted;
+    private static char[] emergencyBuffer;
 
     private static volatile Thread.UncaughtExceptionHandler installedHandler;
     private static volatile String cachedInstallStamp;
@@ -79,6 +92,13 @@ public final class PengramCrashReport {
                     handling.set(true);
                     try {
                         handle(thread, error);
+                    } catch (OutOfMemoryError oom) {
+                        // На полной куче обычный build() умирает на аллокациях:
+                        // пишем минимальный отчёт в заранее выделенный буфер.
+                        try {
+                            emergencyStore(thread, oom);
+                        } catch (Throwable ignore) {
+                        }
                     } catch (Throwable ignore) {
                         // Reporting must never replace the original crash.
                     }
@@ -91,6 +111,28 @@ public final class PengramCrashReport {
             };
             Thread.setDefaultUncaughtExceptionHandler(wrapper);
             installedHandler = wrapper;
+        } catch (Throwable ignore) {
+        }
+        try {
+            emergencyBuffer = new char[12288];
+        } catch (Throwable ignore) {
+        }
+        try {
+            openBreadcrumbs();
+        } catch (Throwable ignore) {
+        }
+        try {
+            startWatchdog();
+        } catch (Throwable ignore) {
+        }
+        try {
+            final ArrayList<String> existing = all();
+            if (existing.size() > LIMIT) {
+                while (existing.size() > LIMIT) {
+                    existing.remove(0);
+                }
+                write(existing);
+            }
         } catch (Throwable ignore) {
         }
     }
@@ -116,7 +158,15 @@ public final class PengramCrashReport {
                 p.edit().putLong(KEY_NATIVE_EXIT_SEEN, timestamp).commit();
                 // Падение случилось до установки обновления — не выдаём его за вылет новой сборки.
                 if (installUpdateTime > 0 && timestamp < installUpdateTime) break;
-                if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) break;
+                if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                    // OOM/ANR/LMK: Java-хэндлер мёртв или не вызывался — отчёт
+                    // собираем из причины смерти процесса и хлебных крошек.
+                    if (!isReportableSysExit(info.getReason())) {
+                        break;
+                    }
+                    store(buildSysExitReport(info));
+                    return;
+                }
                 StringBuilder sb = new StringBuilder("Pengram native crash report\n");
                 sb.append("Время: ").append(new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US)
                         .format(new Date(timestamp))).append('\n');
@@ -155,6 +205,315 @@ public final class PengramCrashReport {
             // а через секунду процесс уже умрёт и шанса не будет
             copy(report);
         }
+    }
+
+    // ------------------------------------------------------------ хлебные крошки
+    // Последние события перед смертью: OOM/ANR/LMK не оставляют Java-стека,
+    // поэтому ключевые точки входа пишем в кольцевой буфер и (с flush) в файл —
+    // следующий запуск восстановит хвост и приложит к отчёту.
+
+    private static void openBreadcrumbs() {
+        try {
+            final File dir = ApplicationLoader.getFilesDirFixed();
+            if (dir == null) {
+                return;
+            }
+            final File f = new File(dir, "pengram_breadcrumbs.txt");
+            try {
+                if (f.exists() && f.length() > BREADCRUMB_MAX_BYTES) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            } catch (Throwable ignore) {
+            }
+            breadcrumbWriter = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(f, true), StandardCharsets.UTF_8));
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** Метка события цепочки входа; никогда не бросает наружу. */
+    public static void breadcrumb(String tag) {
+        try {
+            final String line = System.currentTimeMillis() + " " + (tag == null ? "" : tag);
+            synchronized (PengramCrashReport.class) {
+                breadcrumbRing.addLast(line);
+                while (breadcrumbRing.size() > BREADCRUMB_RING_LIMIT) {
+                    breadcrumbRing.removeFirst();
+                }
+                final BufferedWriter w = breadcrumbWriter;
+                if (w != null) {
+                    w.write(line);
+                    w.newLine();
+                    w.flush();
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static String breadcrumbsTail() {
+        try {
+            synchronized (PengramCrashReport.class) {
+                final StringBuilder sb = new StringBuilder();
+                for (String line : breadcrumbRing) {
+                    sb.append("B: ").append(line).append('\n');
+                }
+                return sb.toString();
+            }
+        } catch (Throwable ignore) {
+            return "";
+        }
+    }
+
+    /** Хвост файла крошек с прошлого запуска (процесс умер без Java-исключения). */
+    private static String breadcrumbsFileTail() {
+        try {
+            final File dir = ApplicationLoader.getFilesDirFixed();
+            if (dir == null) {
+                return "";
+            }
+            final File f = new File(dir, "pengram_breadcrumbs.txt");
+            if (!f.exists() || f.length() == 0) {
+                return "";
+            }
+            final long len = f.length();
+            final int want = (int) Math.min(len, 4096);
+            final byte[] buf = new byte[want];
+            final java.io.FileInputStream in = new java.io.FileInputStream(f);
+            try {
+                long skip = len - want;
+                while (skip > 0) {
+                    final long skipped = in.skip(skip);
+                    if (skipped <= 0) {
+                        break;
+                    }
+                    skip -= skipped;
+                }
+                int read = 0;
+                while (read < want) {
+                    final int n = in.read(buf, read, want - read);
+                    if (n <= 0) {
+                        break;
+                    }
+                    read += n;
+                }
+                final String text = new String(buf, 0, read, StandardCharsets.UTF_8);
+                final int nl = text.indexOf('\n');
+                return nl >= 0 ? text.substring(nl + 1) : text;
+            } finally {
+                in.close();
+            }
+        } catch (Throwable ignore) {
+            return "";
+        }
+    }
+
+    // ------------------------------------------------------------------ watchdog
+    // Зависание главного потока (фриз на секунды с последующим убийством
+    // процесса системой) Java-хэндлер не видит в принципе. Watchdog сэмплирует
+    // стек главного потока: один и тот же верх стека дольше ~3.5 секунд —
+    // пишем отчёт со стеком и крошками в тот же журнал.
+
+    private static void startWatchdog() {
+        synchronized (PengramCrashReport.class) {
+            if (watchdogStarted) {
+                return;
+            }
+            watchdogStarted = true;
+        }
+        try {
+            final Looper looper = Looper.getMainLooper();
+            final Thread main = looper != null ? looper.getThread() : null;
+            if (main == null) {
+                return;
+            }
+            final Thread t = new Thread(() -> runWatchdog(main), "PengramWatchdog");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static void runWatchdog(Thread main) {
+        String lastSig = null;
+        String reportedSig = null;
+        int stuck = 0;
+        while (true) {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                return;
+            }
+            try {
+                final StackTraceElement[] st = main.getStackTrace();
+                if (st == null || st.length == 0) {
+                    continue;
+                }
+                final StringBuilder sig = new StringBuilder(256);
+                for (int i = 0; i < st.length && i < 6; i++) {
+                    sig.append(st[i].getClassName()).append('.').append(st[i].getMethodName())
+                            .append(':').append(st[i].getLineNumber()).append(';');
+                }
+                final String s = sig.toString();
+                if (s.equals(lastSig)) {
+                    stuck++;
+                } else {
+                    lastSig = s;
+                    stuck = 0;
+                    reportedSig = null;
+                }
+                if (stuck >= 7 && !s.equals(reportedSig)) {
+                    reportedSig = s;
+                    reportStuckMain(st);
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    private static void reportStuckMain(StackTraceElement[] st) {
+        try {
+            final StringBuilder sb = new StringBuilder(4096);
+            sb.append("Pengram watchdog: main thread stuck\n");
+            sb.append("Время: ").append(new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US).format(new Date())).append('\n');
+            sb.append("Версия: ").append(BuildVars.BUILD_VERSION_STRING).append('\n');
+            sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+            sb.append("Устройство: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+            try {
+                final Runtime runtime = Runtime.getRuntime();
+                sb.append("Память: ").append((runtime.totalMemory() - runtime.freeMemory()) / 1048576L)
+                        .append(" / ").append(runtime.maxMemory() / 1048576L).append(" МБ, native ")
+                        .append(Debug.getNativeHeapAllocatedSize() / 1048576L).append(" МБ\n");
+            } catch (Throwable ignore) {
+            }
+            sb.append("\nХлебные крошки:\n").append(breadcrumbsTail());
+            sb.append("\nСтек главного потока:\n");
+            for (StackTraceElement e : st) {
+                sb.append("  at ").append(e).append('\n');
+            }
+            store(sb.toString());
+            breadcrumb("watchdog fired");
+        } catch (Throwable ignore) {
+        }
+    }
+
+    // ---------------------------------------------------------- emergency (OOM)
+    // Последний шанс при OutOfMemoryError: только заранее выделенный буфер,
+    // только ASCII, запись напрямую в файл. Любые аллокации внутри запрещены
+    // конструктивно, кроме неизбежных мелочей (toString ошибки).
+
+    private static int emergencyPut(char[] buf, int pos, String text) {
+        if (text == null) {
+            return pos;
+        }
+        final int max = buf.length;
+        for (int i = 0; i < text.length() && pos < max; i++) {
+            final char c = text.charAt(i);
+            buf[pos++] = c < 128 ? c : '?';
+        }
+        return pos;
+    }
+
+    private static void emergencyStore(Thread thread, Throwable error) {
+        try {
+            char[] buf = emergencyBuffer;
+            if (buf == null) {
+                buf = new char[12288];
+                emergencyBuffer = buf;
+            }
+            int pos = 0;
+            pos = emergencyPut(buf, pos, "Pengram crash report (EMERGENCY out-of-memory)\n");
+            pos = emergencyPut(buf, pos, "Время: " + System.currentTimeMillis() + "\n");
+            pos = emergencyPut(buf, pos, "Поток: " + (thread != null ? thread.getName() : "?") + "\n");
+            pos = emergencyPut(buf, pos, "Ошибка: " + String.valueOf(error) + "\n");
+            try {
+                final Runtime runtime = Runtime.getRuntime();
+                pos = emergencyPut(buf, pos, "Память: " + (runtime.totalMemory() - runtime.freeMemory()) / 1048576L
+                        + " / " + runtime.maxMemory() / 1048576L + " MB\n");
+            } catch (Throwable ignore) {
+            }
+            pos = emergencyPut(buf, pos, "\nBreadcrumbs:\n");
+            synchronized (PengramCrashReport.class) {
+                for (String line : breadcrumbRing) {
+                    pos = emergencyPut(buf, pos, "B: " + line + "\n");
+                    if (pos >= buf.length - 128) {
+                        break;
+                    }
+                }
+            }
+            pos = emergencyPut(buf, pos, "\nStack:\n");
+            try {
+                final StackTraceElement[] st = error != null ? error.getStackTrace() : null;
+                if (st != null) {
+                    for (int i = 0; i < st.length && i < 24 && pos < buf.length - 128; i++) {
+                        pos = emergencyPut(buf, pos, "  at " + st[i].toString() + "\n");
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+            final File file = file();
+            if (file == null) {
+                return;
+            }
+            final boolean existed = file.exists() && file.length() > 0;
+            final FileOutputStream out = new FileOutputStream(file, true);
+            try {
+                if (existed) {
+                    out.write(SEPARATOR_BYTES);
+                }
+                final byte[] bytes = new byte[pos];
+                for (int i = 0; i < pos; i++) {
+                    bytes[i] = (byte) buf[i];
+                }
+                out.write(bytes);
+                out.flush();
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    // ------------------------------------------- смерть процесса системой (recovery)
+
+    private static int sysExitReasonValue(String name) {
+        try {
+            return ApplicationExitInfo.class.getField(name).getInt(null);
+        } catch (Throwable ignore) {
+            return -1;
+        }
+    }
+
+    private static boolean isReportableSysExit(int reason) {
+        return reason == sysExitReasonValue("REASON_CRASH")
+                || reason == sysExitReasonValue("REASON_ANR")
+                || reason == sysExitReasonValue("REASON_LOW_MEMORY")
+                || reason == sysExitReasonValue("REASON_EXCESSIVE_RESOURCE_USAGE");
+    }
+
+    private static String buildSysExitReport(ApplicationExitInfo info) {
+        final StringBuilder sb = new StringBuilder(2048);
+        sb.append("Pengram crash report (system kill)\n");
+        try {
+            sb.append("Время: ").append(new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US)
+                    .format(new Date(info.getTimestamp()))).append('\n');
+            sb.append("Версия: ").append(BuildVars.BUILD_VERSION_STRING).append('\n');
+            sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+            sb.append("Устройство: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+            sb.append("Причина: процесс завершён системой, reason=").append(info.getReason())
+                    .append(", status=").append(info.getStatus()).append('\n');
+            sb.append("Примечание: Java-обработчик такую смерть не видит (OOM/ANR/LMK); ниже — последние хлебные крошки.\n");
+        } catch (Throwable ignore) {
+        }
+        sb.append('\n');
+        try {
+            final String crumbs = breadcrumbsFileTail();
+            if (!crumbs.isEmpty()) {
+                sb.append("Хлебные крошки перед смертью:\n").append(crumbs).append('\n');
+            }
+        } catch (Throwable ignore) {
+        }
+        return sb.toString();
     }
 
     // ------------------------------------------------------------------ сам отчёт
@@ -200,6 +559,13 @@ public final class PengramCrashReport {
         } catch (Throwable ignore) {
         }
         sb.append('\n');
+        try {
+            final String crumbs = breadcrumbsTail();
+            if (!crumbs.isEmpty()) {
+                sb.append("Хлебные крошки:\n").append(crumbs).append('\n');
+            }
+        } catch (Throwable ignore) {
+        }
         sb.append(stackOf(error));
         return sb.toString();
     }
@@ -309,14 +675,46 @@ public final class PengramCrashReport {
     }
 
     private static synchronized void store(String report) {
+        // Сначала дописываем в файл: перечитать-переписать весь журнал на
+        // умирающей куче — верный способ потерять отчёт (OOM внутри хэндлера).
         try {
-            final ArrayList<String> list = all();
-            list.add(report);
-            while (list.size() > LIMIT) {
-                list.remove(0);
+            if (cache == null) {
+                cache = all();
             }
-            write(list);
-            cache = new ArrayList<>(list);
+        } catch (Throwable ignore) {
+        }
+        boolean appended = false;
+        try {
+            final File file = file();
+            if (file != null) {
+                final boolean existed = file.exists() && file.length() > 0;
+                final FileOutputStream out = new FileOutputStream(file, true);
+                try {
+                    if (existed) {
+                        out.write(SEPARATOR_BYTES);
+                    }
+                    out.write(report.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                    appended = true;
+                } finally {
+                    out.close();
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        try {
+            if (cache != null) {
+                cache.add(report);
+                while (cache.size() > LIMIT) {
+                    cache.remove(0);
+                }
+                if (!appended) {
+                    write(cache);
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        try {
             final SharedPreferences p = prefs();
             if (p != null) {
                 // commit, а не apply: процесс умирает прямо сейчас
