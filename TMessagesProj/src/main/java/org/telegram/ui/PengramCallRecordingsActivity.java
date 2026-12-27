@@ -9,6 +9,7 @@ import android.content.Context;
 import android.media.MediaPlayer;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -432,7 +433,7 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         final AlertDialog dialog = builder.create();
         showDialog(dialog);
         if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            ((TextView) dialog.getButton(AlertDialog.BUTTON_POSITIVE)).setTextColor(Theme.getColor(Theme.key_text_RedBold));
         }
     }
 
