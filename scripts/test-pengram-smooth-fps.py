@@ -99,7 +99,8 @@ def main() -> None:
         "CHAT_ENTER_BUBBLE_WAVE",
         "CHAT_ENTER_DEPTH_CASCADE",
         "chatInputViewsContainer.setTranslationY(",
-        "pengramCascadedCells",
+        "fromBottom",
+        "localRaw",
     ):
         require(enter_body, token, "ChatActivity.applyPengramEnterAnim")
     require(chat, ".pengramPrepareSwap(", "ChatActivity.headerNameSwap")

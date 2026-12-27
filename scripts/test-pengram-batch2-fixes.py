@@ -123,9 +123,11 @@ check("sender hydration adopts layout silently (no name-line slide)",
       and "transitionParams.animateDrawAvatar = false;" in cell_src
       and "transitionParams.animateChangeProgress = 1f;" in cell_src)
 chat_src = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
-check("enter cascade resets recycled cells and settles at p=1",
-      "public void onChildViewAttachedToWindow" in chat_src
-      and "if (p >= 1f && !pengramCascadedCells.isEmpty())" in chat_src)
+check("enter cascade stateless, settles at p=1, pool cells cleaned on bind",
+      "pengramCascadedCells" not in chat_src
+      and "pengramResetCellTransforms()" in chat_src
+      and "if (!pengramEnterAnimApplied) {" in chat_src
+      and "chatListView.setItemAnimator(null)" in chat_src)
 
 if FAILED:
     print(f"\n{len(FAILED)} FAILED: {FAILED}")

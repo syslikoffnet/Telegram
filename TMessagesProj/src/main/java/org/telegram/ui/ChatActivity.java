@@ -32075,38 +32075,33 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean pengramEnterAnimApplied;
 
-    private final java.util.WeakHashMap<View, Boolean> pengramCascadedCells = new java.util.WeakHashMap<>();
-    private boolean pengramCascadeWatcherAttached;
-    private final androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener pengramEnterChildWatcher =
-            new androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener() {
-                @Override
-                public void onChildViewAttachedToWindow(@androidx.annotation.NonNull View view) {
-                    // Переработанная ячейка не наследует смещение каскада входа
-                    if (pengramCascadedCells.remove(view) != null) {
-                        view.setTranslationX(0f);
-                        view.setTranslationY(0f);
-                    }
-                }
-
-                @Override
-                public void onChildViewDetachedFromWindow(@androidx.annotation.NonNull View view) {
-                    if (pengramCascadedCells.remove(view) != null) {
-                        view.setTranslationX(0f);
-                        view.setTranslationY(0f);
-                    }
-                }
-            };
+    /** Аниматор списка, снятый на окно входа в чат и возвращаемый в reset. */
+    private androidx.recyclerview.widget.RecyclerView.ItemAnimator pengramSavedItemAnimator;
 
     @Override
     public float getFragmentTransitionDuration() {
-        // Включённый тумблер удлиняет окно перехода: стоковый кроссфейд и
-        // fade/scale ниже идут в одном прогрессе260 мс вместо150 — плавнее.
-        return org.telegram.messenger.PengramConfig.isChatEnterAnim() ? 260f : 0f;
+        if (!org.telegram.messenger.PengramConfig.isChatEnterAnim()) {
+            return 0f;
+        }
+        switch (org.telegram.messenger.PengramConfig.getChatEnterStyle()) {
+            case org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM:
+                return 380f;
+            case org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW:
+            case org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE:
+                return 340f;
+            default:
+                return 300f;
+        }
     }
 
     /**
-     * Тумблер «Анимация входа в чат»: многослойная GPU-хореография через RenderNode-свойства
-     * (без вложенных offscreen alpha-слоёв на fragmentView — прозрачность ведёт containerView).
+     * Тумблер «Анимация входа в чат»: один мастер-клок (прогресс перехода
+     * фрагмента). Шапка и поле ввода едут по мастер-кривой, ячейки — по
+     * stateless-формуле от своей позиции (волна от последнего сообщения
+     * вверх). Никакого состояния каскада вне прогресса: ячейка, прилетевшая
+     * с переработкой посреди перехода, следует той же формуле, а внутренний
+     * layout-контур ячейки на это окно заморожен в финальном состоянии
+     * стартовым хуком (иначе аватарка/бейдж/имя едут своим клоком).
      */
     private void applyPengramEnterAnim(boolean isOpen, float progress) {
         if (fragmentView == null || inPreviewMode) {
@@ -32118,154 +32113,156 @@ public class ChatActivity extends BaseFragment implements
             }
             return;
         }
+        if (chatMode != MODE_DEFAULT) {
+            return;
+        }
         final float p = Math.max(0f, Math.min(1f, progress));
-        final float eased = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(p);
         final int style = org.telegram.messenger.PengramConfig.getChatEnterStyle();
-        final int w = fragmentView.getMeasuredWidth() > 0 ? fragmentView.getMeasuredWidth() : fragmentView.getWidth();
-        final int h = fragmentView.getMeasuredHeight() > 0 ? fragmentView.getMeasuredHeight() : fragmentView.getHeight();
-        if (w > 0 && h > 0) {
-            fragmentView.setPivotX(w * 0.5f);
-            fragmentView.setPivotY(h * 0.52f);
-        }
-
-        if (!pengramCascadeWatcherAttached && chatListView != null) {
-            pengramCascadeWatcherAttached = true;
-            chatListView.addOnChildAttachStateChangeListener(pengramEnterChildWatcher);
-        }
         pengramEnterAnimApplied = true;
-        // Окно тихого принятия раскладок ника в ячейках: продлевается каждым
-        // кадром перехода + запас на последние перерисовки после его конца.
-        org.telegram.ui.Cells.ChatMessageCell.pengramSilentLayoutUntil =
-                android.os.SystemClock.uptimeMillis() + 500;
 
         if (isOpen) {
-            final float rem = 1f - eased;
-            float scale = 1f;
-            float tx = 0f;
-            float ty = 0f;
-            float headerTy = 0f;
-            float inputTy = 0f;
+            final float m = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(p);
+            final float rem = 1f - m;
 
-            switch (style) {
-                case org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM: {
-                    // iOS-подобный вылет из центра: компенсируем боковой сдвиг контейнера
-                    scale = 0.895f + 0.105f * eased;
-                    tx = -dp(36) * rem;
-                    headerTy = -dp(16) * rem;
-                    inputTy = dp(24) * rem;
-                    break;
+            if (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM) {
+                // Пружина всего полотна одним куском: пузыри, аватарки и бейджи
+                // едут вместе по построению. Overshoot — только на масштабе.
+                final float s = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_BACK.getInterpolation(p);
+                final float scale = 0.94f + 0.06f * s;
+                final int w = fragmentView.getMeasuredWidth() > 0 ? fragmentView.getMeasuredWidth() : fragmentView.getWidth();
+                final int h = fragmentView.getMeasuredHeight() > 0 ? fragmentView.getMeasuredHeight() : fragmentView.getHeight();
+                if (w > 0 && h > 0) {
+                    fragmentView.setPivotX(w * 0.5f);
+                    fragmentView.setPivotY(h * 0.5f);
                 }
-                case org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW: {
-                    // Material 3 Shared-Y: подъём полотна снизу вверх без бокового рывка
-                    scale = 0.965f + 0.035f * eased;
-                    tx = -dp(42) * rem;
-                    ty = dp(26) * rem;
-                    headerTy = -dp(12) * rem;
-                    inputTy = dp(18) * rem;
-                    break;
-                }
-                case org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE: {
-                    scale = 0.955f + 0.045f * eased;
-                    tx = -dp(20) * rem;
-                    headerTy = -dp(14) * rem;
-                    inputTy = dp(24) * rem;
-                    break;
-                }
-                case org.telegram.messenger.PengramConfig.CHAT_ENTER_DEPTH_CASCADE:
-                default: {
-                    scale = 0.94f + 0.06f * eased;
-                    tx = -dp(16) * rem;
-                    headerTy = -dp(14) * rem;
-                    inputTy = dp(22) * rem;
-                    break;
-                }
+                fragmentView.setScaleX(scale);
+                fragmentView.setScaleY(scale);
+                fragmentView.setTranslationX(0f);
+                fragmentView.setTranslationY(0f);
+                pengramApplyEnterChrome(rem, m);
+                return;
             }
 
-            fragmentView.setScaleX(scale);
-            fragmentView.setScaleY(scale);
-            fragmentView.setTranslationX(tx);
-            fragmentView.setTranslationY(ty);
+            // Остальные стили: полотно не масштабируем и не сдвигаем боком
+            // (стоковый контейнер ведёт свой переход), глубина — масштабом
+            // и подъёмом самих ячеек одним жестом с шапкой/инпутом.
+            fragmentView.setScaleX(1f);
+            fragmentView.setScaleY(1f);
+            fragmentView.setTranslationX(0f);
+            fragmentView.setTranslationY(style == org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW ? dp(20) * rem : 0f);
+            pengramApplyEnterChrome(rem, m);
 
-            if (actionBar != null && !actionBar.isSearchFieldVisible()) {
-                actionBar.setTranslationY(headerTy);
-                if (actionBar.getParent() != null && actionBar.getParent() != fragmentView) {
-                    actionBar.setAlpha(0.35f + 0.65f * eased);
+            if (chatListView == null) {
+                return;
+            }
+            final int count = chatListView.getChildCount();
+            final int listH = Math.max(1, chatListView.getHeight());
+            final float maxDelay = style == org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE ? 0.42f
+                    : style == org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW ? 0.30f : 0.34f;
+            for (int i = 0; i < count; i++) {
+                final View child = chatListView.getChildAt(i);
+                if (child == null || child.getVisibility() != View.VISIBLE) {
+                    continue;
                 }
-            }
-            if (chatInputViewsContainer != null) {
-                chatInputViewsContainer.setTranslationY(inputTy);
-            }
-
-            // Каскад видимых пузырей снизу вверх (только если сам список сейчас не крутит itemAnimator)
-            if (chatListView != null && !chatListView.isAnimating()
-                    && (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_DEPTH_CASCADE
-                        || style == org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE)) {
-                final int count = chatListView.getChildCount();
-                final int listH = Math.max(1, chatListView.getHeight());
-                final boolean wave = style == org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE;
-                for (int i = 0; i < count; i++) {
-                    final View child = chatListView.getChildAt(i);
-                    if (child == null || child.getVisibility() != View.VISIBLE) {
-                        continue;
-                    }
-                    final float fromBottom = Math.max(0f, Math.min(1f, (listH - child.getBottom()) / (float) listH));
-                    final float delay = fromBottom * (wave ? 0.34f : 0.24f);
-                    final float localRaw = Math.max(0f, Math.min(1f, (p - delay) / Math.max(0.2f, 1f - delay)));
-                    final float rowEase = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(localRaw);
-                    final float rowRem = 1f - rowEase;
-                    child.setTranslationY(dp(wave ? 22 : 14) * rowRem);
-                    if (wave && child instanceof ChatMessageCell) {
+                final float fromBottom = Math.max(0f, Math.min(1f, (listH - child.getBottom()) / (float) listH));
+                final float delay = fromBottom * maxDelay;
+                final float localRaw = Math.max(0f, Math.min(1f, (p - delay) / Math.max(0.15f, 1f - delay)));
+                final float le = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(localRaw);
+                final float lr = 1f - le;
+                child.setPivotX(child.getWidth() * 0.5f);
+                child.setPivotY(child.getHeight() * 0.5f);
+                if (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW) {
+                    child.setTranslationY(dp(30) * lr);
+                    child.setTranslationX(0f);
+                    child.setScaleX(1f);
+                    child.setScaleY(1f);
+                } else if (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_BUBBLE_WAVE) {
+                    child.setTranslationY(dp(12) * lr);
+                    float tx = 0f;
+                    if (child instanceof ChatMessageCell) {
                         final MessageObject msg = ((ChatMessageCell) child).getMessageObject();
-                        final boolean out = msg != null && msg.isOutOwner();
-                        child.setTranslationX((out ? dp(10) : -dp(10)) * rowRem);
+                        if (msg != null) {
+                            tx = (msg.isOutOwner() ? dp(12) : -dp(12)) * lr;
+                        }
                     }
-                    pengramCascadedCells.put(child, Boolean.TRUE);
+                    child.setTranslationX(tx);
+                    final float ws = 1f - 0.05f * lr;
+                    child.setScaleX(ws);
+                    child.setScaleY(ws);
+                } else if (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_DEPTH_CASCADE) {
+                    child.setTranslationY(dp(16) * lr);
+                    child.setTranslationX(0f);
+                    final float ds = 1f - 0.055f * lr;
+                    child.setScaleX(ds);
+                    child.setScaleY(ds);
                 }
+                child.setAlpha(0.3f + 0.7f * le);
             }
-            if (p >= 1f && !pengramCascadedCells.isEmpty()) {
-                // Гарантированно садим каскад в ноль по завершении перехода:
-                // прерванный/оборванный прогресс не должен оставлять ячейки смещёнными.
-                for (View cell : pengramCascadedCells.keySet()) {
-                    if (cell != null) {
-                        cell.setTranslationX(0f);
-                        cell.setTranslationY(0f);
-                    }
-                }
-                pengramCascadedCells.clear();
+            if (p >= 1f) {
+                pengramResetCellTransforms();
             }
         } else {
-            // Закрытие чата: мягкий отход в глубину без двойного alpha-слоя
-            final float closeScale = style == org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM
-                    ? (1f - 0.065f * eased)
-                    : (1f - 0.035f * eased);
-            fragmentView.setScaleX(closeScale);
-            fragmentView.setScaleY(closeScale);
-            fragmentView.setTranslationY(style == org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW
-                    ? dp(18) * eased : 0f);
+            // Закрытие: обратный мастер-клок, ячейки не трогаем вовсе.
+            final float m = org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(p);
+            if (style == org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM) {
+                fragmentView.setScaleX(1f - 0.05f * m);
+                fragmentView.setScaleY(1f - 0.05f * m);
+                fragmentView.setTranslationY(0f);
+            } else {
+                fragmentView.setScaleX(1f);
+                fragmentView.setScaleY(1f);
+                fragmentView.setTranslationY(style == org.telegram.messenger.PengramConfig.CHAT_ENTER_VERTICAL_FLOW ? dp(14) * m : 0f);
+            }
             if (chatInputViewsContainer != null) {
-                chatInputViewsContainer.setTranslationY(dp(14) * eased);
+                chatInputViewsContainer.setTranslationY(dp(12) * m);
             }
             if (actionBar != null && actionBar.getParent() != null && actionBar.getParent() != fragmentView) {
-                actionBar.setAlpha(1f - 0.65f * eased);
+                actionBar.setAlpha(1f - 0.4f * m);
+            }
+        }
+    }
+
+    /** Шапка и поле ввода на мастер-кривой открытия: тихий подъём одним жестом с ячейками. */
+    private void pengramApplyEnterChrome(float rem, float m) {
+        if (actionBar != null && !actionBar.isSearchFieldVisible()) {
+            actionBar.setTranslationY(-dp(6) * rem);
+            if (actionBar.getParent() != null && actionBar.getParent() != fragmentView) {
+                actionBar.setAlpha(0.6f + 0.4f * m);
+            }
+        }
+        if (chatInputViewsContainer != null) {
+            chatInputViewsContainer.setTranslationY(dp(14) * rem);
+        }
+    }
+
+    /** Обнулить трансформы видимых ячеек и заморозить их внутренние переходы в финале. */
+    private void pengramResetCellTransforms() {
+        if (chatListView == null) {
+            return;
+        }
+        for (int i = 0, count = chatListView.getChildCount(); i < count; i++) {
+            final View child = chatListView.getChildAt(i);
+            if (child == null) {
+                continue;
+            }
+            child.setTranslationX(0f);
+            child.setTranslationY(0f);
+            child.setScaleX(1f);
+            child.setScaleY(1f);
+            child.setAlpha(1f);
+            if (child instanceof ChatMessageCell) {
+                ((ChatMessageCell) child).getTransitionParams().animateChangeProgress = 1f;
             }
         }
     }
 
     private void resetPengramEnterAnim() {
         pengramEnterAnimApplied = false;
-        if (pengramCascadeWatcherAttached && chatListView != null) {
-            chatListView.removeOnChildAttachStateChangeListener(pengramEnterChildWatcher);
-            pengramCascadeWatcherAttached = false;
+        if (pengramSavedItemAnimator != null && chatListView != null) {
+            chatListView.setItemAnimator(pengramSavedItemAnimator);
+            pengramSavedItemAnimator = null;
         }
-        if (!pengramCascadedCells.isEmpty()) {
-            for (View cell : pengramCascadedCells.keySet()) {
-                if (cell != null) {
-                    cell.setTranslationX(0f);
-                    cell.setTranslationY(0f);
-                }
-            }
-            pengramCascadedCells.clear();
-        }
+        pengramResetCellTransforms();
         if (chatListView != null) {
             final int count = chatListView.getChildCount();
             for (int i = 0; i < count; i++) {
@@ -32273,6 +32270,9 @@ public class ChatActivity extends BaseFragment implements
                 if (child != null) {
                     child.setTranslationX(0f);
                     child.setTranslationY(0f);
+                    child.setScaleX(1f);
+                    child.setScaleY(1f);
+                    child.setAlpha(1f);
                 }
             }
         }
@@ -32304,6 +32304,30 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
         super.onTransitionAnimationStart(isOpen, backward);
+        // Pengram: окно входа в чат на одном часе. Silent-окно шире перехода
+        // (гидратация отправителей догоняет после), аниматор списка на это
+        // окно снимается (его внутренние layout-анимации имени/аватарки/
+        // бейджа шли своим клоком против каскада), а прогресс внутренних
+        // переходов видимых ячеек замораживается в финальном состоянии.
+        if (isOpen && org.telegram.messenger.PengramConfig.isChatEnterAnim() && chatMode == MODE_DEFAULT) {
+            org.telegram.ui.Cells.ChatMessageCell.pengramSilentLayoutUntil =
+                    android.os.SystemClock.uptimeMillis() + (long) getFragmentTransitionDuration() + 600L;
+            if (org.telegram.messenger.PengramConfig.getChatEnterStyle() != org.telegram.messenger.PengramConfig.CHAT_ENTER_SPRING_ZOOM
+                    && chatListView != null && pengramSavedItemAnimator == null) {
+                pengramSavedItemAnimator = chatListView.getItemAnimator();
+                if (pengramSavedItemAnimator != null) {
+                    chatListView.setItemAnimator(null);
+                }
+            }
+            if (chatListView != null) {
+                for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+                    final View child = chatListView.getChildAt(i);
+                    if (child instanceof ChatMessageCell) {
+                        ((ChatMessageCell) child).getTransitionParams().animateChangeProgress = 1f;
+                    }
+                }
+            }
+        }
         startMs = System.currentTimeMillis();
         int[] alowedNotifications = null;
         if (isOpen) {
@@ -43587,6 +43611,16 @@ public class ChatActivity extends BaseFragment implements
                     messageCell.setShowTopic(true);
                     pengramApplyDeletedState(message, null);
                     messageCell.setMessageObject(message, groupedMessages, pinnedBottom, pinnedTop, firstInChat, lastInChatList);
+                    // Вне окна входа в чат ячейка из пула не должна тащить
+                    // трансформы прошлого каскада (stateless-формула их
+                    // больше не перепишет, а reset дотянулся только до видимых).
+                    if (!pengramEnterAnimApplied) {
+                        messageCell.setTranslationX(0f);
+                        messageCell.setTranslationY(0f);
+                        messageCell.setScaleX(1f);
+                        messageCell.setScaleY(1f);
+                        messageCell.setAlpha(1f);
+                    }
                     pengramApplyDeletedState(message, messageCell);
                     messageCell.setSpoilersSuppressed(chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE);
                     messageCell.setHighlighted(highlightMessageId != Integer.MAX_VALUE && message.getId() == highlightMessageId);

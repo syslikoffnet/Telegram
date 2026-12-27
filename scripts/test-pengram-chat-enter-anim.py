@@ -99,8 +99,11 @@ def main():
     # штатный путь (декелерат150 мс) сохранён байт-в-байт по смыслу
     assert 'getFragmentTransitionDuration' in chat, 'ChatActivity не задаёт длительность'
     dur_pos = chat.find('public float getFragmentTransitionDuration')
-    assert dur_pos != -1 and 'isChatEnterAnim() ? 260f : 0f' in chat[dur_pos:dur_pos + 300], \
-        'длительность260 мс должна включаться только тумблером'
+    dur_region = chat[dur_pos:dur_pos + 700]
+    assert dur_pos != -1 and 'return 0f' in dur_region, \
+        'выключенный тумблер обязан давать штатные 0 (150 мс стока)'
+    for dur in ('return 300f', 'return 340f', 'return 380f'):
+        assert dur in dur_region, f'нет длительности {dur} по стилю'
     base = read('TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java')
     assert 'public float getFragmentTransitionDuration()' in base and \
         'return 0;' in base[base.find('getFragmentTransitionDuration'):base.find('getFragmentTransitionDuration') + 200], \
@@ -138,6 +141,23 @@ def main():
     # F. Поисковый индекс содержит новую строку
     idx = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')
     assert 'R.string.PengramChatEnterAnim' in idx, 'поисковый индекс не перегенерирован'
+
+    # H. Единый мастер-клок без костылей: каскад stateless (нет сета/watcher-а),
+    # аниматор списка на окно входа снят (его внутренние layout-анимации
+    # имени/аватарки шли своим клоком против каскада), прогресс внутренних
+    # переходов ячеек заморожен в финальном состоянии, боковой сдвиг полотна
+    # (борьба с контейнером) убран, пружина — EASE_OUT_BACK на всём фрагменте.
+    assert 'pengramCascadedCells' not in chat and 'pengramEnterChildWatcher' not in chat, \
+        'старый stateful-каскад с сетом/watcher-ом обязан отсутствовать'
+    assert 'pengramSavedItemAnimator' in chat and 'chatListView.setItemAnimator(null)' in chat, \
+        'ChatListItemAnimator на окно входа не снимается'
+    assert 'getTransitionParams().animateChangeProgress = 1f' in chat, \
+        'внутренние переходы ячеек не замораживаются в финал на старте входа'
+    assert 'EASE_OUT_BACK' in chat, 'SPRING_ZOOM обязан ехать пружинной кривой'
+    assert 'fromBottom' in chat and 'localRaw' in chat, 'каскад не stateless-функция позиции'
+    assert '-dp(36) * rem' not in chat and '-dp(42) * rem' not in chat, \
+        'боковой рывок полотна (двойной сдвиг с контейнером) не убран'
+    assert 'if (!pengramEnterAnimApplied) {' in chat, 'нет прибивки трансформов пула на бинде'
 
     require_base()
     # G. Путь отправки байт-в-байт мастерский (регрессий «мигающего текста» нет)
