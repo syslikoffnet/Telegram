@@ -355,8 +355,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_QUOTE_ACTION_MODE = 1029;
     private static final int BTN_QUOTE_RESET_APPEARANCE = 1030;
     private static final int BTN_MESSAGE_ISLAND_ITEMS = 1031;
-    private static final int BTN_MESSAGE_ISLAND_POSITION = 1032;
-    private static final int BTN_MESSAGE_ISLAND_TINT = 1033;
     /** подмена имени устройства: выбор модели, случайная, «применить» */
     private static final int BTN_DEVICE_MODEL = 1034;
     private static final int BTN_DEVICE_RANDOM = 1035;
@@ -365,7 +363,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_MENTION_ALL_MODE = 1038;
     private static final int BTN_MENTION_ALL_LIMIT = 1039;
     private static final int BTN_MENTION_ALL_COOLDOWN = 1040;
-    private static final int BTN_MENTION_ALL_STYLE = 1050;
     private static final int BTN_SECTION_LINK_ASSISTANT = 1051;
     private static final int BTN_LINK_PREVIEW_MODE = 1052;
     private static final int BTN_LINK_PHOTO_STITCH = 1053;
@@ -5147,10 +5144,24 @@ public class PengramSettingsActivity extends UniversalFragment {
                     getString(R.string.PengramMessageIslandLinkTrash)));
             items.add(check(PengramConfig.KEY_MESSAGE_ISLAND_HAPTIC, true,
                     getString(R.string.PengramMessageIslandHaptic)));
-            items.add(UItem.asSettingsCell(BTN_MESSAGE_ISLAND_POSITION, R.drawable.msg_photo_settings,
-                    getString(R.string.PengramMessageIslandPosition), messageIslandPositionValue()));
-            items.add(UItem.asSettingsCell(BTN_MESSAGE_ISLAND_TINT, R.drawable.msg_theme,
-                    getString(R.string.PengramMessageIslandTint), messageIslandTintValue()));
+            items.add(segmentedRow(getString(R.string.PengramMessageIslandPosition),
+                    new CharSequence[]{getString(R.string.PengramMessageIslandPositionTop),
+                            getString(R.string.PengramMessageIslandPositionBottom)},
+                    PengramConfig.getMessageIslandPosition() == PengramConfig.MESSAGE_ISLAND_POSITION_BOTTOM ? 1 : 0,
+                    value -> {
+                        PengramConfig.setMessageIslandPosition(value == 1
+                                ? PengramConfig.MESSAGE_ISLAND_POSITION_BOTTOM
+                                : PengramConfig.MESSAGE_ISLAND_POSITION_TOP);
+                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                    }));
+            items.add(segmentedRow(getString(R.string.PengramMessageIslandTint),
+                    new CharSequence[]{getString(R.string.PengramMessageIslandTintPlain),
+                            getString(R.string.PengramMessageIslandTintSoft),
+                            getString(R.string.PengramMessageIslandTintAccent)},
+                    PengramConfig.getMessageIslandTint(), value -> {
+                        PengramConfig.setMessageIslandTint(value);
+                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                    }));
         }
         items.add(UItem.asShadow(getString(R.string.PengramMessageIslandInfo)));
 
@@ -5179,22 +5190,16 @@ public class PengramSettingsActivity extends UniversalFragment {
                     getString(R.string.PengramMentionAllCooldown),
                     LocaleController.formatString(R.string.PengramMentionAllMinutes,
                             org.telegram.messenger.PengramMentionAll.cooldownMinutes())));
-            items.add(UItem.asSettingsCell(BTN_MENTION_ALL_STYLE, R.drawable.msg_mention,
-                    getString(R.string.PengramMentionAllStyle), mentionAllStyleValue()));
+            items.add(segmentedRow(getString(R.string.PengramMentionAllStyle),
+                    new CharSequence[]{getString(R.string.PengramMentionAllStyleFull),
+                            getString(R.string.PengramMentionAllStyleUsernames),
+                            getString(R.string.PengramMentionAllStyleHidden)},
+                    org.telegram.messenger.PengramMentionAll.style(), value -> {
+                        org.telegram.messenger.PengramMentionAll.setStyle(value);
+                        refreshRows();
+                    }));
         }
         items.add(UItem.asShadow(getString(R.string.PengramMentionAllShadow)));
-    }
-
-    /** «как выглядит упоминание» одной строкой */
-    private CharSequence mentionAllStyleValue() {
-        switch (org.telegram.messenger.PengramMentionAll.style()) {
-            case org.telegram.messenger.PengramMentionAll.STYLE_USERNAMES:
-                return getString(R.string.PengramMentionAllStyleUsernames);
-            case org.telegram.messenger.PengramMentionAll.STYLE_HIDDEN:
-                return getString(R.string.PengramMentionAllStyleHidden);
-            default:
-                return getString(R.string.PengramMentionAllStyleFull);
-        }
     }
 
     /** «кого упоминать» одной строкой */
@@ -5202,25 +5207,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         return getString(org.telegram.messenger.PengramMentionAll.mode()
                 == org.telegram.messenger.PengramMentionAll.MODE_ADMINS
                 ? R.string.PengramMentionAllAdmins : R.string.PengramMentionAllEveryone);
-    }
-
-    private CharSequence messageIslandPositionValue() {
-        return getString(PengramConfig.getMessageIslandPosition()
-                == PengramConfig.MESSAGE_ISLAND_POSITION_BOTTOM
-                ? R.string.PengramMessageIslandPositionBottom
-                : R.string.PengramMessageIslandPositionTop);
-    }
-
-    private CharSequence messageIslandTintValue() {
-        switch (PengramConfig.getMessageIslandTint()) {
-            case PengramConfig.MESSAGE_ISLAND_TINT_PLAIN:
-                return getString(R.string.PengramMessageIslandTintPlain);
-            case PengramConfig.MESSAGE_ISLAND_TINT_ACCENT:
-                return getString(R.string.PengramMessageIslandTintAccent);
-            case PengramConfig.MESSAGE_ISLAND_TINT_SOFT:
-            default:
-                return getString(R.string.PengramMessageIslandTintSoft);
-        }
     }
 
     /**
@@ -6502,17 +6488,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_MENTION_ALL_LIMIT:
                 showMentionAllLimitPicker();
                 return;
-            case BTN_MENTION_ALL_STYLE:
-                showChoicePicker(getString(R.string.PengramMentionAllStyle), new CharSequence[]{
-                                getString(R.string.PengramMentionAllStyleFull),
-                                getString(R.string.PengramMentionAllStyleUsernames),
-                                getString(R.string.PengramMentionAllStyleHidden)},
-                        org.telegram.messenger.PengramMentionAll.style(),
-                        value -> {
-                            org.telegram.messenger.PengramMentionAll.setStyle(value);
-                            refreshRows();
-                        });
-                return;
             case BTN_MENTION_ALL_COOLDOWN:
                 showChoicePicker(getString(R.string.PengramMentionAllCooldown),
                         mentionAllCooldownNames(),
@@ -6534,29 +6509,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_MESSAGE_ISLAND_ITEMS:
                 presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_MESSAGE));
-                return;
-            case BTN_MESSAGE_ISLAND_POSITION:
-                showChoicePicker(getString(R.string.PengramMessageIslandPosition), new CharSequence[]{
-                                getString(R.string.PengramMessageIslandPositionTop),
-                                getString(R.string.PengramMessageIslandPositionBottom)},
-                        PengramConfig.getMessageIslandPosition() == PengramConfig.MESSAGE_ISLAND_POSITION_BOTTOM ? 1 : 0,
-                        value -> {
-                            PengramConfig.setMessageIslandPosition(value == 1
-                                    ? PengramConfig.MESSAGE_ISLAND_POSITION_BOTTOM
-                                    : PengramConfig.MESSAGE_ISLAND_POSITION_TOP);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        });
-                return;
-            case BTN_MESSAGE_ISLAND_TINT:
-                showChoicePicker(getString(R.string.PengramMessageIslandTint), new CharSequence[]{
-                                getString(R.string.PengramMessageIslandTintPlain),
-                                getString(R.string.PengramMessageIslandTintSoft),
-                                getString(R.string.PengramMessageIslandTintAccent)},
-                        PengramConfig.getMessageIslandTint(),
-                        value -> {
-                            PengramConfig.setMessageIslandTint(value);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        });
                 return;
             case BTN_PENGUIN_SKIN: {
                 final CharSequence[] options = new CharSequence[PengramConfig.SKIN_COUNT];

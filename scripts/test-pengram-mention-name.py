@@ -48,7 +48,7 @@ assert 'HapticFeedbackConstants.LONG_PRESS' in chat
 assert 'position--;\n            Object object = mentionContainer.getAdapter().getItem(position);' in chat
 
 # --- настройка ---------------------------------------------------------------
-assert 'BTN_MENTION_ALL_STYLE = 1050;' in settings
+assert 'segmentedRow(getString(R.string.PengramMentionAllStyle)' in settings
 assert 'items.add(checkInfo(org.telegram.messenger.PengramMentionName.KEY_ENABLED, true,' in settings
 assert 'getString(R.string.PengramMentionName)' in settings
 assert 'getString(R.string.PengramMentionNameInfo)' in settings

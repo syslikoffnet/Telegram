@@ -358,14 +358,11 @@ public final class PengramSearchIndex {
             {R.string.PengramMessageIslandCompact, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
             {R.string.PengramMessageIslandLinkTrash, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
             {R.string.PengramMessageIslandHaptic, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandPosition, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandTint, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
             {R.string.PengramMentionName, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionsHeader, 0, R.string.PengramMentionNameInfo},
             {R.string.PengramMentionAll, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, R.string.PengramMentionAllInfo},
             {R.string.PengramMentionAllMode, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramMentionAllLimit, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramMentionAllCooldown, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
-            {R.string.PengramMentionAllStyle, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramQuoteTapAction, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, 0},
             {R.string.PengramQuoteChatMode, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, R.string.PengramQuoteChatModeInfo},
             {R.string.PengramQuoteNames, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuotePrivacyHeader, 0, R.string.PengramQuoteNamesInfo},
@@ -854,14 +851,11 @@ public final class PengramSearchIndex {
             0x1bf96c84, // PengramMessageIslandCompact (SECTION_CHAT_MESSAGES)
             0x15e52d9f, // PengramMessageIslandLinkTrash (SECTION_CHAT_MESSAGES)
             0x1ef9f6fe, // PengramMessageIslandHaptic (SECTION_CHAT_MESSAGES)
-            0x125ba0b5, // PengramMessageIslandPosition (SECTION_CHAT_MESSAGES)
-            0x132056c3, // PengramMessageIslandTint (SECTION_CHAT_MESSAGES)
             0x1a415222, // PengramMentionName (SECTION_CHAT_MESSAGES)
             0x3278a4a7, // PengramMentionAll (SECTION_CHAT_MESSAGES)
             0x38daf8fe, // PengramMentionAllMode (SECTION_CHAT_MESSAGES)
             0x334c142f, // PengramMentionAllLimit (SECTION_CHAT_MESSAGES)
             0x315fab66, // PengramMentionAllCooldown (SECTION_CHAT_MESSAGES)
-            0x378c225d, // PengramMentionAllStyle (SECTION_CHAT_MESSAGES)
             0x3dfea57a, // PengramQuoteTapAction (SECTION_QUOTES)
             0x1e831faa, // PengramQuoteChatMode (SECTION_QUOTES)
             0x3f4aa12a, // PengramQuoteNames (SECTION_QUOTES)

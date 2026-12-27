@@ -176,8 +176,8 @@ assert 'lastCellIndex = i;' in menu
 
 # --- settings + reorder screen ----------------------------------------------
 assert 'BTN_MESSAGE_ISLAND_ITEMS = 1031;' in settings
-assert 'BTN_MESSAGE_ISLAND_POSITION = 1032;' in settings
-assert 'BTN_MESSAGE_ISLAND_TINT = 1033;' in settings
+assert 'segmentedRow(getString(R.string.PengramMessageIslandPosition)' in settings
+assert 'segmentedRow(getString(R.string.PengramMessageIslandTint)' in settings
 assert 'check(PengramConfig.KEY_MESSAGE_ISLAND, false,' in settings
 assert 'new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_MESSAGE)' in settings
 # settings shows a live island preview and rebuilds it when size/labels change

@@ -77,19 +77,17 @@ assert can_pos < part_pos
 assert 'private static final int BTN_MENTION_ALL_MODE = 1038;' in settings
 assert 'private static final int BTN_MENTION_ALL_LIMIT = 1039;' in settings
 assert 'private static final int BTN_MENTION_ALL_COOLDOWN = 1040;' in settings
-assert 'private static final int BTN_MENTION_ALL_STYLE = 1050;' in settings
 assert 'case BTN_MENTION_ALL_MODE:' in settings and 'case BTN_MENTION_ALL_LIMIT:' in settings
 assert 'case BTN_MENTION_ALL_COOLDOWN:' in settings
-assert 'case BTN_MENTION_ALL_STYLE:' in settings
-assert 'private CharSequence mentionAllStyleValue()' in settings
+assert 'segmentedRow(getString(R.string.PengramMentionAllStyle)' in settings  # инлайн-сегменты, без шторки
 assert 'PengramMentionAll.setStyle(value);' in settings
 assert 'private void showMentionAllLimitPicker()' in settings
 assert 'PengramMentionAll.resetCache();' in settings
 # объявление + строка настроек + обработчик, и ничего больше (без дублей в UI)
 for identifier in ('BTN_MENTION_ALL_MODE', 'BTN_MENTION_ALL_LIMIT',
-                   'BTN_MENTION_ALL_COOLDOWN', 'BTN_MENTION_ALL_STYLE'):
+                   'BTN_MENTION_ALL_COOLDOWN'):
     assert settings.count(identifier) == 3, (identifier, settings.count(identifier))
-for value in ('1038', '1039', '1040', '1050'):
+for value in ('1038', '1039', '1040'):
     assert settings.count('= %s;' % value) == 1, value
 
 # --- строки в обеих локалях ---------------------------------------------------
