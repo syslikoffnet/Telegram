@@ -1592,7 +1592,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 scheduled = true;
             }
             dialogId = object.getDialogId();
-            pengramCancelPendingSend(object.getId());
             messageIds.add(object.getId());
             if (object.isQuickReply()) {
                 topicId = object.getQuickReplyId();
@@ -2313,6 +2312,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     ) {
         if (messages == null || messages.isEmpty()) {
             return 0;
+        }
+        // Pengram: та же «отложка» для пересылок — доставит сервер в срок.
+        if (scheduleDate == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
+                && monoForumPeerId == 0 && suggestionParams == null && payStars == 0
+                && !DialogObject.isEncryptedDialog(peer)) {
+            scheduleDate = (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 30);
         }
         // Pengram: то, что сервер переслать не даст (защищённые чаты, секретные,
         // удалёнки, одноразовые медиа), отправляем копией от своего лица
@@ -4606,6 +4611,24 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         final int quick_reply_shortcut_id = sendMessageParams.quick_reply_shortcut_id != 0 ?
             sendMessageParams.quick_reply_shortcut_id :
             sendMessageChatArguments.quickReplyShortcutId;
+
+        // Pengram: «отложка» призрака — не локальный холд (он всё равно светил
+        // онлайн в момент живой отправки), а штатная отложенная отправка:
+        // сервер доставит сообщение сам в срок, клиент ничего не «шлёт» —
+        // в паре с призраком ваш онлайн почти не появляется.
+        if (scheduleDate == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
+                && retryMessageObject == null && quick_reply_shortcut == null && quick_reply_shortcut_id == 0
+                && sendingStory == null && replyToStoryItem == null
+                && invoice == null && poll == null && todo == null && game == null
+                && sendMessageParams.monoForumPeer == 0 && sendMessageParams.ephemeralReceiverBotId == 0
+                && sendMessageParams.dice_stake == 0 && sendMessageParams.payStars == 0 && sendMessageParams.stars == 0
+                && richMessage == null && suggestionParams == null
+                && sendMessageChatArguments.welcomeMessageChatId == 0
+                && !DialogObject.isEncryptedDialog(peer)) {
+            final boolean withMedia = photo != null || document != null || location != null;
+            scheduleDate = (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + (withMedia ? 30 : 20));
+            sendMessageParams.scheduleDate = scheduleDate;
+        }
 
         long stars = sendMessageParams.stars;
         int pollIndex = sendMessageParams.pollIndex;
@@ -7887,9 +7910,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     protected void performSendMessageRequestMulti(final TLObject request, final ArrayList<MessageObject> msgObjs, final ArrayList<String> originalPaths, final ArrayList<Object> parentObjects, DelayedMessage delayedMessage, boolean scheduled) {
-        if (pengramDelaySend(request, scheduled, () -> performSendMessageRequestMulti(request, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled), 0)) {
-            return;
-        }
         getMessagesController().pengramSendOfflineStatus();
         for (int a = 0, size = msgObjs.size(); a < size; a++) {
             putToSendingMessages(msgObjs.get(a).messageOwner, scheduled);
@@ -8229,53 +8249,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return maxDelayedMessage;
     }
 
-    /* Pengram: «отложка» — придерживаем отправку, чтобы не светиться онлайн */
-    private final java.util.Set<Object> pengramDelayedRequests = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-    private final SparseArray<Runnable> pengramPendingSingleSends = new SparseArray<>();
-    private final SparseArray<TLObject> pengramPendingSingleRequests = new SparseArray<>();
-
-    private void pengramCancelPendingSend(int messageId) {
-        Runnable task = pengramPendingSingleSends.get(messageId);
-        if (task == null) return;
-        AndroidUtilities.cancelRunOnUIThread(task);
-        pengramPendingSingleSends.remove(messageId);
-        pengramDelayedRequests.remove(pengramPendingSingleRequests.get(messageId));
-        pengramPendingSingleRequests.remove(messageId);
-    }
-
-    private boolean pengramDelaySend(TLObject req, boolean scheduled, Runnable retry, int messageId) {
-        if (req == null || scheduled || !PengramConfig.isGhostSendDelay()) {
-            return false;
-        }
-        if (req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) {
-            return false;
-        }
-        if (pengramDelayedRequests.remove(req)) {
-            return false;
-        }
-        final boolean withMedia = !(req instanceof TLRPC.TL_messages_sendMessage);
-        pengramDelayedRequests.add(req);
-        Runnable task = () -> {
-            if (messageId != 0 && pengramPendingSingleRequests.get(messageId) == req) {
-                pengramPendingSingleRequests.remove(messageId);
-                pengramPendingSingleSends.remove(messageId);
-            }
-            // Retry exactly once even if the switch was changed during the wait.
-            if (!PengramConfig.isGhostSendDelay()) pengramDelayedRequests.remove(req);
-            retry.run();
-        };
-        if (messageId != 0) {
-            pengramPendingSingleSends.put(messageId, task);
-            pengramPendingSingleRequests.put(messageId, req);
-        }
-        AndroidUtilities.runOnUIThread(task, withMedia ? 20000 : 12000);
-        return true;
-    }
-
     protected void performSendMessageRequest(final TLObject req, final MessageObject msgObj, final String originalPath, DelayedMessage parentMessage, boolean check, DelayedMessage delayedMessage, Object parentObject, HashMap<String, String> params, boolean scheduled) {
-        if (pengramDelaySend(req, scheduled, () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled), msgObj == null ? 0 : msgObj.getId())) {
-            return;
-        }
         if (req instanceof TLRPC.TL_messages_addPollAnswer) {
             TLRPC.TL_messages_addPollAnswer r = (TLRPC.TL_messages_addPollAnswer) req;
             if (r.answer.input_media instanceof TLRPC.TL_inputMediaUploadedDocument || r.answer.input_media instanceof TLRPC.TL_inputMediaUploadedPhoto) {
