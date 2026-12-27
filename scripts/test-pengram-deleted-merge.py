@@ -54,7 +54,10 @@ check("19 ApplicationLoader warms at start", "PengramHistory.warmUp();" in AL)
 check("20 merge call site triggers warmUp", "PengramHistory.warmUp();" in C)
 
 # 5) Призрак валидируется при сборке: битая копия не роняет didLoadedMessages
-check("21 per-ghost guarded build", "ghost.resetLayout();" in C)
+_mg = C[C.index("private void pengramMergeDeletedSnapshots"):C.index("private void pengramApplyDeletedState")]
+check("21 merge cheap + time-boxed, no layout on UI thread", "resetLayout()" not in _mg
+      and "mergeDeadline" in _mg and "snapshot.data = null" in _mg
+      and "getDeletedSnapshotsInRange(currentAccount, dialog_id, minId, maxId, 200)" in _mg)
 check("22 empty/dateless snapshots skipped", "ghostMessage.date == 0" in C and "TL_messageEmpty" in C)
 check("23 ghost dialog normalized", "ghostMessage.dialog_id = dialog_id;" in C)
 
@@ -79,6 +82,7 @@ check("27 applyDeletedState cell tail guarded", "catch (Throwable e)" in at and 
 rn = region(C, "private void pengramRefreshMarkedCellsNow", "private final Runnable pengramMarksListener")
 check("28 refreshMarkedCellsNow per-cell guarded", "catch (Throwable e)" in rn and "forceResetMessageObject()" in rn)
 check("29 deleted-view scroll clamped", "Math.max(0, firstVisible + items.size() - oldSize)" in PH)
+check("30 loader newest-first (time-box keeps fresh ghosts)", "ORDER BY message_id DESC" in H)
 
 print()
 if fails:

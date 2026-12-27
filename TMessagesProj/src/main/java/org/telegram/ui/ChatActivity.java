@@ -2104,12 +2104,22 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             final ArrayList<org.telegram.messenger.PengramHistory.Entry> snapshots =
-                    org.telegram.messenger.PengramHistory.getDeletedSnapshotsInRange(currentAccount, dialog_id, minId, maxId, 300);
+                    org.telegram.messenger.PengramHistory.getDeletedSnapshotsInRange(currentAccount, dialog_id, minId, maxId, 200);
             if (snapshots.isEmpty()) {
                 return;
             }
             final boolean descending = messArr.size() < 2 || messArr.get(0).getId() >= messArr.get(messArr.size() - 1).getId();
+            // Этот мердж идёт на главном потоке внутри didLoadedMessages: при
+            // сотнях снимков (Избранное) запрос+распаковка+сборка всех подряд —
+            // секунды фриза и OOM на полной куче. Таймбокс: не встраиваем дольше
+            // ~150 мс за один батч; недобранное подмерджится на следующих батчах
+            // (свежие — первыми, загрузчик отдаёт DESC).
+            final long mergeDeadline = System.nanoTime() + 150000000L;
             for (int a = 0; a < snapshots.size(); a++) {
+                if ((a & 7) == 0 && System.nanoTime() > mergeDeadline) {
+                    FileLog.d("Pengram merge time-boxed: " + a + "/" + snapshots.size() + " ghosts in dialog " + dialog_id);
+                    break;
+                }
                 final org.telegram.messenger.PengramHistory.Entry snapshot = snapshots.get(a);
                 if (snapshot == null || snapshot.messageId <= 0 || present.contains(snapshot.messageId)) {
                     continue;
@@ -2121,6 +2131,7 @@ public class ChatActivity extends BaseFragment implements
                 final MessageObject ghost;
                 try {
                     final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserializeSnapshot(currentAccount, dialog_id, snapshot.messageId, snapshot.data);
+                    snapshot.data = null; // блоб больше не нужен: не держим пачку в куче
                     if (ghostMessage == null || ghostMessage.id != snapshot.messageId || ghostMessage.date == 0
                             || ghostMessage instanceof TLRPC.TL_messageEmpty) {
                         continue;
@@ -2145,9 +2156,11 @@ public class ChatActivity extends BaseFragment implements
                     ghost.pengramDeleted = true;
                     ghost.deleted = false;
                     pengramUseSavedMediaCopy(ghost);
-                    // Валидация layout здесь: битый снимок пропускаем, а не
-                    // падаем позже в ячейке/высоте уже по ходу didLoadedMessages.
-                    ghost.resetLayout();
+                    // Layout НЕ генерируем здесь: 300 resetLayout на главном
+                    // потоке при входе в чат — фриз и OOM. Снимок — верный TL
+                    // (round-trip сериализации), ячейка построит layout лениво
+                    // при биндинге видимых строк; битый снимок отсекается
+                    // проверками выше и try/catch на сборке.
                 } catch (Throwable e) {
                     continue;
                 }

@@ -1700,7 +1700,7 @@ public class PengramHistory extends SQLiteOpenHelper {
         Cursor c = null;
         try {
             c = history.getReadableDatabase().rawQuery(
-                    "SELECT message_id, data FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL AND message_id >= ? AND message_id <= ? ORDER BY message_id LIMIT ?",
+                    "SELECT message_id, data FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL AND message_id >= ? AND message_id <= ? ORDER BY message_id DESC LIMIT ?",
                     new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(ACTION_DELETED),
                             String.valueOf(minId), String.valueOf(maxId), String.valueOf(Math.max(1, Math.min(500, limit)))});
             while (c.moveToNext()) {
