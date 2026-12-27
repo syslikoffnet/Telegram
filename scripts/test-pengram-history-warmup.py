@@ -5,8 +5,8 @@
 #  - экран удалёнок: generation-guard в колбэках сначала сбрасывает
 #    loadingEntries и только потом смотрит fragmentView (иначе флаг залипал
 #    навсегда); watchdog за 8с честно завершает зависшую загрузку ошибкой;
-#  - bulk-сборка сообщений для экрана — без eager layout (false,false),
-#    ячейка лейаутит при бинде, как стоковые объекты из storage.
+#  - bulk-сборка сообщений для экрана — валидирующий конструктор (true,true)
+#    без дублирующего resetLayout: битый снимок ловится catch'ем билдера.
 import re, sys
 import pathlib
 
@@ -53,8 +53,8 @@ check("12 watchdog only for its generation", "generation != loadGeneration || !l
 m3 = re.search(r"private MessageObject buildMessageVariant\(.*?\n(.*?)\n    private MessageObject buildMessage\(", P, re.S)
 vb = m3.group(1) if m3 else ""
 check("13 variant builder found", m3 is not None)
-check("14 variant lazy (false,false)", "new MessageObject(currentAccount, message, false, false)" in vb)
-check("15 variant no eager resetLayout", "resetLayout()" not in vb)
+check("14 variant validating ctor (true,true)", "new MessageObject(currentAccount, message, true, true)" in vb)
+check("15 variant no duplicate resetLayout", "resetLayout()" not in vb)
 
 print()
 if fails:

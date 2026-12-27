@@ -52,6 +52,11 @@ check("18 snapshots loader gated on warmedUp", "if (!warmedUp)" in H and "getDel
 check("19 ApplicationLoader warms at start", "PengramHistory.warmUp();" in AL)
 check("20 merge call site triggers warmUp", "PengramHistory.warmUp();" in C)
 
+# 5) Призрак валидируется при сборке: битая копия не роняет didLoadedMessages
+check("21 per-ghost guarded build", "ghost.resetLayout();" in C)
+check("22 empty/dateless snapshots skipped", "ghostMessage.date == 0" in C and "TL_messageEmpty" in C)
+check("23 ghost dialog normalized", "ghostMessage.dialog_id = dialog_id;" in C)
+
 print()
 if fails:
     print("FAILURES:", len(fails)); sys.exit(1)

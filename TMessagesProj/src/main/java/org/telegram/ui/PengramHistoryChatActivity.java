@@ -661,8 +661,8 @@ public class PengramHistoryChatActivity extends BaseFragment {
                     }
                 }
             }
-            MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
-
+            // generateLayout=true валидирует снимок прямо в конструкторе (ошибка — catch ниже, запись пропускается);
+            MessageObject messageObject = new MessageObject(currentAccount, message, true, true);
             return messageObject;
         } catch (Throwable e) {
             return null;

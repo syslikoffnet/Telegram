@@ -2115,29 +2115,39 @@ public class ChatActivity extends BaseFragment implements
                 if (org.telegram.messenger.PengramHistory.isUserDeleted(currentAccount, dialog_id, snapshot.messageId)) {
                     continue;
                 }
-                final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserialize(snapshot.data, currentAccount);
-                if (ghostMessage == null || ghostMessage.id != snapshot.messageId) {
-                    continue;
-                }
-                int ghostTopId = 0;
-                if (ghostMessage.reply_to instanceof TLRPC.TL_messageReplyHeader) {
-                    ghostTopId = ((TLRPC.TL_messageReplyHeader) ghostMessage.reply_to).reply_to_top_id;
-                }
-                if (isTopic) {
-                    if (ghostTopId != threadMessageId && ghostMessage.id != threadMessageId) {
+                final MessageObject ghost;
+                try {
+                    final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserialize(snapshot.data, currentAccount);
+                    if (ghostMessage == null || ghostMessage.id != snapshot.messageId || ghostMessage.date == 0
+                            || ghostMessage instanceof TLRPC.TL_messageEmpty) {
                         continue;
                     }
-                } else if (threadMessageId != 0) {
-                    // Обычный тред: merge только для основного таймлайна.
-                    continue;
-                } else if (ghostTopId != 0) {
-                    // Ответы в топиках не принадлежат главной ленте.
+                    int ghostTopId = 0;
+                    if (ghostMessage.reply_to instanceof TLRPC.TL_messageReplyHeader) {
+                        ghostTopId = ((TLRPC.TL_messageReplyHeader) ghostMessage.reply_to).reply_to_top_id;
+                    }
+                    if (isTopic) {
+                        if (ghostTopId != threadMessageId && ghostMessage.id != threadMessageId) {
+                            continue;
+                        }
+                    } else if (threadMessageId != 0) {
+                        // Обычный тред: merge только для основного таймлайна.
+                        continue;
+                    } else if (ghostTopId != 0) {
+                        // Ответы в топиках не принадлежат главной ленте.
+                        continue;
+                    }
+                    ghostMessage.dialog_id = dialog_id;
+                    ghost = new MessageObject(currentAccount, ghostMessage, false, false);
+                    ghost.pengramDeleted = true;
+                    ghost.deleted = false;
+                    pengramUseSavedMediaCopy(ghost);
+                    // Валидация layout здесь: битый снимок пропускаем, а не
+                    // падаем позже в ячейке/высоте уже по ходу didLoadedMessages.
+                    ghost.resetLayout();
+                } catch (Throwable e) {
                     continue;
                 }
-                final MessageObject ghost = new MessageObject(currentAccount, ghostMessage, false, false);
-                ghost.pengramDeleted = true;
-                ghost.deleted = false;
-                pengramUseSavedMediaCopy(ghost);
                 int insertAt = messArr.size();
                 for (int b = 0; b < messArr.size(); b++) {
                     final int otherId = messArr.get(b).getId();
