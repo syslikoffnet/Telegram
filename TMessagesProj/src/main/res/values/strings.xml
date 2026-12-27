@@ -11767,7 +11767,7 @@
     <string name="PengramExternalTranslator">Chat translator</string>
     <string name="PengramExternalTranslatorTelegram">Telegram (stock)</string>
     <string name="PengramExternalTranslatorGoogle">Google (unofficial)</string>
-    <string name="PengramTranslationPoweredExternal">Translation: %1$s (unofficial service)</string>
+    <string name="PengramTranslationPoweredExternal">Translation: %1$s</string>
     <string name="PengramExternalTranslatorYandex">Yandex (unofficial)</string>
     <string name="PengramExternalTranslatorMicrosoft">Microsoft (unofficial)</string>
     <string name="PengramExternalTranslatorAuto">Auto (Microsoft, Yandex, Google)</string>

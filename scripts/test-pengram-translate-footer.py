@@ -41,8 +41,8 @@ check("5 footer external text uses label", "R.string.PengramTranslationPoweredEx
 check("6 Cocoon kept for server path", "R.string.CocoonPoweredBy" in TB and "showCocoonAlert" in TB)
 
 # 4) Строки RU/EN
-check("7 RU footer string", '<string name="PengramTranslationPoweredExternal">Перевод: %1$s (неофициальный сервис)</string>' in RU)
-check("8 EN footer string", '<string name="PengramTranslationPoweredExternal">Translation: %1$s (unofficial service)</string>' in EN)
+check("7 RU footer string", '<string name="PengramTranslationPoweredExternal">Перевод: %1$s</string>' in RU)
+check("8 EN footer string", '<string name="PengramTranslationPoweredExternal">Translation: %1$s</string>' in EN)
 
 print()
 if fails:

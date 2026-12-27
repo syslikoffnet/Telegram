@@ -484,7 +484,7 @@
     <string name="PengramExternalTranslator">Переводчик чатов</string>
     <string name="PengramExternalTranslatorTelegram">Telegram (стоковый)</string>
     <string name="PengramExternalTranslatorGoogle">Google (неофициальный)</string>
-    <string name="PengramTranslationPoweredExternal">Перевод: %1$s (неофициальный сервис)</string>
+    <string name="PengramTranslationPoweredExternal">Перевод: %1$s</string>
     <string name="PengramExternalTranslatorYandex">Yandex (неофициальный)</string>
     <string name="PengramExternalTranslatorMicrosoft">Microsoft (неофициальный)</string>
     <string name="PengramExternalTranslatorAuto">Авто (Microsoft, Yandex, Google)</string>
