@@ -4419,7 +4419,7 @@ public class PengramConfig {
             "miniPlayerQueueBtn", "playerFavoritesEnabled", "playerFavShowFullPlayer",
             "playerFavShowMiniPlayer", "playerFavShowChatList", "playerFavShowNotification",
             "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition", "playerHeartSide",
-            "callRecording", "callRecordingOwn", "callRecordingLimitMb"
+            "callRecording", "callRecordingOwn", "callRecordingLimitMb", "callRecordingAuto", "callRecordingButton"
     ));
 
     private static final java.util.HashSet<String> EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -6399,12 +6399,22 @@ public class PengramConfig {
 
     // ------------------------------------------------- локальная запись звонков
     public static final String KEY_CALL_RECORDING = "callRecording";
+    public static final String KEY_CALL_RECORDING_AUTO = "callRecordingAuto";
+    public static final String KEY_CALL_RECORDING_BUTTON = "callRecordingButton";
     public static final String KEY_CALL_RECORDING_OWN = "callRecordingOwn";
     public static final String KEY_CALL_RECORDING_LIMIT_MB = "callRecordingLimitMb";
     public static final int[] CALL_RECORDING_LIMITS_MB = {100, 250, 500, 1000, 2000};
 
     public static boolean isCallRecordingEnabled() {
         return getBool(KEY_CALL_RECORDING, false);
+    }
+
+    public static boolean isCallRecordingAuto() {
+        return getBool(KEY_CALL_RECORDING_AUTO, true);
+    }
+
+    public static boolean isCallRecordingButtonShown() {
+        return getBool(KEY_CALL_RECORDING_BUTTON, true);
     }
 
     public static boolean isCallRecordingOwn() {

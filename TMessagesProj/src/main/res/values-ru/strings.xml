@@ -2654,6 +2654,12 @@
     <string name="PengramCallRecordingDelete">Удалить запись</string>
     <string name="PengramCallRecordingDeleteInfo">Запись и каждый отдельный голос будут удалены с этого устройства.</string>
     <string name="PengramCallRecordingLibraryInfo">Отдельные голоса остаются только внутри Pengram и не отправляются наружу. Наружу сохраняется только общий микс выше.</string>
+    <string name="PengramCallRecordingAuto">Записывать автоматически</string>
+    <string name="PengramCallRecordingAutoInfo">Каждый групповой звонок начинает запись сам. Когда выключено — запись стартует только кнопкой в меню звонка.</string>
+    <string name="PengramCallRecordingButton">Кнопка записи в меню звонка</string>
+    <string name="PengramCallRecordingButtonInfo">Показывает пункт записи в ⋯ меню группового звонка, чтобы включать запись для этого чата отдельно.</string>
+    <string name="PengramCallRecordingMenu">Тихо записывать звонок</string>
+    <string name="PengramCallRecordingMenuStop">Остановить тихую запись</string>
     <string name="PengramPlayerFavoritesHeader">Любимые треки (❤️)</string>
     <string name="PengramPlayerFavorites">Кнопка «❤️» в плеере и уведомлении</string>
     <string name="PengramPlayerFavoritesInfo">Добавляет сердечко в плеер, мини-плеер и системное уведомление. По нажатию трек сразу сохраняется в ваш личный музыкальный канал или чат.</string>

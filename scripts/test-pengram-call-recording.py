@@ -77,7 +77,9 @@ check("17 auto-record gated by setting+call", "PengramConfig.isCallRecordingEnab
 check("18 participants snapshot binds sources", "call.participantsBySources.keyAt(i)" in GCA
       and "bindSsrc(ssrc, MessageObject.getPeerId(participant.peer))" in GCA
       and "noteSeenPeers(seen)" in GCA)
-check("19 stop on dismiss", "stopPengramCallRecording();" in GCA)
+m_dis = re.search(r"public void dismissInternal\(\) \{(.*?)\n        liveCaptions\.stop\(\);", GCA, re.S)
+check("19 dismiss does not stop recording (minimized keeps recording)",
+      m_dis is not None and "stopPengramCallRecording" not in m_dis.group(1))
 check("20 start hooks show/resume", GCA.count("updatePengramCallRecording();") >= 3)
 
 # 5) Настройка, ключи, строки, индекс
@@ -93,6 +95,39 @@ for name in ["PengramCallRecording", "PengramCallRecordingOwn", "PengramCallReco
     check(f"25 string RU {name}", f'name="{name}"' in RU)
 check("26 search index rows", "{R.string.PengramCallRecording, PengramSettingsActivity.SECTION_MEDIA" in IDX
       and "{R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA" in IDX)
+
+# 6) WAV header (the playback/download killer): canonical 44-byte layout
+check("27 wav header offsets in-bounds", "new byte[44]" in REC
+      and "putShortLE(h, 34, (short) 16)" in REC and "putShortLE(h, 32, (short) 2)" in REC
+      and "putIntLE(h, 40, (int) pcmBytes)" in REC)
+check("28 broken fmt array gone", "new byte[16]" not in REC and "putShortLE(fmt" not in REC)
+
+# 7) Recording survives minimizing: static owner + call poll in recorder
+check("29 recorder owns the call lifecycle", "public static PengramCallRecorder startForCall" in REC
+      and "getActiveForCall(ChatObject.Call call)" in REC)
+check("30 poll finalizes when call ends", "service.getGroupCall() == null" in REC and "pollCallParticipants" in REC)
+check("31 activity start adopts via startForCall", "PengramCallRecorder.startForCall(account, chatId, selfId, call)" in GCA
+      and "PengramCallRecorder.getActiveForCall(call)" in GCA)
+
+# 8) Per-chat button in the three-dot menu + settings control
+check("32 menu button item", "pengram_record_item = 15" in GCA
+      and "addSubItem(pengram_record_item, 0, pengramRecordDrawable" in GCA
+      and "togglePengramCallRecording();" in GCA)
+check("33 button visibility from settings", "isCallRecordingButtonShown()" in GCA
+      and "pengramRecordItem.setVisibility(available ? View.VISIBLE : View.GONE)" in GCA)
+check("34 manual/auto per-call state", "pengramRecordManualOff" in GCA and "pengramRecordManualOn" in GCA
+      and "isCallRecordingAuto()" in GCA)
+check("35 config auto/button keys+defaults", 'KEY_CALL_RECORDING_AUTO = "callRecordingAuto"' in CFG
+      and 'KEY_CALL_RECORDING_BUTTON = "callRecordingButton"' in CFG
+      and "getBool(KEY_CALL_RECORDING_AUTO, true)" in CFG
+      and "getBool(KEY_CALL_RECORDING_BUTTON, true)" in CFG)
+check("36 settings rows auto/button", "PengramConfig.KEY_CALL_RECORDING_AUTO" in SET
+      and "PengramConfig.KEY_CALL_RECORDING_BUTTON" in SET)
+for name in ["PengramCallRecordingAuto", "PengramCallRecordingButton", "PengramCallRecordingMenu", "PengramCallRecordingMenuStop"]:
+    check(f"37 string EN {name}", f'name="{name}"' in EN)
+    check(f"38 string RU {name}", f'name="{name}"' in RU)
+check("39 search index new rows", "{R.string.PengramCallRecordingAuto, PengramSettingsActivity.SECTION_MEDIA" in IDX
+      and "{R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA" in IDX)
 
 print()
 if fails:

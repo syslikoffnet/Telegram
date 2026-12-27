@@ -4346,6 +4346,12 @@ public class PengramSettingsActivity extends UniversalFragment {
                 getString(R.string.PengramCallRecording),
                 getString(R.string.PengramCallRecordingInfo)));
         if (PengramConfig.isCallRecordingEnabled()) {
+            items.add(checkInfo(PengramConfig.KEY_CALL_RECORDING_AUTO, true,
+                    getString(R.string.PengramCallRecordingAuto),
+                    getString(R.string.PengramCallRecordingAutoInfo)));
+            items.add(checkInfo(PengramConfig.KEY_CALL_RECORDING_BUTTON, true,
+                    getString(R.string.PengramCallRecordingButton),
+                    getString(R.string.PengramCallRecordingButtonInfo)));
             items.add(check(PengramConfig.KEY_CALL_RECORDING_OWN, true, getString(R.string.PengramCallRecordingOwn)));
             items.add(UItem.asSettingsCell(BTN_CALL_RECORDING_LIMIT, R.drawable.msg_download,
                     getString(R.string.PengramCallRecordingLimit),

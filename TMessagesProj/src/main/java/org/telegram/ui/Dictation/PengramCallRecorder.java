@@ -18,9 +18,14 @@ import android.provider.MediaStore;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.PengramConfig;
+import org.telegram.messenger.voip.VoIPService;
+import org.telegram.tgnet.TLRPC;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -74,6 +79,15 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private long sessionBytes;
     private long lastMetaWrite;
     private long lastBudgetCheck;
+
+    // The one recorder owned by the running call, independent of any
+    // GroupCallActivity instance: minimizing the call (PiP bubble,
+    // background) must not stop the recording, and reopening the call
+    // must adopt the same recorder instead of starting a second one.
+    private static PengramCallRecorder activeRecorder;
+    private static ChatObject.Call activeCall;
+    private ChatObject.Call pollCall;
+    private volatile Runnable pollRunnable;
 
     private static final class Track {
         final int ssrc;
@@ -252,10 +266,126 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         writeMeta();
         PengramCallAudioTap.release(this);
+        synchronized (PengramCallRecorder.class) {
+            if (activeRecorder == this) {
+                activeRecorder = null;
+                activeCall = null;
+            }
+        }
+        final Runnable poll = pollRunnable;
+        pollRunnable = null;
+        if (poll != null) {
+            AndroidUtilities.cancelRunOnUIThread(poll);
+        }
+        synchronized (lock) {
+            pollCall = null;
+        }
     }
 
     public boolean isRecording() {
         return recording;
+    }
+
+    public long getStartedAt() {
+        synchronized (lock) {
+            return startMs;
+        }
+    }
+
+    /** The recorder running for exactly this call object, or null. */
+    public static PengramCallRecorder getActiveForCall(ChatObject.Call call) {
+        synchronized (PengramCallRecorder.class) {
+            return activeRecorder != null && activeRecorder.isRecording() && activeCall == call ? activeRecorder : null;
+        }
+    }
+
+    /** Starts (or adopts) the recorder for a call and keeps it alive — with participant snapshots — until the call itself ends, even while its UI is minimized away. */
+    public static PengramCallRecorder startForCall(int accountNum, long chatIdValue, long selfPeerIdValue, ChatObject.Call call) {
+        PengramCallRecorder existing;
+        boolean sameCall = false;
+        synchronized (PengramCallRecorder.class) {
+            existing = activeRecorder;
+            sameCall = existing != null && activeCall == call;
+        }
+        if (existing != null && existing.isRecording()) {
+            if (sameCall) {
+                existing.snapshotCall(call);
+                existing.startPolling(call);
+                return existing;
+            }
+            existing.stop();
+        }
+        final PengramCallRecorder recorder = new PengramCallRecorder();
+        if (!recorder.start(accountNum, chatIdValue, selfPeerIdValue)) {
+            return null;
+        }
+        synchronized (PengramCallRecorder.class) {
+            activeRecorder = recorder;
+            activeCall = call;
+        }
+        recorder.snapshotCall(call);
+        recorder.startPolling(call);
+        return recorder;
+    }
+
+    public void snapshotCall(ChatObject.Call callValue) {
+        if (callValue == null || !recording) {
+            return;
+        }
+        final ArrayList<Long> seen = new ArrayList<>();
+        if (selfPeerId != 0) {
+            seen.add(selfPeerId);
+            bindSsrc(LiveCaptions.SSRC_SELF, selfPeerId);
+        }
+        for (int i = 0; i < callValue.participants.size(); i++) {
+            final long peerId = callValue.participants.keyAt(i);
+            if (peerId != 0) {
+                seen.add(peerId);
+            }
+        }
+        for (int i = 0; i < callValue.participantsBySources.size(); i++) {
+            final int ssrc = callValue.participantsBySources.keyAt(i);
+            final TLRPC.GroupCallParticipant participant = callValue.participantsBySources.valueAt(i);
+            if (participant != null && participant.peer != null) {
+                bindSsrc(ssrc, MessageObject.getPeerId(participant.peer));
+            }
+        }
+        noteSeenPeers(seen);
+    }
+
+    private void startPolling(ChatObject.Call callValue) {
+        synchronized (lock) {
+            pollCall = callValue;
+        }
+        if (pollRunnable != null) {
+            return;
+        }
+        pollRunnable = this::pollCallParticipants;
+        AndroidUtilities.runOnUIThread(pollRunnable, 1000);
+    }
+
+    private void pollCallParticipants() {
+        if (!recording) {
+            pollRunnable = null;
+            return;
+        }
+        final VoIPService service = VoIPService.getSharedInstance();
+        if (service == null || service.getGroupCall() == null) {
+            // The call itself is over (left, ended, service gone): finalize.
+            stop();
+            return;
+        }
+        final ChatObject.Call current;
+        synchronized (lock) {
+            current = pollCall;
+        }
+        if (current != null) {
+            snapshotCall(current);
+        }
+        final Runnable poll = pollRunnable;
+        if (poll != null && recording) {
+            AndroidUtilities.runOnUIThread(poll, 1000);
+        }
     }
 
     /** The call UI tells us which peer currently owns an audio source. */
@@ -1088,30 +1218,23 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             closeQuietly();
         }
 
-        private static byte[] headerBytes(long pcmBytes) throws IOException {
-            final ByteArrayOutputStream baos = new ByteArrayOutputStream(44);
-            final DataOutputStream d = new DataOutputStream(baos);
-            final byte[] riffSize = new byte[4];
-            final byte[] dataSize = new byte[4];
-            putIntLE(riffSize, 0, (int) (36 + pcmBytes));
-            putIntLE(dataSize, 0, (int) pcmBytes);
-            d.write(new byte[]{'R', 'I', 'F', 'F'});
-            d.write(riffSize);
-            d.write(new byte[]{'W', 'A', 'V', 'E'});
-            d.write(new byte[]{'f', 'm', 't', ' '});
-            final byte[] fmt = new byte[16];
-            putIntLE(fmt, 0, 16);
-            putShortLE(fmt, 4, (short) 1);
-            putShortLE(fmt, 6, (short) 1);
-            putIntLE(fmt, 8, SAMPLE_RATE);
-            putIntLE(fmt, 12, SAMPLE_RATE * 2);
-            putShortLE(fmt, 16, (short) 2);
-            putShortLE(fmt, 20, (short) 16);
-            d.write(fmt);
-            d.write(new byte[]{'d', 'a', 't', 'a'});
-            d.write(dataSize);
-            d.flush();
-            return baos.toByteArray();
+        private static byte[] headerBytes(long pcmBytes) {
+            // Canonical 44-byte PCM WAV header (16 kHz mono 16-bit).
+            final byte[] h = new byte[44];
+            h[0] = 'R'; h[1] = 'I'; h[2] = 'F'; h[3] = 'F';
+            putIntLE(h, 4, (int) (36 + pcmBytes));
+            h[8] = 'W'; h[9] = 'A'; h[10] = 'V'; h[11] = 'E';
+            h[12] = 'f'; h[13] = 'm'; h[14] = 't'; h[15] = ' ';
+            putIntLE(h, 16, 16);                    // fmt subchunk size
+            putShortLE(h, 20, (short) 1);           // PCM
+            putShortLE(h, 22, (short) 1);           // mono
+            putIntLE(h, 24, SAMPLE_RATE);
+            putIntLE(h, 28, SAMPLE_RATE * 2);       // byte rate
+            putShortLE(h, 32, (short) 2);           // block align
+            putShortLE(h, 34, (short) 16);          // bits per sample
+            h[36] = 'd'; h[37] = 'a'; h[38] = 't'; h[39] = 'a';
+            putIntLE(h, 40, (int) pcmBytes);
+            return h;
         }
     }
 }

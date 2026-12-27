@@ -580,7 +580,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
 
 - **Ядро и настройки**: `PengramConfig` — все настройки и ключи; `PengramSettingsActivity` —
   экран настроек с разделами и превью; `PengramSearchIndex`/`PengramSearchMetadata` —
-  поисковый индекс настроек (500 пунктов, генерируется `scripts/gen-search-index.py`);
+  поисковый индекс настроек (502 пункта, генерируется `scripts/gen-search-index.py`);
   `PengramVersion` — версия сборки; `PengramBackup`/`PengramBackupOpener` — бэкап `.pen`;
   `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится.
 - **Профиль и история**: `PengramHistory` — база удалёнок/изменёнок и сохранение медиа;

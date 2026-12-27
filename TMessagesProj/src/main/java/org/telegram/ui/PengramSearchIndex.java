@@ -244,6 +244,8 @@ public final class PengramSearchIndex {
             {R.string.PengramVoiceEffectsOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
             {R.string.PauseMusicOnMedia, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
             {R.string.PengramCallRecording, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingInfo},
+            {R.string.PengramCallRecordingAuto, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingAutoInfo},
+            {R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingButtonInfo},
             {R.string.PengramCallRecordingOwn, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
             {R.string.PengramCallRecordingLimit, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
             {R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA, 0, 0, 0},
@@ -748,6 +750,8 @@ public final class PengramSearchIndex {
             0x34076bea, // PengramVoiceEffectsOff (SECTION_MEDIA)
             0x1fad4089, // PauseMusicOnMedia (SECTION_MEDIA)
             0x16dc3a68, // PengramCallRecording (SECTION_MEDIA)
+            0x1668e038, // PengramCallRecordingAuto (SECTION_MEDIA)
+            0x1b8f078f, // PengramCallRecordingButton (SECTION_MEDIA)
             0x3ba74a0c, // PengramCallRecordingOwn (SECTION_MEDIA)
             0x1c1c808e, // PengramCallRecordingLimit (SECTION_MEDIA)
             0x1f291b24, // PengramCallRecordings (SECTION_MEDIA)

@@ -244,6 +244,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private static final int comments_enable_item = 12;
     private static final int comments_disable_item = 13;
     private static final int live_captions_item = 14;
+    private static final int pengram_record_item = 15;
     private static final int user_item_gap = 0;
 
     private static final int MUTE_BUTTON_STATE_UNMUTE = 0;
@@ -394,7 +395,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private final LiveCaptionsView liveCaptionsView;
     private final LiveCaptions liveCaptions;
     private PengramCallRecorder pengramCallRecorder;
-    private Runnable pengramCallRecordingRunnable;
+    private Runnable pengramRecordItemRunnable;
+    private final ActionBarMenuSubItem pengramRecordItem;
+    private final RecordCallDrawable pengramRecordDrawable;
+    private boolean pengramRecordManualOff;
+    private boolean pengramRecordManualOn;
     private final ActionBarMenuSubItem permissionItem;
     private final ActionBarMenuSubItem recordItem;
     private final ActionBarMenuSubItem screenItem;
@@ -2130,6 +2135,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     soundItem.setVisibility(View.GONE);
                     noiseItem.setVisibility(View.GONE);
                     liveCaptionsItem.setVisibility(View.GONE);
+                    pengramRecordItem.setVisibility(View.GONE);
                     otherItem.forceUpdatePopupPosition();
                 } else if (id == edit_item) {
                     enterEventSent = false;
@@ -2272,6 +2278,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     LiveCaptions.setEnabled(!LiveCaptions.isEnabled());
                     updateLiveCaptionsItem(true);
                     updateLiveCaptions();
+                } else if (id == pengram_record_item) {
+                    togglePengramCallRecording();
                 } else if (id == noise_item) {
                     SharedConfig.toggleNoiseSupression();
                     VoIPService service = VoIPService.getSharedInstance();
@@ -4788,6 +4796,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         screenItem = otherItem.addSubItem(screen_capture_item, R.drawable.msg_screencast, getString(R.string.VoipChatStartScreenCapture));
         recordItem = otherItem.addSubItem(start_record_item, 0, recordCallDrawable, getString(R.string.VoipGroupRecordCall), true, false);
         recordCallDrawable.setParentView(recordItem.getImageView());
+        pengramRecordDrawable = new RecordCallDrawable();
+        pengramRecordItem = otherItem.addSubItem(pengram_record_item, 0, pengramRecordDrawable, getString(R.string.PengramCallRecordingMenu), false, false);
+        pengramRecordDrawable.setParentView(pengramRecordItem.getImageView());
 
         enableComments = otherItem.addSubItem(comments_enable_item, R.drawable.menu_stream_comments_24, getString(R.string.VoipChannelEnableComments));
         disableComments = otherItem.addSubItem(comments_disable_item, R.drawable._menu_stream_comments_off_24, getString(R.string.VoipChannelDisableComments));
@@ -4806,6 +4817,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         editTitleItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
         permissionItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
         recordItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
+        pengramRecordItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
         screenItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
 
         if (call != null) {
@@ -6286,6 +6298,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         super.show();
 
         updateLiveCaptions();
+        if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
+            pengramRecordManualOff = false;
+            pengramRecordManualOn = false;
+        }
         updatePengramCallRecording();
     }
 
@@ -6312,7 +6328,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
         }
         // NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 2048);
-        stopPengramCallRecording();
+        // Pengram call recording intentionally survives dismiss: minimizing the call (PiP bubble / background) must not cut it. The recorder polls the call itself and finalizes when the call ends (see PengramCallRecorder.startForCall).
         liveCaptions.stop();
         super.dismissInternal();
         if (VoIPService.getSharedInstance() != null) {
@@ -10429,43 +10445,95 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
     }
 
-    /** Silent Pengram call recording: same lifecycle as live captions, no indicator in the call UI. */
+    /** Silent Pengram call recording: same lifecycle as live captions, no indicator for other participants. */
     private void updatePengramCallRecording() {
-        final boolean run = PengramConfig.isCallRecordingEnabled() && call != null && !call.isScheduled() && groupCallInstance == this;
-        if (run && (pengramCallRecorder == null || !pengramCallRecorder.isRecording())) {
+        if (pengramCallRecorder == null) {
+            pengramCallRecorder = PengramCallRecorder.getActiveForCall(call);
+        }
+        boolean recordingNow = pengramCallRecorder != null && pengramCallRecorder.isRecording();
+        boolean want = false;
+        if (PengramConfig.isCallRecordingEnabled() && call != null && !call.isScheduled() && groupCallInstance == this) {
+            want = recordingNow
+                    || (PengramConfig.isCallRecordingAuto() && !pengramRecordManualOff)
+                    || (!PengramConfig.isCallRecordingAuto() && pengramRecordManualOn);
+        }
+        if (want && !recordingNow) {
             final int account = accountInstance.getCurrentAccount();
             long selfId = selfPeer != null ? MessageObject.getPeerId(selfPeer) : 0;
             if (selfId == 0) {
                 selfId = UserConfig.getInstance(account).getClientUserId();
             }
             final long chatId = currentChat != null ? -currentChat.id : 0;
-            pengramCallRecorder = new PengramCallRecorder();
-            if (pengramCallRecorder.start(account, chatId, selfId)) {
+            pengramCallRecorder = PengramCallRecorder.startForCall(account, chatId, selfId, call);
+            if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
                 pengramSnapshotCallParticipants();
-                if (pengramCallRecordingRunnable != null) {
-                    AndroidUtilities.cancelRunOnUIThread(pengramCallRecordingRunnable);
-                }
-                pengramCallRecordingRunnable = this::pengramSnapshotAndReschedule;
-                AndroidUtilities.runOnUIThread(pengramCallRecordingRunnable, 1000);
+            } else {
+                // e.g. storage budget already used up: don't retry on every menu refresh
+                pengramRecordManualOff = true;
+                pengramRecordManualOn = false;
             }
-        } else if (!run && pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
+        } else if (!want && recordingNow) {
             stopPengramCallRecording();
+        }
+        if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
+            pengramScheduleRecordItemTick();
+        }
+        updatePengramRecordItem();
+    }
+
+    private void togglePengramCallRecording() {
+        if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
+            pengramRecordManualOff = true;
+            pengramRecordManualOn = false;
+            stopPengramCallRecording();
+        } else {
+            pengramRecordManualOff = false;
+            pengramRecordManualOn = true;
+            updatePengramCallRecording();
+        }
+        updatePengramRecordItem();
+    }
+
+    private void updatePengramRecordItem() {
+        if (pengramRecordItem == null) {
+            return;
+        }
+        final boolean available = PengramConfig.isCallRecordingEnabled() && PengramConfig.isCallRecordingButtonShown()
+                && call != null && !call.isScheduled();
+        pengramRecordItem.setVisibility(available ? View.VISIBLE : View.GONE);
+        final boolean recordingNow = pengramCallRecorder != null && pengramCallRecorder.isRecording();
+        pengramRecordDrawable.setRecording(recordingNow);
+        if (recordingNow) {
+            pengramRecordItem.setText(getString(R.string.PengramCallRecordingMenuStop));
+            final long startedAt = pengramCallRecorder.getStartedAt();
+            final int elapsed = startedAt > 0 ? (int) Math.max(0, (System.currentTimeMillis() - startedAt) / 1000) : 0;
+            pengramRecordItem.setSubtext(AndroidUtilities.formatDuration(elapsed, false));
+        } else {
+            pengramRecordItem.setText(getString(R.string.PengramCallRecordingMenu));
+            pengramRecordItem.setSubtext(null);
         }
     }
 
-    private void pengramSnapshotAndReschedule() {
-        if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
-            pengramCallRecordingRunnable = null;
+    /** Refreshes the three-dot menu item's running clock while this activity is the call's UI. The recorder itself polls independently (see PengramCallRecorder), so minimized calls keep recording without this. */
+    private void pengramScheduleRecordItemTick() {
+        if (pengramRecordItemRunnable != null) {
             return;
         }
-        pengramSnapshotCallParticipants();
-        AndroidUtilities.runOnUIThread(pengramCallRecordingRunnable, 1000);
+        pengramRecordItemRunnable = () -> {
+            if (pengramCallRecorder == null || !pengramCallRecorder.isRecording() || groupCallInstance != this) {
+                pengramRecordItemRunnable = null;
+                return;
+            }
+            updatePengramRecordItem();
+            AndroidUtilities.runOnUIThread(pengramRecordItemRunnable, 1000);
+        };
+        AndroidUtilities.runOnUIThread(pengramRecordItemRunnable, 1000);
     }
 
     private void stopPengramCallRecording() {
-        if (pengramCallRecordingRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(pengramCallRecordingRunnable);
-            pengramCallRecordingRunnable = null;
+        if (pengramRecordItemRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pengramRecordItemRunnable);
+            pengramRecordItemRunnable = null;
         }
         if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
             pengramSnapshotCallParticipants();
@@ -10644,6 +10712,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             setSubItemColors(editTitleItem, items);
             setSubItemColors(permissionItem, items);
             setSubItemColors(recordItem, items);
+            setSubItemColors(pengramRecordItem, items);
             setSubItemColors(screenItem, items);
     
         } catch (Exception e) {
