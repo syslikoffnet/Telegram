@@ -1233,7 +1233,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return new String[]{"allowForwards", "allowScreenshots", "noScreenshotNotify", "hideAds",
                         "localPremium*", "backgroundMode", "backgroundSilentIcon", "notificationIconStyle", "antiCrash*"};
             case SECTION_MEDIA:
-                return new String[]{"media*", "saveDeletedMedia", "voiceChanger*", "voiceAmbience*", "trackForward*", "disableVoiceProximity"};
+                return new String[]{"media*", "saveDeletedMedia", "voiceChanger*", "voiceAmbience*", "trackForward*", "disableVoiceProximity", "localVoiceTranscription"};
             case SECTION_GENERAL:
                 return new String[]{"noNumberRounding", "timeWithSeconds", "inAppVibration", "zalgoFilter",
                         "quickAction*"};
@@ -3763,9 +3763,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asShadow(getString(R.string.PengramGhostReadOnReplyInfo)));
             items.add(UItem.asCheck(BTN_GHOST_STORIES_WARN, getString(R.string.PengramGhostStoriesWarn)).setChecked(ghostValue("storiesWarn")).setEnabled(own));
         }
-        items.add(checkInfo(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION, true,
-                getString(R.string.PengramLocalTranscribe),
-                getString(R.string.PengramLocalTranscribeInfo)));
         if (!scoped) {
             items.add(checkInfo(PengramConfig.KEY_GHOST_SEND_DELAY, false, getString(R.string.PengramGhostSendDelay), getString(R.string.PengramGhostSendDelayInfo)));
         } else {
@@ -4329,6 +4326,10 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(checkInfo(PengramConfig.KEY_DISABLE_VOICE_PROXIMITY, true,
                 getString(R.string.PengramDisableVoiceProximity),
                 getString(R.string.PengramDisableVoiceProximityInfo)));
+        // Своя расшифровка голосовых живёт с аудио-настройками, а не в призраке.
+        items.add(checkInfo(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION, true,
+                getString(R.string.PengramLocalTranscribe),
+                getString(R.string.PengramLocalTranscribeInfo)));
         items.add(tgCheck(BTN_EXTRA_BASE + 60, getString(R.string.RaiseToSpeak), () -> SharedConfig.raiseToSpeak, SharedConfig::toggleRaiseToSpeak));
         items.add(tgCheck(BTN_EXTRA_BASE + 61, getString(R.string.RaiseToListen), () -> SharedConfig.raiseToListen, SharedConfig::toggleRaiseToListen));
         items.add(tgCheck(BTN_EXTRA_BASE + 62, getString(R.string.PengramPauseOnRecord), () -> SharedConfig.pauseMusicOnRecord, SharedConfig::togglePauseMusicOnRecord));

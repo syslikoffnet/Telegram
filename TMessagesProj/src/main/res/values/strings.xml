@@ -11706,7 +11706,7 @@
     <string name="PengramHistoryPreviewInfo">How saved deleted and edited messages will look in chats.</string>
     <string name="PengramQuickInfo">Quick switches for the things you flip most often.</string>
     <string name="PengramQuickTilesHeader">Main screen</string>
-    <string name="PengramQuickTiles">Quick tiles</string>
+    <string name="PengramQuickTiles">Quick toggles on the home screen</string>
     <string name="PengramQuickTilesInfo">Tiles sit at the very top of Pengram settings and switch things with one tap. By default there are none — pick only what you really use.</string>
     <string name="PengramQuickTilesNone">Off</string>
     <string name="PengramQuickTilesCount">%1$d of %2$d</string>
@@ -11905,7 +11905,7 @@
     <string name="PengramMarkEditHidden">Hide completely</string>
     <string name="PengramEditedMark">Edited mark</string>
     <string name="PengramEditedMarkTitle">Edited mark</string>
-    <string name="PengramMenuReadAll">Show \"Read All\" in chat list menu</string>
+    <string name="PengramMenuReadAll">Read all item in the chat list menu</string>
     <string name="PengramHeaderVersion">Version %1$s (%2$d)</string>
     <string name="PengramHeaderVersionShort">Version %1$s</string>
     <string name="PengramBurnAction">Burn</string>
@@ -11951,11 +11951,11 @@
     <string name="PengramGhostDontSendVoiceRead">Don\'t send "listened" for voice messages</string>
     <string name="PengramGhostDontSendReactions">Don\'t send reaction read receipts</string>
     <string name="PengramGhostExtraHeader">Extra</string>
-    <string name="PengramGhostStoriesWarn">Suggest ghost mode for stories</string>
-    <string name="PengramLocalTranscribe">Transcribe voice messages on-device (ours, no Premium)</string>
+    <string name="PengramGhostStoriesWarn">Warn before viewing stories</string>
+    <string name="PengramLocalTranscribe">Transcribe voice messages without Premium</string>
     <string name="PengramLocalTranscribeInfo">Voice and round-video messages are transcribed by the built-in engine, not Telegram\'s server one: no Premium needed, the language is picked per message (closely related languages are tried together, a result in the wrong script is retried). The speech model downloads once when you turn this on.</string>
     <string name="PengramGhostStoriesWarnInfo">Before opening stories you will be offered to enable ghost mode so the author doesn\'t see your view.</string>
-    <string name="PengramGhostSendDelay">Use send delay</string>
+    <string name="PengramGhostSendDelay">Delay outgoing messages</string>
     <string name="PengramGhostSendDelayInfo">Messages are sent with a delay of about 12 seconds (longer for attachments) so you stay offline. Not recommended on a weak connection.</string>
     <string name="PengramLocalPremiumStatus">Show the star</string>
     <string name="PengramGhostStoriesAlert">The author will see that you viewed the story. Enable ghost mode so your view is not sent?</string>
@@ -12071,12 +12071,12 @@
     <string name="PengramRegPlaceIcon">Badge next to ID</string>
     <string name="PengramRegPlaceBoth">Row and badge</string>
     <string name="PengramRegPlaceSubtitle">Under the name</string>
-    <string name="PengramRegIcon">Badge</string>
+    <string name="PengramRegIcon">Registration date icon</string>
     <string name="PengramRegIconCalendar">Calendar</string>
     <string name="PengramRegIconClock">Clock</string>
     <string name="PengramRegIconCake">Cake</string>
     <string name="PengramRegIconStar">Star</string>
-    <string name="PengramRegIconInfo">Info</string>
+    <string name="PengramRegIconInfo">Small icon next to the registration date in profiles.</string>
     <string name="PengramRegIconPenguin">Penguin</string>
     <string name="PengramRegIconNone">No badge</string>
     <string name="PengramTitleHeader">Header</string>
@@ -12124,7 +12124,7 @@
     <string name="PengramGlassSheenInfo">A light band runs across the bar when you switch tabs. Turn it off for a calmer look.</string>
     <string name="PengramGlassDrag">Highlight follows the finger</string>
     <string name="PengramGlassDragInfo">While you hold and drag along the bar, the glow stretches toward your finger. Off — the light stays under the press point.</string>
-    <string name="PengramGlassRim">Light rim</string>
+    <string name="PengramGlassRim">Light edge</string>
     <string name="PengramGlassRimInfo">A thin bright edge along the top of the glass. It gives the panel its thickness; without it the bar looks flat.</string>
     <string name="PengramDeviceHeader">Device name</string>
     <string name="PengramDeviceSpoof">Spoof the device name</string>
@@ -12311,8 +12311,8 @@
     <string name="PengramMenuSaveToSaved">Save to Saved Messages</string>
     <string name="PengramMessageMenuInfo">Extra items in the menu that opens on a long tap on a message.</string>
     <string name="PengramStreamHeader">Streaming</string>
-    <string name="PengramStreamAllVideo">Stream every video</string>
-    <string name="PengramStreamMkv">Stream MKV files</string>
+    <string name="PengramStreamAllVideo">Play all videos without downloading</string>
+    <string name="PengramStreamMkv">Play MKV videos without downloading</string>
     <string name="PengramSaveStream">Keep streamed files</string>
     <string name="PengramStreamInfo">Play media while it is still downloading.</string>
     <string name="PengramAutoplayHeader">Autoplay</string>
@@ -12345,7 +12345,7 @@
     <string name="PengramIdSearchInfo">Enter a numeric ID, @username or a t.me link. IDs also work in the usual search: type the number in the chat list or in “search from” inside a chat.</string>
     <string name="PengramOpenChat">Open chat</string>
     <string name="PengramOpenProfile">Open profile</string>
-    <string name="PengramRegTapText">Text instead of a popup</string>
+    <string name="PengramRegTapText">Show date as text instead of a popup</string>
     <string name="PengramRegTapTextInfo">Tapping the icon shows the registration date as a hint, without opening a window.</string>
     <string name="PengramChatItemsTitle">Buttons in the chat menu</string>
     <string name="PengramChatItemsInfo">These are Pengram buttons in the chat “three dots”. Tap to hide or show, hold to reorder.</string>
@@ -12475,7 +12475,7 @@
     <string name="PengramMD3Alerts">Rounded dialogs</string>
     <string name="PengramMD3Menus">Material 3 for the whole popup menu, island included</string>
     <string name="PengramMD3Settings">Tonal settings screen</string>
-    <string name="PengramMD3Screens">Tonal big screens (profile, call log)</string>
+    <string name="PengramMD3Screens">Theme-colored profile and calls screens</string>
     <string name="PengramMD3PreviewChat1">Design team</string>
     <string name="PengramMD3PreviewChat2">Nina</string>
     <string name="PengramMD3PreviewChat3">Saved messages</string>
@@ -12496,7 +12496,7 @@
     <string name="PengramMD3">Material 3 look</string>
     <string name="PengramMD3Subtitle">Rounded containers, tonal surfaces, no hairlines</string>
     <string name="PengramMD3Dialogs">Chat list</string>
-    <string name="PengramMD3Tonal">Tonal unread and pinned chats</string>
+    <string name="PengramMD3Tonal">Tint unread and pinned chats</string>
     <string name="PengramMD3NoDividers">Space instead of dividers</string>
     <string name="PengramMD3Fab">Squircle compose button</string>
     <string name="PengramMD3Info">An experimental Material 3 layer on top of the usual interface. We start with the chat list; more screens will follow. Everything is off until you switch it on.</string>
@@ -12621,7 +12621,7 @@
     <string name="PengramAIAutoSpamInfo">Counts explicit @mentions and linked usernames from the same sender across connected groups within a rolling minute; replies to your messages do not count toward the limit. Setting 1 pauses from the first direct mention. This only pauses AI replies to that sender, not Telegram messages. A changed limit starts a fresh count; a changed duration applies to new pauses, while existing pauses retain their original end time.</string>
     <string name="PengramAIAutoSpamCountError">Enter a number of mentions from 1 to 20.</string>
     <string name="PengramAIAutoSpamPauseError">Enter a pause from 1 to 1440 minutes.</string>
-    <string name="PengramAIAutoCooldown">Optional pause between replies in a chat · 0 = off</string>
+    <string name="PengramAIAutoCooldown">Pause between replies (0 = off)</string>
     <string name="PengramAIAutoConnected">Chat connected · tap it to change the 2–6 second delay</string>
     <string name="PengramAIAutoAlreadyConnected">Chat is already connected · tap it to change the delay</string>
     <string name="PengramAIAutoUnsupportedChat">Choose a private chat or a group where you can send messages. Bots, channels and Saved Messages are not supported.</string>
@@ -12816,7 +12816,7 @@
     <string name="PengramAIFieldRoleTitle">Role name</string>
     <string name="PengramAIFieldPrompt">What the model should do</string>
     <string name="PengramAIAnswer">Answer</string>
-    <string name="PengramAIStream">Stream the answer</string>
+    <string name="PengramAIStream">Show the answer while generating</string>
     <string name="PengramAIStreamInfo">Text appears as it is written instead of all at once</string>
     <string name="PengramAIOnlyAnswer">Show the answer only</string>
     <string name="PengramAIOnlyAnswerInfo">Hide the original text in the window</string>
@@ -13029,7 +13029,7 @@
     <string name="PengramLyricsSourceBetterLyricsInfo">Word-timed lyrics (Apple Music catalog) converted from TTML. Only used when picked explicitly — artist and title go to this service.</string>
     <string name="PengramLyricsSourceInfo">On Auto all the sources are asked in parallel, so the lyrics appear as fast as the fastest of them.</string>
     <string name="PengramLyricsSyncHeader">Accuracy</string>
-    <string name="PengramLyricsStretch">Fit sped up and slowed versions</string>
+    <string name="PengramLyricsStretch">Fit lyrics to sped-up and slowed tracks</string>
     <string name="PengramLyricsStretchInfo">Fit timed lyrics to sped-up or slowed-down tracks using the source duration (or an estimate from the last timestamp). Off keeps the original timestamps.</string>
     <string name="PengramLyricsSmooth">Smooth highlight</string>
     <string name="PengramLyricsSmoothInfo">On: letters advance continuously between player updates. Off: the highlight pauses and advances in half-second steps.</string>
@@ -13140,7 +13140,7 @@
     <string name="PengramDeleteEffectSweepInfo">A glowing edge runs across the bubble and wipes it away</string>
     <string name="PengramAntiCrashHeader">Anti-crash</string>
     <string name="PengramAntiCrash">Protection from crash messages</string>
-    <string name="PengramAntiCrashMark">Mark what was neutralised</string>
+    <string name="PengramAntiCrashMark">Mark neutralised messages</string>
     <string name="PengramAntiCrashStubTitle">Pengram Anti-crash</string>
     <string name="PengramAntiCrashLog">Attack log</string>
     <string name="PengramAntiCrashLogEmpty">Empty so far — nobody has tried to crash your client yet.</string>
@@ -13218,7 +13218,7 @@
     <string name="PengramSubsectionMenus">Menus and visibility</string>
     <string name="PengramChatsHubInfo">Related settings are grouped into smaller screens so the section remains easy to navigate as Pengram grows.</string>
     <string name="PengramSenderAvatarPosition">Mini-avatar position</string>
-    <string name="PengramSwipeAction">Swipe left</string>
+    <string name="PengramSwipeAction">Open chat with a left swipe</string>
     <string name="PengramInputAnimationHeader">Typing preview</string>
     <string name="PengramInputPreviewHint">Type here to preview…</string>
     <string name="PengramInputPreviewCurrent">Current effect: %1$s</string>
@@ -14386,11 +14386,11 @@
     <string name="PengramLinkDefaultFormat">Default send format</string>
     <string name="PengramLinkFormatVideo">Video or photos</string>
     <string name="PengramLinkFormatAudio">Audio only (M4A / MP3)</string>
-    <string name="PengramLinkAudioChip">“Send as audio/music” button in preview</string>
+    <string name="PengramLinkAudioChip">Audio button in the link preview</string>
     <string name="PengramLinkAudioChipInfo">Adds a one-tap chip to extract or send clean music/audio with cover art.</string>
     <string name="PengramLinkQualityInfo">Auto 1080p balances crisp picture and fast upload; audio mode sends a native Telegram music track.</string>
     <string name="PengramLinkHeaderIncoming">Incoming links in chat</string>
-    <string name="PengramLinkIncomingWatch">“⬇ Watch here” button on chat links</string>
+    <string name="PengramLinkIncomingWatch">Watch here button on chat links</string>
     <string name="PengramLinkIncomingWatchInfo">Plays supported links right inside Telegram’s built-in player without opening a browser or external app.</string>
     <string name="PengramLinkIncomingOutgoing">Show button on my own sent links too</string>
     <string name="PengramLinkIncomingInfo">Long-press the pill next to a message to listen to audio only or send the media into the chat.</string>

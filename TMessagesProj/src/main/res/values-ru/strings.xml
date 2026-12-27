@@ -305,7 +305,7 @@
     <string name="PengramHistoryOpenLongPress">«История» по долгому нажатию</string>
     <string name="PengramHistoryEditMenu">История правок</string>
     <string name="PengramHistoryEditedMediaInfo">Сохранится только ранее загруженное медиа.</string>
-    <string name="PengramHistorySaveEditedMedia">Сохранять прежние фото и видео при правке</string>
+    <string name="PengramHistorySaveEditedMedia">Старые фото и видео при правке</string>
     <string name="PengramHistorySaveEdited">Сохранять изменённые</string>
     <string name="PengramHistorySaveMessages">Сохранять всю историю сообщений</string>
     <string name="PengramHistorySaveOutgoing">Сохранять и свои сообщения</string>
@@ -398,7 +398,7 @@
     <string name="PengramHistoryPreviewInfo">Как будут выглядеть сохранённые удалённые и изменённые сообщения в чатах.</string>
     <string name="PengramQuickInfo">Быстрые переключатели — то, что обычно дёргают чаще всего.</string>
     <string name="PengramQuickTilesHeader">Главный экран</string>
-    <string name="PengramQuickTiles">Плитки на главном</string>
+    <string name="PengramQuickTiles">Быстрые кнопки на главном экране</string>
     <string name="PengramQuickTilesInfo">Плитки стоят в самом верху настроек Pengram и переключают всё одним касанием. По умолчанию их нет — добавьте только то, чем правда пользуетесь.</string>
     <string name="PengramQuickTilesNone">Выключены</string>
     <string name="PengramQuickTilesCount">%1$d из %2$d</string>
@@ -507,7 +507,7 @@
     <string name="PengramOpenByIdInfo">Введите числовой ID, @имя или ссылку t.me — Pengram откроет диалог. Числовой ID срабатывает для тех, кто уже знаком приложению.</string>
     <string name="PengramOpenByIdNotFound">Такой чат не найден</string>
     <string name="PengramLogoutHeader">Выход из аккаунта</string>
-    <string name="PengramSessionExportSetting">Выгрузка сессии в экране выхода</string>
+    <string name="PengramSessionExportSetting">Экспорт сессии на экране выхода</string>
     <string name="PengramSessionExportSettingInfo">Добавляет строку на экран, где вы выходите из аккаунта. Она отдаёт ключ авторизации этого аккаунта архивом tdata для Telegram Desktop, файлом .session для Telethon/Pyrogram или строкой сессии — тот, кто её получит, войдёт как вы. По умолчанию выключено.</string>
     <string name="PengramSessionExportRow">Выгрузить сессию</string>
     <string name="PengramSessionExportRowInfo">Сохранить аккаунт после выхода</string>
@@ -622,7 +622,7 @@
     <string name="PengramMarkEditHidden">Скрыть полностью</string>
     <string name="PengramEditedMark">Метка изменённых</string>
     <string name="PengramEditedMarkTitle">Метка изменённых</string>
-    <string name="PengramMenuReadAll">Показывать «Прочитать все» в меню чатов</string>
+    <string name="PengramMenuReadAll">«Прочитать все» в меню чатов</string>
     <string name="PengramHeaderVersion">Версия %1$s (%2$d)</string>
     <string name="PengramHeaderVersionShort">Версия %1$s</string>
     <string name="PengramBurnAction">Сжечь</string>
@@ -642,7 +642,7 @@
     <string name="PengramPreviewEdited">Конечно, встретимся в восемь 🙂</string>
     <string name="PengramSaveForMyself">Сохранить у себя</string>
     <string name="PengramSaveForMyselfOption">Галочка «Сохранить у себя»</string>
-    <string name="PengramSaveForMyselfDefault">Включать «Сохранить у себя» по умолчанию</string>
+    <string name="PengramSaveForMyselfDefault">«Сохранить у себя» — по умолчанию</string>
     <string name="PengramOpenDeletedChat">Удалённые сообщения</string>
     <string name="PengramOpenEditedChat">Изменённые сообщения</string>
     <string name="PengramDeletedTitle">Удалённые сообщения</string>
@@ -668,11 +668,11 @@
     <string name="PengramGhostDontSendVoiceRead">Не отправлять «прослушано» для голосовых</string>
     <string name="PengramGhostDontSendReactions">Не отправлять прочтение реакций</string>
     <string name="PengramGhostExtraHeader">Дополнительно</string>
-    <string name="PengramGhostStoriesWarn">Предлагать призрака для сторис</string>
-    <string name="PengramLocalTranscribe">Расшифровка голосовых на устройстве (наша, без Premium)</string>
+    <string name="PengramGhostStoriesWarn">Предупреждать перед просмотром сторис</string>
+    <string name="PengramLocalTranscribe">Расшифровка голосовых без Premium</string>
     <string name="PengramLocalTranscribeInfo">Голосовые и кружки расшифровываются встроенным движком, а не сервером Telegram: Premium не нужен, язык подбирается под каждое сообщение (родственные языки пробуются вместе, результат в чужой письменности переделывается маршрутом пользователя). Модель речи скачивается один раз при включении.</string>
     <string name="PengramGhostStoriesWarnInfo">Перед открытием сторис вам предложат включить режим призрака, чтобы автор не увидел ваш просмотр.</string>
-    <string name="PengramGhostSendDelay">Использовать отложку</string>
+    <string name="PengramGhostSendDelay">Задерживать отправку сообщений</string>
     <string name="PengramGhostSendDelayInfo">Сообщения уходят с задержкой около 12 секунд (для вложений дольше), чтобы вы оставались офлайн. Не рекомендуется при слабом интернете.</string>
     <string name="PengramLocalPremiumStatus">Показывать звёздочку</string>
     <string name="PengramGhostStoriesAlert">Автор увидит, что вы посмотрели сторис. Включить режим призрака, чтобы просмотр не отправлялся?</string>
@@ -788,12 +788,12 @@
     <string name="PengramRegPlaceIcon">Значок рядом с ID</string>
     <string name="PengramRegPlaceBoth">Строка и значок</string>
     <string name="PengramRegPlaceSubtitle">Под именем</string>
-    <string name="PengramRegIcon">Значок</string>
+    <string name="PengramRegIcon">Иконка даты регистрации</string>
     <string name="PengramRegIconCalendar">Календарик</string>
     <string name="PengramRegIconClock">Часы</string>
     <string name="PengramRegIconCake">Тортик</string>
     <string name="PengramRegIconStar">Звезда</string>
-    <string name="PengramRegIconInfo">Инфо</string>
+    <string name="PengramRegIconInfo">Маленький значок у даты регистрации в профиле.</string>
     <string name="PengramRegIconPenguin">Пингвин</string>
     <string name="PengramRegIconNone">Без значка</string>
     <string name="PengramTitleHeader">Заголовок</string>
@@ -841,7 +841,7 @@
     <string name="PengramGlassSheenInfo">При переключении вкладок по панели пробегает светлая полоса. Выключите, если нужен более спокойный вид.</string>
     <string name="PengramGlassDrag">Блик следует за пальцем</string>
     <string name="PengramGlassDragInfo">Пока палец ведут по панели, свечение тянется за ним. Выключите — свет останется под точкой нажатия.</string>
-    <string name="PengramGlassRim">Светлый кант</string>
+    <string name="PengramGlassRim">Светлая кромка</string>
     <string name="PengramGlassRimInfo">Тонкая светлая кромка сверху. Именно она даёт ощущение толщины; без неё панель выглядит плоской.</string>
     <string name="PengramDeviceHeader">Имя устройства</string>
     <string name="PengramDeviceSpoof">Подменять имя устройства</string>
@@ -1028,8 +1028,8 @@
     <string name="PengramMenuSaveToSaved">Сохранить в Избранное</string>
     <string name="PengramMessageMenuInfo">Дополнительные пункты в меню по долгому нажатию на сообщение.</string>
     <string name="PengramStreamHeader">Потоковое воспроизведение</string>
-    <string name="PengramStreamAllVideo">Стримить все видео</string>
-    <string name="PengramStreamMkv">Стримить файлы MKV</string>
+    <string name="PengramStreamAllVideo">Смотреть все видео без скачивания</string>
+    <string name="PengramStreamMkv">Видео MKV без скачивания</string>
     <string name="PengramSaveStream">Сохранять потоковые файлы</string>
     <string name="PengramStreamInfo">Проигрывать медиа, пока оно ещё скачивается.</string>
     <string name="PengramAutoplayHeader">Автовоспроизведение</string>
@@ -1062,7 +1062,7 @@
     <string name="PengramIdSearchInfo">Введите числовой ID, @имя или ссылку t.me. ID работает и в обычном поиске: наберите номер в списке чатов или в поиске «от кого» внутри чата.</string>
     <string name="PengramOpenChat">Открыть чат</string>
     <string name="PengramOpenProfile">Открыть профиль</string>
-    <string name="PengramRegTapText">Текст вместо окна</string>
+    <string name="PengramRegTapText">Дата текстом вместо всплывающего окна</string>
     <string name="PengramRegTapTextInfo">По нажатию на значок дата регистрации показывается подсказкой, без всплывающего окна.</string>
     <string name="PengramChatItemsTitle">Кнопки в меню чата</string>
     <string name="PengramChatItemsInfo">Это кнопки Pengram в «трёх точках» чата. Нажмите, чтобы скрыть или показать, удерживайте для изменения порядка.</string>
@@ -1188,11 +1188,11 @@
     <string name="PengramMonetInfo">Android подбирает палитру по вашим обоям, а Pengram берёт её как акцент темы. Прежний акцент запоминается и вернётся, когда вы это выключите.</string>
     <string name="PengramMonetUnsupported">Dynamic Color работает с Android 12 и новее — ваша система не отдаёт палитру обоев.</string>
         <string name="PengramMD3Tune">Настроить Material 3</string>
-    <string name="PengramMD3Sheets">Скруглённые шторки</string>
+    <string name="PengramMD3Sheets">Скруглённые нижние панели</string>
     <string name="PengramMD3Alerts">Скруглённые диалоги</string>
     <string name="PengramMD3Menus">Material 3 для всего меню, включая островок</string>
     <string name="PengramMD3Settings">Тональный экран настроек</string>
-    <string name="PengramMD3Screens">Тональные большие экраны (профиль, звонки)</string>
+    <string name="PengramMD3Screens">Фоны профиля и звонков в цвет темы</string>
     <string name="PengramMD3PreviewChat1">Команда дизайна</string>
     <string name="PengramMD3PreviewChat2">Нина</string>
     <string name="PengramMD3PreviewChat3">Избранное</string>
@@ -1213,8 +1213,8 @@
     <string name="PengramMD3">Стиль Material 3</string>
     <string name="PengramMD3Subtitle">Скруглённые контейнеры, тональные подложки, без линеек</string>
     <string name="PengramMD3Dialogs">Список чатов</string>
-    <string name="PengramMD3Tonal">Тональные непрочитанные и закреплённые</string>
-    <string name="PengramMD3NoDividers">Воздух вместо разделителей</string>
+    <string name="PengramMD3Tonal">Подсветка непрочитанных и закреплённых</string>
+    <string name="PengramMD3NoDividers">Отступы вместо линий-разделителей</string>
     <string name="PengramMD3Fab">Скруглённый квадрат вместо круга</string>
     <string name="PengramMD3Info">Экспериментальный слой Material 3 поверх привычного интерфейса. Начинаем со списка чатов, дальше подключим остальные экраны. Пока не включите — ничего не меняется.</string>
     <string name="PengramChatMusicTitle">Музыка чата</string>
@@ -1338,7 +1338,7 @@
     <string name="PengramAIAutoSpamInfo">Считаются прямые @упоминания и ссылки на ваш ник от одного автора за скользящую минуту во всех подключённых группах; ответы на ваши сообщения в лимит не входят. При значении 1 пауза наступает с первого прямого обращения. Это пауза только для ответов AI этому автору, не мут в Telegram. Изменение лимита начинает подсчёт заново; новая длительность действует для следующих пауз, уже начатые сохраняют прежний срок.</string>
     <string name="PengramAIAutoSpamCountError">Введите количество обращений от 1 до 20.</string>
     <string name="PengramAIAutoSpamPauseError">Введите длительность от 1 до 1440 минут.</string>
-    <string name="PengramAIAutoCooldown">Необязательная пауза между ответами в чате · 0 = выкл.</string>
+    <string name="PengramAIAutoCooldown">Пауза между ответами (0 — выкл.)</string>
     <string name="PengramAIAutoConnected">Чат подключён · нажмите на него, чтобы изменить задержку 2–6 сек</string>
     <string name="PengramAIAutoAlreadyConnected">Чат уже подключён · нажмите на него, чтобы изменить задержку</string>
     <string name="PengramAIAutoUnsupportedChat">Выберите личный чат или группу, куда можно писать. Боты, каналы и «Избранное» не поддерживаются.</string>
@@ -1533,7 +1533,7 @@
     <string name="PengramAIFieldRoleTitle">Название роли</string>
     <string name="PengramAIFieldPrompt">Что должна делать модель</string>
     <string name="PengramAIAnswer">Ответ</string>
-    <string name="PengramAIStream">Потоковая передача ответа</string>
+    <string name="PengramAIStream">Показывать ответ по ходу генерации</string>
     <string name="PengramAIStreamInfo">Текст появляется по мере набора, а не целиком в конце</string>
     <string name="PengramAIOnlyAnswer">Показывать только ответ</string>
     <string name="PengramAIOnlyAnswerInfo">В окне не будет исходного текста</string>
@@ -1746,7 +1746,7 @@
     <string name="PengramLyricsSourceBetterLyricsInfo">Пословный текст (каталог Apple Music) с конвертацией из TTML. Используется только при явном выборе — исполнитель и название уходят этой службе.</string>
     <string name="PengramLyricsSourceInfo">На «Авто» источники опрашиваются одновременно, поэтому текст появляется так же быстро, как у самого быстрого из них.</string>
     <string name="PengramLyricsSyncHeader">Точность</string>
-    <string name="PengramLyricsStretch">Подгонять ускоренные и замедленные версии</string>
+    <string name="PengramLyricsStretch">Подгонять текст под ускоренные версии</string>
     <string name="PengramLyricsStretchInfo">Для текста с таймкодами подгоняет их к ускоренному или замедленному треку по длине исходника (либо оценке последней строки). Выключено — исходные таймкоды без подгонки.</string>
     <string name="PengramLyricsSmooth">Плавная подсветка</string>
     <string name="PengramLyricsSmoothInfo">Включено — буквы подсвечиваются непрерывно между обновлениями плеера. Выключено — подсветка замирает и двигается шагами по полсекунды.</string>
@@ -1857,7 +1857,7 @@
     <string name="PengramDeleteEffectSweepInfo">Светящаяся кромка проходит по пузырю и стирает его</string>
     <string name="PengramAntiCrashHeader">Антикраш</string>
     <string name="PengramAntiCrash">Защита от краш-сообщений</string>
-    <string name="PengramAntiCrashMark">Отмечать обезвреженное</string>
+    <string name="PengramAntiCrashMark">Отмечать обезвреженные сообщения</string>
     <string name="PengramAntiCrashStubTitle">Антикраш Pengram</string>
     <string name="PengramAntiCrashLog">Журнал атак</string>
     <string name="PengramAntiCrashLogEmpty">Пока пусто: попыток уронить ваш клиент ещё не было.</string>
@@ -1928,7 +1928,7 @@
     <string name="PengramQuickDefaultName">Новое действие</string>
     <string name="PengramQuickEmptyText">Введите текст сообщения перед сохранением действия.</string>
     <string name="PengramSenderAvatarPosition">Позиция мини-аватарки</string>
-    <string name="PengramSwipeAction">Смахивание влево</string>
+    <string name="PengramSwipeAction">Открывать чат свайпом влево</string>
     <string name="PengramInputAnimationHeader">Предпросмотр набора</string>
     <string name="PengramInputPreviewHint">Печатайте здесь для проверки…</string>
     <string name="PengramInputPreviewCurrent">Текущий эффект: %1$s</string>
@@ -2315,7 +2315,7 @@
     <string name="PengramHeaderGlass">Стекло шапки списка чатов</string>
     <string name="PengramChatHeaderGlass">Стекло шапки чата</string>
     <string name="PengramMaterialMotion">Анимации Material</string>
-    <string name="PengramChatPinnedGlass">Стекло закрепа</string>
+    <string name="PengramChatPinnedGlass">Стекло закреплённого сообщения</string>
     <string name="PengramChatEnterAnim">Анимация входа в чат</string>
     <string name="PengramChatEnterStyle">Стиль входа в чат</string>
     <string name="PengramChatEnterStyleDepth">Глубина и каскад</string>
@@ -2329,7 +2329,7 @@
     <string name="PengramCylinderScrollInfo">При прокрутке сообщения целиком — вместе с рамкой, фоном и альбомами — мягко огибают невидимый 3D-валик без обрезки текста. По умолчанию выключено; при включении сразу ставится самый сочный пресет.</string>
     <string name="PengramChatEnterAnimInfo">Чат открывается плавным проявлением с лёгким зумом вместо простого выезда. Только дешёвые property-анимации — без наложений и лишних слоёв, поэтому без мерцаний и подлагиваний. По умолчанию выключено: работает штатный переход Telegram.</string>
     <string name="PengramGlassSharedInfo">Параметры стекла общие для вкладок, строки ввода, шапок и плавающих поверхностей. Преломление требует Android 13 и включённого системного эффекта стекла.</string>
-    <string name="PengramServiceJoinLeaveProfile">Переход в профиль из уведомлений чата</string>
+    <string name="PengramServiceJoinLeaveProfile">Профиль по нажатию на вход/выход</string>
     <string name="PengramServiceJoinLeaveProfileInfo">Нажатие на участника в уведомлении о входе или выходе из чата сразу открывает его профиль — даже если он уже покинул группу</string>
     <string name="PengramAvatarShape">Форма аватарок</string>
     <string name="PengramAvatarShapeInfo">Применяется сразу везде: в чатах, списке диалогов, профилях, контактах и кольцах историй</string>
@@ -2559,7 +2559,7 @@
     <string name="PengramGhostReadOnReply">Авто-прочтение при ответе</string>
     <string name="PengramGhostReadOnReplyInfo">Пока вы молчите — сообщения остаются непрочитанными, но стоит отправить ответ, и чат автоматически пометится прочитанным.</string>
     <string name="PengramVoiceAmbienceHeader">Фоновый шум (Ambience)</string>
-    <string name="PengramVoiceAmbience">Фоновая среда</string>
+    <string name="PengramVoiceAmbience">Фоновый звук</string>
     <string name="PengramVoiceAmbienceOff">Выключено</string>
     <string name="PengramVoiceAmbienceSubway">🚇 Вагон метро</string>
     <string name="PengramVoiceAmbienceStreet">🏙 Городская улица</string>
@@ -2581,11 +2581,11 @@
     <string name="PengramLinkDefaultFormat">Формат отправки по умолчанию</string>
     <string name="PengramLinkFormatVideo">Видео или фото</string>
     <string name="PengramLinkFormatAudio">Только звук (MP3 / M4A)</string>
-    <string name="PengramLinkAudioChip">Чип «Отправить как аудио/музыку» в предпросмотре</string>
+    <string name="PengramLinkAudioChip">Кнопка аудио в предпросмотре ссылки</string>
     <string name="PengramLinkAudioChipInfo">Позволяет в одно касание извлечь и отправить чистую аудиодорожку с обложкой.</string>
     <string name="PengramLinkQualityInfo">Авто 1080p даёт чёткую картинку без лишнего веса, а режим звука отправляет полноценный музыкальный трек.</string>
     <string name="PengramLinkHeaderIncoming">Входящие ссылки в чате</string>
-    <string name="PengramLinkIncomingWatch">Кнопка «⬇ Смотреть тут» у ссылок в чате</string>
+    <string name="PengramLinkIncomingWatch">Кнопка просмотра у ссылок в чате</string>
     <string name="PengramLinkIncomingWatchInfo">Открывает видео, карусели и музыку прямо во встроенном плеере Telegram без браузера и сторонних приложений.</string>
     <string name="PengramLinkIncomingOutgoing">Показывать кнопку и у своих ссылок</string>
     <string name="PengramLinkIncomingInfo">Зажмите кнопку у сообщения, чтобы включить только звук или сразу отправить скачанное медиа в чат.</string>
@@ -2601,12 +2601,12 @@
     <string name="PengramLinkPlatformSoundcloudRow">SoundCloud (треки с обложкой)</string>
     <string name="PengramLinkPlatformYandexRow">Яндекс.Музыка (превью / трек)</string>
     <string name="PengramLinkPlatformsInfo">Отключите любую площадку, если ссылки с неё нужно отправлять и видеть как обычный текст.</string>
-    <string name="PengramLinkLivePhotos">Живые фото (Motion / Live Photo) в каруселях</string>
+    <string name="PengramLinkLivePhotos">Живые фото в каруселях</string>
     <string name="PengramLinkLivePhotosInfo">Сохраняет анимированные и живые кадры TikTok в движении вместо обычных статичных картинок.</string>
     <string name="PengramProfileMusicHeader">Музыка в профиле</string>
-    <string name="PengramClassicProfileMusic">Полноценная классическая плашка трека</string>
+    <string name="PengramClassicProfileMusic">Старая панель трека во всю ширину</string>
     <string name="PengramClassicProfileMusicInfo">Возвращает широкую плашку с обложкой, живым эквалайзером и исполнителем на всю ширину профиля, как в прежних версиях Telegram.</string>
-    <string name="PengramDisableVoiceProximity">Блокировать датчик приближения в ГС</string>
+    <string name="PengramDisableVoiceProximity">Экран не гаснет у голосовых</string>
     <string name="PengramDisableVoiceProximityInfo">Экран не гаснет и звук не уходит в разговорный динамик, если поднести телефон или руку во время прослушивания голосовых и кружков.</string>
     <string name="PengramMiniPlayerQueueHeader">Плейлист чата в мини-плеере</string>
     <string name="PengramMiniPlayerQueueBtn">Кнопка плейлиста чата в мини-плеере</string>
@@ -2626,7 +2626,7 @@
     <string name="PengramPlayerSeekStyleRainbow">Радуга</string>
     <string name="PengramPlayerScrubPreview">Пузырь предпросмотра перемотки</string>
     <string name="PengramDeleteHeader">Удаление сообщений</string>
-    <string name="PengramDeleteForPeerDefault">По умолчанию также удалять у собеседника</string>
+    <string name="PengramDeleteForPeerDefault">Удалять у собеседника по умолчанию</string>
     <string name="PengramDeleteForPeerDefaultInfo">Когда включено, галочка «также удалить у собеседника» в диалоге удаления стартует включённой. Само удаление по-прежнему требует подтверждения.</string>
     <string name="PengramPlayerFavoritesHeader">Любимые треки (❤️)</string>
     <string name="PengramPlayerFavorites">Кнопка «❤️» в плеере и уведомлении</string>
@@ -2645,7 +2645,7 @@
     <string name="PengramPlayerFavTargetSaved">Избранное (Saved Messages)</string>
     <string name="PengramPlayerFavTargetCustom">Выбранный чат</string>
     <string name="PengramPlayerFavTargetPickCustom">Выбрать свой чат или канал…</string>
-    <string name="PengramPlayerFavCaption">Добавлять альбом, год и качество в подпись</string>
+    <string name="PengramPlayerFavCaption">Альбом, год и качество в подпись</string>
     <string name="PengramPlayerFavCaptionInfo">При сохранении прикрепляет распознанный альбом, жанр, год выпуска и битрейт/кодек трека.</string>
     <string name="PengramPlayerFavOpenVault">Открыть чат «Любимые треки»</string>
     <string name="PengramPlayerFavEmptyVault">Хранилище ещё не создано — поставьте ❤️ любому треку</string>

@@ -117,7 +117,6 @@ public final class PengramSearchIndex {
             {R.string.PengramGhostDontSendReactions, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
             {R.string.PengramGhostReadOnReply, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostReadOnReplyInfo},
             {R.string.PengramGhostStoriesWarn, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostStoriesWarnInfo},
-            {R.string.PengramLocalTranscribe, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramLocalTranscribeInfo},
             {R.string.PengramGhostSendDelay, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostSendDelayInfo},
             {R.string.PengramBypass, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramBypassInfo},
             {R.string.PengramAllowScreenshots, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
@@ -237,6 +236,7 @@ public final class PengramSearchIndex {
             {R.string.PengramBigCameraRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
             {R.string.RoundVideoSettings, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
             {R.string.PengramDisableVoiceProximity, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramDisableVoiceProximityInfo},
+            {R.string.PengramLocalTranscribe, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramLocalTranscribeInfo},
             {R.string.RaiseToSpeak, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToSpeakInfo},
             {R.string.RaiseToListen, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToListenInfo},
             {R.string.PengramPauseOnRecord, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
@@ -616,7 +616,6 @@ public final class PengramSearchIndex {
             0x10a1ac15, // PengramGhostDontSendReactions (SECTION_GHOST)
             0x31253de0, // PengramGhostReadOnReply (SECTION_GHOST)
             0x197fc781, // PengramGhostStoriesWarn (SECTION_GHOST)
-            0x1910530a, // PengramLocalTranscribe (SECTION_GHOST)
             0x3a40a152, // PengramGhostSendDelay (SECTION_GHOST)
             0x31d2d593, // PengramBypass (SECTION_FREEDOM)
             0x1c6fe946, // PengramAllowScreenshots (SECTION_FREEDOM)
@@ -736,6 +735,7 @@ public final class PengramSearchIndex {
             0x379048c7, // PengramBigCameraRound (SECTION_MEDIA)
             0x39b966c4, // RoundVideoSettings (SECTION_MEDIA)
             0x12f9d448, // PengramDisableVoiceProximity (SECTION_MEDIA)
+            0x1367f8eb, // PengramLocalTranscribe (SECTION_MEDIA)
             0x1b137829, // RaiseToSpeak (SECTION_MEDIA)
             0x1fa1c7c3, // RaiseToListen (SECTION_MEDIA)
             0x14386a2d, // PengramPauseOnRecord (SECTION_MEDIA)
