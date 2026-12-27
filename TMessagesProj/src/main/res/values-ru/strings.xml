@@ -2660,6 +2660,7 @@
     <string name="PengramCallRecordingButtonInfo">Показывает пункт записи в ⋯ меню группового звонка, чтобы включать запись для этого чата отдельно.</string>
     <string name="PengramCallRecordingMenu">Тихо записывать звонок</string>
     <string name="PengramCallRecordingMenuStop">Остановить тихую запись</string>
+    <string name="PengramCallRecordingLive">Идёт запись</string>
     <string name="PengramCallRecordingShareMix">Переслать общий микс</string>
     <string name="PengramCallRecordingShareMixSub">Для всех пользователей</string>
     <string name="PengramCallRecordingShareTracks">Переслать дорожки Pengram</string>

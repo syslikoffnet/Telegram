@@ -24,6 +24,7 @@ GCA = read("TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java")
 SET = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
 CFG = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 IDX = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
+PROV = read("TMessagesProj/src/main/res/xml/provider_paths.xml")
 EN = read("TMessagesProj/src/main/res/values/strings.xml")
 RU = read("TMessagesProj/src/main/res/values-ru/strings.xml")
 
@@ -105,11 +106,11 @@ check("28 broken fmt array gone", "new byte[16]" not in REC and "putShortLE(fmt"
 
 # 7) Recording survives minimizing: static owner + call poll in recorder
 check("29 recorder owns the call lifecycle", "public static PengramCallRecorder startForCall" in REC
-      and "getActiveForCall(int accountNum, ChatObject.Call call)" in REC)
+      and "getActiveForCall(int accountNum, long chatAbs, ChatObject.Call call)" in REC)
 check("30 poll finalizes when call ends", "service.getGroupCall() != null" in REC and "pollCallParticipants" in REC
       and "missingSinceMs" in REC and "markSelfStop()" in REC)
-check("31 activity start adopts via startForCall", "PengramCallRecorder.startForCall(account, chatId, selfId, call)" in GCA
-      and "PengramCallRecorder.getActiveForCall(accountInstance.getCurrentAccount(), call)" in GCA)
+check("31 activity start adopts via startForCall", "PengramCallRecorder.startForCall(account, chatId, selfId, call, manualStart)" in GCA
+      and "PengramCallRecorder.getActiveForCall(account, chatAbs, call)" in GCA)
 
 # 8) Per-chat button in the three-dot menu + settings control
 check("32 menu button item", "pengram_record_item = 15" in GCA
@@ -117,8 +118,8 @@ check("32 menu button item", "pengram_record_item = 15" in GCA
       and "togglePengramCallRecording();" in GCA)
 check("33 button visibility from settings", "isCallRecordingButtonShown()" in GCA
       and "pengramRecordItem.setVisibility(available ? View.VISIBLE : View.GONE)" in GCA)
-check("34 manual/auto per-call state", "pengramRecordManualOff" in GCA and "pengramRecordManualOn" in GCA
-      and "isCallRecordingAuto()" in GCA)
+check("34 manual/auto per-call state", "isManualOff(account, chatAbs, gid)" in GCA and "setManualState" in GCA
+      and "isManualOff" in REC and "isCallRecordingAuto()" in GCA)
 check("35 config auto/button keys+defaults", 'KEY_CALL_RECORDING_AUTO = "callRecordingAuto"' in CFG
       and 'KEY_CALL_RECORDING_BUTTON = "callRecordingButton"' in CFG
       and "getBool(KEY_CALL_RECORDING_AUTO, true)" in CFG
@@ -137,11 +138,14 @@ check("40 stable session identity", "sameSessionParts(activeAccount, activeChatA
 check("41 writer thread drains queue", "new LinkedBlockingQueue<>(4096)" in REC and "runWriter()" in REC
       and "wt.join(3000)" in REC)
 check("42 batched frames get continuous timestamps", "t.nextMs" in REC and "SAMPLES_PER_MS" in REC
+      and "t.nextMs + 300" in REC
       and 'FileLog.d("PengramCallRecorder: write queue full, chunk dropped")' in REC)
 check("43 poll survives transient gaps", "isHangingUp()" in REC and "isConference()" in REC
       and "now - missingSinceMs >= 15000" in REC)
-check("44 activity latches self-stop", "pengramRecordManualOff = true" in GCA and "pengramRecordManualOn = false" in GCA
-      and "groupCallInstance != this" in GCA)
+check("44 self-stop latches in registry", "markSelfStopLimit" in REC and "stopForCallEnd" in REC
+      and "setManualState(account, Math.abs(chatId), groupId, false)" in REC
+      and "clearManualState(account, Math.abs(chatId), groupId)" in REC
+      and "pengramRecordManualOff" not in GCA and "pengramRecordManualOn" not in GCA)
 check("45 long-press multi-select", "toggleSelected(session)" in LIB and "selectedIds" in LIB
       and "return true;" in LIB and "ROW_DELETE_SELECTED" in LIB)
 check("46 delete all + selected", "ROW_DELETE_ALL" in LIB and "confirmDeleteMany" in LIB)
@@ -153,6 +157,17 @@ for name in ["PengramCallRecordingShareMix", "PengramCallRecordingShareTracks", 
     check(f"48 string RU {name}", f'name="{name}"' in RU)
 check("49 track base offsets in readers", "TrackReader(File file, long baseOffsetMs)" in REC
       and "new TrackReader(t.file, t.offsetMs)" in REC and "t.offsetMs = ti.optLong" in REC)
+
+# 10) Tap cadence/placement, live library clock, share provider root, gid learning
+check("50 tap drains at 20ms cadence", "POLL_MS = 20" in TAP and "reads++ < 100" in TAP and "cycleStart" in TAP)
+check("51 share dir has provider root", '<cache-path name="pengram_call_share" path="pengram_call_share/"/>' in PROV)
+check("52 meta written every second", "lastMetaWrite >= 1000" in REC and "lastMetaWrite >= 10000" not in REC)
+check("53 library live clock + running gate", "isSessionRunning" in LIB and "liveTickRunnable" in LIB
+      and "liveSubtitle" in LIB and "row.enabled = voice.hasAudio() && !running" in LIB)
+check("54 group id learned + upgraded", "gid != 0 && groupId == 0" in REC and "activeGroupId == 0 && gid != 0" in REC)
+check("55 selection chrome animation", "animateSelectionChrome" in LIB)
+check("56 string EN PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in EN)
+check("56 string RU PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in RU)
 
 print()
 if fails:

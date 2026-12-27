@@ -22,7 +22,7 @@ public final class PengramCallAudioTap {
         void onTick(long nowMs);
     }
 
-    private static final int POLL_MS = 60;
+    private static final int POLL_MS = 20;
     private static final Object LOCK = new Object();
     private static final ArrayList<Listener> listeners = new ArrayList<>();
     private static Thread thread;
@@ -80,13 +80,21 @@ public final class PengramCallAudioTap {
                     snapshot = new ArrayList<>(listeners);
                 }
                 final long now = System.currentTimeMillis();
-                byte[] data = null;
-                try {
-                    data = NativeInstance.readIncomingAudio();
-                } catch (Throwable e) {
-                    FileLog.e("PengramCallAudioTap read", e);
-                }
-                if (data != null && !snapshot.isEmpty()) {
+                final long cycleStart = System.nanoTime();
+                // Drain everything the native buffer currently holds before
+                // sleeping: one read per sleep cycle let jittery wakeups drop
+                // frames between polls (audible holes in recordings).
+                int reads = 0;
+                while (reads++ < 100 && !snapshot.isEmpty()) {
+                    byte[] data = null;
+                    try {
+                        data = NativeInstance.readIncomingAudio();
+                    } catch (Throwable e) {
+                        FileLog.e("PengramCallAudioTap read", e);
+                    }
+                    if (data == null || data.length == 0) {
+                        break;
+                    }
                     final ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
                     while (b.remaining() >= 8) {
                         final int ssrc = b.getInt();
@@ -112,10 +120,16 @@ public final class PengramCallAudioTap {
                         FileLog.e("PengramCallAudioTap tick", e);
                     }
                 }
-                try {
-                    Thread.sleep(POLL_MS);
-                } catch (InterruptedException e) {
-                    break;
+                // Sleep only until the next deadline: work time inside the cycle
+                // must not stretch the poll period (that was the 60ms+drift cadence).
+                final long elapsedMs = (System.nanoTime() - cycleStart) / 1000000L;
+                final long sleepMs = POLL_MS - elapsedMs;
+                if (sleepMs > 0) {
+                    try {
+                        Thread.sleep(sleepMs);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
                 }
             }
         } catch (Throwable e) {

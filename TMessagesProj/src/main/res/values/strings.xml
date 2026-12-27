@@ -14465,6 +14465,7 @@
     <string name="PengramCallRecordingButtonInfo">Shows a quiet record item in the ⋯ menu of a group call, so recording can be started for this chat only.</string>
     <string name="PengramCallRecordingMenu">Record call quietly</string>
     <string name="PengramCallRecordingMenuStop">Stop quiet recording</string>
+    <string name="PengramCallRecordingLive">Recording now</string>
     <string name="PengramCallRecordingShareMix">Forward common mix</string>
     <string name="PengramCallRecordingShareMixSub">For everyone</string>
     <string name="PengramCallRecordingShareTracks">Forward Pengram tracks</string>

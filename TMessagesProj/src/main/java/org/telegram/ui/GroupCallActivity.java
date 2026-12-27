@@ -398,8 +398,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private Runnable pengramRecordItemRunnable;
     private final ActionBarMenuSubItem pengramRecordItem;
     private final RecordCallDrawable pengramRecordDrawable;
-    private boolean pengramRecordManualOff;
-    private boolean pengramRecordManualOn;
+    // Manual on/off for recording lives in PengramCallRecorder's registry,
+    // keyed by the call session — activity instances come and go (PiP/reopen)
+    // and must not reset the user's choice for this call.
     private final ActionBarMenuSubItem permissionItem;
     private final ActionBarMenuSubItem recordItem;
     private final ActionBarMenuSubItem screenItem;
@@ -6298,10 +6299,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         super.show();
 
         updateLiveCaptions();
-        if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
-            pengramRecordManualOff = false;
-            pengramRecordManualOn = false;
-        }
         updatePengramCallRecording();
     }
 
@@ -10446,31 +10443,44 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     }
 
     /** Silent Pengram call recording: same lifecycle as live captions, no indicator for other participants. */
+    private long pengramRecordChatAbs() {
+        return currentChat != null ? Math.abs(currentChat.id) : 0;
+    }
+
+    private long pengramRecordGroupId() {
+        return call != null && call.call != null ? call.call.id : 0;
+    }
+
     private void updatePengramCallRecording() {
+        final int account = accountInstance.getCurrentAccount();
+        final long chatAbs = pengramRecordChatAbs();
+        final long gid = pengramRecordGroupId();
         if (pengramCallRecorder == null) {
-            pengramCallRecorder = PengramCallRecorder.getActiveForCall(accountInstance.getCurrentAccount(), call);
+            pengramCallRecorder = PengramCallRecorder.getActiveForCall(account, chatAbs, call);
         }
         boolean recordingNow = pengramCallRecorder != null && pengramCallRecorder.isRecording();
         boolean want = false;
+        boolean manualStart = false;
         if (PengramConfig.isCallRecordingEnabled() && call != null && !call.isScheduled() && groupCallInstance == this) {
+            final boolean manOff = PengramCallRecorder.isManualOff(account, chatAbs, gid);
+            final boolean manOn = PengramCallRecorder.isManualOn(account, chatAbs, gid);
             want = recordingNow
-                    || (PengramConfig.isCallRecordingAuto() && !pengramRecordManualOff)
-                    || (!PengramConfig.isCallRecordingAuto() && pengramRecordManualOn);
+                    || (PengramConfig.isCallRecordingAuto() && !manOff)
+                    || (!PengramConfig.isCallRecordingAuto() && manOn);
+            manualStart = !PengramConfig.isCallRecordingAuto() && manOn;
         }
         if (want && !recordingNow) {
-            final int account = accountInstance.getCurrentAccount();
             long selfId = selfPeer != null ? MessageObject.getPeerId(selfPeer) : 0;
             if (selfId == 0) {
                 selfId = UserConfig.getInstance(account).getClientUserId();
             }
             final long chatId = currentChat != null ? -currentChat.id : 0;
-            pengramCallRecorder = PengramCallRecorder.startForCall(account, chatId, selfId, call);
+            pengramCallRecorder = PengramCallRecorder.startForCall(account, chatId, selfId, call, manualStart);
             if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
                 pengramSnapshotCallParticipants();
             } else {
                 // e.g. storage budget already used up: don't retry on every menu refresh
-                pengramRecordManualOff = true;
-                pengramRecordManualOn = false;
+                PengramCallRecorder.setManualState(account, chatAbs, gid, false);
             }
         } else if (!want && recordingNow) {
             stopPengramCallRecording();
@@ -10482,13 +10492,16 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     }
 
     private void togglePengramCallRecording() {
+        final int account = accountInstance.getCurrentAccount();
+        final long chatAbs = pengramRecordChatAbs();
+        final long gid = pengramRecordGroupId();
         if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
-            pengramRecordManualOff = true;
-            pengramRecordManualOn = false;
+            PengramCallRecorder.setManualState(account, chatAbs, gid, false);
             stopPengramCallRecording();
         } else {
-            pengramRecordManualOff = false;
-            pengramRecordManualOn = true;
+            // Once pressed, recording runs until the call itself ends — across
+            // minimizing/reopening and fresh activity instances alike.
+            PengramCallRecorder.setManualState(account, chatAbs, gid, true);
             updatePengramCallRecording();
         }
         updatePengramRecordItem();
@@ -10525,9 +10538,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 return;
             }
             if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
-                // Stopped by itself (limit / call gone): don't let auto-start immediately respawn sessions in this call view.
-                pengramRecordManualOff = true;
-                pengramRecordManualOn = false;
+                // Stopped by itself (limit / call gone): the recorder's own
+                // registry latch prevents an immediate auto-respawn.
                 pengramRecordItemRunnable = null;
                 updatePengramRecordItem();
                 return;

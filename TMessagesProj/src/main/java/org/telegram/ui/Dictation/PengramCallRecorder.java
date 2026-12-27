@@ -346,16 +346,26 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         return a1 == a2 && c1 == c2 && (g1 == 0 || g2 == 0 || g1 == g2);
     }
 
-    /** The recorder running for this call (matched by account/chat/group id, not by Call object identity), or null. */
-    public static PengramCallRecorder getActiveForCall(int accountNum, ChatObject.Call call) {
+    /**
+     * The recorder running for this call (matched by account/chat/group id, not by Call object identity), or null.
+     * chatAbs must come from the caller's chat (the live Call object's chatId is 0: VoIPService sets it so),
+     * falling back to the Call object's own chatId only when the caller does not know it.
+     */
+    public static PengramCallRecorder getActiveForCall(int accountNum, long chatAbs, ChatObject.Call call) {
         if (call == null) {
             return null;
         }
         final long gid = groupIdOf(call);
-        final long chatAbs = Math.abs(call.chatId);
+        final long chat = chatAbs != 0 ? Math.abs(chatAbs) : Math.abs(call.chatId);
         synchronized (PengramCallRecorder.class) {
-            return activeRecorder != null && activeRecorder.isRecording()
-                    && sameSessionParts(activeAccount, activeChatAbs, activeGroupId, accountNum, chatAbs, gid) ? activeRecorder : null;
+            if (activeRecorder != null && activeRecorder.isRecording()
+                    && sameSessionParts(activeAccount, activeChatAbs, activeGroupId, accountNum, chat, gid)) {
+                if (activeGroupId == 0 && gid != 0) {
+                    activeGroupId = gid;
+                }
+                return activeRecorder;
+            }
+            return null;
         }
     }
 
@@ -374,8 +384,96 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
     }
 
+    // Manual on/off latch per call session, kept here (not in the call UI):
+    // minimizing/reopening the call creates fresh activity instances, and the
+    // user's explicit choice for this call must survive all of that. Entries
+    // are cleared when the call itself ends (see stopForCallEnd).
+    private static final class ManualMark {
+        int account;
+        long chatAbs;
+        long groupId;
+        boolean on;
+    }
+
+    private static final ArrayList<ManualMark> manualMarks = new ArrayList<>();
+
+    private static boolean manualMarkMatches(ManualMark m, int account, long chatAbs, long gid) {
+        return m.account == account
+                && (m.chatAbs == 0 || chatAbs == 0 || m.chatAbs == chatAbs)
+                && (m.groupId == 0 || gid == 0 || m.groupId == gid);
+    }
+
+    public static boolean isManualOn(int account, long chatAbs, long gid) {
+        synchronized (PengramCallRecorder.class) {
+            for (ManualMark m : manualMarks) {
+                if (m.on && manualMarkMatches(m, account, chatAbs, gid)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    public static boolean isManualOff(int account, long chatAbs, long gid) {
+        synchronized (PengramCallRecorder.class) {
+            for (ManualMark m : manualMarks) {
+                if (!m.on && manualMarkMatches(m, account, chatAbs, gid)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    public static void setManualState(int account, long chatAbs, long gid, boolean on) {
+        synchronized (PengramCallRecorder.class) {
+            manualMarks.removeIf(m -> manualMarkMatches(m, account, chatAbs, gid));
+            final ManualMark mark = new ManualMark();
+            mark.account = account;
+            mark.chatAbs = chatAbs;
+            mark.groupId = gid;
+            mark.on = on;
+            manualMarks.add(mark);
+        }
+    }
+
+    public static void clearManualState(int account, long chatAbs, long gid) {
+        synchronized (PengramCallRecorder.class) {
+            manualMarks.removeIf(m -> manualMarkMatches(m, account, chatAbs, gid));
+        }
+    }
+
+    private void markSelfStopLimit() {
+        markSelfStop();
+        // Storage cap hit mid-call: auto-start must not respawn sessions here.
+        setManualState(account, Math.abs(chatId), groupId, false);
+    }
+
+    private void stopForCallEnd() {
+        markSelfStop();
+        // The call itself is over: the next call in this chat starts fresh.
+        clearManualState(account, Math.abs(chatId), groupId);
+        stop();
+    }
+
+    private File sessionDir() {
+        synchronized (lock) {
+            return dir;
+        }
+    }
+
+    public static boolean isSessionRunning(SessionInfo session) {
+        if (session == null || session.dir == null) {
+            return false;
+        }
+        synchronized (PengramCallRecorder.class) {
+            return activeRecorder != null && activeRecorder.isRecording()
+                    && session.dir.equals(activeRecorder.sessionDir());
+        }
+    }
+
     /** Starts (or adopts) the recorder for a call and keeps it alive — with participant snapshots — until the call itself ends, even while its UI is minimized away. */
-    public static PengramCallRecorder startForCall(int accountNum, long chatIdValue, long selfPeerIdValue, ChatObject.Call call) {
+    public static PengramCallRecorder startForCall(int accountNum, long chatIdValue, long selfPeerIdValue, ChatObject.Call call, boolean manual) {
         final long gid = groupIdOf(call);
         long chatAbs = Math.abs(chatIdValue);
         if (chatAbs == 0 && call != null) {
@@ -389,6 +487,14 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         if (existing != null && existing.isRecording()) {
             if (sameSession) {
+                if (gid != 0) {
+                    synchronized (PengramCallRecorder.class) {
+                        if (activeGroupId == 0) {
+                            activeGroupId = gid;
+                        }
+                    }
+                    existing.groupId = gid;
+                }
                 existing.snapshotCall(call);
                 existing.startPolling(call);
                 return existing;
@@ -399,7 +505,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             // A recorder that stopped itself (call vanished / limit) must not be
             // instantly restarted by the next menu refresh — that loop spammed
             // one session per stop. Cooldown absorbs transient vanishings.
-            if (lastSelfStopAtMs != 0 && System.currentTimeMillis() - lastSelfStopAtMs < 10000
+            if (!manual && lastSelfStopAtMs != 0 && System.currentTimeMillis() - lastSelfStopAtMs < 10000
                     && sameSessionParts(lastSelfStopAccount, lastSelfStopChatAbs, lastSelfStopGroupId, accountNum, chatAbs, gid)) {
                 return null;
             }
@@ -423,6 +529,15 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     public void snapshotCall(ChatObject.Call callValue) {
         if (callValue == null || !recording) {
             return;
+        }
+        final long gid = groupIdOf(callValue);
+        if (gid != 0 && groupId == 0) {
+            groupId = gid;
+            synchronized (PengramCallRecorder.class) {
+                if (activeRecorder == this && activeGroupId == 0) {
+                    activeGroupId = gid;
+                }
+            }
         }
         final ArrayList<Long> seen = new ArrayList<>();
         if (selfPeerId != 0) {
@@ -463,8 +578,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         final VoIPService service = VoIPService.getSharedInstance();
         if (service != null && service.isHangingUp()) {
-            markSelfStop();
-            stop();
+            stopForCallEnd();
             return;
         }
         final boolean alive = service != null && (service.getGroupCall() != null || service.isConference());
@@ -478,8 +592,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 missingSinceMs = now;
             }
             if (now - missingSinceMs >= 15000) {
-                markSelfStop();
-                stop();
+                stopForCallEnd();
                 return;
             }
         }
@@ -563,10 +676,12 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             // them all with "now" made the renderer overlap-skip and drop most samples
             // (the chewing/lagging voice). Keep a per-track continuous timeline instead:
             // batched frames advance by their own duration, real gaps resync to now.
-            long offsetMs = Math.max(0, System.currentTimeMillis() - startMs);
-            if (t.nextMs > offsetMs && t.nextMs - offsetMs < 2000) {
-                offsetMs = t.nextMs;
-            }
+            final long nowOffset = Math.max(0, System.currentTimeMillis() - startMs);
+            // Poll jitter must not become silence holes: a batch landing within
+            // 300 ms after the track's expected next frame is placed contiguously
+            // (the frames themselves are gapless); only a real pause longer than
+            // that resyncs the track to the wall clock.
+            final long offsetMs = (t.nextMs == 0 || nowOffset > t.nextMs + 300) ? nowOffset : t.nextMs;
             t.nextMs = offsetMs + (length / 2) / SAMPLES_PER_MS;
             final byte[] copy = new byte[length];
             System.arraycopy(data, offset, copy, 0, length);
@@ -649,13 +764,13 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         if (overLimit) {
             FileLog.d("PengramCallRecorder: storage limit reached, stopping");
-            markSelfStop();
+            markSelfStopLimit();
             stop();
             return;
         }
         boolean writeMetaNow = false;
         synchronized (lock) {
-            if (recording && nowMs - lastMetaWrite >= 10000) {
+            if (recording && nowMs - lastMetaWrite >= 1000) {
                 lastMetaWrite = nowMs;
                 writeMetaNow = true;
             }

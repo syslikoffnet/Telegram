@@ -58,6 +58,25 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     private final HashSet<String> selectedIds = new HashSet<>();
     private boolean selecting;
     private int shareRequest;
+    private boolean liveTicking;
+    // While a recording is running, its row shows a live clock: refresh the
+    // list once a second (only when a loaded session is actually recording).
+    private final Runnable liveTickRunnable = () -> {
+        if (destroyed || !liveTicking) {
+            return;
+        }
+        boolean anyRunning = false;
+        for (PengramCallRecorder.SessionInfo s : sessions) {
+            if (PengramCallRecorder.isSessionRunning(s)) {
+                anyRunning = true;
+                break;
+            }
+        }
+        if (anyRunning) {
+            updateList();
+        }
+        AndroidUtilities.runOnUIThread(liveTickRunnable, 1000);
+    };
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "pengram-call-recordings");
         thread.setDaemon(true);
@@ -131,6 +150,22 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (!liveTicking) {
+            liveTicking = true;
+            AndroidUtilities.runOnUIThread(liveTickRunnable, 1000);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        liveTicking = false;
+        AndroidUtilities.cancelRunOnUIThread(liveTickRunnable);
+        super.onPause();
+    }
+
+    @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         int id = ID_BASE;
         if (loading) {
@@ -158,8 +193,10 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         }
         for (PengramCallRecorder.SessionInfo session : sessions) {
             final boolean selected = selectedIds.contains(session.id);
+            final boolean running = PengramCallRecorder.isSessionRunning(session);
             final UItem head = UItem.asSettingsCell(id++, R.drawable.msg_videocall,
-                    (selected ? "✓ " : "") + sessionTitle(session), sessionSubtitle(session));
+                    (selected ? "✓ " : "") + sessionTitle(session),
+                    running ? liveSubtitle(session) : sessionSubtitle(session));
             head.object = session;
             head.intValue = ROW_SESSION;
             items.add(head);
@@ -182,9 +219,10 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
                 row.object = voice;
                 row.object2 = session;
                 row.intValue = ROW_VOICE;
-                row.enabled = voice.hasAudio();
+                row.enabled = voice.hasAudio() && !running;
                 items.add(row);
             }
+            if (!running) {
             final boolean playingMix = mixKey(session).equals(playingKey);
             final UItem playMix = UItem.asSettingsCell(id++,
                     playingMix ? R.drawable.msg_block : R.drawable.msg_played,
@@ -217,6 +255,9 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             delete.object = session;
             delete.intValue = ROW_DELETE;
             items.add(delete);
+            } else {
+                items.add(UItem.asShadow(getString(R.string.PengramCallRecordingLive)));
+            }
 
             items.add(UItem.asShadow(getString(R.string.PengramCallRecordingLibraryInfo)));
         }
@@ -313,10 +354,43 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
                 selecting = true;
                 toggleSelected(session);
                 updateList();
+                animateSelectionChrome();
                 return true;
             }
         }
         return false;
+    }
+
+    /** Панель выбора появляется мягко: строки заголовка/кнопок въезжают и проявляются. */
+    private void animateSelectionChrome() {
+        if (listView == null) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (destroyed || listView == null) {
+                return;
+            }
+            try {
+                final int shift = AndroidUtilities.dp(8);
+                for (int i = 0; i < listView.getChildCount(); i++) {
+                    final View child = listView.getChildAt(i);
+                    final int pos = listView.getChildAdapterPosition(child);
+                    if (pos < 0 || pos > 2) {
+                        continue;
+                    }
+                    child.setAlpha(0f);
+                    child.setTranslationY(shift);
+                    child.animate().alpha(1f).translationY(0f).setDuration(200).start();
+                }
+            } catch (Throwable ignore) {
+            }
+        }, 80);
+    }
+
+    private CharSequence liveSubtitle(PengramCallRecorder.SessionInfo session) {
+        final long elapsed = Math.max(0, System.currentTimeMillis() - session.startMs);
+        return "● " + AndroidUtilities.formatDuration((int) (elapsed / 1000), false)
+                + " • " + getString(R.string.PengramCallRecordingLive);
     }
 
     private void toggleSelected(PengramCallRecorder.SessionInfo session) {
