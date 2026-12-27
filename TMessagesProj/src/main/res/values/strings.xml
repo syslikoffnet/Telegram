@@ -14465,6 +14465,17 @@
     <string name="PengramCallRecordingButtonInfo">Shows a quiet record item in the ⋯ menu of a group call, so recording can be started for this chat only.</string>
     <string name="PengramCallRecordingMenu">Record call quietly</string>
     <string name="PengramCallRecordingMenuStop">Stop quiet recording</string>
+    <string name="PengramCallRecordingShareMix">Forward common mix</string>
+    <string name="PengramCallRecordingShareMixSub">For everyone</string>
+    <string name="PengramCallRecordingShareTracks">Forward Pengram tracks</string>
+    <string name="PengramCallRecordingShareTracksSub">Mix + each voice separately</string>
+    <string name="PengramCallRecordingShareTitle">Forward recording</string>
+    <string name="PengramCallRecordingShareFailed">Could not prepare audio to forward.</string>
+    <string name="PengramCallRecordingSelected">%1$d selected</string>
+    <string name="PengramCallRecordingDeleteSelected">Delete selected</string>
+    <string name="PengramCallRecordingDeleteAll">Delete all recordings</string>
+    <string name="PengramCallRecordingDeleteManyInfo">The selected recordings will be deleted from this device.</string>
+    <string name="PengramCallRecordingDeleteAllInfo">All call recordings of this account will be deleted from this device.</string>
     <string name="PengramPlayerFavoritesHeader">Liked tracks (❤️)</string>
     <string name="PengramPlayerFavorites">“❤️” button in player &amp; notification</string>
     <string name="PengramPlayerFavoritesInfo">Shows a heart button in the player, mini-player, and system media notification to save tracks into your personal music channel or chat.</string>

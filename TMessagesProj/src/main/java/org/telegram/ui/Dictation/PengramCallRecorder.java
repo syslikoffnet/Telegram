@@ -32,7 +32,6 @@ import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
@@ -51,6 +50,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
 
@@ -69,6 +70,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private volatile boolean recording;
     private int account;
     private long chatId;
+    private long groupId;
     private long selfPeerId;
     private long startMs;
     private long endMs;
@@ -76,18 +78,41 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private boolean recordOwn = true;
     private long limitBytes;
     private long existingBytesAtStart;
-    private long sessionBytes;
+    private volatile long sessionBytes;
     private long lastMetaWrite;
     private long lastBudgetCheck;
+    // Chunks are only enqueued on the shared tap thread (a copy + O(1) work) and written by one writer thread: disk IO must never stall audio delivery to captions/recorder.
+    private final LinkedBlockingQueue<Chunk> writeQueue = new LinkedBlockingQueue<>(4096);
+    private volatile boolean writerStop;
+    private Thread writerThread;
+    private long missingSinceMs;
 
     // The one recorder owned by the running call, independent of any
     // GroupCallActivity instance: minimizing the call (PiP bubble,
     // background) must not stop the recording, and reopening the call
     // must adopt the same recorder instead of starting a second one.
     private static PengramCallRecorder activeRecorder;
-    private static ChatObject.Call activeCall;
+    private static int activeAccount;
+    private static long activeChatAbs;
+    private static long activeGroupId;
+    private static long lastSelfStopAtMs;
+    private static int lastSelfStopAccount;
+    private static long lastSelfStopChatAbs;
+    private static long lastSelfStopGroupId;
     private ChatObject.Call pollCall;
     private volatile Runnable pollRunnable;
+
+    private static final class Chunk {
+        final Track track;
+        final int offsetMs;
+        final byte[] pcm;
+
+        Chunk(Track track, int offsetMs, byte[] pcm) {
+            this.track = track;
+            this.offsetMs = offsetMs;
+            this.pcm = pcm;
+        }
+    }
 
     private static final class Track {
         final int ssrc;
@@ -99,6 +124,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         long lastMs = -1;
         long pcmBytes;
         long samples;
+        long nextMs;
         boolean closed;
 
         Track(int ssrc, int seq, long peerId, File file, BufferedOutputStream out) {
@@ -119,6 +145,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         public long lastMs = -1;
         public long pcmBytes;
         public long samples;
+        public long offsetMs;
     }
 
     public static final class VoiceInfo {
@@ -246,8 +273,13 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             sessionBytes = 0;
             lastMetaWrite = startMs;
             lastBudgetCheck = startMs;
+            missingSinceMs = 0;
+            writerStop = false;
+            writeQueue.clear();
             recording = true;
         }
+        writerThread = new Thread(this::runWriter, "PengramCallWriter");
+        writerThread.start();
         writeMeta();
         PengramCallAudioTap.acquire(this);
         return true;
@@ -260,16 +292,30 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             }
             recording = false;
             endMs = System.currentTimeMillis();
+        }
+        PengramCallAudioTap.release(this);
+        writerStop = true;
+        final Thread wt = writerThread;
+        writerThread = null;
+        if (wt != null && wt != Thread.currentThread()) {
+            try {
+                wt.join(3000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        synchronized (lock) {
             for (Track t : tracks) {
                 closeTrackLocked(t);
             }
         }
         writeMeta();
-        PengramCallAudioTap.release(this);
         synchronized (PengramCallRecorder.class) {
             if (activeRecorder == this) {
                 activeRecorder = null;
-                activeCall = null;
+                activeAccount = 0;
+                activeChatAbs = 0;
+                activeGroupId = 0;
             }
         }
         final Runnable poll = pollRunnable;
@@ -292,36 +338,82 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
     }
 
-    /** The recorder running for exactly this call object, or null. */
-    public static PengramCallRecorder getActiveForCall(ChatObject.Call call) {
+    private static long groupIdOf(ChatObject.Call call) {
+        return call != null && call.call != null ? call.call.id : 0;
+    }
+
+    private static boolean sameSessionParts(int a1, long c1, long g1, int a2, long c2, long g2) {
+        return a1 == a2 && c1 == c2 && (g1 == 0 || g2 == 0 || g1 == g2);
+    }
+
+    /** The recorder running for this call (matched by account/chat/group id, not by Call object identity), or null. */
+    public static PengramCallRecorder getActiveForCall(int accountNum, ChatObject.Call call) {
+        if (call == null) {
+            return null;
+        }
+        final long gid = groupIdOf(call);
+        final long chatAbs = Math.abs(call.chatId);
         synchronized (PengramCallRecorder.class) {
-            return activeRecorder != null && activeRecorder.isRecording() && activeCall == call ? activeRecorder : null;
+            return activeRecorder != null && activeRecorder.isRecording()
+                    && sameSessionParts(activeAccount, activeChatAbs, activeGroupId, accountNum, chatAbs, gid) ? activeRecorder : null;
+        }
+    }
+
+    private void markSelfStop() {
+        synchronized (PengramCallRecorder.class) {
+            if (activeRecorder == this) {
+                lastSelfStopAccount = activeAccount;
+                lastSelfStopChatAbs = activeChatAbs;
+                lastSelfStopGroupId = activeGroupId;
+            } else {
+                lastSelfStopAccount = account;
+                lastSelfStopChatAbs = Math.abs(chatId);
+                lastSelfStopGroupId = groupId;
+            }
+            lastSelfStopAtMs = System.currentTimeMillis();
         }
     }
 
     /** Starts (or adopts) the recorder for a call and keeps it alive — with participant snapshots — until the call itself ends, even while its UI is minimized away. */
     public static PengramCallRecorder startForCall(int accountNum, long chatIdValue, long selfPeerIdValue, ChatObject.Call call) {
+        final long gid = groupIdOf(call);
+        long chatAbs = Math.abs(chatIdValue);
+        if (chatAbs == 0 && call != null) {
+            chatAbs = Math.abs(call.chatId);
+        }
         PengramCallRecorder existing;
-        boolean sameCall = false;
+        boolean sameSession = false;
         synchronized (PengramCallRecorder.class) {
             existing = activeRecorder;
-            sameCall = existing != null && activeCall == call;
+            sameSession = existing != null && sameSessionParts(activeAccount, activeChatAbs, activeGroupId, accountNum, chatAbs, gid);
         }
         if (existing != null && existing.isRecording()) {
-            if (sameCall) {
+            if (sameSession) {
                 existing.snapshotCall(call);
                 existing.startPolling(call);
                 return existing;
             }
             existing.stop();
         }
+        synchronized (PengramCallRecorder.class) {
+            // A recorder that stopped itself (call vanished / limit) must not be
+            // instantly restarted by the next menu refresh — that loop spammed
+            // one session per stop. Cooldown absorbs transient vanishings.
+            if (lastSelfStopAtMs != 0 && System.currentTimeMillis() - lastSelfStopAtMs < 10000
+                    && sameSessionParts(lastSelfStopAccount, lastSelfStopChatAbs, lastSelfStopGroupId, accountNum, chatAbs, gid)) {
+                return null;
+            }
+        }
         final PengramCallRecorder recorder = new PengramCallRecorder();
+        recorder.groupId = gid;
         if (!recorder.start(accountNum, chatIdValue, selfPeerIdValue)) {
             return null;
         }
         synchronized (PengramCallRecorder.class) {
             activeRecorder = recorder;
-            activeCall = call;
+            activeAccount = accountNum;
+            activeChatAbs = chatAbs;
+            activeGroupId = gid;
         }
         recorder.snapshotCall(call);
         recorder.startPolling(call);
@@ -370,10 +462,26 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             return;
         }
         final VoIPService service = VoIPService.getSharedInstance();
-        if (service == null || service.getGroupCall() == null) {
-            // The call itself is over (left, ended, service gone): finalize.
+        if (service != null && service.isHangingUp()) {
+            markSelfStop();
             stop();
             return;
+        }
+        final boolean alive = service != null && (service.getGroupCall() != null || service.isConference());
+        final long now = System.currentTimeMillis();
+        if (alive) {
+            missingSinceMs = 0;
+        } else {
+            // Transient vanishings (service/call object churn mid-call) must not
+            // finalize the session: only a sustained absence means the call is over.
+            if (missingSinceMs == 0) {
+                missingSinceMs = now;
+            }
+            if (now - missingSinceMs >= 15000) {
+                markSelfStop();
+                stop();
+                return;
+            }
         }
         final ChatObject.Call current;
         synchronized (lock) {
@@ -444,7 +552,6 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             if (!recording) {
                 return;
             }
-            final long offsetMs = Math.max(0, System.currentTimeMillis() - startMs);
             Track t = currentBySsrc.get(ssrc);
             if (t == null || t.closed) {
                 t = createTrackLocked(ssrc);
@@ -452,26 +559,75 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     return;
                 }
             }
+            // Native batches deliver several frames of one participant at once; stamping
+            // them all with "now" made the renderer overlap-skip and drop most samples
+            // (the chewing/lagging voice). Keep a per-track continuous timeline instead:
+            // batched frames advance by their own duration, real gaps resync to now.
+            long offsetMs = Math.max(0, System.currentTimeMillis() - startMs);
+            if (t.nextMs > offsetMs && t.nextMs - offsetMs < 2000) {
+                offsetMs = t.nextMs;
+            }
+            t.nextMs = offsetMs + (length / 2) / SAMPLES_PER_MS;
+            final byte[] copy = new byte[length];
+            System.arraycopy(data, offset, copy, 0, length);
+            if (!writeQueue.offer(new Chunk(t, (int) offsetMs, copy))) {
+                // Queue full (disk stall): drop rather than block the shared tap thread.
+                FileLog.d("PengramCallRecorder: write queue full, chunk dropped");
+            }
+        }
+    }
+
+    private void runWriter() {
+        try {
+            while (true) {
+                Chunk chunk;
+                try {
+                    chunk = writeQueue.poll(100, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    if (writerStop && writeQueue.isEmpty()) {
+                        break;
+                    }
+                    continue;
+                }
+                if (chunk == null) {
+                    if (writerStop && writeQueue.isEmpty()) {
+                        break;
+                    }
+                    continue;
+                }
+                writeChunk(chunk);
+            }
+        } catch (Throwable e) {
+            FileLog.e("PengramCallRecorder writer", e);
+        }
+    }
+
+    private void writeChunk(Chunk chunk) {
+        synchronized (lock) {
+            final Track t = chunk.track;
+            if (t.closed) {
+                return;
+            }
             try {
                 final byte[] head = new byte[8];
-                putIntLE(head, 0, (int) offsetMs);
-                putIntLE(head, 4, length);
+                putIntLE(head, 0, chunk.offsetMs);
+                putIntLE(head, 4, chunk.pcm.length);
                 t.out.write(head);
-                t.out.write(data, offset, length);
+                t.out.write(chunk.pcm, 0, chunk.pcm.length);
                 if (t.firstMs < 0) {
-                    t.firstMs = offsetMs;
+                    t.firstMs = chunk.offsetMs;
                 }
-                t.lastMs = offsetMs;
-                t.pcmBytes += length;
-                t.samples += length / 2;
-                sessionBytes += 8L + length;
+                t.lastMs = chunk.offsetMs;
+                t.pcmBytes += chunk.pcm.length;
+                t.samples += chunk.pcm.length / 2;
+                sessionBytes += 8L + chunk.pcm.length;
                 if (t.peerId != 0) {
                     seenPeers.add(t.peerId);
                 }
             } catch (IOException e) {
                 FileLog.e("PengramCallRecorder write", e);
                 closeTrackLocked(t);
-                currentBySsrc.remove(ssrc, t);
+                currentBySsrc.remove(t.ssrc, t);
             }
         }
     }
@@ -493,6 +649,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         if (overLimit) {
             FileLog.d("PengramCallRecorder: storage limit reached, stopping");
+            markSelfStop();
             stop();
             return;
         }
@@ -538,7 +695,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         final String name = "t_" + String.format(Locale.US, "%08x", ssrc) + "_" + seq + ".pgr";
         final File file = new File(dir, name);
         try {
-            final BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(file));
+            final BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(file), 65536);
             out.write(MAGIC);
             final Track t = new Track(ssrc, seq, peerId, file, out);
             tracks.add(t);
@@ -710,6 +867,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                         final TrackInfo t = new TrackInfo();
                         t.ssrc = ti.optInt("ssrc", 0);
                         t.peerId = ti.optLong("peerId", 0);
+                        t.offsetMs = ti.optLong("offsetMs", 0);
                         t.fileName = ti.optString("file", "");
                         t.firstMs = ti.optLong("firstMs", -1);
                         t.lastMs = ti.optLong("lastMs", -1);
@@ -765,7 +923,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private static void scanTrackTimes(TrackInfo t) {
         TrackReader r = null;
         try {
-            r = new TrackReader(t.file);
+            r = new TrackReader(t.file, t.offsetMs);
             while (!r.eof) {
                 if (t.firstMs < 0) {
                     t.firstMs = r.nextOffsetMs;
@@ -864,7 +1022,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 if (ti.file == null || !ti.file.isFile()) {
                     continue;
                 }
-                final TrackReader r = new TrackReader(ti.file);
+                final TrackReader r = new TrackReader(ti.file, ti.offsetMs);
                 try {
                     while (!r.eof) {
                         final byte[] pcm = r.nextPcm;
@@ -912,7 +1070,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         try {
             for (TrackInfo t : session.tracks) {
                 if (t.file != null && t.file.isFile()) {
-                    readers.add(new TrackReader(t.file));
+                    readers.add(new TrackReader(t.file, t.offsetMs));
                 }
             }
             if (readers.isEmpty()) {
@@ -1005,6 +1163,62 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 }
             }
         }
+    }
+
+    private static File shareDir(Context context) {
+        try {
+            final File cache = new File(context.getCacheDir(), "pengram_call_share");
+            if (!cache.exists() && !cache.mkdirs()) {
+                return null;
+            }
+            return cache;
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecorder share dir", e);
+            return null;
+        }
+    }
+
+    private static String safeShareName(String value) {
+        final StringBuilder sb = new StringBuilder();
+        final String text = value == null ? "voice" : value;
+        for (int i = 0; i < text.length() && sb.length() < 40; i++) {
+            final char c = text.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+                sb.append(c);
+            } else if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '_') {
+                sb.append('_');
+            }
+        }
+        while (sb.length() > 0 && sb.charAt(sb.length() - 1) == '_') {
+            sb.deleteCharAt(sb.length() - 1);
+        }
+        return sb.length() == 0 ? "voice" : sb.toString();
+    }
+
+    public static File renderShareMix(Context context, SessionInfo session) throws IOException {
+        if (context == null || session == null) {
+            return null;
+        }
+        final File dir = shareDir(context);
+        if (dir == null) {
+            return null;
+        }
+        final File out = new File(dir, safeShareName(session.id) + "_mix.wav");
+        renderMix(session, out);
+        return out;
+    }
+
+    public static File renderShareVoice(Context context, SessionInfo session, VoiceInfo voice, String label) throws IOException {
+        if (context == null || session == null || voice == null) {
+            return null;
+        }
+        final File dir = shareDir(context);
+        if (dir == null) {
+            return null;
+        }
+        final File out = new File(dir, safeShareName(session.id) + "_" + safeShareName(label) + ".wav");
+        renderVoice(session, voice, out);
+        return out;
     }
 
     /** Renders the common mix and saves it to Downloads/PengramCallRecordings. */
@@ -1110,11 +1324,17 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
 
     private static final class TrackReader implements Closeable {
         private final DataInputStream in;
+        private final long baseMs;
         boolean eof = true;
-        int nextOffsetMs;
+        long nextOffsetMs;
         byte[] nextPcm;
 
         TrackReader(File file) throws IOException {
+            this(file, 0);
+        }
+
+        TrackReader(File file, long baseOffsetMs) throws IOException {
+            baseMs = baseOffsetMs;
             in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)));
             final byte[] magic = new byte[MAGIC.length];
             in.readFully(magic);
@@ -1155,7 +1375,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 return;
             }
             final int offsetMs = getIntLE(head, 0);
-            nextOffsetMs = offsetMs;
+            nextOffsetMs = baseMs + offsetMs;
             nextPcm = pcm;
             eof = false;
         }

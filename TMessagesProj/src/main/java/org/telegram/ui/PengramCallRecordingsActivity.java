@@ -5,8 +5,11 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.media.MediaPlayer;
+import android.net.Uri;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.TextView;
@@ -14,6 +17,7 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
@@ -42,10 +46,18 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     private static final int ROW_PLAY_MIX = 3;
     private static final int ROW_DOWNLOAD_MIX = 4;
     private static final int ROW_DELETE = 5;
+    private static final int ROW_SHARE_MIX = 6;
+    private static final int ROW_SHARE_TRACKS = 7;
+    private static final int ROW_DELETE_SELECTED = 8;
+    private static final int ROW_CANCEL_SELECT = 9;
+    private static final int ROW_DELETE_ALL = 10;
     private static final int ID_BASE = 700000;
 
     private final ArrayList<PengramCallRecorder.SessionInfo> sessions = new ArrayList<>();
     private final HashSet<String> expanded = new HashSet<>();
+    private final HashSet<String> selectedIds = new HashSet<>();
+    private boolean selecting;
+    private int shareRequest;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "pengram-call-recordings");
         thread.setDaemon(true);
@@ -133,9 +145,21 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             items.add(UItem.asShadow(getString(R.string.PengramCallRecordingsEmpty)));
             return;
         }
+        if (selecting) {
+            items.add(UItem.asHeader(LocaleController.formatString(R.string.PengramCallRecordingSelected, selectedIds.size())));
+            final UItem deleteSelected = UItem.asButton(id++, R.drawable.msg_delete, getString(R.string.PengramCallRecordingDeleteSelected));
+            deleteSelected.intValue = ROW_DELETE_SELECTED;
+            deleteSelected.enabled = !selectedIds.isEmpty();
+            items.add(deleteSelected);
+            final UItem cancelSelect = UItem.asButton(id++, R.drawable.msg_cancel, getString(R.string.Cancel));
+            cancelSelect.intValue = ROW_CANCEL_SELECT;
+            items.add(cancelSelect);
+            items.add(UItem.asShadow(null));
+        }
         for (PengramCallRecorder.SessionInfo session : sessions) {
+            final boolean selected = selectedIds.contains(session.id);
             final UItem head = UItem.asSettingsCell(id++, R.drawable.msg_videocall,
-                    sessionTitle(session), sessionSubtitle(session));
+                    (selected ? "✓ " : "") + sessionTitle(session), sessionSubtitle(session));
             head.object = session;
             head.intValue = ROW_SESSION;
             items.add(head);
@@ -176,6 +200,18 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             download.intValue = ROW_DOWNLOAD_MIX;
             items.add(download);
 
+            final UItem shareMix = UItem.asSettingsCell(id++, R.drawable.msg_share,
+                    getString(R.string.PengramCallRecordingShareMix), getString(R.string.PengramCallRecordingShareMixSub));
+            shareMix.object = session;
+            shareMix.intValue = ROW_SHARE_MIX;
+            items.add(shareMix);
+
+            final UItem shareTracks = UItem.asSettingsCell(id++, R.drawable.msg_share,
+                    getString(R.string.PengramCallRecordingShareTracks), getString(R.string.PengramCallRecordingShareTracksSub));
+            shareTracks.object = session;
+            shareTracks.intValue = ROW_SHARE_TRACKS;
+            items.add(shareTracks);
+
             final UItem delete = UItem.asSettingsCell(id++, R.drawable.msg_delete,
                     getString(R.string.PengramCallRecordingDelete), null);
             delete.object = session;
@@ -183,6 +219,12 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             items.add(delete);
 
             items.add(UItem.asShadow(getString(R.string.PengramCallRecordingLibraryInfo)));
+        }
+        if (!selecting) {
+            items.add(UItem.asShadow(null));
+            final UItem deleteAll = UItem.asButton(id++, R.drawable.msg_delete, getString(R.string.PengramCallRecordingDeleteAll));
+            deleteAll.intValue = ROW_DELETE_ALL;
+            items.add(deleteAll);
         }
     }
 
@@ -192,7 +234,9 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             case ROW_SESSION: {
                 final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
                 if (session != null) {
-                    if (!expanded.remove(session.id)) {
+                    if (selecting) {
+                        toggleSelected(session);
+                    } else if (!expanded.remove(session.id)) {
                         expanded.add(session.id);
                     }
                     updateList();
@@ -228,6 +272,34 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
                 }
                 break;
             }
+            case ROW_SHARE_MIX: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    shareRecording(session, false);
+                }
+                break;
+            }
+            case ROW_SHARE_TRACKS: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    shareRecording(session, true);
+                }
+                break;
+            }
+            case ROW_DELETE_SELECTED: {
+                confirmDeleteMany(selectedSessions(), R.string.PengramCallRecordingDeleteSelected, R.string.PengramCallRecordingDeleteManyInfo);
+                break;
+            }
+            case ROW_CANCEL_SELECT: {
+                selecting = false;
+                selectedIds.clear();
+                updateList();
+                break;
+            }
+            case ROW_DELETE_ALL: {
+                confirmDeleteMany(new ArrayList<>(sessions), R.string.PengramCallRecordingDeleteAll, R.string.PengramCallRecordingDeleteAllInfo);
+                break;
+            }
             default:
                 break;
         }
@@ -235,7 +307,35 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
 
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        if (item.intValue == ROW_SESSION) {
+            final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+            if (session != null) {
+                selecting = true;
+                toggleSelected(session);
+                updateList();
+                return true;
+            }
+        }
         return false;
+    }
+
+    private void toggleSelected(PengramCallRecorder.SessionInfo session) {
+        if (!selectedIds.remove(session.id)) {
+            selectedIds.add(session.id);
+        }
+        if (selectedIds.isEmpty()) {
+            selecting = false;
+        }
+    }
+
+    private ArrayList<PengramCallRecorder.SessionInfo> selectedSessions() {
+        final ArrayList<PengramCallRecorder.SessionInfo> out = new ArrayList<>();
+        for (PengramCallRecorder.SessionInfo session : sessions) {
+            if (selectedIds.contains(session.id)) {
+                out.add(session);
+            }
+        }
+        return out;
     }
 
     // -------------------------------------------------------------- playback
@@ -406,6 +506,52 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         });
     }
 
+    private void confirmDeleteMany(ArrayList<PengramCallRecorder.SessionInfo> targets, int titleRes, int infoRes) {
+        if (targets == null || targets.isEmpty() || getParentActivity() == null) {
+            return;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(titleRes));
+        builder.setMessage(getString(infoRes));
+        builder.setPositiveButton(getString(R.string.Delete), (d, w) -> {
+            selecting = false;
+            selectedIds.clear();
+            executor.execute(() -> {
+                for (PengramCallRecorder.SessionInfo target : targets) {
+                    try {
+                        PengramCallRecorder.deleteSession(target);
+                    } catch (Exception e) {
+                        FileLog.e("PengramCallRecordings delete many", e);
+                    }
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (destroyed) {
+                        return;
+                    }
+                    sessions.removeAll(targets);
+                    for (PengramCallRecorder.SessionInfo target : targets) {
+                        expanded.remove(target.id);
+                    }
+                    if (playingKey != null) {
+                        for (PengramCallRecorder.SessionInfo target : targets) {
+                            if (playingKey.startsWith(target.id + ":")) {
+                                stopPlayback();
+                                break;
+                            }
+                        }
+                    }
+                    updateList();
+                });
+            });
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        final AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
+            ((TextView) dialog.getButton(AlertDialog.BUTTON_POSITIVE)).setTextColor(Theme.getColor(Theme.key_text_RedBold));
+        }
+    }
+
     private void confirmDelete(PengramCallRecorder.SessionInfo session) {
         if (getParentActivity() == null) {
             return;
@@ -435,6 +581,86 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
             ((TextView) dialog.getButton(AlertDialog.BUTTON_POSITIVE)).setTextColor(Theme.getColor(Theme.key_text_RedBold));
         }
+    }
+
+    private void shareRecording(PengramCallRecorder.SessionInfo session, boolean tracks) {
+        final Context context = getContext();
+        final Activity activity = getParentActivity();
+        if (context == null || activity == null || session == null || destroyed) {
+            return;
+        }
+        final int request = ++shareRequest;
+        showBulletin(R.string.PengramCallRecordingPreparing);
+        executor.execute(() -> {
+            Intent intent = null;
+            try {
+                if (tracks) {
+                    final ArrayList<File> wavFiles = new ArrayList<>();
+                    final File mix = PengramCallRecorder.renderShareMix(context, session);
+                    if (mix != null) {
+                        wavFiles.add(mix);
+                    }
+                    for (PengramCallRecorder.VoiceInfo voice : session.voices()) {
+                        if (!voice.hasAudio()) {
+                            continue;
+                        }
+                        final String label = peerName(voice.peerId, session);
+                        final File track = PengramCallRecorder.renderShareVoice(context, session, voice, label);
+                        if (track != null) {
+                            wavFiles.add(track);
+                        }
+                    }
+                    if (!wavFiles.isEmpty()) {
+                        final ArrayList<Uri> uris = new ArrayList<>();
+                        for (File wav : wavFiles) {
+                            final Uri uri = androidx.core.content.FileProvider.getUriForFile(context,
+                                    ApplicationLoader.getApplicationId() + ".provider", wav);
+                            if (uri != null) {
+                                uris.add(uri);
+                            }
+                        }
+                        if (!uris.isEmpty()) {
+                            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                            intent.setType("audio/wav");
+                            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                            intent.putExtra(Intent.EXTRA_TEXT, sessionTitle(session));
+                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        }
+                    }
+                } else {
+                    final File mix = PengramCallRecorder.renderShareMix(context, session);
+                    if (mix != null) {
+                        final Uri uri = androidx.core.content.FileProvider.getUriForFile(context,
+                                ApplicationLoader.getApplicationId() + ".provider", mix);
+                        if (uri != null) {
+                            intent = new Intent(Intent.ACTION_SEND);
+                            intent.setType("audio/wav");
+                            intent.putExtra(Intent.EXTRA_STREAM, uri);
+                            intent.putExtra(Intent.EXTRA_TEXT, sessionTitle(session));
+                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings share", e);
+            }
+            final Intent readyIntent = intent;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || request != shareRequest) {
+                    return;
+                }
+                if (readyIntent == null) {
+                    showBulletin(R.string.PengramCallRecordingShareFailed);
+                    return;
+                }
+                try {
+                    getParentActivity().startActivity(Intent.createChooser(readyIntent, getString(R.string.PengramCallRecordingShareTitle)));
+                } catch (Exception e) {
+                    FileLog.e("PengramCallRecordings share chooser", e);
+                    showBulletin(R.string.PengramCallRecordingShareFailed);
+                }
+            });
+        });
     }
 
     private void showBulletin(int stringResId) {

@@ -47,7 +47,7 @@ check("4 recorder consumes the tap", "implements PengramCallAudioTap.Listener" i
 
 # 2) Дорожки по участникам + свой голос + лимит
 check("5 per-ssrc track files", "createTrackLocked(ssrc)" in REC and '"t_"' in REC and ".pgr" in REC)
-check("6 timestamped PCM records", "putIntLE(head, 0, (int) offsetMs)" in REC and "MAX_RECORD_BYTES" in REC)
+check("6 timestamped PCM records", "putIntLE(head, 0, chunk.offsetMs)" in REC and "MAX_RECORD_BYTES" in REC)
 check("7 own voice behind setting", "ssrc == LiveCaptions.SSRC_SELF && !recordOwn" in REC
       and "isCallRecordingOwn()" in REC)
 check("8 storage limit from config", "sessionBytes + existingBytesAtStart > limitBytes" in REC
@@ -64,7 +64,8 @@ check("12 voice + mix rendering to WAV", "public static void renderVoice(Session
       and "public static void renderMix(SessionInfo session, File outWav)" in REC)
 check("13 mix downloadable to Downloads", "public static String exportMix(Context context, SessionInfo session)" in REC
       and '"PengramCallRecordings"' in REC and "MediaStore.Downloads" in REC)
-check("14 voices never shared out", "ACTION_SEND" not in REC and "ACTION_SEND" not in LIB)
+check("14 voices shared only via explicit library actions", "ACTION_SEND" in LIB and "ACTION_SEND" not in REC
+      and "renderShareMix" in REC and "renderShareVoice" in REC and "shareRecording" in LIB)
 check("15 library plays voices inside fork", "toggleVoice(session, voice)" in LIB
       and "PengramCallRecorder.renderVoice(session, voice, tmp)" in LIB
       and "new MediaPlayer()" in LIB)
@@ -104,10 +105,11 @@ check("28 broken fmt array gone", "new byte[16]" not in REC and "putShortLE(fmt"
 
 # 7) Recording survives minimizing: static owner + call poll in recorder
 check("29 recorder owns the call lifecycle", "public static PengramCallRecorder startForCall" in REC
-      and "getActiveForCall(ChatObject.Call call)" in REC)
-check("30 poll finalizes when call ends", "service.getGroupCall() == null" in REC and "pollCallParticipants" in REC)
+      and "getActiveForCall(int accountNum, ChatObject.Call call)" in REC)
+check("30 poll finalizes when call ends", "service.getGroupCall() != null" in REC and "pollCallParticipants" in REC
+      and "missingSinceMs" in REC and "markSelfStop()" in REC)
 check("31 activity start adopts via startForCall", "PengramCallRecorder.startForCall(account, chatId, selfId, call)" in GCA
-      and "PengramCallRecorder.getActiveForCall(call)" in GCA)
+      and "PengramCallRecorder.getActiveForCall(accountInstance.getCurrentAccount(), call)" in GCA)
 
 # 8) Per-chat button in the three-dot menu + settings control
 check("32 menu button item", "pengram_record_item = 15" in GCA
@@ -128,6 +130,29 @@ for name in ["PengramCallRecordingAuto", "PengramCallRecordingButton", "PengramC
     check(f"38 string RU {name}", f'name="{name}"' in RU)
 check("39 search index new rows", "{R.string.PengramCallRecordingAuto, PengramSettingsActivity.SECTION_MEDIA" in IDX
       and "{R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA" in IDX)
+
+# 9) No session spam: stable identity + self-stop cooldown + writer thread + continuous timeline
+check("40 stable session identity", "sameSessionParts(activeAccount, activeChatAbs, activeGroupId" in REC
+      and "lastSelfStopAtMs" in REC and "markSelfStop()" in REC)
+check("41 writer thread drains queue", "new LinkedBlockingQueue<>(4096)" in REC and "runWriter()" in REC
+      and "wt.join(3000)" in REC)
+check("42 batched frames get continuous timestamps", "t.nextMs" in REC and "SAMPLES_PER_MS" in REC
+      and 'FileLog.d("PengramCallRecorder: write queue full, chunk dropped")' in REC)
+check("43 poll survives transient gaps", "isHangingUp()" in REC and "isConference()" in REC
+      and "now - missingSinceMs >= 15000" in REC)
+check("44 activity latches self-stop", "pengramRecordManualOff = true" in GCA and "pengramRecordManualOn = false" in GCA
+      and "groupCallInstance != this" in GCA)
+check("45 long-press multi-select", "toggleSelected(session)" in LIB and "selectedIds" in LIB
+      and "return true;" in LIB and "ROW_DELETE_SELECTED" in LIB)
+check("46 delete all + selected", "ROW_DELETE_ALL" in LIB and "confirmDeleteMany" in LIB)
+check("47 share mix and tracks", "shareRecording(session, false)" in LIB and "shareRecording(session, true)" in LIB
+      and "ACTION_SEND_MULTIPLE" in LIB and "renderShareVoice" in LIB)
+for name in ["PengramCallRecordingShareMix", "PengramCallRecordingShareTracks", "PengramCallRecordingDeleteSelected",
+             "PengramCallRecordingDeleteAll", "PengramCallRecordingSelected"]:
+    check(f"48 string EN {name}", f'name="{name}"' in EN)
+    check(f"48 string RU {name}", f'name="{name}"' in RU)
+check("49 track base offsets in readers", "TrackReader(File file, long baseOffsetMs)" in REC
+      and "new TrackReader(t.file, t.offsetMs)" in REC and "t.offsetMs = ti.optLong" in REC)
 
 print()
 if fails:

@@ -2660,6 +2660,17 @@
     <string name="PengramCallRecordingButtonInfo">Показывает пункт записи в ⋯ меню группового звонка, чтобы включать запись для этого чата отдельно.</string>
     <string name="PengramCallRecordingMenu">Тихо записывать звонок</string>
     <string name="PengramCallRecordingMenuStop">Остановить тихую запись</string>
+    <string name="PengramCallRecordingShareMix">Переслать общий микс</string>
+    <string name="PengramCallRecordingShareMixSub">Для всех пользователей</string>
+    <string name="PengramCallRecordingShareTracks">Переслать дорожки Pengram</string>
+    <string name="PengramCallRecordingShareTracksSub">Микс + каждый голос отдельно</string>
+    <string name="PengramCallRecordingShareTitle">Переслать запись</string>
+    <string name="PengramCallRecordingShareFailed">Не удалось подготовить аудио для пересылки.</string>
+    <string name="PengramCallRecordingSelected">Выбрано: %1$d</string>
+    <string name="PengramCallRecordingDeleteSelected">Удалить выбранное</string>
+    <string name="PengramCallRecordingDeleteAll">Удалить все записи</string>
+    <string name="PengramCallRecordingDeleteManyInfo">Выбранные записи будут удалены с этого устройства.</string>
+    <string name="PengramCallRecordingDeleteAllInfo">Все записи звонков этого аккаунта будут удалены с этого устройства.</string>
     <string name="PengramPlayerFavoritesHeader">Любимые треки (❤️)</string>
     <string name="PengramPlayerFavorites">Кнопка «❤️» в плеере и уведомлении</string>
     <string name="PengramPlayerFavoritesInfo">Добавляет сердечко в плеер, мини-плеер и системное уведомление. По нажатию трек сразу сохраняется в ваш личный музыкальный канал или чат.</string>

@@ -10448,7 +10448,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     /** Silent Pengram call recording: same lifecycle as live captions, no indicator for other participants. */
     private void updatePengramCallRecording() {
         if (pengramCallRecorder == null) {
-            pengramCallRecorder = PengramCallRecorder.getActiveForCall(call);
+            pengramCallRecorder = PengramCallRecorder.getActiveForCall(accountInstance.getCurrentAccount(), call);
         }
         boolean recordingNow = pengramCallRecorder != null && pengramCallRecorder.isRecording();
         boolean want = false;
@@ -10520,8 +10520,16 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             return;
         }
         pengramRecordItemRunnable = () -> {
-            if (pengramCallRecorder == null || !pengramCallRecorder.isRecording() || groupCallInstance != this) {
+            if (groupCallInstance != this) {
                 pengramRecordItemRunnable = null;
+                return;
+            }
+            if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
+                // Stopped by itself (limit / call gone): don't let auto-start immediately respawn sessions in this call view.
+                pengramRecordManualOff = true;
+                pengramRecordManualOn = false;
+                pengramRecordItemRunnable = null;
+                updatePengramRecordItem();
                 return;
             }
             updatePengramRecordItem();
