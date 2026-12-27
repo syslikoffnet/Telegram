@@ -61,7 +61,9 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     private boolean liveTicking;
     // While a recording is running, its row shows a live clock: refresh the
     // list once a second (only when a loaded session is actually recording).
-    private final Runnable liveTickRunnable = () -> {
+    private final Runnable liveTickRunnable = this::onLiveTick;
+
+    private void onLiveTick() {
         if (destroyed || !liveTicking) {
             return;
         }
@@ -76,7 +78,7 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             updateList();
         }
         AndroidUtilities.runOnUIThread(liveTickRunnable, 1000);
-    };
+    }
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "pengram-call-recordings");
         thread.setDaemon(true);
