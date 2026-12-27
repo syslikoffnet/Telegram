@@ -373,7 +373,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_AVATAR_SHAPE = 1056;
     private static final int BTN_CHECKMARK_STYLE = 1057;
     private static final int BTN_ONLINE_BADGE_STYLE = 1058;
-    private static final int BTN_BUBBLE_SHADOW_MODE = 1059;
     private static final int BTN_CALC_CURRENCY = 1060;
     private static final int BTN_CALC_REFRESH_RATES = 1061;
     private static final int BTN_WEB_SEARCH_PREFIX = 1062;
@@ -5111,9 +5110,16 @@ public class PengramSettingsActivity extends UniversalFragment {
                         refreshBubbleStudioPreview();
                     }));
         }
-        items.add(UItem.asSettingsCell(BTN_BUBBLE_SHADOW_MODE, R.drawable.msg_customize,
-                getString(R.string.PengramBubbleShadowMode),
-                getString(PengramConfig.getBubbleShadowModeName(PengramConfig.getBubbleShadowMode()))));
+        final CharSequence[] shadowOptions = new CharSequence[PengramConfig.BUBBLE_SHADOW_COUNT];
+        for (int i = 0; i < shadowOptions.length; i++) {
+            shadowOptions[i] = getString(PengramConfig.getBubbleShadowModeName(i));
+        }
+        items.add(segmentedRow(getString(R.string.PengramBubbleShadowMode), shadowOptions,
+                PengramConfig.getBubbleShadowMode(), value -> {
+                    PengramConfig.setBubbleShadowMode(value);
+                    refreshBubbleStudioPreview();
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                }));
         if (PengramConfig.getBubbleShadowMode() != PengramConfig.BUBBLE_SHADOW_NONE) {
             items.add(UItem.asHeader(getString(R.string.PengramBubbleShadowStrength)));
             items.add(UItem.asIntSlideView(1, 20, PengramConfig.getBubbleShadowStrength(), 150,
@@ -6291,19 +6297,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                             if (appearanceDialogPreview != null) appearanceDialogPreview.invalidate();
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        });
-                return;
-            }
-            case BTN_BUBBLE_SHADOW_MODE: {
-                final CharSequence[] options = new CharSequence[PengramConfig.BUBBLE_SHADOW_COUNT];
-                for (int i = 0; i < options.length; i++) {
-                    options[i] = getString(PengramConfig.getBubbleShadowModeName(i));
-                }
-                showChoicePicker(getString(R.string.PengramBubbleShadowMode), options,
-                        PengramConfig.getBubbleShadowMode(), value -> {
-                            PengramConfig.setBubbleShadowMode(value);
-                            refreshBubbleStudioPreview();
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;

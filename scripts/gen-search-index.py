@@ -60,7 +60,7 @@ ROW_MARKERS = (
     "UItem.asSettingsCell(", "UItem.asButton(", "UItem.asCheck(",
     "UItem.asRadio(", "UItem.asRadio2(",
     "UItem.asRoundCheckbox(", "UItem.asExpandableSwitch(",
-    "sectionRow(", "aboutRow(",
+    "sectionRow(", "aboutRow(", "segmentedRow(", "pengramToggle(",
 )
 # всё, что функцией не является
 SKIP_MARKERS = (
