@@ -77,7 +77,10 @@ assert 'set.addAll(existing);' in history[idx_load:]
 assert 'accountMarks(account).put(dialogId, set);' in history[idx_load:]
 
 # --- 5. открытый чат перекрашивается сам ------------------------------------
-assert 'PengramHistory.marksEnabled(currentAccount)' in chat
+# Чтение меток НЕ гейтится marksEnabled (write-тумблерами): галочка
+# «сохранить для себя» ставит метку мимо них, и после перезахода в чат
+# призрак обязан читаться по кэшу даже при выключенных тумблерах.
+assert 'PengramHistory.marksEnabled(currentAccount)' not in chat
 assert 'PengramHistory.addChangeListener(pengramMarksListener)' in chat
 assert 'PengramHistory.removeChangeListener(pengramMarksListener)' in chat
 assert 'private void pengramRefreshMarkedCells()' in chat

@@ -96,6 +96,18 @@ def main():
     assert "messageObject.getDialogId(), messageObject.getId())) {" in msgcell
     assert "messageObject.pengramDeleted = true;" in msgcell.split("public void setMessageObject(MessageObject messageObject,", 1)[1].split("private boolean frozen;", 1)[0]
 
+    # 10. Чтение меток не гейтится marksEnabled (write-тумблерами удержания):
+    #     галочка «сохранить для себя» ставит метку мимо них, и после
+    #     перезахода в чат призрак обязан читаться по кэшу даже при
+    #     выключенных тумблерах. Раньше гейты в apply/синках/киках делали
+    #     его обычным сообщением (живой флаг хука это маскировал).
+    assert "marksEnabled(currentAccount)" not in chat
+    assert "marksEnabled(currentAccount)" not in msgcell
+    dcell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java")
+    assert "marksEnabled(currentAccount)" not in dcell
+    assert "enabled = chatMode == MODE_DEFAULT;" in chat
+    assert "known = mainLoaded && msgLoaded;" in chat
+
     print("PASS test-pengram-deleted-marks-integrity")
 
 

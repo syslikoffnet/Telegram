@@ -2100,12 +2100,16 @@ public class ChatActivity extends BaseFragment implements
         boolean known = false;
         boolean enabled = false;
         try {
-            enabled = chatMode == MODE_DEFAULT && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount);
+            // enabled — режим чтения (обычный чат), НЕ тумблеры записи:
+            // метка в кэше ставится и галочкой «сохранить для себя» мимо
+            // глобальных тумблеров, и обязана читаться всегда — иначе после
+            // перезахода в чат призрак воскресает обычным сообщением.
+            enabled = chatMode == MODE_DEFAULT;
             final long msgDid = message.getDialogId() != 0 ? message.getDialogId() : dialog_id;
             final boolean mainLoaded = org.telegram.messenger.PengramHistory.marksLoaded(currentAccount, dialog_id);
             final boolean msgLoaded = msgDid == dialog_id || org.telegram.messenger.PengramHistory.marksLoaded(currentAccount, msgDid);
-            known = !enabled || (mainLoaded && msgLoaded);
-            deleted = enabled && (org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, dialog_id, message.getId())
+            known = mainLoaded && msgLoaded;
+            deleted = (org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, dialog_id, message.getId())
                     || (msgDid != dialog_id && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId()))
                     || (mergeDialogId != 0 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, mergeDialogId, message.getId())));
         } catch (Throwable ignore) {}
@@ -2129,8 +2133,8 @@ public class ChatActivity extends BaseFragment implements
             final long burnedMsgDid = message.getDialogId() != 0 ? message.getDialogId() : dialog_id;
             final boolean burnedMainLoaded = org.telegram.messenger.PengramHistory.burnedLoaded(currentAccount, dialog_id);
             final boolean burnedMsgLoaded = burnedMsgDid == dialog_id || org.telegram.messenger.PengramHistory.burnedLoaded(currentAccount, burnedMsgDid);
-            burnedKnown = !enabled || (burnedMainLoaded && burnedMsgLoaded);
-            burned = enabled && (org.telegram.messenger.PengramHistory.isBurned(currentAccount, dialog_id, message.getId())
+            burnedKnown = burnedMainLoaded && burnedMsgLoaded;
+            burned = (org.telegram.messenger.PengramHistory.isBurned(currentAccount, dialog_id, message.getId())
                     || (burnedMsgDid != dialog_id && org.telegram.messenger.PengramHistory.isBurned(currentAccount, burnedMsgDid, message.getId()))
                     || (mergeDialogId != 0 && org.telegram.messenger.PengramHistory.isBurned(currentAccount, mergeDialogId, message.getId())));
         } catch (Throwable ignore) {}
@@ -2250,7 +2254,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean pengramRefreshMarksPosted;
 
     private void pengramRefreshMarkedCells() {
-        if (chatMode == MODE_DEFAULT && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
+        if (chatMode == MODE_DEFAULT) {
             // Settings can enable local retention while this fragment is already
             // alive; load marks now instead of waiting for a chat re-entry.
             org.telegram.messenger.PengramHistory.loadMarks(currentAccount, dialog_id, null);
@@ -5215,7 +5219,7 @@ public class ChatActivity extends BaseFragment implements
         Timer t = Timer.create("ChatActivity.createView");
         resetPengramSurfaceSignatures();
 
-        if (dialog_id != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)) {
+        if (dialog_id != 0) {
             // done от loadMarks/loadBurnedMarks (и merge-диалога) приходит
             // пачкой: одна полная перерисовка на пачку, а не до четырёх.
             final boolean[] refreshMarksUiPosted = {false};

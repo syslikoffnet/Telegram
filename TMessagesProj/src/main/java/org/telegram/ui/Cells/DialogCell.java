@@ -6175,8 +6175,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 && !(message.messageOwner instanceof TLRPC.TL_messageService)) {
             try {
                 final long msgDid = message.getDialogId();
-                if (msgDid != 0 && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
-                        && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId())) {
+                if (msgDid != 0 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, msgDid, message.getId())) {
                     message.pengramDeleted = true;
                 }
             } catch (Throwable ignore) {}

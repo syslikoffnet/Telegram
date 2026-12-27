@@ -12438,7 +12438,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         // и без этого призрак порой рисовался обычным сообщением.
         if (messageObject != null && !messageObject.pengramArchived
                 && !messageObject.pengramDeleted
-                && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
                 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, messageObject.getDialogId(), messageObject.getId())) {
             messageObject.pengramDeleted = true;
         }
@@ -16314,7 +16313,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         pengramMarkWidth = 0;
         int pengramMarkRes = 0;
         if (!currentMessageObject.pengramDeleted && !currentMessageObject.pengramArchived
-                && org.telegram.messenger.PengramHistory.marksEnabled(currentAccount)
                 && org.telegram.messenger.PengramHistory.isMarkedDeleted(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId())) {
             currentMessageObject.pengramDeleted = true;
         }

@@ -87,9 +87,11 @@ assert 'public static boolean keepInChat(int account, long dialogId' in history
 assert 'PengramLocalKeep.keepDeletedMessages() || shouldKeep(account, dialogId, ids)' in history
 assert 'public static boolean marksEnabled(int account)' in history
 assert 'PengramLocalKeep.keepDeletedMessages() || PengramConfig.isSavingDeleted(account)' in history
-# метки живут и в хранилище, и в открытом чате
-assert 'marksEnabled(currentAccount)' in chat
-assert 'PengramHistory.marksEnabled(currentAccount)' in chat
+# метки живут и в хранилище, и в открытом чате; чтение не гейтится
+# write-тумблерами (marksEnabled), иначе per-message галочка воскресала бы
+# обычным сообщением после перезахода в чат
+assert 'marksEnabled(currentAccount)' not in chat
+assert 'PengramHistory.marksEnabled(currentAccount)' not in chat
 assert 'notifyMarksChanged' in history
 assert 'PengramHistory.addChangeListener(pengramMarksListener)' in chat
 assert 'PengramHistory.removeChangeListener(pengramMarksListener)' in chat
