@@ -724,7 +724,10 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     /** Deserialise against the specified account, even if the user switches accounts mid-export. */
     public static TLRPC.Message deserialize(byte[] stored, int account) {
-        final byte[] data = unpack(stored);
+        return deserializeUnpacked(unpack(stored), account);
+    }
+
+    private static TLRPC.Message deserializeUnpacked(byte[] data, int account) {
         if (data == null || data.length == 0) {
             return null;
         }
@@ -762,6 +765,43 @@ public class PengramHistory extends SQLiteOpenHelper {
                 try { buffer.reuse(); } catch (Throwable ignore) {}
             }
         }
+    }
+
+    // ------------------------------------------------- кэш распакованных снимков
+    // Merge призраков и экран удалёнок декодируют одни и те же снимки при
+    // каждой загрузке/показе: распаковка (Inflater) — главный расход.
+    // Ключ включает длину и хэш сжатого blob: перезаписанный снимок даёт
+    // другой ключ и не может отдать старую распаковку.
+    private static final int SNAPSHOT_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+    private static final java.util.LinkedHashMap<String, byte[]> snapshotBytesCache =
+            new java.util.LinkedHashMap<>(64, 0.75f, true);
+    private static int snapshotBytesCacheSize;
+
+    /** Как {@link #deserialize(byte[], int)}, но с кэшем распакованных байт по (account,dialog,message). */
+    public static TLRPC.Message deserializeSnapshot(int account, long dialogId, int messageId, byte[] stored) {
+        if (stored == null || stored.length == 0) {
+            return null;
+        }
+        final String key = account + ":" + dialogId + ":" + messageId + ":" + stored.length + ":" + java.util.Arrays.hashCode(stored);
+        byte[] data;
+        synchronized (snapshotBytesCache) {
+            data = snapshotBytesCache.get(key);
+        }
+        if (data == null) {
+            data = unpack(stored);
+            if (data != null && data.length > 0 && data.length <= SNAPSHOT_CACHE_MAX_BYTES) {
+                synchronized (snapshotBytesCache) {
+                    final byte[] prev = snapshotBytesCache.put(key, data);
+                    snapshotBytesCacheSize += data.length - (prev != null ? prev.length : 0);
+                    while (snapshotBytesCacheSize > SNAPSHOT_CACHE_MAX_BYTES && !snapshotBytesCache.isEmpty()) {
+                        final java.util.Map.Entry<String, byte[]> eldest = snapshotBytesCache.entrySet().iterator().next();
+                        snapshotBytesCache.remove(eldest.getKey());
+                        snapshotBytesCacheSize -= eldest.getValue().length;
+                    }
+                }
+            }
+        }
+        return deserializeUnpacked(data, account);
     }
 
     // ------------------------------------------------- сжатие записей
@@ -1464,6 +1504,21 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     public static boolean hasMarks(int account, long dialogId) {
         final java.util.Set<Integer> set = fastMarksByDialog.get(marksKey(account, dialogId));
+        return set != null && !set.isEmpty();
+    }
+
+    /**
+     * Pengram: нужен ли merge призраков для диалога. Пока метки не загружены —
+     * да (снимки ищутся напрямую); загружены и пусты — нет: снимков в диалоге
+     * точно нет (loadMarks лечит метки из самих снимков), запрос в базу на
+     * каждой загрузке батча не нужен.
+     */
+    public static boolean shouldMergeDeletedSnapshots(int account, long dialogId) {
+        final Long key = marksKey(account, dialogId);
+        if (!marksLoadedDialogs.contains(key)) {
+            return true;
+        }
+        final java.util.Set<Integer> set = fastMarksByDialog.get(key);
         return set != null && !set.isEmpty();
     }
 

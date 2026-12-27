@@ -34,7 +34,7 @@ check("6 window from batch ids", "Math.min(minId, mo.getId())" in mb and "Math.m
 check("7 dedup against loaded", "present.contains(snapshot.messageId)" in mb)
 check("8 own-deleted skipped", "isUserDeleted(currentAccount, dialog_id, snapshot.messageId)" in mb)
 check("9 ghost marked + not stock-deleted", "ghost.pengramDeleted = true" in mb and "ghost.deleted = false" in mb)
-check("10 snapshot deserialized", "deserialize(snapshot.data, currentAccount)" in mb)
+check("10 snapshot deserialized", "deserializeSnapshot(currentAccount, dialog_id, snapshot.messageId, snapshot.data)" in mb)
 check("11 saved media copy attached", "pengramUseSavedMediaCopy(ghost)" in mb)
 check("12 topic gate", "ghostTopId != threadMessageId" in mb and "ghostTopId != 0" in mb)
 check("13 inserted into batch", "messArr.add(insertAt, ghost)" in mb)

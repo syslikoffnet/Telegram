@@ -617,6 +617,13 @@ public class PengramHistoryChatActivity extends BaseFragment {
                     built.put(entry.rowId * 2 + 1, prev);
                 }
             }
+            if (current != null) {
+                // Собранному сообщению blob'ы больше не нужны: освобождаем
+                // память экрана. Fallback-путь не пострадает — prebuilt уже
+                // есть в карте, а текстовую версию он построит по entry.text.
+                entry.data = null;
+                entry.prevData = null;
+            }
         }
         return built;
     }
@@ -625,12 +632,12 @@ public class PengramHistoryChatActivity extends BaseFragment {
         try {
             TLRPC.Message message = null;
             if (previous && entry.prevData != null) {
-                message = PengramHistory.deserialize(entry.prevData, currentAccount);
+                message = PengramHistory.deserializeSnapshot(currentAccount, entry.dialogId, entry.messageId, entry.prevData);
                 if (message != null && !TextUtils.isEmpty(entry.prevMediaPath)) {
                     message.attachPath = entry.prevMediaPath;
                 }
             } else if (!previous && entry.data != null && TextUtils.equals(text, entry.text)) {
-                message = PengramHistory.deserialize(entry.data, currentAccount);
+                message = PengramHistory.deserializeSnapshot(currentAccount, entry.dialogId, entry.messageId, entry.data);
             }
             if (message == null) {
                 if (TextUtils.isEmpty(text)) {
@@ -673,12 +680,12 @@ public class PengramHistoryChatActivity extends BaseFragment {
         try {
             TLRPC.Message message = null;
             if (previous && entry.prevData != null) {
-                message = PengramHistory.deserialize(entry.prevData, currentAccount);
+                message = PengramHistory.deserializeSnapshot(currentAccount, entry.dialogId, entry.messageId, entry.prevData);
                 if (message != null && !TextUtils.isEmpty(entry.prevMediaPath)) {
                     message.attachPath = entry.prevMediaPath;
                 }
             } else if (!previous && entry.data != null && TextUtils.equals(text, entry.text)) {
-                message = PengramHistory.deserialize(entry.data, currentAccount);
+                message = PengramHistory.deserializeSnapshot(currentAccount, entry.dialogId, entry.messageId, entry.data);
             }
             if (message == null) {
                 if (TextUtils.isEmpty(text)) {

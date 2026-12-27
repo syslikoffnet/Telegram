@@ -2085,6 +2085,9 @@ public class ChatActivity extends BaseFragment implements
      */
     private void pengramMergeDeletedSnapshots(ArrayList<MessageObject> messArr) {
         try {
+            if (!org.telegram.messenger.PengramHistory.shouldMergeDeletedSnapshots(currentAccount, dialog_id)) {
+                return;
+            }
             int minId = Integer.MAX_VALUE;
             int maxId = 0;
             final java.util.HashSet<Integer> present = new java.util.HashSet<>();
@@ -2117,7 +2120,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 final MessageObject ghost;
                 try {
-                    final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserialize(snapshot.data, currentAccount);
+                    final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserializeSnapshot(currentAccount, dialog_id, snapshot.messageId, snapshot.data);
                     if (ghostMessage == null || ghostMessage.id != snapshot.messageId || ghostMessage.date == 0
                             || ghostMessage instanceof TLRPC.TL_messageEmpty) {
                         continue;
