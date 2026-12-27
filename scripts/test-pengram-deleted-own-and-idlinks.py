@@ -4,8 +4,11 @@
 Корень бага: обычный диалог удаления при снятой галочке «сохранить у себя»
 (дефолт) ставил guardUserDeleted — и все пути (storage, canRetain, keepInChat,
 UI-путь) отказывали, хотя глобальные тумблеры сохранения были включены.
-Теперь без галочки решает глобальная политика (forgetGuard снимает только
-устаревшие гарды), а жёсткое «не сохранять локально» живёт отдельным
+Теперь без галочки ЧУЖИЕ сообщения решает глобальная политика (forgetGuard
+снимает только устаревшие гарды), а СВОИ — жёсткий guardUserDeleted только
+по своим id (isOut): пользователь явно удалил своё без «сохранить у себя» —
+оно обязано исчезнуть, а не оставаться в чате по глобальной политике.
+Жёсткое «не сохранять локально» для всех сообщений живёт отдельным
 purge-путём в ChatActivity. tg://user?id=… раньше падал в unsupportedUrl —
 теперь парсится в dialogId и после PengramPeerId.resolve открывает профиль.
 """
@@ -29,15 +32,22 @@ def main():
     assert 'PengramHistory.guardSaveForMyself(currentAccount, targetDialogId, ids);' in alerts
     assert 'PengramHistory.forgetGuard(currentAccount, thisDialogId, ids);' in alerts
     assert 'PengramHistory.forgetGuard(currentAccount, targetDialogId, ids);' in alerts
-    assert 'PengramHistory.guardUserDeleted(' not in alerts, \
-        'стоковый диалог удаления не должен вызывать guardUserDeleted: это отменяет глобальное сохранение своих удалёнок'
+    # guardUserDeleted в диалоге — ТОЛЬКО по своим id (isOut) без галочки:
+    # свои удалённые без «сохранить у себя» обязаны исчезать по-настоящему,
+    # а чужие по-прежнему решает глобальная политика.
+    assert 'PengramHistory.guardUserDeleted(currentAccount, thisDialogId, ownIds);' in alerts
+    assert 'PengramHistory.guardUserDeleted(currentAccount, targetDialogId, ownIds);' in alerts
+    assert alerts.count('PengramHistory.guardUserDeleted(') == 2, \
+        'guardUserDeleted в диалоге — только по своим id, не по всей выборке'
+    assert 'messageObject.isOut()' in alerts and 'selectedMessage.isOut()' in alerts
+    assert 'selectedValue.isOut()' in alerts
 
     # 2. Явный purge-путь «удалить не сохраняя локально» цел и по-прежнему жёсток.
     assert 'PengramHistory.guardUserDeleted(getCurrentAccount(), getDialogId(), ids);' in chat
     assert 'PengramHistory.purgeMessages(getCurrentAccount(), getDialogId(), ids);' in chat
 
-    # 3. Политика удержания по-прежнему уважает guard (purge), но не блокирует
-    #    обычные свои удаления: guard ставит только purge-путь выше.
+    # 3. Политика удержания по-прежнему уважает guard: его ставят purge-путь
+    #    и удаление СВОИХ сообщений без галочки (только по своим id, п.1).
     start = history.index('public static boolean canRetainDeletedMessage')
     body = history[start:start + 2600]
     assert 'isUserDeleted(account, dialogId, message.id)' in body
@@ -71,8 +81,8 @@ def main():
     assert 'purgeMessages(account, dialogId, ghosts);' in gbody
     assert 'isRealId(id)' in gbody
 
-    print('OK: свои удаления следуют глобальной политике (guard только у purge), '
-          'tg://user?id=… открывает профиль по ID через PengramPeerId.resolve')
+    print('OK: свои без галочки удаляются по-настоящему (guard только по своим id), '
+          'чужие решает глобальная политика; tg://user?id=… открывает профиль по ID')
 
 
 if __name__ == '__main__':

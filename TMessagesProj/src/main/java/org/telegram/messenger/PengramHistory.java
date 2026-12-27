@@ -1079,8 +1079,11 @@ public class PengramHistory extends SQLiteOpenHelper {
                     }
                     for (Integer id : committed) publishDeletedMark(account, dialogId, id);
                     if (!committed.isEmpty()) notifyMarksChanged();
-                    if (!missingSnapshot.isEmpty() && attempt < 3) {
-                        AndroidUtilities.runOnUIThread(() -> markDeletedAttempt(account, dialogId, missingSnapshot, attempt + 1), 300L * (attempt + 1));
+                    // Снимок может ехать в единственном executor-е за батчами
+                    // истории чата минутами: окно повторов — до ~2 минут, не 1.8с.
+                    if (!missingSnapshot.isEmpty() && attempt < 10) {
+                        final long backoff = Math.min(26000L, 300L << attempt);
+                        AndroidUtilities.runOnUIThread(() -> markDeletedAttempt(account, dialogId, missingSnapshot, attempt + 1), backoff);
                     }
                 } catch (Throwable e) {
                     FileLog.e(e);
@@ -1439,10 +1442,9 @@ public class PengramHistory extends SQLiteOpenHelper {
             return;
         }
         final Long key = marksKey(account, dialogId);
-        if (marksLoadedDialogs.contains(key)) {
-            if (done != null) AndroidUtilities.runOnUIThread(done);
-            return;
-        }
+        // Повторный проход после кулдауна обязателен: heal добирает снимки,
+        // опоздавшие в executor уже после первой загрузки (иначе призрак
+        // после перезахода в чат выглядел обычным до перезапуска процесса).
         final Long marksCooldownUntil = marksLoadCooldownUntil.get(key);
         if (marksCooldownUntil != null && marksCooldownUntil > System.currentTimeMillis()) {
             if (done != null) AndroidUtilities.runOnUIThread(done);
@@ -1551,7 +1553,7 @@ public class PengramHistory extends SQLiteOpenHelper {
                 marksLoadingDialogs.remove(key);
                 if (published) {
                     marksLoadFailures.remove(key);
-                    marksLoadCooldownUntil.remove(key);
+                    marksLoadCooldownUntil.put(key, System.currentTimeMillis() + 15000L);
                     notifyMarksChanged();
                 } else if (querySucceeded) {
                     // A clear/unmark raced this query. Re-read after its queued

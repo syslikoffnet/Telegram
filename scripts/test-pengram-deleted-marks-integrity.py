@@ -33,7 +33,9 @@ def main():
     assert '"SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ?"' in hist
     assert "h.message_id=deleted_marks.message_id AND h.action=0)" in hist
     # Пишущая сторона осталась строгой: новую метку без снимка не ставим,
-    # но и не дропаем молча — markDeleted повторяется до 3 раз с задержкой.
+    # но и не дропаем молча — markDeleted повторяется с растущим бэкоффом
+    # до ~2 минут (снимок может ехать за батчами истории в единственном
+    # executor-е), а loadMarks перезапускает heal по кулдауну при перезаходе.
     assert "AND data IS NOT NULL LIMIT 1" in hist
     assert "missingSnapshot" in hist and "markDeletedAttempt" in hist
 
@@ -112,6 +114,17 @@ def main():
     assert "marksEnabled(currentAccount)" not in dcell
     assert "enabled = chatMode == MODE_DEFAULT;" in chat
     assert "known = mainLoaded && msgLoaded;" in chat
+
+    # 5. Метка не теряется после перезахода (каналы/группы/личка):
+    # heal перезапускается по кулдауну 15с вместо «один раз за процесс»,
+    # окно повторов метки широкое, а канальный оверлоад storage удерживает
+    # призраков и исключает их из DELETE (раньше сносил строку безусловно).
+    storage = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java")
+    assert "marksLoadCooldownUntil.put(key, System.currentTimeMillis() + 15000L)" in hist
+    assert "300L << attempt" in hist and "attempt < 10" in hist
+    assert "pengramRetainDeletedChannelMessage" in storage
+    assert "AND mid NOT IN (" in storage
+    assert '"SELECT uid, data, read_state, out, mention, mid FROM messages_v2 WHERE uid = %d AND mid <= %d"' in storage
 
     print("PASS test-pengram-deleted-marks-integrity")
 

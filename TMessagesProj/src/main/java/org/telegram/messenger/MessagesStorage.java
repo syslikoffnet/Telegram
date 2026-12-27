@@ -16803,6 +16803,28 @@ public class MessagesStorage extends BaseController {
         return null;
     }
 
+    /** Pengram: удержание призрака в канальном удалении — тот же гейт, что в обычном пути */
+    private boolean pengramRetainDeletedChannelMessage(long did, int mid, TLRPC.Message message) {
+        try {
+            if (mid <= 0 || message == null || !PengramHistory.canRetainDeletedMessage(currentAccount, did, message)) {
+                return false;
+            }
+            pengramSaveDeletedMedia(did, message);
+            final byte[] snapshot = PengramHistory.serialize(message);
+            if (snapshot == null) {
+                return false;
+            }
+            final long fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : did;
+            PengramHistory.save(currentAccount, did, mid, fromId, message.date, PengramHistory.ACTION_DELETED,
+                    PengramHistory.describe(message), null, message.out, snapshot);
+            PengramHistory.markDeleted(currentAccount, did, java.util.Collections.singletonList(mid));
+            return PengramHistory.keepInChat(currentAccount, did, java.util.Collections.singletonList(mid));
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+
     private ArrayList<Long> markMessagesAsDeletedInternal(long channelId, int mid, boolean deleteFiles) {
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
@@ -16813,9 +16835,10 @@ public class MessagesStorage extends BaseController {
             ArrayList<File> filesToDelete = new ArrayList<>();
             ArrayList<String> namesToDelete = new ArrayList<>();
             ArrayList<Pair<Long, Integer>> idsToDelete = new ArrayList<>();
+            final ArrayList<Integer> pengramRetainedMids = new ArrayList<>();
             long currentUser = getUserConfig().getClientUserId();
 
-            cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, out, mention FROM messages_v2 WHERE uid = %d AND mid <= %d", -channelId, mid));
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, out, mention, mid FROM messages_v2 WHERE uid = %d AND mid <= %d", -channelId, mid));
 
             try {
                 while (cursor.next()) {
@@ -16836,14 +16859,24 @@ public class MessagesStorage extends BaseController {
                             }
                         }
                     }
-                    if (!DialogObject.isEncryptedDialog(did) && !deleteFiles) {
-                        continue;
-                    }
                     NativeByteBuffer data = cursor.byteBufferValue(1);
+                    TLRPC.Message message = null;
                     if (data != null) {
-                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                         message.readAttachPath(data, getUserConfig().clientUserId);
                         data.reuse();
+                    }
+                    // Pengram: канальный оверлоад раньше сносил строку безусловно —
+                    // призрак жил только пока чат был открыт. Удерживаем по той же
+                    // политике, что и обычный путь, и исключаем из DELETE ниже.
+                    boolean pengramRetained = false;
+                    if (message != null && !DialogObject.isEncryptedDialog(did)) {
+                        pengramRetained = pengramRetainDeletedChannelMessage(did, cursor.intValue(5), message);
+                        if (pengramRetained) {
+                            pengramRetainedMids.add(cursor.intValue(5));
+                        }
+                    }
+                    if (message != null && !pengramRetained && (deleteFiles || DialogObject.isEncryptedDialog(did))) {
                         addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
                     }
                 }
@@ -16908,10 +16941,11 @@ public class MessagesStorage extends BaseController {
                 cursor = null;
             }
 
-            database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
+            final String pengramRetainedExclude = pengramRetainedMids.isEmpty() ? "" : " AND mid NOT IN (" + TextUtils.join(",", pengramRetainedMids) + ")";
+            database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE uid = %d AND mid <= %d%s", -channelId, mid, pengramRetainedExclude)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM widget_state WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM widget_heights WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
-            database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
+            database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE uid = %d AND mid <= %d%s", -channelId, mid, pengramRetainedExclude)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "UPDATE media_counts_v2 SET old = 1 WHERE uid = %d", -channelId)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "UPDATE media_counts_topics SET old = 1 WHERE uid = %d", -channelId)).stepThis().dispose();

@@ -2302,7 +2302,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         boolean forwardFromMyNameArg,
         boolean hideCaptionArg,
         boolean notify,
-        int scheduleDate,
+        int scheduleDateArg,
         int scheduleRepeatPeriod,
         MessageObject replyToTopMsg,
         int video_timestamp,
@@ -2314,11 +2314,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return 0;
         }
         // Pengram: та же «отложка» для пересылок — доставит сервер в срок.
-        if (scheduleDate == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
+        // Эффективная дата — в final-локал: параметр scheduleDate захватывают
+        // лямбды ниже по методу, переприсваивать его нельзя (сборка #642).
+        final int scheduleDate = (scheduleDateArg == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
                 && monoForumPeerId == 0 && suggestionParams == null && payStars == 0
-                && !DialogObject.isEncryptedDialog(peer)) {
-            scheduleDate = (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 30);
-        }
+                && !DialogObject.isEncryptedDialog(peer))
+                ? (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 30) : scheduleDateArg;
         // Pengram: то, что сервер переслать не даст (защищённые чаты, секретные,
         // удалёнки, одноразовые медиа), отправляем копией от своего лица
         if (PengramCopySender.shouldCopy(messages, peer)) {
@@ -4593,7 +4594,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         TLRPC.ReplyMarkup replyMarkup = sendMessageParams.replyMarkup;
         HashMap<String, String> params = sendMessageParams.params;
         boolean notify = sendMessageParams.notify;
-        int scheduleDate = sendMessageParams.scheduleDate;
+        int scheduleDateArg = sendMessageParams.scheduleDate;
         int scheduleRepeatPeriod = sendMessageParams.scheduleRepeatPeriod;
         int ttl = sendMessageParams.ttl;
         Object parentObject = sendMessageParams.parentObject;
@@ -4615,8 +4616,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         // Pengram: «отложка» призрака — не локальный холд (он всё равно светил
         // онлайн в момент живой отправки), а штатная отложенная отправка:
         // сервер доставит сообщение сам в срок, клиент ничего не «шлёт» —
-        // в паре с призраком ваш онлайн почти не появляется.
-        if (scheduleDate == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
+        // в паре с призраком ваш онлайн почти не появляется. Эффективная дата
+        // в final-локал: scheduleDate захватывают лямбды ниже по методу.
+        final int scheduleDate = (scheduleDateArg == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
                 && retryMessageObject == null && quick_reply_shortcut == null && quick_reply_shortcut_id == 0
                 && sendingStory == null && replyToStoryItem == null
                 && invoice == null && poll == null && todo == null && game == null
@@ -4624,9 +4626,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 && sendMessageParams.dice_stake == 0 && sendMessageParams.payStars == 0 && sendMessageParams.stars == 0
                 && sendMessageParams.richMessage == null && sendMessageParams.suggestionParams == null
                 && sendMessageChatArguments.welcomeMessageChatId == 0
-                && !DialogObject.isEncryptedDialog(peer)) {
-            final boolean withMedia = photo != null || document != null || location != null;
-            scheduleDate = (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + (withMedia ? 30 : 20));
+                && !DialogObject.isEncryptedDialog(peer))
+                ? (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime()
+                        + (photo != null || document != null || location != null ? 30 : 20))
+                : scheduleDateArg;
+        if (scheduleDate != scheduleDateArg) {
             sendMessageParams.scheduleDate = scheduleDate;
         }
 

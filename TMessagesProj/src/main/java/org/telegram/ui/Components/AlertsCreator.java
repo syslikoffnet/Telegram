@@ -8135,6 +8135,7 @@ public class AlertsCreator {
             if (selectedMessage != null) {
                 ArrayList<MessageObject> ephemeralMessages = new ArrayList<>();
                 ids = new ArrayList<>();
+                ArrayList<Integer> ownIds = null;
                 ArrayList<Long> random_ids = null;
                 if (selectedGroup != null) {
                     for (int a = 0; a < selectedGroup.messages.size(); a++) {
@@ -8145,6 +8146,10 @@ public class AlertsCreator {
                         }
 
                         ids.add(messageObject.getId());
+                        if (messageObject.isOut()) {
+                            if (ownIds == null) ownIds = new ArrayList<>();
+                            ownIds.add(messageObject.getId());
+                        }
                         if (encryptedChat != null && messageObject.messageOwner.random_id != 0 && messageObject.type != 10) {
                             if (random_ids == null) {
                                 random_ids = new ArrayList<>();
@@ -8157,6 +8162,10 @@ public class AlertsCreator {
                         ephemeralMessages.add(selectedMessage);
                     } else {
                         ids.add(selectedMessage.getId());
+                        if (selectedMessage.isOut()) {
+                            if (ownIds == null) ownIds = new ArrayList<>();
+                            ownIds.add(selectedMessage.getId());
+                        }
                         if (encryptedChat != null && selectedMessage.messageOwner.random_id != 0 && selectedMessage.type != 10) {
                             random_ids = new ArrayList<>();
                             random_ids.add(selectedMessage.messageOwner.random_id);
@@ -8176,6 +8185,12 @@ public class AlertsCreator {
                         // с меткой и прозрачностью, выключено — удаляются штатно.
                         // Жёсткое «не сохранять локально» — только отдельный purge-путь.
                         org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, thisDialogId, ids);
+                        // Pengram: СВОИ сообщения без галочки «сохранить у себя» —
+                        // удаляем по-настоящему: явное удаление своих сильнее
+                        // глобальной политики (иначе своё удалённое остаётся в чате).
+                        if (ownIds != null && !ownIds.isEmpty()) {
+                            org.telegram.messenger.PengramHistory.guardUserDeleted(currentAccount, thisDialogId, ownIds);
+                        }
                         // Pengram: уже помеченный «призрак» при повторном удалении
                         // сносится полностью (guard + purge только для таких id).
                         org.telegram.messenger.PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, thisDialogId, ids);
@@ -8188,8 +8203,14 @@ public class AlertsCreator {
             } else {
                 for (int a = 1; a >= 0; a--) {
                     ids = new ArrayList<>();
+                    ArrayList<Integer> ownIds = null;
                     for (int b = 0; b < selectedMessages[a].size(); b++) {
                         ids.add(selectedMessages[a].keyAt(b));
+                        final MessageObject selectedValue = selectedMessages[a].valueAt(b);
+                        if (selectedValue != null && selectedValue.isOut()) {
+                            if (ownIds == null) ownIds = new ArrayList<>();
+                            ownIds.add(selectedMessages[a].keyAt(b));
+                        }
                     }
                     ArrayList<Long> random_ids = null;
                     if (encryptedChat != null) {
@@ -8209,6 +8230,10 @@ public class AlertsCreator {
                         // галочки НЕ ставим guardUserDeleted и не затираем
                         // включённое сохранение; чистим только устаревшие гарды.
                         org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, targetDialogId, ids);
+                        // Pengram: свои без галочки — по-настоящему (guard только по своим id).
+                        if (ownIds != null && !ownIds.isEmpty()) {
+                            org.telegram.messenger.PengramHistory.guardUserDeleted(currentAccount, targetDialogId, ownIds);
+                        }
                         // Pengram: та же полная зачистка уже помеченных «призраков»
                         // при пакетном удалении.
                         org.telegram.messenger.PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, targetDialogId, ids);
