@@ -1225,7 +1225,7 @@ public class PengramSettingsActivity extends UniversalFragment {
                         "forward*", "trackForward*"};
             case SECTION_FREEDOM:
                 return new String[]{"allowForwards", "allowScreenshots", "noScreenshotNotify", "hideAds",
-                        "localPremium*", "backgroundMode", "backgroundSilentIcon", "notificationIconStyle", "antiCrash*"};
+                        "localPremium*", "backgroundMode", "backgroundSilentIcon", "notificationIconStyle", "antiCrash*", "hideSponsoredMessages"};
             case SECTION_MEDIA:
                 return new String[]{"media*", "saveDeletedMedia", "voiceChanger*", "voiceAmbience*", "trackForward*", "disableVoiceProximity"};
             case SECTION_GENERAL:
@@ -1271,6 +1271,17 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(aboutRow(R.string.PengramAboutAbi, org.telegram.messenger.PengramVersion.abi()));
         items.add(UItem.asButton(BTN_ABOUT_COPY, R.drawable.msg_copy, getString(R.string.PengramAboutCopy)));
         items.add(UItem.asShadow(getString(R.string.PengramAboutCopyInfo)));
+
+        // отчёты о вылетах — тоже для баг-репорта, поэтому живут рядом с «О программе»
+        // причина вылета уходит в буфер обмена прямо в момент падения
+        items.add(UItem.asHeader(getString(R.string.PengramCrashReports)));
+        items.add(UItem.asCheck(BTN_CRASH_AUTOCOPY, getString(R.string.PengramCrashAutoCopy))
+                .setChecked(org.telegram.messenger.PengramCrashReport.isCopyEnabled()));
+        items.add(UItem.asSettingsCell(BTN_CRASH_REPORTS, R.drawable.msg_report,
+                getString(R.string.PengramCrashReports),
+                org.telegram.ui.Components.PengramCrashDialogs.summary()));
+        items.add(UItem.asShadow(LocaleController.formatString(R.string.PengramCrashReportsInfo,
+                String.valueOf(org.telegram.messenger.PengramCrashReport.LIMIT))));
 
         items.add(UItem.asHeader(getString(R.string.PengramResetHeader)));
         items.add(UItem.asButton(BTN_RESET_ALL, R.drawable.msg_reset, getString(R.string.PengramResetAll)).red());
@@ -2383,7 +2394,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(checkInfo(PengramConfig.KEY_VIBRATION, true, getString(R.string.PengramVibration), getString(R.string.PengramVibrationInfo)));
         items.add(checkInfo(PengramConfig.KEY_SHOW_ACCOUNTS_SETTINGS, false, getString(R.string.PengramShowAccountsSettings), getString(R.string.PengramShowAccountsSettingsInfo)));
         items.add(checkInfo(PengramConfig.KEY_ZALGO, false, zalgoTitle(), zalgoInfo()));
-        items.add(checkInfo(PengramConfig.KEY_HIDE_SPONSORED, false, getString(R.string.PengramHideSponsored), getString(R.string.PengramHideSponsoredInfo)));
         items.add(UItem.asShadow(getString(R.string.PengramGeneralInfo)));
 
         // Имя устройства: сервер видит его в «Активных сеансах». Строка
@@ -3848,18 +3858,10 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
         items.add(UItem.asShadow(getString(R.string.PengramAntiCrashInfo)));
 
-        // отчёт о вылете: причина уходит в буфер обмена прямо в момент падения
-        items.add(UItem.asHeader(getString(R.string.PengramCrashReports)));
-        items.add(UItem.asCheck(BTN_CRASH_AUTOCOPY, getString(R.string.PengramCrashAutoCopy))
-                .setChecked(org.telegram.messenger.PengramCrashReport.isCopyEnabled()));
-        items.add(UItem.asSettingsCell(BTN_CRASH_REPORTS, R.drawable.msg_report,
-                getString(R.string.PengramCrashReports),
-                org.telegram.ui.Components.PengramCrashDialogs.summary()));
-        items.add(UItem.asShadow(LocaleController.formatString(R.string.PengramCrashReportsInfo,
-                String.valueOf(org.telegram.messenger.PengramCrashReport.LIMIT))));
-
         items.add(UItem.asHeader(getString(R.string.PengramAdsHeader)));
         items.add(UItem.asCheck(BTN_ADS, getString(R.string.PengramHideAds)).setChecked(PengramConfig.hideAds));
+        // спонсорские посты — тоже реклама, поэтому переехали сюда из «Основного»
+        items.add(checkInfo(PengramConfig.KEY_HIDE_SPONSORED, false, getString(R.string.PengramHideSponsored), getString(R.string.PengramHideSponsoredInfo)));
         items.add(UItem.asShadow(getString(R.string.PengramAdsInfo)));
 
         items.add(UItem.asHeader(getString(R.string.PengramPremiumHeader)));

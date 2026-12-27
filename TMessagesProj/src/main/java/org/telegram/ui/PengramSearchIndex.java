@@ -22,6 +22,8 @@ public final class PengramSearchIndex {
             {R.string.PengramAboutSystem, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
             {R.string.PengramAboutAbi, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
             {R.string.PengramAboutCopy, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, R.string.PengramAboutCopyInfo},
+            {R.string.PengramCrashAutoCopy, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramCrashReports, 0, 0},
+            {R.string.PengramCrashReports, PengramSettingsActivity.SECTION_ABOUT, 0, 0, R.string.PengramCrashReportsInfo},
             {R.string.PengramResetAll, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramResetHeader, 0, R.string.PengramResetAllInfo},
             {R.string.PengramSectionAppearance, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupLook, 0, 0},
             {R.string.PengramSectionGhost, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
@@ -47,7 +49,6 @@ public final class PengramSearchIndex {
             {R.string.PengramTimeSeconds, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramTimeSecondsInfo},
             {R.string.PengramVibration, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramVibrationInfo},
             {R.string.PengramShowAccountsSettings, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramShowAccountsSettingsInfo},
-            {R.string.PengramHideSponsored, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramHideSponsoredInfo},
             {R.string.PengramDeviceSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceSpoofInfo},
             {R.string.PengramDeviceModel, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
             {R.string.PengramDeviceVersion, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceVersionInfo},
@@ -129,9 +130,8 @@ public final class PengramSearchIndex {
             {R.string.PengramAntiCrashJournalEnabled, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
             {R.string.PengramAntiCrashStats, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
             {R.string.PengramAntiCrashLog, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
-            {R.string.PengramCrashAutoCopy, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramCrashReports, 0, 0},
-            {R.string.PengramCrashReports, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramCrashReportsInfo},
             {R.string.PengramHideAds, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAdsHeader, 0, 0},
+            {R.string.PengramHideSponsored, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAdsHeader, 0, R.string.PengramHideSponsoredInfo},
             {R.string.PengramLocalPremium, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
             {R.string.PengramLocalPremiumStatus, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
             {R.string.PengramNotificationIcon, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
@@ -515,6 +515,8 @@ public final class PengramSearchIndex {
             0x3fe8feff, // PengramAboutSystem (SECTION_ABOUT)
             0x3f024fd2, // PengramAboutAbi (SECTION_ABOUT)
             0x3a820691, // PengramAboutCopy (SECTION_ABOUT)
+            0x3aa76296, // PengramCrashAutoCopy (SECTION_ABOUT)
+            0x1fb78ecd, // PengramCrashReports (SECTION_ABOUT)
             0x14bc12c1, // PengramResetAll (SECTION_ABOUT)
             0x3b05b958, // PengramSectionAppearance (SECTION_ROOT)
             0x35353c27, // PengramSectionGhost (SECTION_ROOT)
@@ -540,7 +542,6 @@ public final class PengramSearchIndex {
             0x34c56b47, // PengramTimeSeconds (SECTION_GENERAL)
             0x3475249b, // PengramVibration (SECTION_GENERAL)
             0x33368650, // PengramShowAccountsSettings (SECTION_GENERAL)
-            0x178f5431, // PengramHideSponsored (SECTION_GENERAL)
             0x37090e91, // PengramDeviceSpoof (SECTION_GENERAL)
             0x1a89db5f, // PengramDeviceModel (SECTION_GENERAL)
             0x1fe75ef8, // PengramDeviceVersion (SECTION_GENERAL)
@@ -622,9 +623,8 @@ public final class PengramSearchIndex {
             0x1b5e5a07, // PengramAntiCrashJournalEnabled (SECTION_FREEDOM)
             0x1ab8810d, // PengramAntiCrashStats (SECTION_FREEDOM)
             0x3603fc19, // PengramAntiCrashLog (SECTION_FREEDOM)
-            0x195a167d, // PengramCrashAutoCopy (SECTION_FREEDOM)
-            0x39a919a1, // PengramCrashReports (SECTION_FREEDOM)
             0x3e0605f2, // PengramHideAds (SECTION_FREEDOM)
+            0x3a30539c, // PengramHideSponsored (SECTION_FREEDOM)
             0x1f5b49c6, // PengramLocalPremium (SECTION_FREEDOM)
             0x1c115119, // PengramLocalPremiumStatus (SECTION_FREEDOM)
             0x1947584c, // PengramNotificationIcon (SECTION_FREEDOM)
