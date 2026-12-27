@@ -157,11 +157,10 @@ public class PengramSettingsActivity extends UniversalFragment {
     public static final int SECTION_GHOST = 2;
     public static final int SECTION_HISTORY = 3;
     public static final int SECTION_APPEARANCE = 4;
-    public static final int SECTION_CHATS = 5;
+
     public static final int SECTION_FREEDOM = 6;
     public static final int SECTION_MEDIA = 7;
     public static final int SECTION_GENERAL = 8;
-    public static final int SECTION_CUSTOM = 9;
     public static final int SECTION_PENGUIN = 10;
     public static final int SECTION_PLAYER = 11;
     public static final int SECTION_CHAT_ACTIONS = 12;
@@ -175,16 +174,15 @@ public class PengramSettingsActivity extends UniversalFragment {
     public static final int SECTION_QUOTES = 20;
     public static final int SECTION_LINK_ASSISTANT = 21;
     public static final int SECTION_INPUT_TOOLS = 22;
+    public static final int SECTION_LINK_PLATFORMS = 23;
 
     private static final int BTN_SECTION_PROFILE = 1001;
     private static final int BTN_SECTION_GHOST = 1002;
     private static final int BTN_SECTION_HISTORY = 1003;
     private static final int BTN_SECTION_APPEARANCE = 1004;
-    private static final int BTN_SECTION_CHATS = 1005;
     private static final int BTN_SECTION_FREEDOM = 1006;
     private static final int BTN_SECTION_MEDIA = 1007;
     private static final int BTN_SECTION_GENERAL = 1008;
-    private static final int BTN_SECTION_CUSTOM = 1009;
     private static final int BTN_SECTION_PLAYER = 1011;
     private static final int BTN_SECTION_CHAT_ACTIONS = 1012;
     private static final int BTN_SECTION_CHAT_MESSAGES = 1013;
@@ -391,6 +389,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_QUOTE_AVATAR_LAYOUT = 1068;
     private static final int BTN_LINK_QUALITY_MODE = 1069;
     private static final int BTN_LINK_DEFAULT_FORMAT = 1070;
+    private static final int BTN_LINK_PLATFORMS = 1099;
     private static final int BTN_VOICE_AMBIENCE = 1071;
     private static final int BTN_VOICE_AMBIENCE_PREVIEW = 1072;
     private static final int BTN_PLAYER_FAV_TARGET = 1073;
@@ -633,7 +632,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         // в разделах, которые и так открываются большим превью или шапкой с пингвином,
         // вторая крупная карточка подряд только мешает
         if (section == SECTION_ROOT || section == SECTION_PENGUIN
-                || section == SECTION_PROFILE || section == SECTION_CUSTOM
+                || section == SECTION_PROFILE
                 || section == SECTION_AI) {
             return;
         }
@@ -656,8 +655,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GENERAL: return IconBackgroundColors.GRAY;
             case SECTION_PROFILE: return IconBackgroundColors.BLUE;
             case SECTION_APPEARANCE: return IconBackgroundColors.PURPLE;
-            case SECTION_CUSTOM: return IconBackgroundColors.ORANGE;
-            case SECTION_CHATS:
             case SECTION_CHAT_ACTIONS:
             case SECTION_CHAT_MESSAGES:
             case SECTION_CHAT_INTERFACE:
@@ -665,6 +662,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_TYPING:
             case SECTION_QUOTES:
             case SECTION_LINK_ASSISTANT:
+            case SECTION_LINK_PLATFORMS:
             case SECTION_INPUT_TOOLS: return IconBackgroundColors.BLUE_ALT;
             case SECTION_GHOST: return IconBackgroundColors.GREEN;
             case SECTION_HISTORY: return IconBackgroundColors.RED;
@@ -685,8 +683,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GENERAL: return R.string.PengramHeroGeneral;
             case SECTION_PROFILE: return R.string.PengramHeroProfile;
             case SECTION_APPEARANCE: return R.string.PengramHeroAppearance;
-            case SECTION_CUSTOM: return R.string.PengramHeroCustom;
-            case SECTION_CHATS: return R.string.PengramHeroChats;
             case SECTION_CHAT_ACTIONS: return R.string.PengramHeroChatActions;
             case SECTION_CHAT_MESSAGES: return R.string.PengramHeroChatMessages;
             case SECTION_CHAT_INTERFACE: return R.string.PengramHeroChatInterface;
@@ -701,6 +697,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_AI: return R.string.PengramHeroAI;
             case SECTION_LYRICS: return R.string.PengramHeroLyrics;
             case SECTION_LINK_ASSISTANT: return R.string.PengramLinkSectionDesc;
+            case SECTION_LINK_PLATFORMS: return R.string.PengramLinkSectionDesc;
             case SECTION_INPUT_TOOLS: return R.string.PengramHeroInputTools;
             default: return 0;
         }
@@ -712,8 +709,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GENERAL: return R.drawable.msg_settings;
             case SECTION_PROFILE: return R.drawable.settings_account;
             case SECTION_APPEARANCE: return R.drawable.msg_theme;
-            case SECTION_CUSTOM: return R.drawable.msg_customize;
-            case SECTION_CHATS:
             case SECTION_CHAT_ACTIONS:
             case SECTION_CHAT_MESSAGES:
             case SECTION_CHAT_INTERFACE:
@@ -721,6 +716,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_TYPING: return R.drawable.msg_customize;
             case SECTION_QUOTES: return R.drawable.msg_copy;
             case SECTION_LINK_ASSISTANT: return R.drawable.msg_link2;
+            case SECTION_LINK_PLATFORMS: return R.drawable.msg_link2;
             case SECTION_INPUT_TOOLS: return R.drawable.msg_search;
             case SECTION_GHOST: return R.drawable.msg_secret;
             case SECTION_HISTORY: return R.drawable.msg_viewchats;
@@ -742,19 +738,18 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GHOST: return getString(R.string.PengramSectionGhost);
             case SECTION_HISTORY: return getString(R.string.PengramSectionSpy);
             case SECTION_APPEARANCE: return getString(R.string.PengramSectionAppearance);
-            case SECTION_CHATS: return getString(R.string.PengramSectionChats);
             case SECTION_CHAT_ACTIONS: return getString(R.string.PengramSubsectionActions);
             case SECTION_CHAT_MESSAGES: return getString(R.string.PengramSubsectionMessages);
             case SECTION_TYPING: return getString(R.string.PengramTypingSection);
             case SECTION_QUOTES: return getString(R.string.PengramQuoteSection);
             case SECTION_LINK_ASSISTANT: return getString(R.string.PengramLinkAssistant);
+            case SECTION_LINK_PLATFORMS: return getString(R.string.PengramLinkHeaderPlatforms);
             case SECTION_INPUT_TOOLS: return getString(R.string.PengramInputToolsSection);
             case SECTION_CHAT_INTERFACE: return getString(R.string.PengramSubsectionInterface);
             case SECTION_CHAT_MENUS: return getString(R.string.PengramSubsectionMenus);
             case SECTION_FREEDOM: return getString(R.string.PengramSectionFreedom);
             case SECTION_MEDIA: return getString(R.string.PengramSectionMedia);
             case SECTION_GENERAL: return getString(R.string.PengramSectionGeneral);
-            case SECTION_CUSTOM: return getString(R.string.PengramSectionCustom);
             case SECTION_PENGUIN: return getString(R.string.PengramSectionPenguin);
             case SECTION_PLAYER: return getString(R.string.PengramSectionPlayer);
             case SECTION_ABOUT: return getString(R.string.PengramAbout);
@@ -982,7 +977,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             }
             items.add(UItem.asHeader(getString(R.string.PengramSearchQuickSections)));
             final int[] quickSections = new int[]{
-                    SECTION_GHOST, SECTION_APPEARANCE, SECTION_CHATS,
+                    SECTION_GHOST, SECTION_APPEARANCE, SECTION_CHAT_MESSAGES,
                     SECTION_INPUT_TOOLS, SECTION_TYPING, SECTION_HISTORY
             };
             for (int targetSection : quickSections) {
@@ -1102,19 +1097,18 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GHOST: fillGhost(items); break;
             case SECTION_HISTORY: fillHistory(items); break;
             case SECTION_APPEARANCE: fillAppearance(items); break;
-            case SECTION_CHATS: fillChats(items); break;
             case SECTION_CHAT_ACTIONS: fillChatActions(items); break;
             case SECTION_CHAT_MESSAGES: fillChatMessages(items); break;
             case SECTION_TYPING: fillTyping(items); break;
             case SECTION_QUOTES: fillQuotes(items); break;
             case SECTION_LINK_ASSISTANT: fillLinkAssistant(items); break;
+            case SECTION_LINK_PLATFORMS: fillLinkPlatforms(items); break;
             case SECTION_INPUT_TOOLS: fillInputTools(items); break;
             case SECTION_CHAT_INTERFACE: fillChatInterface(items); break;
             case SECTION_CHAT_MENUS: fillChatMenus(items); break;
             case SECTION_FREEDOM: fillFreedom(items); break;
             case SECTION_MEDIA: fillMedia(items); break;
             case SECTION_GENERAL: fillGeneral(items); break;
-            case SECTION_CUSTOM: fillCustom(items, adapter); break;
             case SECTION_PENGUIN: fillPenguin(items); break;
             case SECTION_PLAYER: fillPlayer(items); break;
             case SECTION_ABOUT: fillAbout(items); break;
@@ -1211,7 +1205,9 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return new String[]{"appFont", "avatarShape", "dialogAvatar*", "dialogSenderAvatar*",
                         "checkmarkStyle", "onlineBadgeStyle", "bubble*", "cylinder*",
                         "hideBubbleTail", "hideEditedLabel", "hideStories", "hideWriteButton", "mediaTime*", "title*",
-                        "tabBarSize", "hideTab*", "forceSnow", "particle*", "md3*"};
+                        "tabBarSize", "hideTab*", "forceSnow", "particle*", "md3*",
+                        "deletedMark", "editedMark", "deleteEffect*", "markEdited",
+                        "fadeDeleted", "keepDeletedInChat", "copySignAuthor"};
             case SECTION_TYPING:
                 return new String[]{"inputAnimation*", "typing*", "sendTextStyle", "sendStyleCaptions", "sendStyleLargeEmoji"};
             case SECTION_INPUT_TOOLS:
@@ -1220,7 +1216,10 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return new String[]{"quote*"};
             case SECTION_LINK_ASSISTANT:
                 return new String[]{"linkAssistant*", "link*"};
-            case SECTION_CHATS:
+            case SECTION_LINK_PLATFORMS:
+                return new String[]{"linkAssistantYoutube", "linkAssistantTiktok", "linkAssistantInstagram",
+                        "linkAssistantTwitter", "linkAssistantPinterest", "linkAssistantVk", "linkAssistantRutube",
+                        "linkAssistantReddit", "linkAssistantSoundcloud", "linkAssistantYandex"};
             case SECTION_CHAT_ACTIONS:
             case SECTION_CHAT_MESSAGES:
             case SECTION_CHAT_INTERFACE:
@@ -1238,9 +1237,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_GENERAL:
                 return new String[]{"noNumberRounding", "timeWithSeconds", "inAppVibration", "zalgoFilter",
                         "quickAction*"};
-            case SECTION_CUSTOM:
-                return new String[]{"deletedMark", "editedMark", "deleteEffect*", "markEdited",
-                        "fadeDeleted", "keepDeletedInChat", "copySignAuthor"};
             case SECTION_PENGUIN:
                 return new String[]{"penguin*"};
             case SECTION_PLAYER:
@@ -2303,8 +2299,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.PengramGroupLook)));
         items.add(sectionRow(BTN_SECTION_APPEARANCE, IconBackgroundColors.PURPLE, R.drawable.msg_theme,
                 getString(R.string.PengramSectionAppearance), fontName(PengramConfig.appFont)));
-        items.add(sectionRow(BTN_SECTION_CUSTOM, IconBackgroundColors.ORANGE, R.drawable.msg_customize,
-                getString(R.string.PengramSectionCustom), markName(PengramConfig.getDeletedMark())));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupPrivacy)));
@@ -2317,8 +2311,20 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupChats)));
-        items.add(sectionRow(BTN_SECTION_CHATS, IconBackgroundColors.BLUE_ALT, R.drawable.settings_chat,
-                getString(R.string.PengramSectionChats), hiddenCountValue()));
+        items.add(sectionRow(BTN_SECTION_CHAT_ACTIONS, IconBackgroundColors.ORANGE, R.drawable.msg_customize,
+                getString(R.string.PengramSubsectionActions), String.valueOf(PengramConfig.getQuickActionCount())));
+        items.add(sectionRow(BTN_SECTION_CHAT_MESSAGES, IconBackgroundColors.BLUE, R.drawable.msg_message,
+                getString(R.string.PengramSubsectionMessages), ""));
+        items.add(sectionRow(BTN_SECTION_TYPING, IconBackgroundColors.GREEN, R.drawable.msg_customize,
+                getString(R.string.PengramTypingSection), inputAnimationName()));
+        items.add(sectionRow(BTN_SECTION_QUOTES, IconBackgroundColors.BLUE, R.drawable.msg_copy,
+                getString(R.string.PengramQuoteSection), ""));
+        items.add(sectionRow(BTN_SECTION_LINK_ASSISTANT, IconBackgroundColors.BLUE_ALT, R.drawable.msg_link2,
+                getString(R.string.PengramLinkAssistant), linkAssistantStateValue()));
+        items.add(sectionRow(BTN_SECTION_CHAT_INTERFACE, IconBackgroundColors.PURPLE, R.drawable.settings_chat,
+                getString(R.string.PengramSubsectionInterface), hiddenCountValue()));
+        items.add(sectionRow(BTN_SECTION_CHAT_MENUS, IconBackgroundColors.GRAY, R.drawable.msg_settings_old,
+                getString(R.string.PengramSubsectionMenus), hiddenChatItemsValue()));
         items.add(sectionRow(BTN_SECTION_INPUT_TOOLS, IconBackgroundColors.CYAN, R.drawable.msg_search,
                 getString(R.string.PengramInputToolsSection), inputToolsStateValue()));
         items.add(sectionRow(BTN_SECTION_AI, IconBackgroundColors.PURPLE, R.drawable.msg_bot,
@@ -2328,6 +2334,8 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.PengramGroupMedia)));
         items.add(sectionRow(BTN_SECTION_PLAYER, IconBackgroundColors.ORANGE_DEEP, R.drawable.msg_played,
                 getString(R.string.PengramSectionPlayer), playerSectionValue()));
+        items.add(sectionRow(BTN_SECTION_LYRICS, IconBackgroundColors.ORANGE, R.drawable.msg_msgbubble3,
+                getString(R.string.PengramLyricsSection), lyricsSectionValue()));
         items.add(sectionRow(BTN_SECTION_MEDIA, IconBackgroundColors.BLUE_DEEP, R.drawable.settings_data,
                 getString(R.string.PengramSectionMedia), mediaSectionValue()));
         items.add(UItem.asShadow(null));
@@ -3257,13 +3265,9 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     /** Кастомизация — как выглядят сообщения */
-    private void fillCustom(ArrayList<UItem> items, UniversalAdapter adapter) {
-        if (previewMessages == null) {
-            previewMessages = new org.telegram.ui.Components.PengramMessagePreviewView(getContext(), getResourceProvider());
-        }
-        previewMessages.update();
-        items.add(UItem.asCustom(previewMessages));
 
+    /** блоки бывшей секции «Кастомизация», переехавшие в «Оформление» */
+    private void fillAppearanceDeletedLook(ArrayList<UItem> items) {
         items.add(UItem.asHeader(getString(R.string.PengramDeletedLookHeader)));
         items.add(UItem.asSettingsCell(BTN_DELETED_MARK, R.drawable.msg_delete, getString(R.string.PengramDeletedMark), markName(PengramConfig.getDeletedMark())));
         items.add(UItem.asSettingsCell(BTN_EDITED_MARK, R.drawable.msg_edit, getString(R.string.PengramEditedMark), editedMarkName(PengramConfig.getEditedMark())));
@@ -3950,9 +3954,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         // показывает результат сразу.
         items.add(UItem.asSettingsCell(BTN_FONT_PICK, R.drawable.msg_customize,
                 getString(R.string.PengramFont), fontName(PengramConfig.appFont)));
-        items.add(UItem.asSettingsCell(BTN_AVATAR_SHAPE, R.drawable.msg_openprofile,
-                getString(R.string.PengramAvatarShape),
-                getString(PengramConfig.getDialogAvatarShapeName(PengramConfig.getAvatarShape()))));
         // Preserve the older specialized constructor, but the root screen has
         // only one prominent editor entry: the unified interactive preview.
         items.add(sectionRow(BTN_CONSTRUCTOR, IconBackgroundColors.BLUE_DEEP, R.drawable.msg_photo_settings,
@@ -4112,10 +4113,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 items.add(UItem.asButton(BTN_CYLINDER_JUICY_PRESET, R.drawable.msg_customize,
                         getString(R.string.PengramCylinderJuicyPreset)));
             }
-            // Помощник ссылок: переход в подробные настройки (предпросмотр, склейка фото, поведение при ошибке).
-            items.add(UItem.asSettingsCell(BTN_SECTION_LINK_ASSISTANT, R.drawable.msg_link2,
-                    getString(R.string.PengramLinkAssistant), linkAssistantStateValue()));
-            items.add(UItem.asShadow(getString(R.string.PengramLinkAssistantInfo)));
             items.add(liteCheck(BTN_EXTRA_BASE + 12, LiteMode.FLAG_CHAT_BLUR, getString(R.string.PengramChatBlur)));
             items.add(liteCheck(BTN_EXTRA_BASE + 13, LiteMode.FLAG_CHAT_SPOILER, getString(R.string.PengramSpoilerEffect)));
             items.add(liteCheck(BTN_EXTRA_BASE + 14, LiteMode.FLAG_CHAT_THANOS, getString(R.string.PengramThanosEffect)));
@@ -4133,7 +4130,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                         R.string.PengramTabletAuto, R.string.PengramTabletOff, R.string.PengramTabletOn
                 }[SharedConfig.getTabletMode()])));
         items.add(UItem.asShadow(getString(R.string.PengramInterfaceInfo)));
-    }
+            fillAppearanceDeletedLook(items);
+}
 
     private CharSequence chatEnterStyleName() {
         switch (PengramConfig.getChatEnterStyle()) {
@@ -4652,9 +4650,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(check(PengramConfig.trackListKey(PengramConfig.TRACK_LIST_PLAYER, "Fav"), true, getString(R.string.PengramTrackListFavorite)));
         items.add(UItem.asShadow(getString(R.string.PengramTrackListInfo)));
 
-        items.add(sectionRow(BTN_SECTION_LYRICS, IconBackgroundColors.ORANGE, R.drawable.msg_msgbubble3,
-                getString(R.string.PengramLyricsSection), lyricsSectionValue()));
-        items.add(UItem.asShadow(getString(R.string.PengramLyricsSectionInfo)));
 
     }
 
@@ -4784,26 +4779,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asShadow(getString(R.string.PengramLyricsClearInfo)));
     }
 
-    private void fillChats(ArrayList<UItem> items) {
-        // у каждого подраздела своя подпись — видно состояние, не заходя внутрь
-        items.add(sectionRow(BTN_SECTION_CHAT_ACTIONS, IconBackgroundColors.ORANGE, R.drawable.msg_customize,
-                getString(R.string.PengramSubsectionActions), String.valueOf(PengramConfig.getQuickActionCount())));
-        items.add(sectionRow(BTN_SECTION_CHAT_MESSAGES, IconBackgroundColors.BLUE, R.drawable.msg_message,
-                getString(R.string.PengramSubsectionMessages), ""));
-        items.add(sectionRow(BTN_SECTION_TYPING, IconBackgroundColors.GREEN, R.drawable.msg_customize,
-                getString(R.string.PengramTypingSection), inputAnimationName()));
-        items.add(sectionRow(BTN_SECTION_QUOTES, IconBackgroundColors.BLUE, R.drawable.msg_copy,
-                getString(R.string.PengramQuoteSection), ""));
-        items.add(sectionRow(BTN_SECTION_LINK_ASSISTANT, IconBackgroundColors.BLUE_ALT, R.drawable.msg_link2,
-                getString(R.string.PengramLinkAssistant), linkAssistantStateValue()));
-        items.add(sectionRow(BTN_SECTION_INPUT_TOOLS, IconBackgroundColors.CYAN, R.drawable.msg_search,
-                getString(R.string.PengramInputToolsSection), inputToolsStateValue()));
-        items.add(sectionRow(BTN_SECTION_CHAT_INTERFACE, IconBackgroundColors.PURPLE, R.drawable.settings_chat,
-                getString(R.string.PengramSubsectionInterface), hiddenCountValue()));
-        items.add(sectionRow(BTN_SECTION_CHAT_MENUS, IconBackgroundColors.GRAY, R.drawable.msg_settings_old,
-                getString(R.string.PengramSubsectionMenus), hiddenChatItemsValue()));
-        items.add(UItem.asShadow(getString(R.string.PengramChatsHubInfo)));
-    }
 
     private CharSequence linkAssistantStateValue() {
         return getString(PengramConfig.isLinkAssistantEnabled()
@@ -4875,6 +4850,46 @@ public class PengramSettingsActivity extends UniversalFragment {
                 : R.string.PengramLinkFormatVideo);
     }
 
+    private CharSequence linkPlatformsValue() {
+        int on = 0;
+        if (PengramConfig.isLinkPlatformYoutubeEnabled()) on++;
+        if (PengramConfig.isLinkPlatformTiktokEnabled()) on++;
+        if (PengramConfig.isLinkPlatformInstagramEnabled()) on++;
+        if (PengramConfig.isLinkPlatformTwitterEnabled()) on++;
+        if (PengramConfig.isLinkPlatformPinterestEnabled()) on++;
+        if (PengramConfig.isLinkPlatformVkEnabled()) on++;
+        if (PengramConfig.isLinkPlatformRutubeEnabled()) on++;
+        if (PengramConfig.isLinkPlatformRedditEnabled()) on++;
+        if (PengramConfig.isLinkPlatformSoundcloudEnabled()) on++;
+        if (PengramConfig.isLinkPlatformYandexEnabled()) on++;
+        return on + " / 10";
+    }
+
+    private void fillLinkPlatforms(ArrayList<UItem> items) {
+        items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderPlatforms)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_YOUTUBE, true,
+                getString(R.string.PengramLinkPlatformYoutubeRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_TIKTOK, true,
+                getString(R.string.PengramLinkPlatformTiktokRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_INSTAGRAM, true,
+                getString(R.string.PengramLinkPlatformInstagramRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_TWITTER, true,
+                getString(R.string.PengramLinkPlatformTwitterRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_PINTEREST, true,
+                getString(R.string.PengramLinkPlatformPinterestRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_VK, true,
+                getString(R.string.PengramLinkPlatformVkRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_RUTUBE, true,
+                getString(R.string.PengramLinkPlatformRutubeRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_REDDIT, true,
+                getString(R.string.PengramLinkPlatformRedditRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_SOUNDCLOUD, true,
+                getString(R.string.PengramLinkPlatformSoundcloudRow)));
+        items.add(check(PengramConfig.KEY_LINK_PLAT_YANDEX, true,
+                getString(R.string.PengramLinkPlatformYandexRow)));
+        items.add(UItem.asShadow(getString(R.string.PengramLinkPlatformsInfo)));
+    }
+
     private void fillLinkAssistant(ArrayList<UItem> items) {
         items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderGeneral)));
         items.add(check(PengramConfig.KEY_LINK_ASSISTANT, true, getString(R.string.PengramLinkAssistant)));
@@ -4901,28 +4916,10 @@ public class PengramSettingsActivity extends UniversalFragment {
             }
             items.add(UItem.asShadow(getString(R.string.PengramLinkIncomingInfo)));
 
-            items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderPlatforms)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_YOUTUBE, true,
-                    getString(R.string.PengramLinkPlatformYoutubeRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_TIKTOK, true,
-                    getString(R.string.PengramLinkPlatformTiktokRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_INSTAGRAM, true,
-                    getString(R.string.PengramLinkPlatformInstagramRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_TWITTER, true,
-                    getString(R.string.PengramLinkPlatformTwitterRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_PINTEREST, true,
-                    getString(R.string.PengramLinkPlatformPinterestRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_VK, true,
-                    getString(R.string.PengramLinkPlatformVkRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_RUTUBE, true,
-                    getString(R.string.PengramLinkPlatformRutubeRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_REDDIT, true,
-                    getString(R.string.PengramLinkPlatformRedditRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_SOUNDCLOUD, true,
-                    getString(R.string.PengramLinkPlatformSoundcloudRow)));
-            items.add(check(PengramConfig.KEY_LINK_PLAT_YANDEX, true,
-                    getString(R.string.PengramLinkPlatformYandexRow)));
-            items.add(UItem.asShadow(getString(R.string.PengramLinkPlatformsInfo)));
+            // Площадки — одним подэкраном: длинный список галочек в главном
+            // разделе ссылок не нужен, здесь только счётчик включённых.
+            items.add(UItem.asSettingsCell(BTN_LINK_PLATFORMS, R.drawable.msg_link2,
+                    getString(R.string.PengramLinkHeaderPlatforms), linkPlatformsValue()));
 
             items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderPreview)));
             items.add(UItem.asSettingsCell(BTN_LINK_PREVIEW_MODE, R.drawable.msg_view_file,
@@ -5462,10 +5459,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     private void fillTyping(ArrayList<UItem> items) {
-        items.add(sectionRow(BTN_SECTION_INPUT_TOOLS, IconBackgroundColors.CYAN, R.drawable.msg_search,
-                getString(R.string.PengramInputToolsSection), inputToolsStateValue()));
-        items.add(UItem.asShadow(getString(R.string.PengramHeroInputTools)));
-
         items.add(UItem.asHeader(getString(R.string.PengramSendStyleHeader)));
         items.add(UItem.asSettingsCell(BTN_SEND_STYLE, R.drawable.msg_edit, getString(R.string.PengramSendStyle),
                 getString(PengramTextStyle.getNameRes(PengramConfig.getSendTextStyle()))));
@@ -6634,9 +6627,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_SECTION_APPEARANCE:
                 presentFragment(new PengramSettingsActivity(SECTION_APPEARANCE));
                 return;
-            case BTN_SECTION_CHATS:
-                presentFragment(new PengramSettingsActivity(SECTION_CHATS));
-                return;
             case BTN_SECTION_CHAT_ACTIONS:
                 presentFragment(new PengramSettingsActivity(SECTION_CHAT_ACTIONS));
                 return;
@@ -6651,6 +6641,9 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_SECTION_INPUT_TOOLS:
                 presentFragment(new PengramSettingsActivity(SECTION_INPUT_TOOLS));
+                return;
+            case BTN_LINK_PLATFORMS:
+                presentFragment(new PengramSettingsActivity(SECTION_LINK_PLATFORMS));
                 return;
             case BTN_LINK_PREVIEW_MODE:
                 showChoicePicker(getString(R.string.PengramLinkPreviewMode), new CharSequence[]{
@@ -6876,9 +6869,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_SECTION_GENERAL:
                 presentFragment(new PengramSettingsActivity(SECTION_GENERAL));
-                return;
-            case BTN_SECTION_CUSTOM:
-                presentFragment(new PengramSettingsActivity(SECTION_CUSTOM));
                 return;
             case BTN_SECTION_ABOUT:
                 presentFragment(new PengramSettingsActivity(SECTION_ABOUT));

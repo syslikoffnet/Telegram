@@ -293,8 +293,16 @@ check('check(PengramConfig.KEY_LINK_ASSISTANT, true, getString(R.string.PengramL
       "settings: главный тумблер помощника ссылок")
 check("KEY_LINK_ISLAND_PREVIEW_BTN" in settings and "isLinkIslandPreviewButtonEnabled()" in config,
       "settings: тумблер отключения кнопки предпросмотра на островке ссылки")
-check("SECTION_LINK_ASSISTANT" in search_meta and "SECTION_LINK_ASSISTANT" in preview_view,
-      "settings: подраздел подключён к хлебным крошкам поиска и интерактивному превью")
+check("SECTION_LINK_PLATFORMS" in settings and "fillLinkPlatforms" in settings
+      and "BTN_LINK_PLATFORMS" in settings and "linkPlatformsValue()" in settings,
+      "settings: площадки — отдельный подраздел, в главной строке только счётчик")
+check("fillChats" not in settings and "SECTION_CUSTOM" not in settings
+      and "SECTION_CHATS" not in settings,
+      "settings: хаб «Чаты» и секция «Кастомизация» удалены — дубли переходов убраны, "
+      "вспомогательные блоки живут в SECTION_APPEARANCE")
+check("SECTION_CHATS" not in search_meta and "SECTION_CUSTOM" not in search_meta
+      and "SECTION_CHATS" not in preview_view,
+      "settings: поиск и превью не ссылаются на удалённые разделы")
 
 # --- 9b. LRU-кэш последних 3 запросов TikTok + фоновые сессии по чатам + вёрстка ---
 check("MAX_TIKTOK_CACHE_ENTRIES = 3" in assistant

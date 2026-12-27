@@ -24,14 +24,20 @@ public final class PengramSearchIndex {
             {R.string.PengramAboutCopy, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, R.string.PengramAboutCopyInfo},
             {R.string.PengramResetAll, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramResetHeader, 0, R.string.PengramResetAllInfo},
             {R.string.PengramSectionAppearance, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupLook, 0, 0},
-            {R.string.PengramSectionCustom, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupLook, 0, 0},
             {R.string.PengramSectionGhost, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
             {R.string.PengramSectionSpy, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
             {R.string.PengramSectionProfile, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
-            {R.string.PengramSectionChats, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
+            {R.string.PengramSubsectionActions, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, R.string.PengramSubsectionActionsInfo},
+            {R.string.PengramSubsectionMessages, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, R.string.PengramSubsectionMessagesInfo},
+            {R.string.PengramTypingSection, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
+            {R.string.PengramQuoteSection, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
+            {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, R.string.PengramLinkAssistantInfo},
+            {R.string.PengramSubsectionInterface, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, R.string.PengramSubsectionInterfaceInfo},
+            {R.string.PengramSubsectionMenus, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
             {R.string.PengramInputToolsSection, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
             {R.string.PengramSectionAI, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupChats, 0, 0},
             {R.string.PengramSectionPlayer, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupMedia, 0, 0},
+            {R.string.PengramLyricsSection, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupMedia, 0, R.string.PengramLyricsSectionInfo},
             {R.string.PengramSectionMedia, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupMedia, 0, 0},
             {R.string.PengramSectionFreedom, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramSectionGeneral, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
@@ -57,11 +63,11 @@ public final class PengramSearchIndex {
             {R.string.PengramBackupImport, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
             {R.string.PengramBackupReset, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
             {R.string.PengramSessionExportSetting, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramLogoutHeader, 0, R.string.PengramSessionExportSettingInfo},
-            {R.string.PengramDeletedMark, PengramSettingsActivity.SECTION_CUSTOM, R.string.PengramDeletedLookHeader, 0, 0},
-            {R.string.PengramEditedMark, PengramSettingsActivity.SECTION_CUSTOM, R.string.PengramDeletedLookHeader, 0, 0},
-            {R.string.PengramFadeDeleted, PengramSettingsActivity.SECTION_CUSTOM, R.string.PengramDeletedLookHeader, 0, 0},
-            {R.string.PengramDeleteEffect, PengramSettingsActivity.SECTION_CUSTOM, R.string.PengramDeleteEffectHeader, 0, 0},
-            {R.string.PengramDeleteEffectIncoming, PengramSettingsActivity.SECTION_CUSTOM, R.string.PengramDeleteEffectHeader, 0, R.string.PengramDeleteEffectIncomingInfo},
+            {R.string.PengramDeletedMark, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeletedLookHeader, 0, 0},
+            {R.string.PengramEditedMark, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeletedLookHeader, 0, 0},
+            {R.string.PengramFadeDeleted, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeletedLookHeader, 0, 0},
+            {R.string.PengramDeleteEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeleteEffectHeader, 0, 0},
+            {R.string.PengramDeleteEffectIncoming, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeleteEffectHeader, 0, R.string.PengramDeleteEffectIncomingInfo},
             {R.string.PengramIdFormatPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdPlacementPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdCopyOnTap, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdCopyOnTapInfo},
@@ -148,7 +154,6 @@ public final class PengramSearchIndex {
             {R.string.PengramMonetStrength, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramMonetHeader, 0, 0},
             {R.string.PengramQuickTiles, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramQuickTilesHeader, 0, R.string.PengramQuickTilesInfo},
             {R.string.PengramFont, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramAppearanceHeader, 0, 0},
-            {R.string.PengramAvatarShape, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramAppearanceHeader, 0, R.string.PengramAvatarShapeInfo},
             {R.string.PengramConstructor, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramAppearanceHeader, 0, R.string.PengramConstructorInfo},
             {R.string.PengramCheckmarkStyle, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramStatusStylesHeader, 0, 0},
             {R.string.PengramOnlineBadgeStyle, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramStatusStylesHeader, 0, 0},
@@ -189,7 +194,6 @@ public final class PengramSearchIndex {
             {R.string.PengramCylinderToBars, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, R.string.PengramCylinderToBarsInfo},
             {R.string.PengramCylinderStrength, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
             {R.string.PengramCylinderJuicyPreset, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, R.string.PengramLinkAssistantInfo},
             {R.string.PengramChatBlur, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
             {R.string.PengramSpoilerEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
             {R.string.PengramThanosEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
@@ -276,7 +280,6 @@ public final class PengramSearchIndex {
             {R.string.PengramTrackListSubtitle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
             {R.string.PengramTrackListDuration, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
             {R.string.PengramTrackListFavorite, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramLyricsSection, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListPlayerTitle, 0, R.string.PengramLyricsSectionInfo},
             {R.string.PengramLyricsAuto, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsAutoInfo},
             {R.string.PengramLyricsOffset, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsOffsetInfo},
             {R.string.PengramLyricsStretch, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsStretchInfo},
@@ -301,30 +304,23 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
-            {R.string.PengramSubsectionActions, PengramSettingsActivity.SECTION_CHATS, 0, 0, R.string.PengramSubsectionActionsInfo},
-            {R.string.PengramSubsectionMessages, PengramSettingsActivity.SECTION_CHATS, 0, 0, R.string.PengramSubsectionMessagesInfo},
-            {R.string.PengramTypingSection, PengramSettingsActivity.SECTION_CHATS, 0, 0, 0},
-            {R.string.PengramQuoteSection, PengramSettingsActivity.SECTION_CHATS, 0, 0, 0},
-            {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_CHATS, 0, 0, R.string.PengramLinkAssistantInfo},
-            {R.string.PengramInputToolsSection, PengramSettingsActivity.SECTION_CHATS, 0, 0, 0},
-            {R.string.PengramSubsectionInterface, PengramSettingsActivity.SECTION_CHATS, 0, 0, R.string.PengramSubsectionInterfaceInfo},
-            {R.string.PengramSubsectionMenus, PengramSettingsActivity.SECTION_CHATS, 0, 0, 0},
+            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderGeneral, 0, R.string.PengramLinkAssistantInfo},
             {R.string.PengramLinkQualityMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
             {R.string.PengramLinkDefaultFormat, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
             {R.string.PengramLinkAudioChip, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, R.string.PengramLinkAudioChipInfo},
             {R.string.PengramLinkIncomingWatch, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, R.string.PengramLinkIncomingWatchInfo},
             {R.string.PengramLinkIncomingOutgoing, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
-            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkHeaderPlatforms, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
             {R.string.PengramLinkPreviewMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, 0},
             {R.string.PengramLinkIslandPreviewBtn, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, R.string.PengramLinkIslandPreviewBtnInfo},
             {R.string.PengramLinkLivePhotos, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, R.string.PengramLinkLivePhotosInfo},
@@ -408,7 +404,6 @@ public final class PengramSearchIndex {
             {R.string.PengramQuoteLogoClear, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteWatermarkHeader, 0, 0},
             {R.string.PengramQuoteLogoSize, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteWatermarkHeader, 0, 0},
             {R.string.PengramQuoteWatermarkOpacity, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteWatermarkHeader, 0, 0},
-            {R.string.PengramInputToolsSection, PengramSettingsActivity.SECTION_TYPING, 0, 0, 0},
             {R.string.PengramSendStyle, PengramSettingsActivity.SECTION_TYPING, R.string.PengramSendStyleHeader, 0, R.string.PengramSendStyleInfo},
             {R.string.PengramSendStyleLargeEmoji, PengramSettingsActivity.SECTION_TYPING, R.string.PengramSendStyleHeader, 0, R.string.PengramSendStyleLargeEmojiInfo},
             {R.string.PengramSendStyleCaptions, PengramSettingsActivity.SECTION_TYPING, R.string.PengramSendStyleHeader, 0, 0},
@@ -528,14 +523,20 @@ public final class PengramSearchIndex {
             0x3a820691, // PengramAboutCopy (SECTION_ABOUT)
             0x14bc12c1, // PengramResetAll (SECTION_ABOUT)
             0x3b05b958, // PengramSectionAppearance (SECTION_ROOT)
-            0x1c7ae604, // PengramSectionCustom (SECTION_ROOT)
             0x35353c27, // PengramSectionGhost (SECTION_ROOT)
             0x1e271456, // PengramSectionSpy (SECTION_ROOT)
             0x1d13ff14, // PengramSectionProfile (SECTION_ROOT)
-            0x3f9e41c9, // PengramSectionChats (SECTION_ROOT)
+            0x108f9eed, // PengramSubsectionActions (SECTION_ROOT)
+            0x35f0af18, // PengramSubsectionMessages (SECTION_ROOT)
+            0x1e061cd6, // PengramTypingSection (SECTION_ROOT)
+            0x3671d517, // PengramQuoteSection (SECTION_ROOT)
+            0x179d0429, // PengramLinkAssistant (SECTION_ROOT)
+            0x3eb1715a, // PengramSubsectionInterface (SECTION_ROOT)
+            0x1e21a556, // PengramSubsectionMenus (SECTION_ROOT)
             0x394b7d8b, // PengramInputToolsSection (SECTION_ROOT)
             0x3585ec29, // PengramSectionAI (SECTION_ROOT)
             0x3a464437, // PengramSectionPlayer (SECTION_ROOT)
+            0x36bc8e98, // PengramLyricsSection (SECTION_ROOT)
             0x11dfdae4, // PengramSectionMedia (SECTION_ROOT)
             0x3174c262, // PengramSectionFreedom (SECTION_ROOT)
             0x39be20f4, // PengramSectionGeneral (SECTION_ROOT)
@@ -561,11 +562,11 @@ public final class PengramSearchIndex {
             0x11edb812, // PengramBackupImport (SECTION_GENERAL)
             0x35c9a07e, // PengramBackupReset (SECTION_GENERAL)
             0x11b4b2e1, // PengramSessionExportSetting (SECTION_GENERAL)
-            0x153f7ad2, // PengramDeletedMark (SECTION_CUSTOM)
-            0x19934033, // PengramEditedMark (SECTION_CUSTOM)
-            0x1cb722eb, // PengramFadeDeleted (SECTION_CUSTOM)
-            0x145cbc47, // PengramDeleteEffect (SECTION_CUSTOM)
-            0x1033aec8, // PengramDeleteEffectIncoming (SECTION_CUSTOM)
+            0x1eb04943, // PengramDeletedMark (SECTION_APPEARANCE)
+            0x128bb096, // PengramEditedMark (SECTION_APPEARANCE)
+            0x3d69f953, // PengramFadeDeleted (SECTION_APPEARANCE)
+            0x33bf7865, // PengramDeleteEffect (SECTION_APPEARANCE)
+            0x3afcc8b3, // PengramDeleteEffectIncoming (SECTION_APPEARANCE)
             0x3cb5df4f, // PengramIdFormatPicker (SECTION_PROFILE)
             0x39aac179, // PengramIdPlacementPicker (SECTION_PROFILE)
             0x15de2fc6, // PengramIdCopyOnTap (SECTION_PROFILE)
@@ -652,7 +653,6 @@ public final class PengramSearchIndex {
             0x35f4ec36, // PengramMonetStrength (SECTION_APPEARANCE)
             0x192eb28d, // PengramQuickTiles (SECTION_APPEARANCE)
             0x1489928b, // PengramFont (SECTION_APPEARANCE)
-            0x1608596d, // PengramAvatarShape (SECTION_APPEARANCE)
             0x1f9df468, // PengramConstructor (SECTION_APPEARANCE)
             0x3733eb5e, // PengramCheckmarkStyle (SECTION_APPEARANCE)
             0x1b7472a5, // PengramOnlineBadgeStyle (SECTION_APPEARANCE)
@@ -693,7 +693,6 @@ public final class PengramSearchIndex {
             0x30b283f3, // PengramCylinderToBars (SECTION_APPEARANCE)
             0x19cb50e5, // PengramCylinderStrength (SECTION_APPEARANCE)
             0x3bad03c6, // PengramCylinderJuicyPreset (SECTION_APPEARANCE)
-            0x36e9d0b1, // PengramLinkAssistant (SECTION_APPEARANCE)
             0x1e93faa1, // PengramChatBlur (SECTION_APPEARANCE)
             0x3c3b8904, // PengramSpoilerEffect (SECTION_APPEARANCE)
             0x345f9a52, // PengramThanosEffect (SECTION_APPEARANCE)
@@ -780,7 +779,6 @@ public final class PengramSearchIndex {
             0x3688bf4e, // PengramTrackListSubtitle (SECTION_PLAYER)
             0x38e09bb5, // PengramTrackListDuration (SECTION_PLAYER)
             0x175a5717, // PengramTrackListFavorite (SECTION_PLAYER)
-            0x38696306, // PengramLyricsSection (SECTION_PLAYER)
             0x3ca92f57, // PengramLyricsAuto (SECTION_LYRICS)
             0x3970bdd8, // PengramLyricsOffset (SECTION_LYRICS)
             0x3f52f456, // PengramLyricsStretch (SECTION_LYRICS)
@@ -805,30 +803,23 @@ public final class PengramSearchIndex {
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
-            0x34d5cffc, // PengramSubsectionActions (SECTION_CHATS)
-            0x3937b65e, // PengramSubsectionMessages (SECTION_CHATS)
-            0x1500af5a, // PengramTypingSection (SECTION_CHATS)
-            0x390b2ab5, // PengramQuoteSection (SECTION_CHATS)
-            0x38dbdbcf, // PengramLinkAssistant (SECTION_CHATS)
-            0x106dcf72, // PengramInputToolsSection (SECTION_CHATS)
-            0x31aed73c, // PengramSubsectionInterface (SECTION_CHATS)
-            0x38e80bc3, // PengramSubsectionMenus (SECTION_CHATS)
+            0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
+            0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
+            0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
+            0x3cfa5639, // PengramLinkPlatformTwitterRow (SECTION_LINK_PLATFORMS)
+            0x3cab827d, // PengramLinkPlatformPinterestRow (SECTION_LINK_PLATFORMS)
+            0x1d06bf55, // PengramLinkPlatformVkRow (SECTION_LINK_PLATFORMS)
+            0x3f05a55f, // PengramLinkPlatformRutubeRow (SECTION_LINK_PLATFORMS)
+            0x1216c2fd, // PengramLinkPlatformRedditRow (SECTION_LINK_PLATFORMS)
+            0x1043f598, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_PLATFORMS)
+            0x30aff189, // PengramLinkPlatformYandexRow (SECTION_LINK_PLATFORMS)
             0x19fa1f8b, // PengramLinkAssistant (SECTION_LINK_ASSISTANT)
             0x102ba2ba, // PengramLinkQualityMode (SECTION_LINK_ASSISTANT)
             0x140cba8a, // PengramLinkDefaultFormat (SECTION_LINK_ASSISTANT)
             0x3515f2a0, // PengramLinkAudioChip (SECTION_LINK_ASSISTANT)
             0x351ecd79, // PengramLinkIncomingWatch (SECTION_LINK_ASSISTANT)
             0x19300406, // PengramLinkIncomingOutgoing (SECTION_LINK_ASSISTANT)
-            0x3af9bb99, // PengramLinkPlatformYoutubeRow (SECTION_LINK_ASSISTANT)
-            0x38e3dccc, // PengramLinkPlatformTiktokRow (SECTION_LINK_ASSISTANT)
-            0x3fe63294, // PengramLinkPlatformInstagramRow (SECTION_LINK_ASSISTANT)
-            0x1ce2cc52, // PengramLinkPlatformTwitterRow (SECTION_LINK_ASSISTANT)
-            0x1cb31816, // PengramLinkPlatformPinterestRow (SECTION_LINK_ASSISTANT)
-            0x3d1e253e, // PengramLinkPlatformVkRow (SECTION_LINK_ASSISTANT)
-            0x1f1d3f34, // PengramLinkPlatformRutubeRow (SECTION_LINK_ASSISTANT)
-            0x320e5896, // PengramLinkPlatformRedditRow (SECTION_LINK_ASSISTANT)
-            0x305b6ff3, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_ASSISTANT)
-            0x10b76be2, // PengramLinkPlatformYandexRow (SECTION_LINK_ASSISTANT)
+            0x13b96a8c, // PengramLinkHeaderPlatforms (SECTION_LINK_ASSISTANT)
             0x1d7dcd31, // PengramLinkPreviewMode (SECTION_LINK_ASSISTANT)
             0x3b85fcfe, // PengramLinkIslandPreviewBtn (SECTION_LINK_ASSISTANT)
             0x3debb3c7, // PengramLinkLivePhotos (SECTION_LINK_ASSISTANT)
@@ -912,7 +903,6 @@ public final class PengramSearchIndex {
             0x3728de17, // PengramQuoteLogoClear (SECTION_QUOTES)
             0x12f15aac, // PengramQuoteLogoSize (SECTION_QUOTES)
             0x3bfec8ef, // PengramQuoteWatermarkOpacity (SECTION_QUOTES)
-            0x39181370, // PengramInputToolsSection (SECTION_TYPING)
             0x3b9ca751, // PengramSendStyle (SECTION_TYPING)
             0x3698be2e, // PengramSendStyleLargeEmoji (SECTION_TYPING)
             0x1cc904f1, // PengramSendStyleCaptions (SECTION_TYPING)

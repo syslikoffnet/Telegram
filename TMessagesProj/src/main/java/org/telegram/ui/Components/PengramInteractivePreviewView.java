@@ -1010,9 +1010,9 @@ public class PengramInteractivePreviewView extends LinearLayout {
         if (settingsSection == PengramSettingsActivity.SECTION_ROOT) {
             final int[] sections = {
                     PengramSettingsActivity.SECTION_GENERAL, PengramSettingsActivity.SECTION_APPEARANCE,
-                    PengramSettingsActivity.SECTION_CUSTOM, PengramSettingsActivity.SECTION_GHOST,
+                    PengramSettingsActivity.SECTION_GHOST,
                     PengramSettingsActivity.SECTION_HISTORY, PengramSettingsActivity.SECTION_PROFILE,
-                    PengramSettingsActivity.SECTION_CHATS, PengramSettingsActivity.SECTION_INPUT_TOOLS,
+                    PengramSettingsActivity.SECTION_INPUT_TOOLS,
                     PengramSettingsActivity.SECTION_AI,
                     PengramSettingsActivity.SECTION_PLAYER, PengramSettingsActivity.SECTION_MEDIA,
                     PengramSettingsActivity.SECTION_FREEDOM, PengramSettingsActivity.SECTION_LYRICS,
@@ -1034,18 +1034,6 @@ public class PengramInteractivePreviewView extends LinearLayout {
                 body.addView(sectionRow);
             }
             return;
-        }
-        if (settingsSection == PengramSettingsActivity.SECTION_CHATS) {
-            final int[] children = {
-                    PengramSettingsActivity.SECTION_CHAT_INTERFACE, PengramSettingsActivity.SECTION_CHAT_MESSAGES,
-                    PengramSettingsActivity.SECTION_CHAT_MENUS, PengramSettingsActivity.SECTION_CHAT_ACTIONS,
-                    PengramSettingsActivity.SECTION_TYPING, PengramSettingsActivity.SECTION_QUOTES,
-                    PengramSettingsActivity.SECTION_LINK_ASSISTANT, PengramSettingsActivity.SECTION_INPUT_TOOLS
-            };
-            for (int child : children) {
-                body.addView(settingsRow(PengramSettingsActivity.sectionTitle(child).toString(),
-                        () -> openSettingsSection(child)));
-            }
         }
         int previousHeader = -1;
         for (int i = 0; i < PengramSearchIndex.ITEMS.length; i++) {

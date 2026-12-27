@@ -2568,10 +2568,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (position == org.telegram.messenger.PengramConfig.SENDER_AVATAR_BOTTOM
                     || position == org.telegram.messenger.PengramConfig.SENDER_AVATAR_TOP) {
                 final int size = dp(20);
-                final int x = LocaleController.isRTL ? avatarLeft - dp(2) : avatarLeft + dp((useForceThreeLines || SharedConfig.useThreeLinesLayout) ? 38 : 34);
+                // Единая геометрия в обоих режимах: основная аватарка 52dp,
+                // мини-бейдж 20dp в углу с выступом 3dp наружу по обеим осям.
+                final int x = LocaleController.isRTL ? avatarLeft - dp(3) : avatarLeft + dp(52) - size + dp(3);
                 final int y = position == org.telegram.messenger.PengramConfig.SENDER_AVATAR_TOP
                         ? avatarTop - dp(3)
-                        : avatarTop + dp((useForceThreeLines || SharedConfig.useThreeLinesLayout) ? 39 : 35);
+                        : avatarTop + dp(52) - size + dp(3);
                 thumbImage[0].setImageCoords(x, y, size, size);
             }
         }
@@ -2792,6 +2794,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isForumCell()) {
             messageTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 34 : 39);
             for (int i = 0; i < thumbImage.length; ++i) {
+                if (pengramSenderAvatarThumb && i == 0) continue;
                 thumbImage[i].setImageY(buttonTop);
             }
         } else if ((useForceThreeLines || SharedConfig.useThreeLinesLayout) && !hasTags() && messageNameString != null && (currentDialogFolderId == 0 || currentDialogFolderDialogsCount == 1)) {
@@ -2809,7 +2812,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final int nameWidth = avatarBesideName ? Math.max(dp(12), messageWidth - dp(24)) : messageWidth;
                 if (avatarBesideName && senderAvatarPosition == org.telegram.messenger.PengramConfig.SENDER_AVATAR_BEFORE_NAME) {
                     final int avatarX = LocaleController.isRTL ? messageNameLeft + nameWidth + dp(4) : messageNameLeft;
-                    thumbImage[0].setImageCoords(avatarX, messageNameTop - dp(2), dp(20), dp(20));
+                    thumbImage[0].setImageCoords(avatarX, messageNameTop - dp(1), dp(20), dp(20));
                     if (!LocaleController.isRTL) {
                         messageNameLeft += dp(24);
                     }
@@ -2820,7 +2823,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     final int avatarX = LocaleController.isRTL
                             ? messageNameLeft - renderedWidth - dp(24)
                             : messageNameLeft + renderedWidth + dp(4);
-                    thumbImage[0].setImageCoords(avatarX, messageNameTop - dp(2), dp(20), dp(20));
+                    thumbImage[0].setImageCoords(avatarX, messageNameTop - dp(1), dp(20), dp(20));
                 }
             } catch (Exception e) {
                 FileLog.e(e);
@@ -2828,6 +2831,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             messageTop = dp(32 + 19);
             int yoff = nameIsEllipsized && isTopic ? dp(20) : 0;
             for (int i = 0; i < thumbImage.length; ++i) {
+                // Pengram: аватарка отправителя у имени не должна уезжать
+                // стоковым циклом на строку сообщения (была ровно эта поломка).
+                if (pengramSenderAvatarThumb && i == 0) continue;
                 thumbImage[i].setImageY(avatarTop + yoff + dp(40));
             }
         } else {
@@ -2836,6 +2842,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 messageTop = dp(32);
                 int yoff = nameIsEllipsized && isTopic ? dp(20) : 0;
                 for (int i = 0; i < thumbImage.length; ++i) {
+                    if (pengramSenderAvatarThumb && i == 0) continue;
                     thumbImage[i].setImageY(avatarTop + yoff + dp(21));
                 }
             } else {
@@ -5959,7 +5966,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawPlay[0] = false;
             drawSpoiler[0] = false;
             thumbImage[0].setImage(location, "20_20", avatarDrawable, null, parent, 0);
-            thumbImage[0].setRoundRadius(dp(thumbSize / 2f + 1));
+            // Мини-аватарка обязана быть идеальным кругом при любом размере:
+            // радиус ровно половина текущего размера отрисовки (20dp бейдж /
+            // thumbSize inline). Раньше +1dp давал радиус больше половины.
+            thumbImage[0].setRoundRadius(dp(10));
         } catch (Throwable e) {
             FileLog.e(e);
         }

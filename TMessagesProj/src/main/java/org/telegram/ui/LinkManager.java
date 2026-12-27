@@ -342,7 +342,7 @@ public class LinkManager {
             if ("ghost".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_GHOST;
             else if ("history".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_HISTORY;
             else if ("appearance".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_APPEARANCE;
-            else if ("chats".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_CHATS;
+            else if ("chats".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_CHAT_MESSAGES;
             else if ("media".equalsIgnoreCase(second) || "voice".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_MEDIA;
             else if ("freedom".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_FREEDOM;
             else if ("profile".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_PROFILE;

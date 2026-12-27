@@ -350,9 +350,6 @@ public final class PengramSearchMetadata {
     public static String path(int[] entry) {
         StringBuilder path = new StringBuilder(getString(R.string.PengramSettings));
         int section = entry[1];
-        if (isChatChild(section)) {
-            path.append(" ➔ ").append(PengramSettingsActivity.sectionTitle(PengramSettingsActivity.SECTION_CHATS));
-        }
         if (section != PengramSettingsActivity.SECTION_ROOT) {
             path.append(" ➔ ").append(PengramSettingsActivity.sectionTitle(section));
         }
@@ -363,16 +360,6 @@ public final class PengramSearchMetadata {
         return path.toString();
     }
 
-    private static boolean isChatChild(int section) {
-        return section == PengramSettingsActivity.SECTION_CHAT_ACTIONS
-                || section == PengramSettingsActivity.SECTION_CHAT_MESSAGES
-                || section == PengramSettingsActivity.SECTION_CHAT_INTERFACE
-                || section == PengramSettingsActivity.SECTION_CHAT_MENUS
-                || section == PengramSettingsActivity.SECTION_TYPING
-                || section == PengramSettingsActivity.SECTION_QUOTES
-                || section == PengramSettingsActivity.SECTION_LINK_ASSISTANT
-                || section == PengramSettingsActivity.SECTION_INPUT_TOOLS;
-    }
 
     /** Every indexed setting has its own localized title, group and path tags;
      * additional colloquial tags are attached only to relevant controls. */

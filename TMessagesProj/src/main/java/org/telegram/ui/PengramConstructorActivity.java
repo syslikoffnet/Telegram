@@ -171,7 +171,7 @@ public class PengramConstructorActivity extends BaseFragment {
         addCard(content, KIND_SETTINGS, R.string.PengramConstructorSettings, R.string.PengramConstructorSettingsInfo,
                 () -> presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_SETTINGS)));
         addCard(content, KIND_TABS, R.string.PengramConstructorTabs, R.string.PengramConstructorTabsInfo,
-                () -> presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHATS)));
+                () -> presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_APPEARANCE)));
         addCard(content, KIND_PLAYER, R.string.PengramConstructorPlayer, R.string.PengramConstructorPlayerInfo,
                 () -> presentFragment(new PengramPlayerStyleActivity()));
 
