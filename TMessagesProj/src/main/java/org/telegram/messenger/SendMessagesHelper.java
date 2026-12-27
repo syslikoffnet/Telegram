@@ -4622,7 +4622,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 && invoice == null && poll == null && todo == null && game == null
                 && sendMessageParams.monoForumPeer == 0 && sendMessageParams.ephemeralReceiverBotId == 0
                 && sendMessageParams.dice_stake == 0 && sendMessageParams.payStars == 0 && sendMessageParams.stars == 0
-                && richMessage == null && suggestionParams == null
+                && sendMessageParams.richMessage == null && sendMessageParams.suggestionParams == null
                 && sendMessageChatArguments.welcomeMessageChatId == 0
                 && !DialogObject.isEncryptedDialog(peer)) {
             final boolean withMedia = photo != null || document != null || location != null;

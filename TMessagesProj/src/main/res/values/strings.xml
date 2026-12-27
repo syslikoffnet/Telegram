@@ -14433,6 +14433,9 @@
     <string name="PengramDeleteHeader">Deleting messages</string>
     <string name="PengramDeleteForPeerDefault">Also delete for the other person by default</string>
     <string name="PengramDeleteForPeerDefaultInfo">When on, the “also delete for …” checkbox in the delete dialog starts checked. Nothing is deleted until you confirm.</string>
+    <string name="PengramPlayerHeartSide">Heart button in the player sheet</string>
+    <string name="PengramPlayerHeartRight">Right</string>
+    <string name="PengramPlayerHeartLeft">Left</string>
     <string name="PengramPlayerFavoritesHeader">Liked tracks (❤️)</string>
     <string name="PengramPlayerFavorites">“❤️” button in player &amp; notification</string>
     <string name="PengramPlayerFavoritesInfo">Shows a heart button in the player, mini-player, and system media notification to save tracks into your personal music channel or chat.</string>

@@ -579,7 +579,13 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             }, 140);
             return true;
         });
-        titleRow.addView(likeButton, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
+        // Pengram: сторону сердечка выбирает пользователь (по умолчанию справа —
+        // после названия, как было всегда; слева — первым в строке заголовка)
+        if (PengramConfig.getPlayerHeartSide() == PengramConfig.PLAYER_HEART_LEFT) {
+            titleRow.addView(likeButton, 0, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+        } else {
+            titleRow.addView(likeButton, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
+        }
 
         // ---------- прогресс ----------
         seekBarView = new SeekBarView(context, resourcesProvider);

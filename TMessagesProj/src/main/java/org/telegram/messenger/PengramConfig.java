@@ -4418,7 +4418,7 @@ public class PengramConfig {
             "linkLivePhotos", "classicProfileMusic", "disableVoiceProximity",
             "miniPlayerQueueBtn", "playerFavoritesEnabled", "playerFavShowFullPlayer",
             "playerFavShowMiniPlayer", "playerFavShowChatList", "playerFavShowNotification",
-            "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition"
+            "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition", "playerHeartSide"
     ));
 
     private static final java.util.HashSet<String> EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -6335,6 +6335,10 @@ public class PengramConfig {
     public static final String KEY_PLAYER_FAV_TARGET_MODE = "playerFavTargetMode";
     public static final String KEY_PLAYER_FAV_CAPTION = "playerFavRichCaption";
     public static final String KEY_SMART_TRACK_RECOGNITION = "smartTrackRecognition";
+    public static final String KEY_PLAYER_HEART_SIDE = "playerHeartSide";
+    public static final int PLAYER_HEART_RIGHT = 0;
+    public static final int PLAYER_HEART_LEFT = 1;
+    public static final int PLAYER_HEART_SIDE_COUNT = 2;
 
     public static boolean isPlayerFavoritesEnabled() {
         return getBool(KEY_PLAYER_FAVORITES, false);
@@ -6369,6 +6373,27 @@ public class PengramConfig {
 
     public static void setPlayerFavTargetMode(int mode) {
         putInt(KEY_PLAYER_FAV_TARGET_MODE, mode < 0 || mode >= FAV_TARGET_COUNT ? FAV_TARGET_AUTO_CHANNEL : mode);
+    }
+
+    /** Pengram: сторона сердечка в шторке плеера (по умолчанию справа) */
+    public static int getPlayerHeartSide() {
+        init();
+        final int value = getIntCached(KEY_PLAYER_HEART_SIDE, PLAYER_HEART_RIGHT);
+        return value < 0 || value >= PLAYER_HEART_SIDE_COUNT ? PLAYER_HEART_RIGHT : value;
+    }
+
+    public static void setPlayerHeartSide(int value) {
+        setIntValue(KEY_PLAYER_HEART_SIDE, value < 0 || value >= PLAYER_HEART_SIDE_COUNT ? PLAYER_HEART_RIGHT : value);
+    }
+
+    public static int getPlayerHeartSideName(int value) {
+        return value == PLAYER_HEART_LEFT
+                ? org.telegram.messenger.R.string.PengramPlayerHeartLeft
+                : org.telegram.messenger.R.string.PengramPlayerHeartRight;
+    }
+
+    public static boolean isPlayerHeartRight() {
+        return getPlayerHeartSide() != PLAYER_HEART_LEFT;
     }
 
     public static boolean isPlayerFavRichCaption() {

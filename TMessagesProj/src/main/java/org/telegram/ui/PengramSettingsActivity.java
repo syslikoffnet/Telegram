@@ -295,6 +295,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_TRACK_FORWARD_MODE = 1446;
     private static final int BTN_TRACK_CARD_FORMAT = 1447;
     private static final int BTN_PLAYER_SEEK_STYLE = 1448;
+    private static final int BTN_PLAYER_HEART_SIDE = 1449;
     private static final int BTN_QUICK_TILES = 1450;
     private static final int BTN_TABLET_MODE = 1451;
     private static final int BTN_SPY_PROFILE = 1453;
@@ -4533,6 +4534,9 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(checkInfo(PengramConfig.KEY_PLAYER_FAV_SHOW_FULL_PLAYER, true,
                     getString(R.string.PengramPlayerFavShowFullPlayer),
                     getString(R.string.PengramPlayerFavShowFullPlayerInfo)));
+            items.add(UItem.asSettingsCell(BTN_PLAYER_HEART_SIDE, R.drawable.ic_pengram_heart_outline,
+                    getString(R.string.PengramPlayerHeartSide),
+                    getString(PengramConfig.getPlayerHeartSideName(PengramConfig.getPlayerHeartSide()))));
             items.add(checkInfo(PengramConfig.KEY_PLAYER_FAV_SHOW_MINI_PLAYER, true,
                     getString(R.string.PengramPlayerFavShowMiniPlayer),
                     getString(R.string.PengramPlayerFavShowMiniPlayerInfo)));
@@ -6965,6 +6969,17 @@ public class PengramSettingsActivity extends UniversalFragment {
                 showChoicePicker(getString(R.string.PengramPlayerSeekStyle), options,
                         PengramConfig.getPlayerSeekStyle(), value -> {
                             PengramConfig.setPlayerSeekStyle(value);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                        });
+                return;
+            }
+            case BTN_PLAYER_HEART_SIDE: {
+                final CharSequence[] options = new CharSequence[]{
+                        getString(R.string.PengramPlayerHeartRight),
+                        getString(R.string.PengramPlayerHeartLeft)};
+                showChoicePicker(getString(R.string.PengramPlayerHeartSide), options,
+                        PengramConfig.getPlayerHeartSide(), value -> {
+                            PengramConfig.setPlayerHeartSide(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
