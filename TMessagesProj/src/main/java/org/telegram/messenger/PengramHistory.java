@@ -453,6 +453,13 @@ public class PengramHistory extends SQLiteOpenHelper {
         if (history == null) {
             return;
         }
+        enqueueSaveTask(account, dialogId, messageId, fromId, date, action, text, prevText, out, data, previous, keepMedia, history, true);
+    }
+
+    private static void enqueueSaveTask(final int account, final long dialogId, final int messageId, final long fromId,
+                                        final int date, final int action, final String text, final String prevText,
+                                        final boolean out, final byte[] data, final TLRPC.Message previous,
+                                        final boolean keepMedia, final PengramHistory history, final boolean allowRetry) {
         executor.execute(() -> {
             try {
                 if (isUserDeleted(account, dialogId, messageId)) return;
@@ -507,6 +514,13 @@ public class PengramHistory extends SQLiteOpenHelper {
                 notifyChanged();
             } catch (Throwable e) {
                 FileLog.e(e);
+                // Снимок удалённого не доехал (DB busy/ошибка записи): один
+                // отложенный повтор. Без него удержанная storage-ом строка
+                // остаётся без снимка и метки и после перезахода выглядит
+                // обычным сообщением — молчаливая потеря недопустима.
+                if (allowRetry && action == ACTION_DELETED) {
+                    AndroidUtilities.runOnUIThread(() -> enqueueSaveTask(account, dialogId, messageId, fromId, date, action, text, prevText, out, data, previous, keepMedia, history, false), 400L);
+                }
             }
         });
     }
@@ -1028,6 +1042,10 @@ public class PengramHistory extends SQLiteOpenHelper {
     }
 
     public static void markDeleted(final int account, final long dialogId, final java.util.Collection<Integer> ids) {
+        markDeletedAttempt(account, dialogId, ids, 0);
+    }
+
+    private static void markDeletedAttempt(final int account, final long dialogId, final java.util.Collection<Integer> ids, final int attempt) {
         try {
             if (ids == null || ids.isEmpty() || dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) return;
             final ArrayList<Integer> copy = new ArrayList<>(ids);
@@ -1036,14 +1054,23 @@ public class PengramHistory extends SQLiteOpenHelper {
             executor.execute(() -> {
                 try {
                     final ArrayList<Integer> committed = new ArrayList<>();
+                    final ArrayList<Integer> missingSnapshot = new ArrayList<>();
                     final SQLiteDatabase db = history.getWritableDatabase();
                     db.beginTransaction();
                     try {
                         for (Integer id : copy) {
                             // A deleted marker is meaningful only when its actual snapshot exists.
-                            if (isRealId(id) && hasDeletedSnapshot(account, dialogId, id) && !isUserDeleted(account, dialogId, id)) {
-                                insertDeletedMark(db, account, dialogId, id);
-                                committed.add(id);
+                            if (isRealId(id) && !isUserDeleted(account, dialogId, id)) {
+                                if (hasDeletedSnapshot(account, dialogId, id)) {
+                                    insertDeletedMark(db, account, dialogId, id);
+                                    committed.add(id);
+                                } else {
+                                    // Снимок ещё не доехал (другая задача executor-а
+                                    // или storage-путь): не теряем метку молча —
+                                    // повторяем с задержкой, иначе после перезахода
+                                    // удержанное сообщение выглядит обычным.
+                                    missingSnapshot.add(id);
+                                }
                             }
                         }
                         db.setTransactionSuccessful();
@@ -1052,6 +1079,9 @@ public class PengramHistory extends SQLiteOpenHelper {
                     }
                     for (Integer id : committed) publishDeletedMark(account, dialogId, id);
                     if (!committed.isEmpty()) notifyMarksChanged();
+                    if (!missingSnapshot.isEmpty() && attempt < 3) {
+                        AndroidUtilities.runOnUIThread(() -> markDeletedAttempt(account, dialogId, missingSnapshot, attempt + 1), 300L * (attempt + 1));
+                    }
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
@@ -1436,10 +1466,12 @@ public class PengramHistory extends SQLiteOpenHelper {
                 Cursor c = null;
                 boolean querySucceeded = false;
                 try {
+                    // Таблица меток авторитетна сама по себе: метка пишется только
+                    // при существующем снимке (или heal-ом по нему), а JOIN на снимок
+                    // терял метки, записанные storage-путём раньше снимка, — призрак
+                    // воскресал обычным. Heal по снимкам ниже — второй источник.
                     c = history.getReadableDatabase().rawQuery(
-                            "SELECT m.message_id FROM " + TABLE_MARKS + " m WHERE m.account = ? AND m.dialog_id = ?"
-                                    + " AND EXISTS (SELECT 1 FROM history h WHERE h.account=m.account"
-                                    + " AND h.dialog_id=m.dialog_id AND h.message_id=m.message_id AND h.action=0)",
+                            "SELECT m.message_id FROM " + TABLE_MARKS + " m WHERE m.account = ? AND m.dialog_id = ?",
                             new String[]{String.valueOf(account), String.valueOf(dialogId)});
                     while (c.moveToNext()) {
                         set.add(c.getInt(0));

@@ -26,11 +26,16 @@ def read(rel):
 def main():
     hist = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
 
-    # 1. Читающая сторона: без требования data IS NOT NULL.
-    assert "h.message_id=m.message_id AND h.action=0)" in hist
+    # 1. Читающая сторона: таблица меток авторитетна сама по себе (без
+    # JOIN на снимок — он терял метки, записанные storage раньше снимка,
+    # и призрак воскресал обычным); heal по снимкам — второй источник.
+    assert '"SELECT m.message_id FROM " + TABLE_MARKS + " m WHERE m.account = ? AND m.dialog_id = ?"' in hist
+    assert '"SELECT DISTINCT message_id FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ?"' in hist
     assert "h.message_id=deleted_marks.message_id AND h.action=0)" in hist
-    # Пишущая сторона осталась строгой: новую метку без снимка не ставим.
+    # Пишущая сторона осталась строгой: новую метку без снимка не ставим,
+    # но и не дропаем молча — markDeleted повторяется до 3 раз с задержкой.
     assert "AND data IS NOT NULL LIMIT 1" in hist
+    assert "missingSnapshot" in hist and "markDeletedAttempt" in hist
 
     # 2. Обрезка архива щадит строки удалённых с живой меткой.
     assert hist.count("AND NOT (action = 0 AND EXISTS (SELECT 1 FROM \" + TABLE_MARKS + \" m\"") == 2

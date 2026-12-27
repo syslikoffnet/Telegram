@@ -15899,6 +15899,15 @@ public class MessagesStorage extends BaseController {
                             final String text = PengramHistory.describe(message);
                             PengramHistory.save(currentAccount, did, message.id, fromId, message.date,
                                     PengramHistory.ACTION_DELETED, text, null, message.out, snapshot);
+                            // Метка — отсюда же, а не только из UI-хука чата: если
+                            // снимок уже в базе (или доедет следом по тому же
+                            // executor-у), markDeleted запишет и опубликует метку
+                            // с ретраями. Раньше storage удержанное сообщение
+                            // оставляло без метки, когда UI-хук не срабатывал, —
+                            // после перезахода призрак выглядел обычным сообщением.
+                            if (retainAny) {
+                                PengramHistory.markDeleted(currentAccount, did, java.util.Collections.singletonList(message.id));
+                            }
                         }
                         // keepInChat receives only IDs with a serializable, archivable snapshot.
                         // Ineligible TTL/ephemeral/bot/outgoing items continue through normal deletion.

@@ -40,10 +40,15 @@ assert "if (action == ACTION_DELETED && data == null) return;" in history
 assert "hasDeletedSnapshot(account, dialogId, id)" in history.split("public static void markDeleted", 1)[1].split("public static", 1)[0]
 assert "Только после COMMIT" in history
 assert "markDeleted(currentAccount, marksByDialog.keyAt(a)" not in storage
-# Display-side mark loading accepts legacy data-less deleted rows (the row
-# itself proves deletion; content comes from Telegram's DB), while the WRITE
-# gate for new marks (hasDeletedSnapshot) stays strict.
-assert "h.message_id=m.message_id AND h.action=0)" in history
+# Display-side mark loading trusts the marks table directly (a mark written
+# by the storage path before its snapshot landed must not be lost to an
+# EXISTS join — ghosts resurrected as ordinary); the snapshot heal remains
+# the second source, and the WRITE gate for new marks (hasDeletedSnapshot)
+# stays strict with bounded retries instead of silent drops.
+assert '"SELECT m.message_id FROM " + TABLE_MARKS + " m WHERE m.account = ? AND m.dialog_id = ?"' in history
+assert "missingSnapshot" in history
+# Storage retention writes the mark itself now, not only the chat UI hook.
+assert "PengramHistory.markDeleted(currentAccount, did, java.util.Collections.singletonList(message.id))" in storage
 assert "AND data IS NOT NULL LIMIT 1" in history
 
 # Edits with no recoverable before-image must not create a fabricated version.
