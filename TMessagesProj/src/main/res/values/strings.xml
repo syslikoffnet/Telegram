@@ -11964,6 +11964,8 @@
     <string name="PengramSectionGeneral">General</string>
     <string name="PengramSectionCustom">Customization</string>
     <string name="PengramSectionSpy">Deleted &amp; edited</string>
+    <string name="PengramToggleOn">On</string>
+    <string name="PengramToggleOff">Off</string>
     <string name="PengramHeaderSubtitle">A Telegram fork: ghost mode, deleted and edited message history, deep interface tweaks.</string>
     <string name="PengramLinksHeader">Links</string>
     <string name="PengramLinkChannel">Channel</string>

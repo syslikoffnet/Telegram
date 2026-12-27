@@ -1515,7 +1515,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             boolKeys.add(key);
             boolDefaults.add(def);
         }
-        return UItem.asCheck(id, text).setChecked(PengramConfig.getBool(key, def));
+        return pengramToggle(id, text, null, PengramConfig.getBool(key, def));
     }
 
     /** свитч с подписью — родная ячейка NotificationsCheckCell; иконка подбирается по ключу */
@@ -1532,7 +1532,23 @@ public class PengramSettingsActivity extends UniversalFragment {
         if (icon != 0) {
             return UItem.asIconButtonCheck(id, icon, text, subtext).setChecked(value);
         }
-        return UItem.asButtonCheck(id, text, subtext).setChecked(value);
+        return pengramToggle(id, text, subtext, value);
+    }
+
+    /**
+     * Переключатель Pengram: строка с подписью «Вкл/Выкл» вместо стандартного свитча.
+     * Нажатие идёт тем же путём, что и у обычных строк (onClick → onGenericClick),
+     * поэтому логика значений, зависимости и поиск по строкам не меняются.
+     */
+    private UItem pengramToggle(int id, CharSequence text, CharSequence subtext, boolean checked) {
+        final org.telegram.ui.Components.PengramToggleRow row = new org.telegram.ui.Components.PengramToggleRow(
+                getContext(), getResourceProvider(), text, subtext, checked);
+        final UItem item = UItem.asFullyCustom(row);
+        item.id = id;
+        // текст нужен поиску: по нему строка связывается со ссылкой на заголовок
+        item.text = text;
+        row.setOnClickListener(v -> onClick(item, v, 0, 0, 0));
+        return item;
     }
 
     /** свитч с подписью и явной иконкой слева */
@@ -1650,6 +1666,8 @@ public class PengramSettingsActivity extends UniversalFragment {
             ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(value, true);
         } else if (view instanceof org.telegram.ui.Cells.NotificationsCheckCell) {
             ((org.telegram.ui.Cells.NotificationsCheckCell) view).setChecked(value);
+        } else if (view instanceof org.telegram.ui.Components.PengramToggleRow) {
+            ((org.telegram.ui.Components.PengramToggleRow) view).setChecked(value, true);
         }
         // короткая тактильная отдача: переключение должно ощущаться, а не только выглядеть
         AndroidUtilities.vibrateCursor(view);

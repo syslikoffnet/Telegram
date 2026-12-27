@@ -609,7 +609,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramTabsMockView` — превью и конструктор.
 - **Меню, островок и кнопки**: `PengramChatMenuWrapper` — остров в меню чата (нативная попап-страница, «Назад» как у штатных «Уведомлений»);
   `PengramMessageIslandView` — остров сообщения; `PengramMenuItemsActivity` — перетаскивание
-  пунктов; `PengramQuickToggles`, `PengramSegmentedRow` (выбор 2–4 вариантов сегментами прямо в строке), `PengramAccountOrder`; `PengramCylinderScroll`,
+  пунктов; `PengramQuickToggles`, `PengramSegmentedRow` (выбор 2–4 вариантов сегментами прямо в строке), `PengramToggleRow` (переключатель с подписью «Вкл/Выкл»), `PengramAccountOrder`; `PengramCylinderScroll`,
   `PengramCylinderWarp`, `PengramSwipePreview` — свайп-превью.
 - **Ввод и текст**: `PengramTextFormatting`, `PengramTextStyle`, `PengramTypingEffects`,
   `PengramTypingPreviewView`, `PengramTypingStats` (скорость печати),

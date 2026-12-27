@@ -681,6 +681,8 @@
     <string name="PengramSectionGeneral">Основное</string>
     <string name="PengramSectionCustom">Кастомизация</string>
     <string name="PengramSectionSpy">Удалённые и правки</string>
+    <string name="PengramToggleOn">Вкл</string>
+    <string name="PengramToggleOff">Выкл</string>
     <string name="PengramHeaderSubtitle">Форк Telegram: режим призрака, история удалённых и изменённых, тонкая настройка интерфейса.</string>
     <string name="PengramLinksHeader">Ссылки</string>
     <string name="PengramLinkChannel">Канал</string>
