@@ -2234,18 +2234,24 @@ public class ChatActivity extends BaseFragment implements
         if (message.pengramDeleted || message.pengramBurned) {
             pengramUseSavedMediaCopy(message);
         }
-        if (cell instanceof ChatMessageCell) {
-            final ChatMessageCell messageCell = (ChatMessageCell) cell;
-            if ((message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) && messageCell.getMessageObject() == message) {
-                messageCell.forceResetMessageObject();
+        // Хвост трогает живую ячейку (forceReset = повторный setMessageObject):
+        // битый призрак не должен ронять биндинг/кадр из нашего хука.
+        try {
+            if (cell instanceof ChatMessageCell) {
+                final ChatMessageCell messageCell = (ChatMessageCell) cell;
+                if ((message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) && messageCell.getMessageObject() == message) {
+                    messageCell.forceResetMessageObject();
+                }
+                messageCell.pengramUpdateFade();
+            } else if (cell != null) {
+                final float alpha = pengramAlphaFor(message);
+                if (cell.getAlpha() != alpha) {
+                    cell.animate().cancel();
+                    cell.setAlpha(alpha);
+                }
             }
-            messageCell.pengramUpdateFade();
-        } else if (cell != null) {
-            final float alpha = pengramAlphaFor(message);
-            if (cell.getAlpha() != alpha) {
-                cell.animate().cancel();
-                cell.setAlpha(alpha);
-            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
     }
 
@@ -2385,16 +2391,20 @@ public class ChatActivity extends BaseFragment implements
             if (message == null) {
                 continue;
             }
-            final boolean wasDeleted = message.pengramDeleted;
-            final boolean wasBurned = message.pengramBurned;
-            pengramApplyDeletedState(message, cell);
-            // Сбрасываем разметку только реально изменившихся ячеек: этот
-            // метод дёргается на каждое сохранение истории (слушатель
-            // общий), и безусловный forceReset по всем видимым ячейкам
-            // давал лаги в открытом чате на синк-волнах.
-            if (message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) {
-                cell.forceResetMessageObject();
-                cell.invalidate();
+            try {
+                final boolean wasDeleted = message.pengramDeleted;
+                final boolean wasBurned = message.pengramBurned;
+                pengramApplyDeletedState(message, cell);
+                // Сбрасываем разметку только реально изменившихся ячеек: этот
+                // метод дёргается на каждое сохранение истории (слушатель
+                // общий), и безусловный forceReset по всем видимым ячейкам
+                // давал лаги в открытом чате на синк-волнах.
+                if (message.pengramDeleted != wasDeleted || message.pengramBurned != wasBurned) {
+                    cell.forceResetMessageObject();
+                    cell.invalidate();
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
         }
     }

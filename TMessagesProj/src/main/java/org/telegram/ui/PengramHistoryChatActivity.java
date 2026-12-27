@@ -539,7 +539,7 @@ public class PengramHistoryChatActivity extends BaseFragment {
         }
         if (layoutManager != null && !items.isEmpty()) {
             if (keepScroll && oldSize != 0 && firstVisible >= 0) {
-                layoutManager.scrollToPositionWithOffset(firstVisible + items.size() - oldSize, firstOffset);
+                layoutManager.scrollToPositionWithOffset(Math.max(0, firstVisible + items.size() - oldSize), firstOffset);
             } else {
                 int target = singleMessageId != 0 ? 0 : items.size() - 1;
                 if (focusedRowId != 0) {
@@ -724,6 +724,44 @@ public class PengramHistoryChatActivity extends BaseFragment {
             messageObject.resetLayout();
             return messageObject;
         } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** Текстовый двойник записи: запасной вариант там, где полная сборка или
+     *  сброс разметки призрака упали. Никогда не бросает наружу. */
+    private MessageObject buildTextFallback(PengramHistory.Entry entry) {
+        try {
+            if (entry == null) {
+                return null;
+            }
+            final String text = !TextUtils.isEmpty(entry.text) ? entry.text : entry.prevText;
+            if (TextUtils.isEmpty(text)) {
+                return null;
+            }
+            TLRPC.TL_message msg = new TLRPC.TL_message();
+            msg.id = entry.messageId;
+            msg.message = text;
+            msg.date = entry.date != 0 ? entry.date : entry.savedAt;
+            msg.dialog_id = entry.dialogId;
+            msg.peer_id = getMessagesController().getPeer(entry.dialogId);
+            msg.from_id = getMessagesController().getPeer(entry.fromId != 0 ? entry.fromId : entry.dialogId);
+            msg.out = entry.out;
+            msg.unread = false;
+            msg.media = new TLRPC.TL_messageMediaEmpty();
+            msg.flags |= TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
+            if (entry.action == PengramHistory.ACTION_EDITED) {
+                msg.flags |= TLRPC.MESSAGE_FLAG_EDITED;
+                msg.edit_date = entry.savedAt;
+            }
+            final MessageObject mo = new MessageObject(currentAccount, msg, true, true);
+            if (entry.action == PengramHistory.ACTION_DELETED) {
+                mo.pengramDeleted = true;
+                mo.pengramArchived = true;
+            }
+            return mo;
+        } catch (Throwable e) {
+            FileLog.e(e);
             return null;
         }
     }
@@ -923,7 +961,23 @@ public class PengramHistoryChatActivity extends BaseFragment {
                 }
             }
             if (cell != null) {
-                cell.setMessageObject(item.message, null, false, false, false);
+                try {
+                    cell.setMessageObject(item.message, null, false, false, false);
+                } catch (Throwable e) {
+                    // Призрак со сломанным медиа не должен ронять биндинг:
+                    // показываем текстового двойника; если и он не встал —
+                    // оставляем ячейку, следующий бинд её перекроет.
+                    FileLog.e(e);
+                    final MessageObject fallback = buildTextFallback(item.entry);
+                    if (fallback != null) {
+                        try {
+                            cell.setMessageObject(fallback, null, false, false, false);
+                            item.message = fallback;
+                        } catch (Throwable e2) {
+                            FileLog.e(e2);
+                        }
+                    }
+                }
                 cell.setAlpha(item.message != null && item.message.pengramDeleted
                         && org.telegram.messenger.PengramConfig.isFadingDeleted()
                         ? org.telegram.ui.Cells.ChatMessageCell.PENGRAM_DELETED_ALPHA : 1f);
@@ -958,11 +1012,28 @@ public class PengramHistoryChatActivity extends BaseFragment {
             emptyView.setTextColor(getThemedColor(Theme.key_chat_serviceText));
             emptyView.setBackground(Theme.createServiceDrawable(dp(12), emptyView, contentView));
         }
+        // Сброс разметки шёл без защиты на каждый onResume: один призрак с
+        // невалидной разметкой ронял экран при входе. Сбойная запись теперь
+        // заменяется текстовым двойником, совсем битая — уходит из списка.
+        final ArrayList<Item> broken = new ArrayList<>();
         for (int i = 0, n = items.size(); i < n; i++) {
             Item item = items.get(i);
             if (item != null && item.message != null) {
-                item.message.resetLayout();
+                try {
+                    item.message.resetLayout();
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    final MessageObject fallback = buildTextFallback(item.entry);
+                    if (fallback != null) {
+                        item.message = fallback;
+                    } else {
+                        broken.add(item);
+                    }
+                }
             }
+        }
+        if (!broken.isEmpty()) {
+            items.removeAll(broken);
         }
         if (adapter != null) {
             adapter.notifyDataSetChanged();
