@@ -57,6 +57,20 @@ def main():
     assert 'new ProfileActivity(args)' in launch
     assert 'R.string.PengramOpenByIdNotFound' in launch
 
+    # 6. Повторное удаление уже помеченного «призрака» сносит его полностью:
+    # диалог зовёт purgeAlreadyDeletedGhosts (НЕ прямой guardUserDeleted —
+    # см. п.1), а метод сам отфильтровывает только уже помеченные id и ставит
+    # им guard + purge. Первое удаление при этом по-прежнему решает политика.
+    assert 'PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, thisDialogId, ids);' in alerts
+    assert 'PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, targetDialogId, ids);' in alerts
+    gstart = history.index('public static void purgeAlreadyDeletedGhosts')
+    gbody = history[gstart:gstart + 2400]
+    assert 'isMarkedDeleted(account, dialogId, id)' in gbody
+    assert 'isBurned(account, dialogId, id)' in gbody
+    assert 'guardUserDeleted(account, dialogId, ghosts);' in gbody
+    assert 'purgeMessages(account, dialogId, ghosts);' in gbody
+    assert 'isRealId(id)' in gbody
+
     print('OK: свои удаления следуют глобальной политике (guard только у purge), '
           'tg://user?id=… открывает профиль по ID через PengramPeerId.resolve')
 

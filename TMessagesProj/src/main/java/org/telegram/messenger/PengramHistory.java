@@ -1909,6 +1909,39 @@ public class PengramHistory extends SQLiteOpenHelper {
     }
 
     /**
+     * Pengram: повторное удаление уже помеченного «призрака».
+     *
+     * <p>Обычный диалог удаления без галочки «сохранить у себя» намеренно не
+     * ставит жёсткий guard: решает глобальная политика удержания, и для
+     * первого удаления это правильно. Но если сообщение УЖЕ помечено
+     * удалённым (или сожжённым) и удержано в чате, повторное удаление,
+     * которое делает пользователь, обязано сносить его полностью — иначе
+     * призрака не убрать вообще никак: каждый раз storage-гейт удержания
+     * возвращает его в чат. Поэтому здесь: только уже помеченные id получают
+     * guardUserDeleted (гейт отпускает) + purgeMessages (снимок, метки и
+     * копии медиа из локальной истории тоже удаляются). Глобальная политика
+     * для всех остальных сообщений не тронута.
+     */
+    public static void purgeAlreadyDeletedGhosts(final int account, final long dialogId, final java.util.Collection<Integer> ids) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId == 0
+                || ids == null || ids.isEmpty() || DialogObject.isEncryptedDialog(dialogId)) {
+            return;
+        }
+        final ArrayList<Integer> ghosts = new ArrayList<>();
+        for (Integer id : ids) {
+            if (id != null && isRealId(id)
+                    && (isMarkedDeleted(account, dialogId, id) || isBurned(account, dialogId, id))) {
+                ghosts.add(id);
+            }
+        }
+        if (ghosts.isEmpty()) {
+            return;
+        }
+        guardUserDeleted(account, dialogId, ghosts);
+        purgeMessages(account, dialogId, ghosts);
+    }
+
+    /**
      * Pengram: оставлять ли сообщения видимыми в чате.
      *
      * <p>Кроме «слежки» за удалёнными есть локальная копия: пока она включена,

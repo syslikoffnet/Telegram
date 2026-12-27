@@ -8176,6 +8176,9 @@ public class AlertsCreator {
                         // с меткой и прозрачностью, выключено — удаляются штатно.
                         // Жёсткое «не сохранять локально» — только отдельный purge-путь.
                         org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, thisDialogId, ids);
+                        // Pengram: уже помеченный «призрак» при повторном удалении
+                        // сносится полностью (guard + purge только для таких id).
+                        org.telegram.messenger.PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, thisDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, thisDialogId, topicId, deleteForAll[0], mode);
                 }
@@ -8206,6 +8209,9 @@ public class AlertsCreator {
                         // галочки НЕ ставим guardUserDeleted и не затираем
                         // включённое сохранение; чистим только устаревшие гарды.
                         org.telegram.messenger.PengramHistory.forgetGuard(currentAccount, targetDialogId, ids);
+                        // Pengram: та же полная зачистка уже помеченных «призраков»
+                        // при пакетном удалении.
+                        org.telegram.messenger.PengramHistory.purgeAlreadyDeletedGhosts(currentAccount, targetDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, targetDialogId, topicId, deleteForAll[0], mode);
                     selectedMessages[a].clear();
