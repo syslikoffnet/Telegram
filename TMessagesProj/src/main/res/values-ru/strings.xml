@@ -286,7 +286,7 @@
     <string name="PengramGhostInfo">Пока включён режим призрака, другие не увидят, что вы онлайн, что прочитали их сообщения и что печатаете.</string>
     <string name="PengramIdCopied">ID скопирован в буфер обмена</string>
     <string name="PengramHistoryTitle">История</string>
-    <string name="PengramSpyAccount">Настройки шпиона для</string>
+    <string name="PengramSpyAccount">Аккаунт</string>
     <string name="PengramSpyAccountNumber">Аккаунт</string>
     <string name="PengramSpyAllAccounts">Все аккаунты · общие настройки</string>
     <string name="PengramSpyOwnSettings">Свои настройки для этого аккаунта</string>
@@ -680,7 +680,7 @@
     <string name="PengramGhostStoriesOpen">Открыть так</string>
     <string name="PengramSectionGeneral">Основное</string>
     <string name="PengramSectionCustom">Кастомизация</string>
-    <string name="PengramSectionSpy">Шпион</string>
+    <string name="PengramSectionSpy">Удалённые и правки</string>
     <string name="PengramHeaderSubtitle">Форк Telegram: режим призрака, история удалённых и изменённых, тонкая настройка интерфейса.</string>
     <string name="PengramLinksHeader">Ссылки</string>
     <string name="PengramLinkChannel">Канал</string>
