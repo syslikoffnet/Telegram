@@ -12488,6 +12488,8 @@
     <string name="PengramLyricsSectionInfo">Sources, synchronization, animation and the ticker in the player header.</string>
     <string name="PengramLyricsNeedsNewPlayer">Lyrics work in the Pengram player. Turn it on in Player — Player look.</string>
     <string name="PengramHeroLyrics">Lyrics line by line</string>
+    <string name="PengramSectionEffects">Glass and effects</string>
+    <string name="PengramHeroEffects">Bottom bar glass, animations, particles and the cylinder scroll.</string>
     <string name="PengramPenguinMovedInfo">The penguin has its own section with skins, size and tricks.</string>
     <string name="PengramCrashReportsMovedInfo">Crash reporting settings live in Freedom.</string>
     <string name="PengramSystemHeader">System behaviour</string>

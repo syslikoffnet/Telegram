@@ -137,6 +137,36 @@ public final class PengramSearchIndex {
             {R.string.PengramNotificationIcon, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramBackgroundMode, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramBackgroundSilent, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
+            {R.string.PengramGlassJuicyPreset, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramTabBarSize, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramTabBarGlass, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, R.string.PengramTabBarGlassInfo},
+            {R.string.PengramInputGlass, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramHeaderGlass, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramChatHeaderGlass, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramMaterialMotion, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramChatPinnedGlass, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramGlassOpacity, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramGlassThickness, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramGlassIntensity, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramGlassGlow, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, 0},
+            {R.string.PengramGlassSheen, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, R.string.PengramGlassSheenInfo},
+            {R.string.PengramGlassDrag, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, R.string.PengramGlassDragInfo},
+            {R.string.PengramGlassRim, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramTabBarHeader, 0, R.string.PengramGlassRimInfo},
+            {R.string.LiteOptionsStickers, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.LiteOptionsEmoji, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.EnableAnimations, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramChatEnterAnim, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, R.string.PengramChatEnterAnimInfo},
+            {R.string.PengramChatEnterStyle, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramCylinderScroll, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, R.string.PengramCylinderScrollInfo},
+            {R.string.PengramCylinderToBars, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, R.string.PengramCylinderToBarsInfo},
+            {R.string.PengramCylinderStrength, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramCylinderJuicyPreset, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramChatBlur, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramSpoilerEffect, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramThanosEffect, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.LiteOptionsParticles, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.LiteOptionsCalls, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
+            {R.string.PengramChatBackgroundAnim, PengramSettingsActivity.SECTION_EFFECTS, R.string.PengramEffectsHeader, 0, 0},
             {R.string.PengramMD3, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramMD3Header, 0, R.string.PengramMD3Info},
             {R.string.PengramMD3Dialogs, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramMD3Header, 0, 0},
             {R.string.PengramMD3Tonal, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramMD3Header, 0, 0},
@@ -166,40 +196,11 @@ public final class PengramSearchIndex {
             {R.string.PengramParticleOpacity, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTitleHeader, 0, 0},
             {R.string.PengramParticleSpeed, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTitleHeader, 0, 0},
             {R.string.PengramParticleRotation, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTitleHeader, 0, 0},
-            {R.string.PengramGlassJuicyPreset, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramTabBarSize, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramTabBarGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, R.string.PengramTabBarGlassInfo},
-            {R.string.PengramInputGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramHeaderGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramChatHeaderGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramMaterialMotion, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramChatPinnedGlass, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramGlassOpacity, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramGlassThickness, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramGlassIntensity, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramGlassGlow, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, 0},
-            {R.string.PengramGlassSheen, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, R.string.PengramGlassSheenInfo},
-            {R.string.PengramGlassDrag, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, R.string.PengramGlassDragInfo},
-            {R.string.PengramGlassRim, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTabBarHeader, 0, R.string.PengramGlassRimInfo},
+            {R.string.PengramSectionEffects, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTitleHeader, 0, 0},
             {R.string.BubbleRadius, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTextHeader, 0, 0},
             {R.string.LargeEmoji, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTextHeader, 0, 0},
             {R.string.PengramSystemEmoji, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTextHeader, 0, 0},
             {R.string.LoopAnimatedStickers, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramTextHeader, 0, R.string.LoopAnimatedStickersInfo},
-            {R.string.LiteOptionsStickers, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.LiteOptionsEmoji, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.EnableAnimations, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramChatEnterAnim, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, R.string.PengramChatEnterAnimInfo},
-            {R.string.PengramChatEnterStyle, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramCylinderScroll, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, R.string.PengramCylinderScrollInfo},
-            {R.string.PengramCylinderToBars, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, R.string.PengramCylinderToBarsInfo},
-            {R.string.PengramCylinderStrength, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramCylinderJuicyPreset, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramChatBlur, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramSpoilerEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramThanosEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.LiteOptionsParticles, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.LiteOptionsCalls, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
-            {R.string.PengramChatBackgroundAnim, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramEffectsHeader, 0, 0},
             {R.string.PengramTabletMode, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramInterfaceHeader, 0, 0},
             {R.string.PengramBoostOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
             {R.string.PengramBoostFast, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
@@ -630,6 +631,36 @@ public final class PengramSearchIndex {
             0x1947584c, // PengramNotificationIcon (SECTION_FREEDOM)
             0x192df4e4, // PengramBackgroundMode (SECTION_FREEDOM)
             0x39cd751b, // PengramBackgroundSilent (SECTION_FREEDOM)
+            0x17c6b681, // PengramGlassJuicyPreset (SECTION_EFFECTS)
+            0x185ce130, // PengramTabBarSize (SECTION_EFFECTS)
+            0x10fac192, // PengramTabBarGlass (SECTION_EFFECTS)
+            0x313a95ef, // PengramInputGlass (SECTION_EFFECTS)
+            0x117515a8, // PengramHeaderGlass (SECTION_EFFECTS)
+            0x1dca3bf4, // PengramChatHeaderGlass (SECTION_EFFECTS)
+            0x12db27bf, // PengramMaterialMotion (SECTION_EFFECTS)
+            0x31c4b47d, // PengramChatPinnedGlass (SECTION_EFFECTS)
+            0x15fbbc02, // PengramGlassOpacity (SECTION_EFFECTS)
+            0x31424e17, // PengramGlassThickness (SECTION_EFFECTS)
+            0x3cf8c2ed, // PengramGlassIntensity (SECTION_EFFECTS)
+            0x37b1eaf7, // PengramGlassGlow (SECTION_EFFECTS)
+            0x3c47ce54, // PengramGlassSheen (SECTION_EFFECTS)
+            0x1c582986, // PengramGlassDrag (SECTION_EFFECTS)
+            0x3249d830, // PengramGlassRim (SECTION_EFFECTS)
+            0x3a037c6b, // LiteOptionsStickers (SECTION_EFFECTS)
+            0x316a7cc4, // LiteOptionsEmoji (SECTION_EFFECTS)
+            0x38fb0d00, // EnableAnimations (SECTION_EFFECTS)
+            0x1f7eb251, // PengramChatEnterAnim (SECTION_EFFECTS)
+            0x339f244e, // PengramChatEnterStyle (SECTION_EFFECTS)
+            0x3abd8844, // PengramCylinderScroll (SECTION_EFFECTS)
+            0x1004c432, // PengramCylinderToBars (SECTION_EFFECTS)
+            0x367f7ea8, // PengramCylinderStrength (SECTION_EFFECTS)
+            0x3004e6d5, // PengramCylinderJuicyPreset (SECTION_EFFECTS)
+            0x1f572077, // PengramChatBlur (SECTION_EFFECTS)
+            0x1db1f7f1, // PengramSpoilerEffect (SECTION_EFFECTS)
+            0x1a8f1fe3, // PengramThanosEffect (SECTION_EFFECTS)
+            0x3f4fc412, // LiteOptionsParticles (SECTION_EFFECTS)
+            0x382884f6, // LiteOptionsCalls (SECTION_EFFECTS)
+            0x3a8e3256, // PengramChatBackgroundAnim (SECTION_EFFECTS)
             0x31287e70, // PengramMD3 (SECTION_APPEARANCE)
             0x3210a4a2, // PengramMD3Dialogs (SECTION_APPEARANCE)
             0x1ab00c5a, // PengramMD3Tonal (SECTION_APPEARANCE)
@@ -659,40 +690,11 @@ public final class PengramSearchIndex {
             0x3d1cf223, // PengramParticleOpacity (SECTION_APPEARANCE)
             0x10785a31, // PengramParticleSpeed (SECTION_APPEARANCE)
             0x336e517b, // PengramParticleRotation (SECTION_APPEARANCE)
-            0x1fc97b55, // PengramGlassJuicyPreset (SECTION_APPEARANCE)
-            0x3e755e64, // PengramTabBarSize (SECTION_APPEARANCE)
-            0x1eb8f54d, // PengramTabBarGlass (SECTION_APPEARANCE)
-            0x172254cf, // PengramInputGlass (SECTION_APPEARANCE)
-            0x3f170b20, // PengramHeaderGlass (SECTION_APPEARANCE)
-            0x1a687b59, // PengramChatHeaderGlass (SECTION_APPEARANCE)
-            0x3a606408, // PengramMaterialMotion (SECTION_APPEARANCE)
-            0x3f2ff269, // PengramChatPinnedGlass (SECTION_APPEARANCE)
-            0x1e3d7a85, // PengramGlassOpacity (SECTION_APPEARANCE)
-            0x10e793ad, // PengramGlassThickness (SECTION_APPEARANCE)
-            0x1436e823, // PengramGlassIntensity (SECTION_APPEARANCE)
-            0x17da9980, // PengramGlassGlow (SECTION_APPEARANCE)
-            0x39d2cced, // PengramGlassSheen (SECTION_APPEARANCE)
-            0x3be8451d, // PengramGlassDrag (SECTION_APPEARANCE)
-            0x1d2c37cf, // PengramGlassRim (SECTION_APPEARANCE)
+            0x14d2e19b, // PengramSectionEffects (SECTION_APPEARANCE)
             0x38c00b96, // BubbleRadius (SECTION_APPEARANCE)
             0x183ef2f1, // LargeEmoji (SECTION_APPEARANCE)
             0x1cf04240, // PengramSystemEmoji (SECTION_APPEARANCE)
             0x3af3288d, // LoopAnimatedStickers (SECTION_APPEARANCE)
-            0x31a72725, // LiteOptionsStickers (SECTION_APPEARANCE)
-            0x17ede4cf, // LiteOptionsEmoji (SECTION_APPEARANCE)
-            0x3067317f, // EnableAnimations (SECTION_APPEARANCE)
-            0x3396b087, // PengramChatEnterAnim (SECTION_APPEARANCE)
-            0x14faab14, // PengramChatEnterStyle (SECTION_APPEARANCE)
-            0x1ebf9c5a, // PengramCylinderScroll (SECTION_APPEARANCE)
-            0x30b283f3, // PengramCylinderToBars (SECTION_APPEARANCE)
-            0x19cb50e5, // PengramCylinderStrength (SECTION_APPEARANCE)
-            0x3bad03c6, // PengramCylinderJuicyPreset (SECTION_APPEARANCE)
-            0x1e93faa1, // PengramChatBlur (SECTION_APPEARANCE)
-            0x3c3b8904, // PengramSpoilerEffect (SECTION_APPEARANCE)
-            0x345f9a52, // PengramThanosEffect (SECTION_APPEARANCE)
-            0x39f15df4, // LiteOptionsParticles (SECTION_APPEARANCE)
-            0x34b59ea1, // LiteOptionsCalls (SECTION_APPEARANCE)
-            0x30e7cca0, // PengramChatBackgroundAnim (SECTION_APPEARANCE)
             0x1dbd90a9, // PengramTabletMode (SECTION_APPEARANCE)
             0x3eb7fb79, // PengramBoostOff (SECTION_MEDIA)
             0x3d28771c, // PengramBoostFast (SECTION_MEDIA)

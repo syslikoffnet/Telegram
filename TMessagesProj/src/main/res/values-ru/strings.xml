@@ -1205,6 +1205,8 @@
     <string name="PengramLyricsSectionInfo">Источники, синхронизация, анимация и бегущая строка в шапке плеера.</string>
     <string name="PengramLyricsNeedsNewPlayer">Текст песни работает в плеере Pengram. Включите его в «Плеер — Вид плеера».</string>
     <string name="PengramHeroLyrics">Текст строка за строкой</string>
+    <string name="PengramSectionEffects">Стекло и эффекты</string>
+    <string name="PengramHeroEffects">Стеклянная панель, анимации, частицы и цилиндр прокрутки.</string>
     <string name="PengramPenguinMovedInfo">У пингвина есть свой раздел: скины, размер и трюки.</string>
     <string name="PengramCrashReportsMovedInfo">Настройки отчётов о сбоях живут в разделе «Свобода».</string>
     <string name="PengramSystemHeader">Поведение системы</string>

@@ -44,7 +44,7 @@ chk(bs.count("setInterpolator(resolveOpenInterpolator())") == 2, "both open call
 chk(bs.count("setInterpolator(resolveCloseInterpolator())") == 2, "both close call sites routed")
 chk("items.add(check(PengramConfig.KEY_MATERIAL_MOTION, true, getString(R.string.PengramMaterialMotion)));" in seta,
     "Appearance toggle row (generic persistence)")
-chk("R.string.PengramMaterialMotion, PengramSettingsActivity.SECTION_APPEARANCE" in idx,
+chk("R.string.PengramMaterialMotion, PengramSettingsActivity.SECTION_EFFECTS" in idx,
     "search index entry regenerated")
 chk('name="PengramMaterialMotion"' in en and 'name="PengramMaterialMotion"' in ru, "strings EN+RU")
 

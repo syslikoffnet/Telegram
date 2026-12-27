@@ -173,6 +173,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     public static final int SECTION_LINK_ASSISTANT = 21;
     public static final int SECTION_INPUT_TOOLS = 22;
     public static final int SECTION_LINK_PLATFORMS = 23;
+    public static final int SECTION_EFFECTS = 24;
 
     private static final int BTN_SECTION_PROFILE = 1001;
     private static final int BTN_SECTION_GHOST = 1002;
@@ -188,6 +189,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_SECTION_CHAT_MENUS = 1015;
     private static final int BTN_SECTION_AI = 1016;
     private static final int BTN_SECTION_LYRICS = 1017;
+    private static final int BTN_SECTION_EFFECTS = 1080;
 
     // AI: сервисы, роли и поведение ответа
     private static final int BTN_ORIGINAL_NAME = 1710;
@@ -667,6 +669,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_ABOUT: return IconBackgroundColors.BLUE_LIGHT;
             case SECTION_AI: return IconBackgroundColors.PURPLE;
             case SECTION_LYRICS: return IconBackgroundColors.ORANGE;
+            case SECTION_EFFECTS: return IconBackgroundColors.CYAN;
             default: return IconBackgroundColors.GRAY;
         }
     }
@@ -690,6 +693,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_ABOUT: return R.string.PengramHeroAbout;
             case SECTION_AI: return R.string.PengramHeroAI;
             case SECTION_LYRICS: return R.string.PengramHeroLyrics;
+            case SECTION_EFFECTS: return R.string.PengramHeroEffects;
             case SECTION_LINK_ASSISTANT: return R.string.PengramLinkSectionDesc;
             case SECTION_LINK_PLATFORMS: return R.string.PengramLinkSectionDesc;
             case SECTION_INPUT_TOOLS: return R.string.PengramHeroInputTools;
@@ -721,6 +725,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_ABOUT: return R.drawable.msg_info;
             case SECTION_AI: return R.drawable.msg_bot;
             case SECTION_LYRICS: return R.drawable.msg_msgbubble3;
+            case SECTION_EFFECTS: return R.drawable.msg_customize;
             default: return R.drawable.msg_settings;
         }
     }
@@ -749,6 +754,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_ABOUT: return getString(R.string.PengramAbout);
             case SECTION_AI: return getString(R.string.PengramSectionAI);
             case SECTION_LYRICS: return getString(R.string.PengramLyricsSection);
+            case SECTION_EFFECTS: return getString(R.string.PengramSectionEffects);
             default: return getString(R.string.PengramSettings);
         }
     }
@@ -1108,6 +1114,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_ABOUT: fillAbout(items); break;
             case SECTION_AI: fillAI(items); break;
             case SECTION_LYRICS: fillLyrics(items); break;
+            case SECTION_EFFECTS: fillAppearanceEffects(items); break;
             default: fillRoot(items); break;
         }
         addResetRow(items);
@@ -3884,6 +3891,109 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.PengramBackgroundInfo)));
     }
 
+    /** подраздел «Стекло и эффекты»: украшения, которые меняют вид, но не нужны каждый день */
+    private void fillAppearanceEffects(ArrayList<UItem> items) {
+        items.add(UItem.asHeader(getString(R.string.PengramTabBarHeader)));
+        items.add(UItem.asButton(BTN_GLASS_JUICY_PRESET, R.drawable.msg_customize,
+                getString(R.string.PengramGlassJuicyPreset)));
+        items.add(UItem.asSettingsCell(BTN_TABBAR_SIZE, R.drawable.msg_customize, getString(R.string.PengramTabBarSize), PengramConfig.getTabBarSize() + "%"));
+        items.add(check(PengramConfig.KEY_TAB_GLASS, false, getString(R.string.PengramTabBarGlass)));
+        items.add(check(PengramConfig.KEY_INPUT_GLASS, false, getString(R.string.PengramInputGlass)));
+        items.add(check(PengramConfig.KEY_HEADER_GLASS, false, getString(R.string.PengramHeaderGlass)));
+        items.add(check(PengramConfig.KEY_CHAT_HEADER_GLASS, true, getString(R.string.PengramChatHeaderGlass)));
+        items.add(check(PengramConfig.KEY_MATERIAL_MOTION, true, getString(R.string.PengramMaterialMotion)));
+        items.add(check(PengramConfig.KEY_CHAT_PINNED_GLASS, false, getString(R.string.PengramChatPinnedGlass)));
+        if (PengramConfig.isSettingsSurfaceGlass() || PengramConfig.isTabBarLiquidGlass() || PengramConfig.isInputGlass()
+                || PengramConfig.isChatListHeaderGlass() || PengramConfig.isChatHeaderGlass()
+                || PengramConfig.isChatPinnedGlass()) {
+            // Ползунки стекла раскрываются по требованию: включил эффект —
+            // рядом появилась его тонкая настройка, выключил — не мешает.
+            items.add(moreButton(GROUP_GLASS, getString(R.string.PengramGlassMore)));
+            if (expanded(GROUP_GLASS)) {
+                items.add(UItem.asHeader(getString(R.string.PengramGlassOpacity)));
+                items.add(UItem.asIntSlideView(1, 20, PengramConfig.getGlassOpacity(), 90,
+                        value -> value + "%",
+                        value -> {
+                            PengramConfig.setGlassOpacity(value);
+                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
+                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
+                        }));
+                items.add(UItem.asHeader(getString(R.string.PengramGlassThickness)));
+                items.add(UItem.asIntSlideView(1, 4, PengramConfig.getGlassThicknessDp(), 30,
+                        value -> value + " dp",
+                        value -> {
+                            PengramConfig.setGlassThicknessDp(value);
+                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
+                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
+                        }));
+                items.add(UItem.asHeader(getString(R.string.PengramGlassIntensity)));
+                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getGlassIntensity(), 150,
+                        value -> value + "%",
+                        value -> {
+                            PengramConfig.setGlassIntensity(value);
+                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
+                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
+                        }));
+                items.add(UItem.asHeader(getString(R.string.PengramGlassGlow)));
+                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getGlassGlow(), 150,
+                        value -> value + "%",
+                        value -> {
+                            PengramConfig.setGlassGlow(value);
+                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
+                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
+                        }));
+                items.add(checkInfo(PengramConfig.KEY_GLASS_SHEEN, true,
+                        getString(R.string.PengramGlassSheen), getString(R.string.PengramGlassSheenInfo)));
+                items.add(checkInfo(PengramConfig.KEY_GLASS_DRAG, true,
+                        getString(R.string.PengramGlassDrag), getString(R.string.PengramGlassDragInfo)));
+                items.add(checkInfo(PengramConfig.KEY_GLASS_RIM, true,
+                        getString(R.string.PengramGlassRim), getString(R.string.PengramGlassRimInfo)));
+            }
+        }
+        items.add(UItem.asShadow(getString(R.string.PengramTabBarInfo) + "\n\n"
+                + getString(R.string.PengramTabBarGlassInfo) + "\n\n"
+                + getString(R.string.PengramGlassSharedInfo)));
+
+        // Secondary visual effects stay available without taking up the default screen.
+        items.add(UItem.asHeader(getString(R.string.PengramEffectsHeader)));
+        items.add(moreButton(GROUP_EFFECTS, getString(R.string.PengramShowMore)));
+        if (expanded(GROUP_EFFECTS)) {
+            items.add(liteCheck(BTN_EXTRA_BASE + 10, LiteMode.FLAG_ANIMATED_STICKERS_CHAT, getString(R.string.LiteOptionsStickers)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 11, LiteMode.FLAG_ANIMATED_EMOJI_CHAT, getString(R.string.LiteOptionsEmoji)));
+            items.add(tgCheck(BTN_EXTRA_BASE + 18, getString(R.string.EnableAnimations), SharedConfig::animationsEnabled, this::toggleInterfaceAnimations));
+            items.add(tgCheckInfo(BTN_EXTRA_BASE + 19, getString(R.string.PengramChatEnterAnim), getString(R.string.PengramChatEnterAnimInfo),
+                    PengramConfig::isChatEnterAnim, () -> PengramConfig.setChatEnterAnim(!PengramConfig.isChatEnterAnim())));
+            if (PengramConfig.isChatEnterAnim()) {
+                items.add(UItem.asSettingsCell(BTN_CHAT_ENTER_STYLE, R.drawable.msg_customize,
+                        getString(R.string.PengramChatEnterStyle), chatEnterStyleName()));
+            }
+            items.add(tgCheckInfo(BTN_EXTRA_BASE + 65, getString(R.string.PengramCylinderScroll), getString(R.string.PengramCylinderScrollInfo),
+                    PengramConfig::isCylinderScroll, () -> {
+                        PengramConfig.setCylinderScroll(!PengramConfig.isCylinderScroll());
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                    }));
+            if (PengramConfig.isCylinderScroll() || searchRevealGroups) {
+                items.add(tgCheckInfo(BTN_EXTRA_BASE + 66, getString(R.string.PengramCylinderToBars), getString(R.string.PengramCylinderToBarsInfo),
+                        PengramConfig::isCylinderScrollToBars, () -> PengramConfig.setCylinderScrollToBars(!PengramConfig.isCylinderScrollToBars())));
+                items.add(UItem.asHeader(getString(R.string.PengramCylinderStrength)));
+                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getCylinderScrollStrength(), 100,
+                        value -> value + "%",
+                        value -> PengramConfig.setCylinderScrollStrength(value)));
+                items.add(UItem.asButton(BTN_CYLINDER_JUICY_PRESET, R.drawable.msg_customize,
+                        getString(R.string.PengramCylinderJuicyPreset)));
+            }
+            items.add(liteCheck(BTN_EXTRA_BASE + 12, LiteMode.FLAG_CHAT_BLUR, getString(R.string.PengramChatBlur)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 13, LiteMode.FLAG_CHAT_SPOILER, getString(R.string.PengramSpoilerEffect)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 14, LiteMode.FLAG_CHAT_THANOS, getString(R.string.PengramThanosEffect)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 15, LiteMode.FLAG_PARTICLES, getString(R.string.LiteOptionsParticles)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 16, LiteMode.FLAG_CALLS_ANIMATIONS, getString(R.string.LiteOptionsCalls)));
+            items.add(liteCheck(BTN_EXTRA_BASE + 17, LiteMode.FLAG_CHAT_BACKGROUND, getString(R.string.PengramChatBackgroundAnim)));
+        }
+        items.add(UItem.asShadow(getString(R.string.PengramEffectsInfo)));
+    }
+
     private void fillAppearance(ArrayList<UItem> items) {
         if (appIconsCell == null && getContext() != null) {
             appIconsCell = new org.telegram.ui.Cells.AppIconsSelectorCell(getContext(), this, currentAccount);
@@ -4025,66 +4135,10 @@ public class PengramSettingsActivity extends UniversalFragment {
             }
         }
 
-        items.add(UItem.asHeader(getString(R.string.PengramTabBarHeader)));
-        items.add(UItem.asButton(BTN_GLASS_JUICY_PRESET, R.drawable.msg_customize,
-                getString(R.string.PengramGlassJuicyPreset)));
-        items.add(UItem.asSettingsCell(BTN_TABBAR_SIZE, R.drawable.msg_customize, getString(R.string.PengramTabBarSize), PengramConfig.getTabBarSize() + "%"));
-        items.add(check(PengramConfig.KEY_TAB_GLASS, false, getString(R.string.PengramTabBarGlass)));
-        items.add(check(PengramConfig.KEY_INPUT_GLASS, false, getString(R.string.PengramInputGlass)));
-        items.add(check(PengramConfig.KEY_HEADER_GLASS, false, getString(R.string.PengramHeaderGlass)));
-        items.add(check(PengramConfig.KEY_CHAT_HEADER_GLASS, true, getString(R.string.PengramChatHeaderGlass)));
-        items.add(check(PengramConfig.KEY_MATERIAL_MOTION, true, getString(R.string.PengramMaterialMotion)));
-        items.add(check(PengramConfig.KEY_CHAT_PINNED_GLASS, false, getString(R.string.PengramChatPinnedGlass)));
-        if (PengramConfig.isSettingsSurfaceGlass() || PengramConfig.isTabBarLiquidGlass() || PengramConfig.isInputGlass()
-                || PengramConfig.isChatListHeaderGlass() || PengramConfig.isChatHeaderGlass()
-                || PengramConfig.isChatPinnedGlass()) {
-            // Ползунки стекла раскрываются по требованию: включил эффект —
-            // рядом появилась его тонкая настройка, выключил — не мешает.
-            items.add(moreButton(GROUP_GLASS, getString(R.string.PengramGlassMore)));
-            if (expanded(GROUP_GLASS)) {
-                items.add(UItem.asHeader(getString(R.string.PengramGlassOpacity)));
-                items.add(UItem.asIntSlideView(1, 20, PengramConfig.getGlassOpacity(), 90,
-                        value -> value + "%",
-                        value -> {
-                            PengramConfig.setGlassOpacity(value);
-                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
-                        }));
-                items.add(UItem.asHeader(getString(R.string.PengramGlassThickness)));
-                items.add(UItem.asIntSlideView(1, 4, PengramConfig.getGlassThicknessDp(), 30,
-                        value -> value + " dp",
-                        value -> {
-                            PengramConfig.setGlassThicknessDp(value);
-                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
-                        }));
-                items.add(UItem.asHeader(getString(R.string.PengramGlassIntensity)));
-                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getGlassIntensity(), 150,
-                        value -> value + "%",
-                        value -> {
-                            PengramConfig.setGlassIntensity(value);
-                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
-                        }));
-                items.add(UItem.asHeader(getString(R.string.PengramGlassGlow)));
-                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getGlassGlow(), 150,
-                        value -> value + "%",
-                        value -> {
-                            PengramConfig.setGlassGlow(value);
-                            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-                            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
-                        }));
-                items.add(checkInfo(PengramConfig.KEY_GLASS_SHEEN, true,
-                        getString(R.string.PengramGlassSheen), getString(R.string.PengramGlassSheenInfo)));
-                items.add(checkInfo(PengramConfig.KEY_GLASS_DRAG, true,
-                        getString(R.string.PengramGlassDrag), getString(R.string.PengramGlassDragInfo)));
-                items.add(checkInfo(PengramConfig.KEY_GLASS_RIM, true,
-                        getString(R.string.PengramGlassRim), getString(R.string.PengramGlassRimInfo)));
-            }
-        }
-        items.add(UItem.asShadow(getString(R.string.PengramTabBarInfo) + "\n\n"
-                + getString(R.string.PengramTabBarGlassInfo) + "\n\n"
-                + getString(R.string.PengramGlassSharedInfo)));
+        // стекло панелей и эффекты вынесены в отдельный подраздел: экран «Внешний вид» короче
+        items.add(sectionRow(BTN_SECTION_EFFECTS, IconBackgroundColors.CYAN, R.drawable.msg_customize,
+                getString(R.string.PengramSectionEffects), null));
+        items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramTextHeader)));
         items.add(moreButton(GROUP_TEXT, getString(R.string.PengramShowMore)));
@@ -4096,45 +4150,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(tgCheck(BTN_EXTRA_BASE + 3, getString(R.string.LoopAnimatedStickers), SharedConfig::loopStickers, SharedConfig::toggleLoopStickers));
         }
         items.add(UItem.asShadow(null));
-
-        // Secondary visual effects stay available without taking up the default screen.
-        items.add(UItem.asHeader(getString(R.string.PengramEffectsHeader)));
-        items.add(moreButton(GROUP_EFFECTS, getString(R.string.PengramShowMore)));
-        if (expanded(GROUP_EFFECTS)) {
-            items.add(liteCheck(BTN_EXTRA_BASE + 10, LiteMode.FLAG_ANIMATED_STICKERS_CHAT, getString(R.string.LiteOptionsStickers)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 11, LiteMode.FLAG_ANIMATED_EMOJI_CHAT, getString(R.string.LiteOptionsEmoji)));
-            items.add(tgCheck(BTN_EXTRA_BASE + 18, getString(R.string.EnableAnimations), SharedConfig::animationsEnabled, this::toggleInterfaceAnimations));
-            items.add(tgCheckInfo(BTN_EXTRA_BASE + 19, getString(R.string.PengramChatEnterAnim), getString(R.string.PengramChatEnterAnimInfo),
-                    PengramConfig::isChatEnterAnim, () -> PengramConfig.setChatEnterAnim(!PengramConfig.isChatEnterAnim())));
-            if (PengramConfig.isChatEnterAnim()) {
-                items.add(UItem.asSettingsCell(BTN_CHAT_ENTER_STYLE, R.drawable.msg_customize,
-                        getString(R.string.PengramChatEnterStyle), chatEnterStyleName()));
-            }
-            items.add(tgCheckInfo(BTN_EXTRA_BASE + 65, getString(R.string.PengramCylinderScroll), getString(R.string.PengramCylinderScrollInfo),
-                    PengramConfig::isCylinderScroll, () -> {
-                        PengramConfig.setCylinderScroll(!PengramConfig.isCylinderScroll());
-                        if (listView != null && listView.adapter != null) {
-                            listView.adapter.update(true);
-                        }
-                    }));
-            if (PengramConfig.isCylinderScroll() || searchRevealGroups) {
-                items.add(tgCheckInfo(BTN_EXTRA_BASE + 66, getString(R.string.PengramCylinderToBars), getString(R.string.PengramCylinderToBarsInfo),
-                        PengramConfig::isCylinderScrollToBars, () -> PengramConfig.setCylinderScrollToBars(!PengramConfig.isCylinderScrollToBars())));
-                items.add(UItem.asHeader(getString(R.string.PengramCylinderStrength)));
-                items.add(UItem.asIntSlideView(1, 0, PengramConfig.getCylinderScrollStrength(), 100,
-                        value -> value + "%",
-                        value -> PengramConfig.setCylinderScrollStrength(value)));
-                items.add(UItem.asButton(BTN_CYLINDER_JUICY_PRESET, R.drawable.msg_customize,
-                        getString(R.string.PengramCylinderJuicyPreset)));
-            }
-            items.add(liteCheck(BTN_EXTRA_BASE + 12, LiteMode.FLAG_CHAT_BLUR, getString(R.string.PengramChatBlur)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 13, LiteMode.FLAG_CHAT_SPOILER, getString(R.string.PengramSpoilerEffect)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 14, LiteMode.FLAG_CHAT_THANOS, getString(R.string.PengramThanosEffect)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 15, LiteMode.FLAG_PARTICLES, getString(R.string.LiteOptionsParticles)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 16, LiteMode.FLAG_CALLS_ANIMATIONS, getString(R.string.LiteOptionsCalls)));
-            items.add(liteCheck(BTN_EXTRA_BASE + 17, LiteMode.FLAG_CHAT_BACKGROUND, getString(R.string.PengramChatBackgroundAnim)));
-        }
-        items.add(UItem.asShadow(getString(R.string.PengramEffectsInfo)));
 
         // Всё, что про список чатов, собрано в «Чаты и кнопки → Интерфейс».
         // Здесь остаётся только то, что меняет приложение целиком.
@@ -6815,6 +6830,9 @@ public class PengramSettingsActivity extends UniversalFragment {
                 return;
             case BTN_SECTION_CHAT_INTERFACE:
                 presentFragment(new PengramSettingsActivity(SECTION_CHAT_INTERFACE));
+                return;
+            case BTN_SECTION_EFFECTS:
+                presentFragment(new PengramSettingsActivity(SECTION_EFFECTS));
                 return;
             case BTN_SECTION_CHAT_MENUS:
                 presentFragment(new PengramSettingsActivity(SECTION_CHAT_MENUS));

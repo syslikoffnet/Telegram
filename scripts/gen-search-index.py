@@ -36,6 +36,7 @@ FILL_TO_SECTION = {
     "fillFreedom": "SECTION_FREEDOM",
     "fillAppearance": "SECTION_APPEARANCE",
     "fillAppearanceDeletedLook": "SECTION_APPEARANCE",
+    "fillAppearanceEffects": "SECTION_EFFECTS",
     "fillMedia": "SECTION_MEDIA",
     "fillPlayer": "SECTION_PLAYER",
     "fillChatActions": "SECTION_CHAT_ACTIONS",
