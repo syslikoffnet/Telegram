@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Pengram: сторону сердечка в шторке плеера можно выбрать (по умолчанию справа).
+"""Pengram: сторону сердечка лайка трека в медиа-уведомлении (шторка телефона)
+можно выбрать (по умолчанию справа). Настройка НЕ трогает шторку плеера
+в приложении — там сердечко остаётся на исходной позиции.
 
 Проверяет:
  - PengramConfig: ключ playerHeartSide, константы RIGHT=0/LEFT=1, дефолт RIGHT
-   в геттере (кламп), сеттер, имя значения, ключ в экспортном списке;
+   в геттере (кламп), сеттер, имя значения, хелпер isPlayerHeartRight, ключ в
+   экспортном списке;
  - PengramSettingsActivity: BTN_PLAYER_HEART_SIDE=1449, строка-селектор в блоке
    избранного плеера, клик открывает выбор «Справа/Слева» через showChoicePicker;
- - PengramMusicPlayerSheet: LEFT — likeButton первым в titleRow, иначе как раньше
-   (после названия);
+ - MusicPlayerService: в buildNotification и updatePlaybackState сердечко
+   добавляется первым только при LEFT, при RIGHT — последним (после repeat);
+ - PengramMusicPlayerSheet: настройка не используется, позиция как раньше;
  - строки RU/EN на месте, индекс поиска содержит строку (SECTION_PLAYER).
 """
 import pathlib
@@ -23,6 +27,7 @@ def main():
     config = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
     settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
     sheet = read('TMessagesProj/src/main/java/org/telegram/ui/Components/PengramMusicPlayerSheet.java')
+    mps = read('TMessagesProj/src/main/java/org/telegram/messenger/MusicPlayerService.java')
     index = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')
     ru = read('TMessagesProj/src/main/res/values-ru/strings.xml')
     en = read('TMessagesProj/src/main/res/values/strings.xml')
@@ -36,6 +41,7 @@ def main():
         'дефолт стороны сердечка должен быть RIGHT'
     assert 'public static void setPlayerHeartSide(int value)' in config
     assert 'public static int getPlayerHeartSideName(int value)' in config
+    assert 'public static boolean isPlayerHeartRight()' in config
     assert '"playerHeartSide"' in config.split('smartTrackRecognition')[1].split('));')[0], \
         'ключ должен быть в экспортном списке рядом с остальными playerFav*'
 
@@ -51,23 +57,39 @@ def main():
     mini = settings.index('KEY_PLAYER_FAV_SHOW_MINI_PLAYER', fav)
     assert fav < row < mini, 'строка стороны сердечка должна стоять среди playerFav* строк'
 
-    # 3. Шторка: обе ветки раскладки на месте
-    assert 'PengramConfig.getPlayerHeartSide() == PengramConfig.PLAYER_HEART_LEFT' in sheet
-    assert 'titleRow.addView(likeButton, 0,' in sheet, 'LEFT: сердечко первым в строке заголовка'
-    assert 'titleRow.addView(likeButton, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));' in sheet, \
-        'RIGHT (дефолт): прежняя позиция после названия'
+    # 3. Медиа-уведомление: RIGHT (дефолт) — сердечко последним, LEFT — первым
+    assert 'final boolean pengramHeartRight = PengramConfig.isPlayerHeartRight();' in mps
+    # builder: notification action и session custom action — по паре веток
+    assert mps.count('pendingLike).build()') == 2, 'heart action: left-guard + right-end'
+    assert mps.count('NOTIFY_LIKE, heartTitle, heartIcon') == 2, 'custom heart: left-guard + right-end'
+    assert mps.count('if (!pengramHeartRight)') == 2
+    assert mps.count('if (showFavHeart && pengramHeartRight)') == 2
+    # справа (дефолт) сердечко идёт ПОСЛЕ repeat
+    rep = mps.index('RepeatSong), pendingRepeat).build()')
+    last_like = mps.rindex('pendingLike).build()')
+    assert rep < last_like, 'при RIGHT сердечко добавляется после repeat'
+    # updatePlaybackState зеркалит порядок для системных медиа-контролов
+    assert 'if (!PengramConfig.isPlayerHeartRight())' in mps, 'session heart left-guard'
+    assert 'if (PengramConfig.isPlayerHeartRight()' in mps, 'session heart right-end'
 
-    # 4. Строки и индекс
+    # 4. Шторка плеера в приложении настройкой НЕ управляется
+    assert 'PLAYER_HEART' not in sheet, 'настройка стороны — про уведомление, не про шторку плеера'
+    assert 'titleRow.addView(likeButton, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));' in sheet, \
+        'исходная позиция сердечка в шторке плеера'
+
+    # 5. Строки и индекс
     maze = 'R.string.PengramPlayerHeartSide, PengramSettingsActivity.SECTION_PLAYER'
     assert maze in index, 'строка должна быть в поиске настроек (SECTION_PLAYER)'
     for key in ('PengramPlayerHeartSide', 'PengramPlayerHeartRight', 'PengramPlayerHeartLeft'):
         assert f'<string name="{key}">' in ru, f'нет RU строки {key}'
         assert f'<string name="{key}">' in en, f'нет EN строки {key}'
-    assert 'Сердечко в шторке плеера' in ru
-    assert 'Heart button in the player sheet' in en
+    assert 'Сердечко в шторке уведомлений' in ru
+    assert 'Сердечко в шторке плеера' not in ru, 'старая формулировка про шторку плеера убрана'
+    assert 'Heart button in the notification shade' in en
+    assert 'Heart button in the player sheet' not in en
 
-    print('OK: сторона сердечка в шторке плеера выбирается (дефолт — справа), '
-          'строка в настройках и поиске, обе раскладки на месте')
+    print('OK: сторона сердечка в медиа-уведомлении выбирается (дефолт — справа), '
+          'шторка плеера не затронута, строка в настройках и поиске')
 
 
 if __name__ == '__main__':

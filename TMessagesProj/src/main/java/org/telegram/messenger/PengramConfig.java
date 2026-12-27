@@ -6375,7 +6375,7 @@ public class PengramConfig {
         putInt(KEY_PLAYER_FAV_TARGET_MODE, mode < 0 || mode >= FAV_TARGET_COUNT ? FAV_TARGET_AUTO_CHANNEL : mode);
     }
 
-    /** Pengram: сторона сердечка в шторке плеера (по умолчанию справа) */
+    /** Pengram: сторона сердечка в медиа-уведомлении (шторке телефона) (по умолчанию справа) */
     public static int getPlayerHeartSide() {
         init();
         final int value = getIntCached(KEY_PLAYER_HEART_SIDE, PLAYER_HEART_RIGHT);

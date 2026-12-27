@@ -2628,7 +2628,7 @@
     <string name="PengramDeleteHeader">Удаление сообщений</string>
     <string name="PengramDeleteForPeerDefault">Удалять у собеседника по умолчанию</string>
     <string name="PengramDeleteForPeerDefaultInfo">Когда включено, галочка «также удалить у собеседника» в диалоге удаления стартует включённой. Само удаление по-прежнему требует подтверждения.</string>
-    <string name="PengramPlayerHeartSide">Сердечко в шторке плеера</string>
+    <string name="PengramPlayerHeartSide">Сердечко в шторке уведомлений</string>
     <string name="PengramPlayerHeartRight">Справа</string>
     <string name="PengramPlayerHeartLeft">Слева</string>
     <string name="PengramPlayerFavoritesHeader">Любимые треки (❤️)</string>

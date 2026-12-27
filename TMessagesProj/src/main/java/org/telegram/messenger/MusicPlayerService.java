@@ -594,10 +594,14 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 if (messageObject.isMusic()) {
                     actions |= PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SKIP_TO_NEXT;
                 }
+                // Pengram: сердечко в медиа-уведомлении — справа по умолчанию, слева по настройке
+                final boolean pengramHeartRight = PengramConfig.isPlayerHeartRight();
                 if (messageObject.isMusic()) {
                     if (showFavHeart) {
-                        playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
-                                NOTIFY_LIKE, heartTitle, heartIcon).build());
+                        if (!pengramHeartRight) {
+                            playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                                    NOTIFY_LIKE, heartTitle, heartIcon).build());
+                        }
                     } else {
                         int shuffleIcon = SharedConfig.shuffleMusic ? R.drawable.player_new_shuffle : R.drawable.player_new_shuffle_off;
                         playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
@@ -617,11 +621,17 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     }
                     playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                             NOTIFY_REPEAT, LocaleController.getString(R.string.RepeatSong), repeatIcon).build());
+                    if (showFavHeart && pengramHeartRight) {
+                        playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                            NOTIFY_LIKE, heartTitle, heartIcon).build());
+                    }
                 }
                 final String playPauseTitle = isPlaying ? LocaleController.getString(R.string.AccActionPause) : LocaleController.getString(R.string.AccActionPlay);
                 if (messageObject.isMusic()) {
                     if (showFavHeart) {
-                        bldr.addAction(new Notification.Action.Builder(heartIcon, heartTitle, pendingLike).build());
+                        if (!pengramHeartRight) {
+                            bldr.addAction(new Notification.Action.Builder(heartIcon, heartTitle, pendingLike).build());
+                        }
                     } else {
                         int shuffleIcon = SharedConfig.shuffleMusic ? R.drawable.player_new_shuffle : R.drawable.player_new_shuffle_off;
                         bldr.addAction(new Notification.Action.Builder(shuffleIcon, LocaleController.getString(R.string.ShuffleList), pendingShuffle).build());
@@ -638,6 +648,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                         default: repeatIcon = R.drawable.player_new_repeat_off; break;
                     }
                     bldr.addAction(new Notification.Action.Builder(repeatIcon, LocaleController.getString(R.string.RepeatSong), pendingRepeat).build());
+                    if (showFavHeart && pengramHeartRight) {
+                        bldr.addAction(new Notification.Action.Builder(heartIcon, heartTitle, pendingLike).build());
+                    }
                 }
             }
 
@@ -847,10 +860,12 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 actions |= PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SKIP_TO_NEXT;
                 if (PengramConfig.isPlayerFavoritesEnabled() && PengramConfig.isPlayerFavShowNotification()) {
                     final boolean liked = PengramMusicFavorites.isLiked(messageObject);
-                    playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
-                            NOTIFY_LIKE,
-                            LocaleController.getString(liked ? R.string.PengramPlayerFavRemoveAction : R.string.PengramPlayerFavAddAction),
-                            liked ? R.drawable.ic_pengram_heart_filled : R.drawable.ic_pengram_heart_outline).build());
+                    if (!PengramConfig.isPlayerHeartRight()) {
+                        playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                                NOTIFY_LIKE,
+                                LocaleController.getString(liked ? R.string.PengramPlayerFavRemoveAction : R.string.PengramPlayerFavAddAction),
+                                liked ? R.drawable.ic_pengram_heart_filled : R.drawable.ic_pengram_heart_outline).build());
+                    }
                 } else {
                     int shuffleIcon = SharedConfig.shuffleMusic ? R.drawable.player_new_shuffle : R.drawable.player_new_shuffle_off;
                     playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
@@ -870,6 +885,14 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 }
                 playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                         NOTIFY_REPEAT, LocaleController.getString(R.string.RepeatSong), repeatIcon).build());
+                if (PengramConfig.isPlayerHeartRight()
+                        && PengramConfig.isPlayerFavoritesEnabled() && PengramConfig.isPlayerFavShowNotification()) {
+                    final boolean liked = PengramMusicFavorites.isLiked(messageObject);
+                    playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                            NOTIFY_LIKE,
+                            LocaleController.getString(liked ? R.string.PengramPlayerFavRemoveAction : R.string.PengramPlayerFavAddAction),
+                            liked ? R.drawable.ic_pengram_heart_filled : R.drawable.ic_pengram_heart_outline).build());
+                }
             }
         }
         mediaSession.setPlaybackState(playbackState.build());
