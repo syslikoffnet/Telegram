@@ -17,17 +17,13 @@ import android.util.SparseArray;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.voip.NativeInstance;
 
 import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-public final class LiveCaptions {
+public final class LiveCaptions implements PengramCallAudioTap.Listener {
 
     private static final int SAMPLE_RATE = 16000;
-    private static final int POLL_MS = 60;
     private static final int MAX_STREAMS = 4;            // speakers recognized at once
     private static final float VOICE_RMS = 400f;         // PCM16 RMS a chunk needs to count as speech (≈ -38 dBFS)
     private static final long CLOSE_AFTER_SILENCE = 6000; // ms
@@ -70,10 +66,13 @@ public final class LiveCaptions {
     }
 
     private final Listener listener;
-    private final ConcurrentLinkedQueue<Runnable> lidResults = new ConcurrentLinkedQueue<>(); // to the worker
+    private final ConcurrentLinkedQueue<Runnable> lidResults = new ConcurrentLinkedQueue<>(); // drained on the tap thread
+    private final Object streamLock = new Object();
+    private final SparseArray<Speaker> speakers = new SparseArray<>();
+    private DictationAsr.Route activeRoute;
+    private int openStreams;
     private boolean autoDetect;
     private volatile boolean running;
-    private Thread thread;
     private long nextId = 1;
 
     public LiveCaptions(Listener listener) {
@@ -95,23 +94,31 @@ public final class LiveCaptions {
                 running = false;
                 return;
             }
-            NativeInstance.setIncomingAudioCapture(true);
-            thread = new Thread(() -> run(route), "LiveCaptions");
-            thread.start();
+            synchronized (streamLock) {
+                if (!running) return;
+                activeRoute = route;
+                PengramCallAudioTap.acquire(this);
+            }
         });
     }
 
     public void stop() {
-        if (!running) return;
-        running = false;
-        if (thread != null) {
-            thread.interrupt();
-            thread = null;
+        synchronized (streamLock) {
+            if (!running) return;
+            running = false;
+            for (int i = 0; i < speakers.size(); i++) {
+                final Speaker s = speakers.valueAt(i);
+                if (s.stream != null) {
+                    s.stream.close();
+                    s.stream = null;
+                }
+                s.endSentence();
+            }
+            speakers.clear();
+            openStreams = 0;
+            activeRoute = null;
         }
-        try {
-            NativeInstance.setIncomingAudioCapture(false);
-        } catch (Throwable ignore) {
-        }
+        PengramCallAudioTap.release(this);
     }
 
     public boolean isRunning() {
@@ -306,85 +313,68 @@ public final class LiveCaptions {
         return r != null && DictationAsr.isLoaded(r.model) ? r : route;
     }
 
-    private void run(DictationAsr.Route route) {
-        DictationAsr.pinToFastCores(); // the streams run here: on the big cores, as tinyasr's own threads (they start from this one)
-        final SparseArray<Speaker> speakers = new SparseArray<>();
-        int open = 0;
-        try {
-            while (running) {
-                final byte[] data = NativeInstance.readIncomingAudio();
-                final long now = System.currentTimeMillis();
-                if (data != null) {
-                    final ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
-                    while (b.remaining() >= 8) {
-                        final int ssrc = b.getInt();
-                        final int length = b.getInt() * 2;
-                        final int offset = b.position();
-                        if (length > b.remaining()) break;
-                        b.position(offset + length);
-                        if (ssrc == SSRC_SELF && listener.isSelfMuted()) continue; // as silence: the stream closes in time
+    // ------------------------------------------------------------------ tap
+    // The shared PengramCallAudioTap thread delivers every participant's PCM
+    // here (and to the call recorder); this class only interprets it.
 
-                        Speaker s = speakers.get(ssrc);
-                        if (s == null) {
-                            s = new Speaker(ssrc);
-                            s.id = nextId++;
-                            if (ssrc == SSRC_SELF && autoDetect) s.lang = DictationLid.lastLanguage();
-                            speakers.put(ssrc, s);
-                        }
-                        final boolean voice = rms(data, offset, length) >= VOICE_RMS;
-                        if (voice) s.lastVoice = now;
-                        if (s.stream == null) {
-                            if (voice && open < MAX_STREAMS) {
-                                s.stream = DictationAsr.Stream.open(routeOf(s, route), s);
-                                if (s.stream != null) {
-                                    open++;
-                                    s.from = s.committedLength = 0;
-                                    s.opened();
-                                    s.heard(s.preRoll, 0, s.preRollSize);
-                                    s.stream.push(s.preRoll, 0, s.preRollSize);
-                                    s.preRollSize = 0;
-                                }
-                            }
-                            if (s.stream == null) {
-                                s.keepPreRoll(data, offset, length);
-                                continue;
-                            }
-                        }
-                        s.heard(data, offset, length);
-                        s.stream.push(data, offset, length);
-                        s.checkLanguage();
-                    }
-                }
-                Runnable r;
-                while ((r = lidResults.poll()) != null) r.run();
-                for (int i = 0; i < speakers.size(); i++) {
-                    final Speaker s = speakers.valueAt(i);
-                    final long quiet = now - s.lastVoice;
-                    if (s.stream != null && quiet > CLOSE_AFTER_SILENCE) {
-                        s.stream.close();
-                        s.stream = null;
-                        open--;
-                        s.endSentence();
-                        s.opened(); // drops a verdict still running on this speech
-                    } else if (s.stream != null && quiet > SENTENCE_AFTER_SILENCE && s.settled && !s.text.isEmpty()) {
-                        // a pause the end-of-turn head let pass: the next words still go to a new bubble
-                        s.endSentence();
-                        s.from = s.committedLength;
-                    }
-                }
-                Thread.sleep(POLL_MS);
+    @Override
+    public void onAudioChunk(int ssrc, byte[] data, int offset, int length) {
+        synchronized (streamLock) {
+            if (!running || activeRoute == null) return;
+            if (ssrc == SSRC_SELF && listener.isSelfMuted()) return; // as silence: the stream closes in time
+            final long now = System.currentTimeMillis();
+            Speaker speaker = speakers.get(ssrc);
+            if (speaker == null) {
+                speaker = new Speaker(ssrc);
+                speaker.id = nextId++;
+                if (ssrc == SSRC_SELF && autoDetect) speaker.lang = DictationLid.lastLanguage();
+                speakers.put(ssrc, speaker);
             }
-        } catch (InterruptedException ignore) {
-        } catch (Throwable e) {
-            FileLog.e("Dictation: live captions", e);
-        } finally {
-            for (int i = 0; i < speakers.size(); i++) {
-                final Speaker s = speakers.valueAt(i);
-                if (s.stream != null) {
-                    s.stream.close();
-                    s.stream = null;
+            final boolean voice = rms(data, offset, length) >= VOICE_RMS;
+            if (voice) speaker.lastVoice = now;
+            if (speaker.stream == null) {
+                if (voice && openStreams < MAX_STREAMS) {
+                    speaker.stream = DictationAsr.Stream.open(routeOf(speaker, activeRoute), speaker);
+                    if (speaker.stream != null) {
+                        openStreams++;
+                        speaker.from = speaker.committedLength = 0;
+                        speaker.opened();
+                        speaker.heard(speaker.preRoll, 0, speaker.preRollSize);
+                        speaker.stream.push(speaker.preRoll, 0, speaker.preRollSize);
+                        speaker.preRollSize = 0;
+                    }
                 }
-                s.endSentence();
+                if (speaker.stream == null) {
+                    speaker.keepPreRoll(data, offset, length);
+                    return;
+                }
+            }
+            speaker.heard(data, offset, length);
+            speaker.stream.push(data, offset, length);
+            speaker.checkLanguage();
+        }
+    }
+
+    @Override
+    public void onTick(long now) {
+        synchronized (streamLock) {
+            if (!running) return;
+            Runnable r;
+            while ((r = lidResults.poll()) != null) r.run();
+            for (int i = 0; i < speakers.size(); i++) {
+                final Speaker speaker = speakers.valueAt(i);
+                final long quiet = now - speaker.lastVoice;
+                if (speaker.stream != null && quiet > CLOSE_AFTER_SILENCE) {
+                    speaker.stream.close();
+                    speaker.stream = null;
+                    openStreams--;
+                    speaker.endSentence();
+                    speaker.opened(); // drops a verdict still running on this speech
+                } else if (speaker.stream != null && quiet > SENTENCE_AFTER_SILENCE && speaker.settled && !speaker.text.isEmpty()) {
+                    // a pause the end-of-turn head let pass: the next words still go to a new bubble
+                    speaker.endSentence();
+                    speaker.from = speaker.committedLength;
+                }
             }
         }
     }

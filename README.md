@@ -575,12 +575,12 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
 Основано на [Telegram for Android](https://github.com/DrKLO/Telegram), лицензия GPL v2 или новее.
 Идеи фич — из [AyuGram4A](https://github.com/AyuGram/AyuGram4A) и [exteraGram](https://github.com/exteraSquad/exteraGram).
 
-Код форка живёт в отдельных файлах `Pengram*.java` (132 файла; ниже — по темам,
+Код форка живёт в отдельных файлах `Pengram*.java` (140 файлов; ниже — по темам,
 вспомогательные мелочи вроде `*PreviewView`/`*MockView` идут рядом со своими экранами):
 
 - **Ядро и настройки**: `PengramConfig` — все настройки и ключи; `PengramSettingsActivity` —
   экран настроек с разделами и превью; `PengramSearchIndex`/`PengramSearchMetadata` —
-  поисковый индекс настроек (482 пункта, генерируется `scripts/gen-search-index.py`);
+  поисковый индекс настроек (500 пунктов, генерируется `scripts/gen-search-index.py`);
   `PengramVersion` — версия сборки; `PengramBackup`/`PengramBackupOpener` — бэкап `.pen`;
   `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится.
 - **Профиль и история**: `PengramHistory` — база удалёнок/изменёнок и сохранение медиа;
@@ -628,6 +628,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
 - **Ссылки и цитаты**: `PengramLinkResolver` — разбор ссылок платформ;
   `PengramLinkAssistant` — помощник ссылок; `PengramLinkPreviewSheet` — предпросмотр;
   `PengramQuoteMaker` — цитаты-картинки.
+- **Звонки**: `PengramCallAudioTap` — единый читатель входящего аудио звонка (субтитры и запись); `PengramCallRecorder` — тихая запись групповых звонков по участникам и общий микс; `PengramCallRecordingsActivity` — библиотека записей аккаунта.
 - **Медиа**: `PengramPhotoSlideshow`, `PengramPhotoClipboard`, `PengramPdfActivity`,
   `PengramVideoMux`, `PengramVoiceChanger`, `PengramVoicePickerView`, `PengramVoiceProfile`,
   `PengramVoiceAmbiencePlayer`, `PengramVoiceSelfPreview` (запись себя и

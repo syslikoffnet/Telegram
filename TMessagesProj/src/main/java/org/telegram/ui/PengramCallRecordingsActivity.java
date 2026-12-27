@@ -1,0 +1,510 @@
+// [Pengram] Library of silent group-call recordings for one account: every
+// session expands into the participants who were in the call, each playable
+// on their own inside the fork; the common mix can be downloaded.
+package org.telegram.ui;
+
+import static org.telegram.messenger.LocaleController.getString;
+
+import android.content.Context;
+import android.media.MediaPlayer;
+import android.text.TextUtils;
+import android.view.View;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalFragment;
+import org.telegram.ui.Dictation.PengramCallRecorder;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class PengramCallRecordingsActivity extends UniversalFragment {
+
+    private static final int ROW_SESSION = 1;
+    private static final int ROW_VOICE = 2;
+    private static final int ROW_PLAY_MIX = 3;
+    private static final int ROW_DOWNLOAD_MIX = 4;
+    private static final int ROW_DELETE = 5;
+    private static final int ID_BASE = 700000;
+
+    private final ArrayList<PengramCallRecorder.SessionInfo> sessions = new ArrayList<>();
+    private final HashSet<String> expanded = new HashSet<>();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "pengram-call-recordings");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private boolean loading = true;
+    private boolean loadFailed;
+    private boolean destroyed;
+    private int generation;
+    private int playbackRequest;
+
+    private MediaPlayer player;
+    private String playingKey;
+    private File playingFile;
+
+    @Override
+    public View createView(Context context) {
+        final View view = super.createView(context);
+        reload();
+        return view;
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        destroyed = true;
+        generation++;
+        playbackRequest++;
+        stopPlayback();
+        executor.shutdownNow();
+        super.onFragmentDestroy();
+    }
+
+    @Override
+    protected CharSequence getTitle() {
+        return getString(R.string.PengramCallRecordings);
+    }
+
+    private void reload() {
+        final int request = ++generation;
+        final int account = currentAccount;
+        loading = true;
+        loadFailed = false;
+        executor.execute(() -> {
+            ArrayList<PengramCallRecorder.SessionInfo> loaded = null;
+            try {
+                loaded = PengramCallRecorder.listSessions(account);
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings list", e);
+            }
+            final ArrayList<PengramCallRecorder.SessionInfo> result = loaded;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || request != generation) {
+                    return;
+                }
+                loading = false;
+                loadFailed = result == null;
+                sessions.clear();
+                if (result != null) {
+                    sessions.addAll(result);
+                }
+                updateList();
+            });
+        });
+    }
+
+    private void updateList() {
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        int id = ID_BASE;
+        if (loading) {
+            items.add(UItem.asShadow(getString(R.string.Loading)));
+            return;
+        }
+        if (loadFailed) {
+            items.add(UItem.asShadow(getString(R.string.PengramCallRecordingsReadFailed)));
+            return;
+        }
+        if (sessions.isEmpty()) {
+            items.add(UItem.asShadow(getString(R.string.PengramCallRecordingsEmpty)));
+            return;
+        }
+        for (PengramCallRecorder.SessionInfo session : sessions) {
+            final UItem head = UItem.asSettingsCell(id++, R.drawable.msg_videocall,
+                    sessionTitle(session), sessionSubtitle(session));
+            head.object = session;
+            head.intValue = ROW_SESSION;
+            items.add(head);
+            if (!expanded.contains(session.id)) {
+                continue;
+            }
+            items.add(UItem.asHeader(getString(R.string.PengramCallRecordingParticipants)));
+            final ArrayList<PengramCallRecorder.VoiceInfo> voices = session.voices();
+            if (voices.isEmpty()) {
+                items.add(UItem.asShadow(getString(R.string.PengramCallRecordingNoParticipants)));
+            }
+            for (PengramCallRecorder.VoiceInfo voice : voices) {
+                final boolean playing = voiceKey(session, voice).equals(playingKey);
+                final CharSequence subtext = voice.hasAudio()
+                        ? AndroidUtilities.formatDuration((int) (voice.durationMs() / 1000), false)
+                        : getString(R.string.PengramCallRecordingSilent);
+                final UItem row = UItem.asSettingsCell(id++,
+                        voice.hasAudio() ? (playing ? R.drawable.msg_block : R.drawable.msg_played) : R.drawable.msg_voice_muted,
+                        peerName(voice.peerId, session), subtext);
+                row.object = voice;
+                row.object2 = session;
+                row.intValue = ROW_VOICE;
+                row.enabled = voice.hasAudio();
+                items.add(row);
+            }
+            final boolean playingMix = mixKey(session).equals(playingKey);
+            final UItem playMix = UItem.asSettingsCell(id++,
+                    playingMix ? R.drawable.msg_block : R.drawable.msg_played,
+                    getString(R.string.PengramCallRecordingPlayMix),
+                    AndroidUtilities.formatDuration((int) (session.durationMs() / 1000), false));
+            playMix.object = session;
+            playMix.intValue = ROW_PLAY_MIX;
+            items.add(playMix);
+
+            final UItem download = UItem.asSettingsCell(id++, R.drawable.msg_download,
+                    getString(R.string.PengramCallRecordingDownloadMix), null);
+            download.object = session;
+            download.intValue = ROW_DOWNLOAD_MIX;
+            items.add(download);
+
+            final UItem delete = UItem.asSettingsCell(id++, R.drawable.msg_delete,
+                    getString(R.string.PengramCallRecordingDelete), null);
+            delete.object = session;
+            delete.intValue = ROW_DELETE;
+            items.add(delete);
+
+            items.add(UItem.asShadow(getString(R.string.PengramCallRecordingLibraryInfo)));
+        }
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        switch (item.intValue) {
+            case ROW_SESSION: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    if (!expanded.remove(session.id)) {
+                        expanded.add(session.id);
+                    }
+                    updateList();
+                }
+                break;
+            }
+            case ROW_VOICE: {
+                final PengramCallRecorder.VoiceInfo voice = (PengramCallRecorder.VoiceInfo) item.object;
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object2;
+                if (voice != null && session != null && voice.hasAudio()) {
+                    toggleVoice(session, voice);
+                }
+                break;
+            }
+            case ROW_PLAY_MIX: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    toggleMix(session);
+                }
+                break;
+            }
+            case ROW_DOWNLOAD_MIX: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    downloadMix(session);
+                }
+                break;
+            }
+            case ROW_DELETE: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    confirmDelete(session);
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
+    // -------------------------------------------------------------- playback
+
+    private static String voiceKey(PengramCallRecorder.SessionInfo session, PengramCallRecorder.VoiceInfo voice) {
+        final String first = voice.tracks.isEmpty() ? "" : voice.tracks.get(0).fileName;
+        return session.id + ":v:" + voice.peerId + ":" + first;
+    }
+
+    private static String mixKey(PengramCallRecorder.SessionInfo session) {
+        return session.id + ":mix";
+    }
+
+    private void toggleVoice(PengramCallRecorder.SessionInfo session, PengramCallRecorder.VoiceInfo voice) {
+        final String key = voiceKey(session, voice);
+        if (key.equals(playingKey)) {
+            stopPlayback();
+            updateList();
+            return;
+        }
+        stopPlayback();
+        final int request = ++playbackRequest;
+        playingKey = key;
+        updateList();
+        final File tmp = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram_call_voice_" + request + ".wav");
+        executor.execute(() -> {
+            boolean ok = false;
+            try {
+                PengramCallRecorder.renderVoice(session, voice, tmp);
+                ok = tmp.isFile() && tmp.length() > 44;
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings render voice", e);
+            }
+            final boolean ready = ok;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || request != playbackRequest) {
+                    deleteQuietly(tmp);
+                    return;
+                }
+                if (!ready) {
+                    playingKey = null;
+                    showBulletin(R.string.PengramCallRecordingPlayFailed);
+                    updateList();
+                    return;
+                }
+                startPlayer(tmp);
+                updateList();
+            });
+        });
+    }
+
+    private void toggleMix(PengramCallRecorder.SessionInfo session) {
+        final String key = mixKey(session);
+        if (key.equals(playingKey)) {
+            stopPlayback();
+            updateList();
+            return;
+        }
+        stopPlayback();
+        final int request = ++playbackRequest;
+        playingKey = key;
+        updateList();
+        final File tmp = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram_call_mixplay_" + request + ".wav");
+        executor.execute(() -> {
+            boolean ok = false;
+            try {
+                PengramCallRecorder.renderMix(session, tmp);
+                ok = tmp.isFile() && tmp.length() > 44;
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings render mix", e);
+            }
+            final boolean ready = ok;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || request != playbackRequest) {
+                    deleteQuietly(tmp);
+                    return;
+                }
+                if (!ready) {
+                    playingKey = null;
+                    showBulletin(R.string.PengramCallRecordingPlayFailed);
+                    updateList();
+                    return;
+                }
+                startPlayer(tmp);
+                updateList();
+            });
+        });
+    }
+
+    private void startPlayer(File file) {
+        try {
+            player = new MediaPlayer();
+            player.setDataSource(file.getAbsolutePath());
+            player.setOnCompletionListener(mp -> {
+                stopPlayback();
+                updateList();
+            });
+            player.prepare();
+            player.start();
+            playingFile = file;
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecordings play", e);
+            if (player != null) {
+                try {
+                    player.release();
+                } catch (Exception ignore) {
+                }
+                player = null;
+            }
+            playingKey = null;
+            deleteQuietly(file);
+            showBulletin(R.string.PengramCallRecordingPlayFailed);
+        }
+    }
+
+    private void stopPlayback() {
+        playbackRequest++;
+        if (player != null) {
+            try {
+                player.stop();
+            } catch (Exception ignore) {
+            }
+            try {
+                player.release();
+            } catch (Exception ignore) {
+            }
+            player = null;
+        }
+        playingKey = null;
+        if (playingFile != null) {
+            deleteQuietly(playingFile);
+            playingFile = null;
+        }
+    }
+
+    private static void deleteQuietly(File file) {
+        if (file != null) {
+            try {
+                file.delete();
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- download
+
+    private void downloadMix(PengramCallRecorder.SessionInfo session) {
+        final Context context = getContext();
+        if (context == null || destroyed) {
+            return;
+        }
+        showBulletin(R.string.PengramCallRecordingPreparing);
+        executor.execute(() -> {
+            boolean ok = false;
+            try {
+                PengramCallRecorder.exportMix(context, session);
+                ok = true;
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings export", e);
+            }
+            final boolean success = ok;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed) {
+                    return;
+                }
+                showBulletin(success ? R.string.PengramCallRecordingDownloaded : R.string.PengramCallRecordingDownloadFailed);
+            });
+        });
+    }
+
+    private void confirmDelete(PengramCallRecorder.SessionInfo session) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PengramCallRecordingDelete));
+        builder.setMessage(getString(R.string.PengramCallRecordingDeleteInfo));
+        builder.setPositiveButton(getString(R.string.Delete), (d, w) -> {
+            if (playingKey != null && playingKey.startsWith(session.id + ":")) {
+                stopPlayback();
+            }
+            executor.execute(() -> {
+                PengramCallRecorder.deleteSession(session);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (destroyed) {
+                        return;
+                    }
+                    sessions.remove(session);
+                    expanded.remove(session.id);
+                    updateList();
+                });
+            });
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        final AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Theme.getColor(Theme.key_text_RedBold));
+        }
+    }
+
+    private void showBulletin(int stringResId) {
+        if (destroyed || getContext() == null) {
+            return;
+        }
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(stringResId)).show();
+    }
+
+    // ---------------------------------------------------------------- names
+
+    private String sessionTitle(PengramCallRecorder.SessionInfo session) {
+        final String chatName = chatName(session.chatId);
+        if (!TextUtils.isEmpty(chatName)) {
+            return chatName;
+        }
+        return formatDate(session.startMs);
+    }
+
+    private CharSequence sessionSubtitle(PengramCallRecorder.SessionInfo session) {
+        final StringBuilder sb = new StringBuilder();
+        final String chatName = chatName(session.chatId);
+        if (!TextUtils.isEmpty(chatName)) {
+            sb.append(formatDate(session.startMs));
+        }
+        if (sb.length() > 0) {
+            sb.append(" • ");
+        }
+        sb.append(AndroidUtilities.formatDuration((int) (session.durationMs() / 1000), false));
+        sb.append(" • ").append(AndroidUtilities.formatFileSize(session.totalBytes));
+        return sb;
+    }
+
+    private String chatName(long chatId) {
+        if (chatId == 0) {
+            return null;
+        }
+        final long chatPk = chatId < 0 ? -chatId : chatId;
+        final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(chatPk);
+        return chat != null ? chat.title : null;
+    }
+
+    private String peerName(long peerId, PengramCallRecorder.SessionInfo session) {
+        if (peerId == 0) {
+            return getString(R.string.PengramCallRecordingUnknown);
+        }
+        if (session != null && peerId == session.selfPeerId) {
+            return getString(R.string.PengramCallRecordingYou);
+        }
+        final MessagesController messagesController = MessagesController.getInstance(currentAccount);
+        if (peerId > 0) {
+            final TLRPC.User user = messagesController.getUser(peerId);
+            if (user != null) {
+                final String name = UserObject.getUserName(user);
+                if (!TextUtils.isEmpty(name)) {
+                    return name;
+                }
+            }
+        } else {
+            final TLRPC.Chat chat = messagesController.getChat(-peerId);
+            if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                return chat.title;
+            }
+        }
+        return getString(R.string.PengramCallRecordingUnknown);
+    }
+
+    private static String formatDate(long timeMs) {
+        if (timeMs <= 0) {
+            return "";
+        }
+        return new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new Date(timeMs));
+    }
+}

@@ -325,6 +325,8 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_ABOUT_COPY = 1497;
     private static final int BTN_RESET_SECTION = 1498;
     private static final int BTN_RESET_ALL = 1499;
+    private static final int BTN_CALL_RECORDING_LIMIT = 1503;
+    private static final int BTN_CALL_RECORDINGS = 1504;
     private static final int BTN_HIST_MAX = 407;
     /** строки выбора скина пингвина: BTN_SKIN_BASE + номер скина */
     private static final int BTN_SKIN_BASE = 1600;
@@ -4339,6 +4341,26 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(tgCheck(BTN_EXTRA_BASE + 67, getString(R.string.PauseMusicOnMedia), () -> SharedConfig.pauseMusicOnMedia, SharedConfig::togglePauseMusicOnMedia));
         items.add(UItem.asShadow(getString(R.string.PengramAudioInfo)));
 
+        items.add(UItem.asHeader(getString(R.string.PengramCallRecordings)));
+        items.add(checkInfo(PengramConfig.KEY_CALL_RECORDING, false,
+                getString(R.string.PengramCallRecording),
+                getString(R.string.PengramCallRecordingInfo)));
+        if (PengramConfig.isCallRecordingEnabled()) {
+            items.add(check(PengramConfig.KEY_CALL_RECORDING_OWN, true, getString(R.string.PengramCallRecordingOwn)));
+            items.add(UItem.asSettingsCell(BTN_CALL_RECORDING_LIMIT, R.drawable.msg_download,
+                    getString(R.string.PengramCallRecordingLimit),
+                    LocaleController.formatString(R.string.PengramCallRecordingLimitValue, String.valueOf(PengramConfig.getCallRecordingLimitMb()))));
+        }
+        items.add(UItem.asSettingsCell(BTN_CALL_RECORDINGS, R.drawable.msg_videocall,
+                getString(R.string.PengramCallRecordings), callRecordingsSummary()));
+        items.add(UItem.asShadow(getString(R.string.PengramCallRecordingLibraryInfo)));
+
+    }
+
+    private CharSequence callRecordingsSummary() {
+        final long used = org.telegram.ui.Dictation.PengramCallRecorder.librarySizeBytes(currentAccount);
+        final long limit = (long) PengramConfig.getCallRecordingLimitMb() * 1024L * 1024L;
+        return AndroidUtilities.formatFileSize(used) + " / " + AndroidUtilities.formatFileSize(limit);
     }
 
     /** эффекты, которые всегда видны в свёрнутом списке */
@@ -5957,6 +5979,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
             } else if (item.id == boolId(PengramConfig.KEY_DISABLE_VOICE_PROXIMITY)) {
                 org.telegram.messenger.MediaController.getInstance().onPengramProximitySettingChanged();
+            } else if (item.id == boolId(PengramConfig.KEY_CALL_RECORDING)) {
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
             } else if (item.id == boolId(PengramConfig.KEY_PLAYER_FAVORITES)) {
                 org.telegram.messenger.PengramMusicFavorites.notifyServiceChanged();
                 final org.telegram.messenger.MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
@@ -6982,6 +7006,28 @@ public class PengramSettingsActivity extends UniversalFragment {
                             PengramConfig.setPlayerHeartSide(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
+                return;
+            }
+            case BTN_CALL_RECORDING_LIMIT: {
+                final CharSequence[] options = new CharSequence[PengramConfig.CALL_RECORDING_LIMITS_MB.length];
+                int current = 0;
+                for (int a = 0; a < options.length; a++) {
+                    options[a] = LocaleController.formatString(R.string.PengramCallRecordingLimitValue, String.valueOf(PengramConfig.CALL_RECORDING_LIMITS_MB[a]));
+                    if (PengramConfig.CALL_RECORDING_LIMITS_MB[a] == PengramConfig.getCallRecordingLimitMb()) {
+                        current = a;
+                    }
+                }
+                final int selected = current;
+                showChoicePicker(getString(R.string.PengramCallRecordingLimit), options, selected, value -> {
+                    PengramConfig.setCallRecordingLimitMb(PengramConfig.CALL_RECORDING_LIMITS_MB[value]);
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                return;
+            }
+            case BTN_CALL_RECORDINGS: {
+                PengramCallRecordingsActivity recordings = new PengramCallRecordingsActivity();
+                recordings.setCurrentAccount(currentAccount);
+                presentFragment(recordings);
                 return;
             }
             case BTN_CHAT_LOOK:

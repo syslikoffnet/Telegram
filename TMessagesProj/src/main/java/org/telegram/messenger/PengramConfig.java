@@ -4418,7 +4418,8 @@ public class PengramConfig {
             "linkLivePhotos", "classicProfileMusic", "disableVoiceProximity",
             "miniPlayerQueueBtn", "playerFavoritesEnabled", "playerFavShowFullPlayer",
             "playerFavShowMiniPlayer", "playerFavShowChatList", "playerFavShowNotification",
-            "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition", "playerHeartSide"
+            "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition", "playerHeartSide",
+            "callRecording", "callRecordingOwn", "callRecordingLimitMb"
     ));
 
     private static final java.util.HashSet<String> EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -6394,6 +6395,34 @@ public class PengramConfig {
 
     public static boolean isPlayerHeartRight() {
         return getPlayerHeartSide() != PLAYER_HEART_LEFT;
+    }
+
+    // ------------------------------------------------- локальная запись звонков
+    public static final String KEY_CALL_RECORDING = "callRecording";
+    public static final String KEY_CALL_RECORDING_OWN = "callRecordingOwn";
+    public static final String KEY_CALL_RECORDING_LIMIT_MB = "callRecordingLimitMb";
+    public static final int[] CALL_RECORDING_LIMITS_MB = {100, 250, 500, 1000, 2000};
+
+    public static boolean isCallRecordingEnabled() {
+        return getBool(KEY_CALL_RECORDING, false);
+    }
+
+    public static boolean isCallRecordingOwn() {
+        return getBool(KEY_CALL_RECORDING_OWN, true);
+    }
+
+    public static int getCallRecordingLimitMb() {
+        final int value = getIntCached(KEY_CALL_RECORDING_LIMIT_MB, 500);
+        for (int mb : CALL_RECORDING_LIMITS_MB) {
+            if (mb == value) {
+                return value;
+            }
+        }
+        return 500;
+    }
+
+    public static void setCallRecordingLimitMb(int value) {
+        setIntValue(KEY_CALL_RECORDING_LIMIT_MB, value);
     }
 
     public static boolean isPlayerFavRichCaption() {

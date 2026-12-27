@@ -243,6 +243,10 @@ public final class PengramSearchIndex {
             {R.string.PengramNoiseSuppression, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
             {R.string.PengramVoiceEffectsOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
             {R.string.PauseMusicOnMedia, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
+            {R.string.PengramCallRecording, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingInfo},
+            {R.string.PengramCallRecordingOwn, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordingLimit, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA, 0, 0, 0},
             {R.string.PengramPlayerLook, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerLookInfo},
             {R.string.PengramPlayerSeekStyle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
             {R.string.PengramPlayerScrubPreview, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
@@ -743,6 +747,10 @@ public final class PengramSearchIndex {
             0x19254ace, // PengramNoiseSuppression (SECTION_MEDIA)
             0x34076bea, // PengramVoiceEffectsOff (SECTION_MEDIA)
             0x1fad4089, // PauseMusicOnMedia (SECTION_MEDIA)
+            0x16dc3a68, // PengramCallRecording (SECTION_MEDIA)
+            0x3ba74a0c, // PengramCallRecordingOwn (SECTION_MEDIA)
+            0x1c1c808e, // PengramCallRecordingLimit (SECTION_MEDIA)
+            0x1f291b24, // PengramCallRecordings (SECTION_MEDIA)
             0x3c501d7f, // PengramPlayerLook (SECTION_PLAYER)
             0x19018469, // PengramPlayerSeekStyle (SECTION_PLAYER)
             0x19d5ae83, // PengramPlayerScrubPreview (SECTION_PLAYER)

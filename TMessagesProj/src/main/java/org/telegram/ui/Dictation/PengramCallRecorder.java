@@ -1,0 +1,1116 @@
+// [Pengram] Silent, on-device group-call recording.
+//
+// One recorder consumes the shared PengramCallAudioTap (the same PCM stream
+// live captions read) and writes every participant to a separate track file:
+// a tiny timestamped PCM container in the app-private files dir. Tracks are
+// never shared or exported — they are played only inside this fork. The one
+// downloadable artifact is the common mix, rendered from the tracks on
+// demand, like the file an admin recording produces.
+package org.telegram.ui.Dictation;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.PengramConfig;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
+import java.io.DataOutputStream;
+import java.io.EOFException;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+
+public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
+
+    public static final int SAMPLE_RATE = 16000;
+    private static final int SAMPLES_PER_MS = SAMPLE_RATE / 1000;
+    private static final byte[] MAGIC = {'P', 'G', 'R', '1'};
+    private static final int MAX_RECORD_BYTES = 1024 * 1024;
+    private static final int MIX_BLOCK_SAMPLES = 160; // 10 ms at 16 kHz
+
+    private final Object lock = new Object();
+    private final HashMap<Integer, Track> currentBySsrc = new HashMap<>();
+    private final ArrayList<Track> tracks = new ArrayList<>();
+    private final HashMap<Integer, Long> pendingPeers = new HashMap<>();
+    private final LinkedHashSet<Long> seenPeers = new LinkedHashSet<>();
+
+    private volatile boolean recording;
+    private int account;
+    private long chatId;
+    private long selfPeerId;
+    private long startMs;
+    private long endMs;
+    private File dir;
+    private boolean recordOwn = true;
+    private long limitBytes;
+    private long existingBytesAtStart;
+    private long sessionBytes;
+    private long lastMetaWrite;
+    private long lastBudgetCheck;
+
+    private static final class Track {
+        final int ssrc;
+        final int seq;
+        long peerId;
+        final File file;
+        final BufferedOutputStream out;
+        long firstMs = -1;
+        long lastMs = -1;
+        long pcmBytes;
+        long samples;
+        boolean closed;
+
+        Track(int ssrc, int seq, long peerId, File file, BufferedOutputStream out) {
+            this.ssrc = ssrc;
+            this.seq = seq;
+            this.peerId = peerId;
+            this.file = file;
+            this.out = out;
+        }
+    }
+
+    public static final class TrackInfo {
+        public int ssrc;
+        public long peerId;
+        public String fileName;
+        public File file;
+        public long firstMs = -1;
+        public long lastMs = -1;
+        public long pcmBytes;
+        public long samples;
+    }
+
+    public static final class VoiceInfo {
+        public long peerId;
+        public final ArrayList<TrackInfo> tracks = new ArrayList<>();
+        public long firstMs = -1;
+        public long lastMs = -1;
+        public long pcmBytes;
+        public long samples;
+
+        public boolean hasAudio() {
+            return !tracks.isEmpty() && samples > 0;
+        }
+
+        public long durationMs() {
+            if (firstMs < 0 || lastMs < firstMs) {
+                return 0;
+            }
+            return lastMs - firstMs;
+        }
+    }
+
+    public static final class SessionInfo {
+        public String id;
+        public File dir;
+        public int account;
+        public long chatId;
+        public long selfPeerId;
+        public long startMs;
+        public long endMs;
+        public long totalBytes;
+        public final ArrayList<TrackInfo> tracks = new ArrayList<>();
+        public final ArrayList<Long> seenPeers = new ArrayList<>();
+
+        public long durationMs() {
+            long end = endMs > startMs ? endMs : startMs;
+            for (TrackInfo t : tracks) {
+                if (t.lastMs >= 0) {
+                    end = Math.max(end, startMs + t.lastMs);
+                }
+            }
+            return Math.max(0, end - startMs);
+        }
+
+        /** One playable voice per participant (a rejoined peer may own several tracks). */
+        public ArrayList<VoiceInfo> voices() {
+            final LinkedHashMap<String, VoiceInfo> byKey = new LinkedHashMap<>();
+            for (Long peerId : seenPeers) {
+                if (peerId == null || peerId == 0) {
+                    continue;
+                }
+                final VoiceInfo v = new VoiceInfo();
+                v.peerId = peerId;
+                byKey.put("p" + peerId, v);
+            }
+            for (TrackInfo t : tracks) {
+                final String key = t.peerId != 0 ? "p" + t.peerId : "s" + t.ssrc;
+                VoiceInfo v = byKey.get(key);
+                if (v == null) {
+                    v = new VoiceInfo();
+                    v.peerId = t.peerId;
+                    byKey.put(key, v);
+                }
+                v.tracks.add(t);
+                v.pcmBytes += t.pcmBytes;
+                v.samples += t.samples;
+                if (t.firstMs >= 0 && (v.firstMs < 0 || t.firstMs < v.firstMs)) {
+                    v.firstMs = t.firstMs;
+                }
+                if (t.lastMs > v.lastMs) {
+                    v.lastMs = t.lastMs;
+                }
+            }
+            final ArrayList<VoiceInfo> out = new ArrayList<>(byKey.values());
+            out.sort((a, b) -> {
+                final boolean aSelf = a.peerId != 0 && a.peerId == selfPeerId;
+                final boolean bSelf = b.peerId != 0 && b.peerId == selfPeerId;
+                if (aSelf != bSelf) {
+                    return aSelf ? -1 : 1;
+                }
+                if (a.hasAudio() != b.hasAudio()) {
+                    return a.hasAudio() ? -1 : 1;
+                }
+                final long af = a.firstMs < 0 ? Long.MAX_VALUE : a.firstMs;
+                final long bf = b.firstMs < 0 ? Long.MAX_VALUE : b.firstMs;
+                return Long.compare(af, bf);
+            });
+            return out;
+        }
+    }
+
+    // ------------------------------------------------------------ lifecycle
+
+    public boolean start(int accountNum, long chatIdValue, long selfPeerIdValue) {
+        synchronized (lock) {
+            if (recording) {
+                return false;
+            }
+            account = accountNum;
+            chatId = chatIdValue;
+            selfPeerId = selfPeerIdValue;
+            recordOwn = PengramConfig.isCallRecordingOwn();
+            limitBytes = (long) PengramConfig.getCallRecordingLimitMb() * 1024L * 1024L;
+            existingBytesAtStart = librarySizeBytes(accountNum);
+            if (existingBytesAtStart >= limitBytes) {
+                FileLog.d("PengramCallRecorder: library budget reached, not recording");
+                return false;
+            }
+            startMs = System.currentTimeMillis();
+            endMs = 0;
+            dir = newSessionDir(accountNum, startMs, chatId);
+            if (dir == null) {
+                return false;
+            }
+            currentBySsrc.clear();
+            tracks.clear();
+            pendingPeers.clear();
+            seenPeers.clear();
+            if (selfPeerId != 0) {
+                pendingPeers.put(LiveCaptions.SSRC_SELF, selfPeerId);
+                if (recordOwn) {
+                    seenPeers.add(selfPeerId);
+                }
+            }
+            sessionBytes = 0;
+            lastMetaWrite = startMs;
+            lastBudgetCheck = startMs;
+            recording = true;
+        }
+        writeMeta();
+        PengramCallAudioTap.acquire(this);
+        return true;
+    }
+
+    public void stop() {
+        synchronized (lock) {
+            if (!recording) {
+                return;
+            }
+            recording = false;
+            endMs = System.currentTimeMillis();
+            for (Track t : tracks) {
+                closeTrackLocked(t);
+            }
+        }
+        writeMeta();
+        PengramCallAudioTap.release(this);
+    }
+
+    public boolean isRecording() {
+        return recording;
+    }
+
+    /** The call UI tells us which peer currently owns an audio source. */
+    public void bindSsrc(int ssrc, long peerId) {
+        if (peerId == 0) {
+            return;
+        }
+        synchronized (lock) {
+            if (!recording) {
+                return;
+            }
+            if (ssrc == LiveCaptions.SSRC_SELF && !recordOwn) {
+                return;
+            }
+            pendingPeers.put(ssrc, peerId);
+            seenPeers.add(peerId);
+            Track t = currentBySsrc.get(ssrc);
+            if (t != null && !t.closed && t.peerId == 0) {
+                t.peerId = peerId;
+            } else if (t != null && !t.closed && t.peerId != 0 && t.peerId != peerId) {
+                // The source changed owner: the next chunk opens a fresh track.
+                currentBySsrc.remove(ssrc);
+                closeTrackLocked(t);
+            }
+        }
+    }
+
+    /** Everyone present in the call since recording started, speakers or not. */
+    public void noteSeenPeers(Collection<Long> peerIds) {
+        if (peerIds == null) {
+            return;
+        }
+        synchronized (lock) {
+            if (!recording) {
+                return;
+            }
+            for (Long peerId : peerIds) {
+                if (peerId != null && peerId != 0 && (recordOwn || peerId != selfPeerId)) {
+                    seenPeers.add(peerId);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ tap side
+
+    @Override
+    public void onAudioChunk(int ssrc, byte[] data, int offset, int length) {
+        if (!recording || data == null || length <= 0) {
+            return;
+        }
+        if (ssrc == LiveCaptions.SSRC_SELF && !recordOwn) {
+            return;
+        }
+        synchronized (lock) {
+            if (!recording) {
+                return;
+            }
+            final long offsetMs = Math.max(0, System.currentTimeMillis() - startMs);
+            Track t = currentBySsrc.get(ssrc);
+            if (t == null || t.closed) {
+                t = createTrackLocked(ssrc);
+                if (t == null) {
+                    return;
+                }
+            }
+            try {
+                final byte[] head = new byte[8];
+                putIntLE(head, 0, (int) offsetMs);
+                putIntLE(head, 4, length);
+                t.out.write(head);
+                t.out.write(data, offset, length);
+                if (t.firstMs < 0) {
+                    t.firstMs = offsetMs;
+                }
+                t.lastMs = offsetMs;
+                t.pcmBytes += length;
+                t.samples += length / 2;
+                sessionBytes += 8L + length;
+                if (t.peerId != 0) {
+                    seenPeers.add(t.peerId);
+                }
+            } catch (IOException e) {
+                FileLog.e("PengramCallRecorder write", e);
+                closeTrackLocked(t);
+                currentBySsrc.remove(ssrc, t);
+            }
+        }
+    }
+
+    @Override
+    public void onTick(long nowMs) {
+        if (!recording) {
+            return;
+        }
+        boolean overLimit = false;
+        synchronized (lock) {
+            if (!recording) {
+                return;
+            }
+            if (nowMs - lastBudgetCheck >= 1000) {
+                lastBudgetCheck = nowMs;
+                overLimit = sessionBytes + existingBytesAtStart > limitBytes;
+            }
+        }
+        if (overLimit) {
+            FileLog.d("PengramCallRecorder: storage limit reached, stopping");
+            stop();
+            return;
+        }
+        boolean writeMetaNow = false;
+        synchronized (lock) {
+            if (recording && nowMs - lastMetaWrite >= 10000) {
+                lastMetaWrite = nowMs;
+                writeMetaNow = true;
+            }
+        }
+        if (writeMetaNow) {
+            writeMeta();
+        }
+    }
+
+    private void closeTrackLocked(Track t) {
+        if (t.closed) {
+            return;
+        }
+        t.closed = true;
+        try {
+            t.out.flush();
+            t.out.close();
+        } catch (IOException e) {
+            FileLog.e("PengramCallRecorder close", e);
+        }
+    }
+
+    private Track createTrackLocked(int ssrc) {
+        int seq = 0;
+        for (Track old : tracks) {
+            if (old.ssrc == ssrc) {
+                seq++;
+            }
+        }
+        long peerId = 0;
+        final Long pending = pendingPeers.get(ssrc);
+        if (pending != null) {
+            peerId = pending;
+        } else if (ssrc == LiveCaptions.SSRC_SELF) {
+            peerId = selfPeerId;
+        }
+        final String name = "t_" + String.format(Locale.US, "%08x", ssrc) + "_" + seq + ".pgr";
+        final File file = new File(dir, name);
+        try {
+            final BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(file));
+            out.write(MAGIC);
+            final Track t = new Track(ssrc, seq, peerId, file, out);
+            tracks.add(t);
+            currentBySsrc.put(ssrc, t);
+            sessionBytes += MAGIC.length;
+            return t;
+        } catch (IOException e) {
+            FileLog.e("PengramCallRecorder create track", e);
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- meta
+
+    private void writeMeta() {
+        final File targetDir;
+        final String json;
+        synchronized (lock) {
+            if (dir == null) {
+                return;
+            }
+            targetDir = dir;
+            try {
+                json = buildMetaLocked().toString();
+            } catch (JSONException e) {
+                FileLog.e("PengramCallRecorder meta", e);
+                return;
+            }
+        }
+        try {
+            final FileOutputStream out = new FileOutputStream(new File(targetDir, "meta.json"));
+            out.write(json.getBytes("UTF-8"));
+            out.close();
+        } catch (IOException e) {
+            FileLog.e("PengramCallRecorder meta write", e);
+        }
+    }
+
+    private JSONObject buildMetaLocked() throws JSONException {
+        final JSONObject o = new JSONObject();
+        o.put("version", 1);
+        o.put("account", account);
+        o.put("chatId", chatId);
+        o.put("selfPeerId", selfPeerId);
+        o.put("startMs", startMs);
+        o.put("endMs", endMs);
+        final JSONArray seen = new JSONArray();
+        for (Long peerId : seenPeers) {
+            seen.put(peerId.longValue());
+        }
+        o.put("seenPeers", seen);
+        final JSONArray arr = new JSONArray();
+        for (Track t : tracks) {
+            final JSONObject ti = new JSONObject();
+            ti.put("ssrc", t.ssrc);
+            ti.put("peerId", t.peerId);
+            ti.put("file", t.file.getName());
+            ti.put("firstMs", t.firstMs);
+            ti.put("lastMs", t.lastMs);
+            ti.put("pcmBytes", t.pcmBytes);
+            ti.put("samples", t.samples);
+            arr.put(ti);
+        }
+        o.put("tracks", arr);
+        return o;
+    }
+
+    // ------------------------------------------------------------- library
+
+    public static File rootDir(int account) {
+        return new File(new File(ApplicationLoader.getFilesDirFixed(), "pengram_call_recordings"), "u" + account);
+    }
+
+    public static long librarySizeBytes(int account) {
+        long total = 0;
+        final File[] dirs = rootDir(account).listFiles();
+        if (dirs != null) {
+            for (File d : dirs) {
+                if (!d.isDirectory()) {
+                    continue;
+                }
+                final File[] files = d.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (f.isFile()) {
+                            total += f.length();
+                        }
+                    }
+                }
+            }
+        }
+        return total;
+    }
+
+    public static ArrayList<SessionInfo> listSessions(int account) {
+        final ArrayList<SessionInfo> out = new ArrayList<>();
+        final File[] dirs = rootDir(account).listFiles();
+        if (dirs == null) {
+            return out;
+        }
+        Arrays.sort(dirs, (a, b) -> b.getName().compareTo(a.getName()));
+        for (File d : dirs) {
+            if (!d.isDirectory()) {
+                continue;
+            }
+            final SessionInfo s = readSession(d, account);
+            if (s != null && !s.tracks.isEmpty()) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    public static boolean deleteSession(SessionInfo session) {
+        if (session == null || session.dir == null) {
+            return false;
+        }
+        boolean ok = deleteRecursive(session.dir);
+        return ok;
+    }
+
+    private static boolean deleteRecursive(File f) {
+        if (f == null) {
+            return false;
+        }
+        boolean ok = true;
+        if (f.isDirectory()) {
+            final File[] files = f.listFiles();
+            if (files != null) {
+                for (File child : files) {
+                    ok &= deleteRecursive(child);
+                }
+            }
+        }
+        ok &= f.delete();
+        return ok;
+    }
+
+    private static SessionInfo readSession(File dirFile, int account) {
+        final SessionInfo s = new SessionInfo();
+        s.dir = dirFile;
+        s.id = dirFile.getName();
+        s.account = account;
+        s.startMs = parseSessionStartMs(s.id);
+        final File meta = new File(dirFile, "meta.json");
+        if (meta.isFile()) {
+            try {
+                final JSONObject o = new JSONObject(readTextFile(meta));
+                s.chatId = o.optLong("chatId", 0);
+                s.selfPeerId = o.optLong("selfPeerId", 0);
+                s.startMs = o.optLong("startMs", s.startMs);
+                s.endMs = o.optLong("endMs", 0);
+                final JSONArray seen = o.optJSONArray("seenPeers");
+                if (seen != null) {
+                    for (int i = 0; i < seen.length(); i++) {
+                        final long peerId = seen.optLong(i, 0);
+                        if (peerId != 0 && !s.seenPeers.contains(peerId)) {
+                            s.seenPeers.add(peerId);
+                        }
+                    }
+                }
+                final JSONArray arr = o.optJSONArray("tracks");
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        final JSONObject ti = arr.optJSONObject(i);
+                        if (ti == null) {
+                            continue;
+                        }
+                        final TrackInfo t = new TrackInfo();
+                        t.ssrc = ti.optInt("ssrc", 0);
+                        t.peerId = ti.optLong("peerId", 0);
+                        t.fileName = ti.optString("file", "");
+                        t.firstMs = ti.optLong("firstMs", -1);
+                        t.lastMs = ti.optLong("lastMs", -1);
+                        t.pcmBytes = ti.optLong("pcmBytes", 0);
+                        t.samples = ti.optLong("samples", 0);
+                        t.file = new File(dirFile, t.fileName);
+                        if (t.file.isFile() && t.file.length() > MAGIC.length) {
+                            s.tracks.add(t);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecorder read meta", e);
+            }
+        }
+        if (s.tracks.isEmpty()) {
+            final File[] files = dirFile.listFiles((d, name) -> name.endsWith(".pgr"));
+            if (files != null) {
+                Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
+                for (File f : files) {
+                    if (!f.isFile() || f.length() <= MAGIC.length) {
+                        continue;
+                    }
+                    final TrackInfo t = new TrackInfo();
+                    t.file = f;
+                    t.fileName = f.getName();
+                    t.ssrc = parseTrackSsrc(f.getName());
+                    t.peerId = t.ssrc == LiveCaptions.SSRC_SELF ? s.selfPeerId : 0;
+                    scanTrackTimes(t);
+                    s.tracks.add(t);
+                }
+            }
+        }
+        long total = 0;
+        final File[] all = dirFile.listFiles();
+        if (all != null) {
+            for (File f : all) {
+                if (f.isFile()) {
+                    total += f.length();
+                }
+            }
+        }
+        s.totalBytes = total;
+        if (s.startMs == 0) {
+            s.startMs = dirFile.lastModified();
+        }
+        if (s.endMs == 0) {
+            s.endMs = dirFile.lastModified();
+        }
+        return s;
+    }
+
+    private static void scanTrackTimes(TrackInfo t) {
+        TrackReader r = null;
+        try {
+            r = new TrackReader(t.file);
+            while (!r.eof) {
+                if (t.firstMs < 0) {
+                    t.firstMs = r.nextOffsetMs;
+                }
+                t.lastMs = r.nextOffsetMs;
+                t.pcmBytes += r.nextPcm.length;
+                t.samples += r.nextPcm.length / 2;
+                r.advance();
+            }
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecorder scan track", e);
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (IOException ignore) {
+                }
+            }
+        }
+    }
+
+    private static File newSessionDir(int account, long startMsValue, long chatIdValue) {
+        final File root = rootDir(account);
+        final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(startMsValue));
+        String base = stamp;
+        if (chatIdValue != 0) {
+            base += "_c" + Math.abs(chatIdValue);
+        }
+        File dir = new File(root, base);
+        int suffix = 1;
+        while (dir.exists()) {
+            dir = new File(root, base + "_" + suffix++);
+        }
+        try {
+            if (!dir.mkdirs()) {
+                return null;
+            }
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecorder mkdir", e);
+            return null;
+        }
+        return dir;
+    }
+
+    private static long parseSessionStartMs(String id) {
+        if (id == null || id.length() < 15) {
+            return 0;
+        }
+        try {
+            return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).parse(id.substring(0, 15)).getTime();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static int parseTrackSsrc(String name) {
+        try {
+            if (name != null && name.length() >= 10 && name.charAt(0) == 't' && name.charAt(1) == '_') {
+                return (int) Long.parseLong(name.substring(2, 10), 16);
+            }
+        } catch (Exception ignore) {
+        }
+        return 0;
+    }
+
+    private static String readTextFile(File f) throws IOException {
+        final InputStream in = new FileInputStream(f);
+        try {
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            final byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return out.toString("UTF-8");
+        } finally {
+            in.close();
+        }
+    }
+
+    // ------------------------------------------------------------- rendering
+
+    /** One participant's voice as a plain WAV (gaps kept as silence, lead trimmed). */
+    public static void renderVoice(SessionInfo session, VoiceInfo voice, File outWav) throws IOException {
+        if (voice == null || !voice.hasAudio()) {
+            throw new IOException("no audio");
+        }
+        final long baseMs = voice.firstMs >= 0 ? voice.firstMs : 0;
+        final ArrayList<TrackInfo> ts = new ArrayList<>(voice.tracks);
+        ts.sort(Comparator.comparingLong((TrackInfo t) -> t.firstMs < 0 ? Long.MAX_VALUE : t.firstMs));
+        final WavWriter wav = new WavWriter(outWav);
+        boolean finished = false;
+        try {
+            long cursorSamples = 0;
+            for (TrackInfo ti : ts) {
+                if (ti.file == null || !ti.file.isFile()) {
+                    continue;
+                }
+                final TrackReader r = new TrackReader(ti.file);
+                try {
+                    while (!r.eof) {
+                        final byte[] pcm = r.nextPcm;
+                        final long target = Math.max(0, (r.nextOffsetMs - baseMs) * (long) SAMPLES_PER_MS);
+                        r.advance();
+                        if (target > cursorSamples) {
+                            wav.writeSilence(target - cursorSamples);
+                            cursorSamples = target;
+                        }
+                        final long skipSamples = Math.max(0, cursorSamples - target);
+                        final int skipBytes = (int) Math.min(pcm.length, skipSamples * 2);
+                        if (skipBytes < pcm.length) {
+                            wav.write(pcm, skipBytes, pcm.length - skipBytes);
+                            cursorSamples += (pcm.length - skipBytes) / 2;
+                        }
+                    }
+                } finally {
+                    r.close();
+                }
+            }
+            wav.finish();
+            finished = true;
+        } finally {
+            if (!finished) {
+                wav.closeQuietly();
+            }
+        }
+    }
+
+    /** Everybody together, aligned on the session timeline, as a plain WAV. */
+    public static void renderMix(SessionInfo session, File outWav) throws IOException {
+        if (session == null || session.tracks.isEmpty()) {
+            throw new IOException("no tracks");
+        }
+        long baseMs = Long.MAX_VALUE;
+        for (TrackInfo t : session.tracks) {
+            if (t.firstMs >= 0) {
+                baseMs = Math.min(baseMs, t.firstMs);
+            }
+        }
+        if (baseMs == Long.MAX_VALUE) {
+            baseMs = 0;
+        }
+        final ArrayList<TrackReader> readers = new ArrayList<>();
+        try {
+            for (TrackInfo t : session.tracks) {
+                if (t.file != null && t.file.isFile()) {
+                    readers.add(new TrackReader(t.file));
+                }
+            }
+            if (readers.isEmpty()) {
+                throw new IOException("no readable tracks");
+            }
+            final WavWriter wav = new WavWriter(outWav);
+            boolean finished = false;
+            try {
+                long cursor = 0;
+                while (true) {
+                    boolean any = false;
+                    long nextBoundary = Long.MAX_VALUE;
+                    for (TrackReader r : readers) {
+                        if (r.eof) {
+                            continue;
+                        }
+                        any = true;
+                        final long start = (r.nextOffsetMs - baseMs) * (long) SAMPLES_PER_MS;
+                        final long end = start + r.nextPcm.length / 2;
+                        if (start > cursor) {
+                            nextBoundary = Math.min(nextBoundary, start);
+                        }
+                        if (end > cursor) {
+                            nextBoundary = Math.min(nextBoundary, end);
+                        }
+                    }
+                    if (!any) {
+                        break;
+                    }
+                    long blockEnd = cursor + MIX_BLOCK_SAMPLES;
+                    if (nextBoundary != Long.MAX_VALUE) {
+                        blockEnd = Math.min(blockEnd, nextBoundary);
+                    }
+                    if (blockEnd <= cursor) {
+                        blockEnd = cursor + MIX_BLOCK_SAMPLES;
+                    }
+                    final int blockSamples = (int) (blockEnd - cursor);
+                    final int[] mix = new int[blockSamples];
+                    for (TrackReader r : readers) {
+                        while (!r.eof) {
+                            final long start = (r.nextOffsetMs - baseMs) * (long) SAMPLES_PER_MS;
+                            final long end = start + r.nextPcm.length / 2;
+                            if (end <= cursor) {
+                                r.advance();
+                                continue;
+                            }
+                            if (start >= blockEnd) {
+                                break;
+                            }
+                            final long from = Math.max(cursor, start);
+                            final long to = Math.min(blockEnd, end);
+                            final int srcSample = (int) (from - start);
+                            final int dst = (int) (from - cursor);
+                            final int count = (int) (to - from);
+                            for (int i = 0; i < count; i++) {
+                                mix[dst + i] += getSampleLE(r.nextPcm, (srcSample + i) * 2);
+                            }
+                            if (end <= blockEnd) {
+                                r.advance();
+                            } else {
+                                break;
+                            }
+                        }
+                    }
+                    final byte[] out = new byte[blockSamples * 2];
+                    for (int i = 0; i < blockSamples; i++) {
+                        int v = (mix[i] * 3) / 4;
+                        if (v > 32767) {
+                            v = 32767;
+                        } else if (v < -32768) {
+                            v = -32768;
+                        }
+                        putShortLE(out, i * 2, (short) v);
+                    }
+                    wav.write(out, 0, out.length);
+                    cursor = blockEnd;
+                }
+                wav.finish();
+                finished = true;
+            } finally {
+                if (!finished) {
+                    wav.closeQuietly();
+                }
+            }
+        } finally {
+            for (TrackReader r : readers) {
+                try {
+                    r.close();
+                } catch (IOException ignore) {
+                }
+            }
+        }
+    }
+
+    /** Renders the common mix and saves it to Downloads/PengramCallRecordings. */
+    public static String exportMix(Context context, SessionInfo session) throws IOException {
+        if (context == null || session == null) {
+            throw new IOException("bad args");
+        }
+        final File tmp = new File(context.getCacheDir(), "pengram_call_mix_" + session.id + ".wav");
+        renderMix(session, tmp);
+        final String filename = "call_" + session.id + "_mix.wav";
+        final boolean ok = saveWavToDownloads(context, tmp, filename);
+        try {
+            tmp.delete();
+        } catch (Exception ignore) {
+        }
+        if (!ok) {
+            throw new IOException("save failed");
+        }
+        return filename;
+    }
+
+    private static boolean saveWavToDownloads(Context context, File source, String filename) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                final Uri uriToInsert = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                final ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + File.separator + "PengramCallRecordings" + File.separator);
+                cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                final Uri uri = context.getContentResolver().insert(uriToInsert, cv);
+                if (uri == null) {
+                    return false;
+                }
+                boolean ok = false;
+                try (InputStream in = new FileInputStream(source);
+                     OutputStream out = context.getContentResolver().openOutputStream(uri)) {
+                    if (out != null) {
+                        final byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                        out.flush();
+                        ok = true;
+                    }
+                }
+                if (!ok) {
+                    try {
+                        context.getContentResolver().delete(uri, null, null);
+                    } catch (Exception ignore) {
+                    }
+                    return false;
+                }
+                final ContentValues done = new ContentValues();
+                done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                context.getContentResolver().update(uri, done, null, null);
+                return true;
+            }
+            final File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "PengramCallRecordings");
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            final File dest = new File(dir, filename);
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = new FileOutputStream(dest)) {
+                final byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                out.flush();
+            }
+            return dest.isFile() && dest.length() > 44;
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecorder export mix", e);
+            return false;
+        }
+    }
+
+    // --------------------------------------------------------------- formats
+
+    private static void putIntLE(byte[] b, int offset, int v) {
+        b[offset] = (byte) v;
+        b[offset + 1] = (byte) (v >> 8);
+        b[offset + 2] = (byte) (v >> 16);
+        b[offset + 3] = (byte) (v >> 24);
+    }
+
+    private static int getIntLE(byte[] b, int offset) {
+        return (b[offset] & 0xFF) | ((b[offset + 1] & 0xFF) << 8) | ((b[offset + 2] & 0xFF) << 16) | (b[offset + 3] << 24);
+    }
+
+    private static void putShortLE(byte[] b, int offset, short v) {
+        b[offset] = (byte) v;
+        b[offset + 1] = (byte) (v >> 8);
+    }
+
+    private static int getSampleLE(byte[] b, int offset) {
+        return (short) ((b[offset] & 0xFF) | (b[offset + 1] << 8));
+    }
+
+    private static final class TrackReader implements Closeable {
+        private final DataInputStream in;
+        boolean eof = true;
+        int nextOffsetMs;
+        byte[] nextPcm;
+
+        TrackReader(File file) throws IOException {
+            in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)));
+            final byte[] magic = new byte[MAGIC.length];
+            in.readFully(magic);
+            for (int i = 0; i < MAGIC.length; i++) {
+                if (magic[i] != MAGIC[i]) {
+                    in.close();
+                    throw new IOException("bad track magic");
+                }
+            }
+            advance();
+        }
+
+        void advance() throws IOException {
+            final int first = in.read();
+            if (first < 0) {
+                eof = true;
+                nextPcm = null;
+                return;
+            }
+            final byte[] head = new byte[8];
+            head[0] = (byte) first;
+            final int length;
+            final byte[] pcm;
+            try {
+                in.readFully(head, 1, 7);
+                length = getIntLE(head, 4);
+                if (length < 0 || length > MAX_RECORD_BYTES) {
+                    eof = true;
+                    nextPcm = null;
+                    return;
+                }
+                pcm = new byte[length];
+                in.readFully(pcm);
+            } catch (EOFException e) {
+                // Truncated tail (recording killed mid-write): stop here.
+                eof = true;
+                nextPcm = null;
+                return;
+            }
+            final int offsetMs = getIntLE(head, 0);
+            nextOffsetMs = offsetMs;
+            nextPcm = pcm;
+            eof = false;
+        }
+
+        @Override
+        public void close() throws IOException {
+            in.close();
+        }
+    }
+
+    private static final class WavWriter implements Closeable {
+        private final File file;
+        private final FileOutputStream out;
+        private long pcmBytes;
+        private boolean finished;
+
+        WavWriter(File file) throws IOException {
+            this.file = file;
+            out = new FileOutputStream(file);
+            out.write(headerBytes(0));
+        }
+
+        void write(byte[] b, int offset, int length) throws IOException {
+            out.write(b, offset, length);
+            pcmBytes += length;
+        }
+
+        void writeSilence(long samples) throws IOException {
+            final byte[] zeros = new byte[3200];
+            while (samples > 0) {
+                final int bytes = (int) Math.min(samples * 2, zeros.length);
+                out.write(zeros, 0, bytes);
+                pcmBytes += bytes;
+                samples -= bytes / 2;
+            }
+        }
+
+        void finish() throws IOException {
+            out.flush();
+            try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
+                raf.seek(0);
+                raf.write(headerBytes(pcmBytes));
+            }
+            out.close();
+            finished = true;
+        }
+
+        void closeQuietly() {
+            if (!finished) {
+                try {
+                    out.close();
+                } catch (IOException ignore) {
+                }
+                finished = true;
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            closeQuietly();
+        }
+
+        private static byte[] headerBytes(long pcmBytes) throws IOException {
+            final ByteArrayOutputStream baos = new ByteArrayOutputStream(44);
+            final DataOutputStream d = new DataOutputStream(baos);
+            final byte[] riffSize = new byte[4];
+            final byte[] dataSize = new byte[4];
+            putIntLE(riffSize, 0, (int) (36 + pcmBytes));
+            putIntLE(dataSize, 0, (int) pcmBytes);
+            d.write(new byte[]{'R', 'I', 'F', 'F'});
+            d.write(riffSize);
+            d.write(new byte[]{'W', 'A', 'V', 'E'});
+            d.write(new byte[]{'f', 'm', 't', ' '});
+            final byte[] fmt = new byte[16];
+            putIntLE(fmt, 0, 16);
+            putShortLE(fmt, 4, (short) 1);
+            putShortLE(fmt, 6, (short) 1);
+            putIntLE(fmt, 8, SAMPLE_RATE);
+            putIntLE(fmt, 12, SAMPLE_RATE * 2);
+            putShortLE(fmt, 16, (short) 2);
+            putShortLE(fmt, 20, (short) 16);
+            d.write(fmt);
+            d.write(new byte[]{'d', 'a', 't', 'a'});
+            d.write(dataSize);
+            d.flush();
+            return baos.toByteArray();
+        }
+    }
+}

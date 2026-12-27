@@ -113,6 +113,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.PengramConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -201,6 +202,7 @@ import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.ui.Components.voip.LiveCaptionsDrawable;
 import org.telegram.ui.Components.voip.LiveCaptionsView;
 import org.telegram.ui.Dictation.LiveCaptions;
+import org.telegram.ui.Dictation.PengramCallRecorder;
 import org.telegram.ui.Dictation.SpeechSettingsActivity;
 import org.telegram.ui.Components.conference.GroupCallActivityButtonsLayout;
 import org.telegram.ui.Components.voip.GroupCallGridCell;
@@ -391,6 +393,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private final LiveCaptionsDrawable liveCaptionsDrawable;
     private final LiveCaptionsView liveCaptionsView;
     private final LiveCaptions liveCaptions;
+    private PengramCallRecorder pengramCallRecorder;
+    private Runnable pengramCallRecordingRunnable;
     private final ActionBarMenuSubItem permissionItem;
     private final ActionBarMenuSubItem recordItem;
     private final ActionBarMenuSubItem screenItem;
@@ -1636,6 +1640,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         liveCaptionsItem.setVisibility(call == null || call.isScheduled() || !LiveCaptions.isAvailable() ? View.GONE : View.VISIBLE);
         updateLiveCaptionsItem(false);
         updateLiveCaptions();
+        updatePengramCallRecording();
 
         if (canManageCall()) {
             leaveItem.setVisibility(View.VISIBLE);
@@ -6281,6 +6286,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         super.show();
 
         updateLiveCaptions();
+        updatePengramCallRecording();
     }
 
     @Override
@@ -6306,6 +6312,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
         }
         // NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 2048);
+        stopPengramCallRecording();
         liveCaptions.stop();
         super.dismissInternal();
         if (VoIPService.getSharedInstance() != null) {
@@ -9387,6 +9394,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
     public void onResume() {
         paused = false;
+        updatePengramCallRecording();
         listAdapter.notifyDataSetChanged();
         if (fullscreenUsersListView.getVisibility() == View.VISIBLE) {
             fullscreenAdapter.update(false, fullscreenUsersListView);
@@ -10419,6 +10427,79 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             liveCaptions.stop();
             liveCaptionsView.clear();
         }
+    }
+
+    /** Silent Pengram call recording: same lifecycle as live captions, no indicator in the call UI. */
+    private void updatePengramCallRecording() {
+        final boolean run = PengramConfig.isCallRecordingEnabled() && call != null && !call.isScheduled() && groupCallInstance == this;
+        if (run && (pengramCallRecorder == null || !pengramCallRecorder.isRecording())) {
+            final int account = accountInstance.getCurrentAccount();
+            long selfId = selfPeer != null ? MessageObject.getPeerId(selfPeer) : 0;
+            if (selfId == 0) {
+                selfId = UserConfig.getInstance(account).getClientUserId();
+            }
+            final long chatId = currentChat != null ? -currentChat.id : 0;
+            pengramCallRecorder = new PengramCallRecorder();
+            if (pengramCallRecorder.start(account, chatId, selfId)) {
+                pengramSnapshotCallParticipants();
+                if (pengramCallRecordingRunnable != null) {
+                    AndroidUtilities.cancelRunOnUIThread(pengramCallRecordingRunnable);
+                }
+                pengramCallRecordingRunnable = this::pengramSnapshotAndReschedule;
+                AndroidUtilities.runOnUIThread(pengramCallRecordingRunnable, 1000);
+            }
+        } else if (!run && pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
+            stopPengramCallRecording();
+        }
+    }
+
+    private void pengramSnapshotAndReschedule() {
+        if (pengramCallRecorder == null || !pengramCallRecorder.isRecording()) {
+            pengramCallRecordingRunnable = null;
+            return;
+        }
+        pengramSnapshotCallParticipants();
+        AndroidUtilities.runOnUIThread(pengramCallRecordingRunnable, 1000);
+    }
+
+    private void stopPengramCallRecording() {
+        if (pengramCallRecordingRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pengramCallRecordingRunnable);
+            pengramCallRecordingRunnable = null;
+        }
+        if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
+            pengramSnapshotCallParticipants();
+            pengramCallRecorder.stop();
+        }
+    }
+
+    private void pengramSnapshotCallParticipants() {
+        if (pengramCallRecorder == null || call == null) {
+            return;
+        }
+        final ArrayList<Long> seen = new ArrayList<>();
+        long selfId = selfPeer != null ? MessageObject.getPeerId(selfPeer) : 0;
+        if (selfId == 0) {
+            selfId = UserConfig.getInstance(accountInstance.getCurrentAccount()).getClientUserId();
+        }
+        if (selfId != 0) {
+            seen.add(selfId);
+            pengramCallRecorder.bindSsrc(LiveCaptions.SSRC_SELF, selfId);
+        }
+        for (int i = 0; i < call.participants.size(); i++) {
+            final long peerId = call.participants.keyAt(i);
+            if (peerId != 0) {
+                seen.add(peerId);
+            }
+        }
+        for (int i = 0; i < call.participantsBySources.size(); i++) {
+            final int ssrc = call.participantsBySources.keyAt(i);
+            final TLRPC.GroupCallParticipant participant = call.participantsBySources.valueAt(i);
+            if (participant != null && participant.peer != null) {
+                pengramCallRecorder.bindSsrc(ssrc, MessageObject.getPeerId(participant.peer));
+            }
+        }
+        pengramCallRecorder.noteSeenPeers(seen);
     }
 
     private void checkGroupCallUiPositions_MessagesList() {
