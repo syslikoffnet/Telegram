@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# Pin-тест: merge призраков при загрузке чата (механика AyuGram).
+# Строки сообщений storage удаляет штатно; сохранённые снимки удалённых
+# встраиваются обратно в список при каждой загрузке батча в окне его id —
+# призрак переживает перезаход независимо от кэша меток и удержания строк.
+import re, sys
+
+def read(p):
+    return open(p, encoding="utf-8").read()
+
+H = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
+C = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
+
+fails = []
+def check(name, cond):
+    print(("PASS " if cond else "FAIL ") + name)
+    if not cond:
+        fails.append(name)
+
+# 1) Загрузчик снимков в окне id батча
+m = re.search(r"getDeletedSnapshotsInRange\(int account, long dialogId, int minId, int maxId, int limit\) \{(.*?)\n    \}", H, re.S)
+check("1 snapshots loader exists", m is not None)
+body = m.group(1) if m else ""
+check("2 only ACTION_DELETED with data", "action = ?" in body and "ACTION_DELETED" in body and "data IS NOT NULL" in body)
+check("3 window by message_id", "message_id >= ?" in body and "message_id <= ?" in body)
+check("4 entries carry id+data", "entry.data = c.getBlob(1)" in body and "entry.messageId = c.getInt(0)" in body)
+
+# 2) Merge в didLoadedMessages
+m2 = re.search(r"private void pengramMergeDeletedSnapshots\(ArrayList<MessageObject> messArr\) \{(.*?)\n    private void pengramApplyDeletedState", C, re.S)
+check("5 merge helper exists", m2 is not None)
+mb = m2.group(1) if m2 else ""
+check("6 window from batch ids", "Math.min(minId, mo.getId())" in mb and "Math.max(maxId, mo.getId())" in mb)
+check("7 dedup against loaded", "present.contains(snapshot.messageId)" in mb)
+check("8 own-deleted skipped", "isUserDeleted(currentAccount, dialog_id, snapshot.messageId)" in mb)
+check("9 ghost marked + not stock-deleted", "ghost.pengramDeleted = true" in mb and "ghost.deleted = false" in mb)
+check("10 snapshot deserialized", "deserialize(snapshot.data, currentAccount)" in mb)
+check("11 saved media copy attached", "pengramUseSavedMediaCopy(ghost)" in mb)
+check("12 topic gate", "ghostTopId != threadMessageId" in mb and "ghostTopId != 0" in mb)
+check("13 inserted into batch", "messArr.add(insertAt, ghost)" in mb)
+
+# 3) Вызов до основной обработки + поправка count
+ci = C.index("pengramMergeDeletedSnapshots(messArr)")
+main_loop = C.index("for (int a = 0; a < messArr.size(); a++) {", ci)
+check("14 call site before main loop", ci < main_loop)
+check("15 gates: default mode, not secret, own dialog", "chatMode == MODE_DEFAULT && currentEncryptedChat == null" in C)
+check("16 count adjusted after merge", "pengramMessSizeBefore == count" in C and "count = messArr.size()" in C)
+
+print()
+if fails:
+    print("FAILURES:", len(fails)); sys.exit(1)
+print("ALL PASS")

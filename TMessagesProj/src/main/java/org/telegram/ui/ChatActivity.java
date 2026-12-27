@@ -2077,6 +2077,83 @@ public class ChatActivity extends BaseFragment implements
         } catch (Throwable ignore) {}
     }
 
+    /**
+     * Pengram: merge призраков при загрузке чата (механика AyuGram).
+     * Строки сообщений storage мог удалить штатно (каналы) или удержание
+     * потеряло гонку — снимки из окна загруженного батча заново встраиваются
+     * в список на каждом входе, без зависимости от кэша меток.
+     */
+    private void pengramMergeDeletedSnapshots(ArrayList<MessageObject> messArr) {
+        try {
+            int minId = Integer.MAX_VALUE;
+            int maxId = 0;
+            final java.util.HashSet<Integer> present = new java.util.HashSet<>();
+            for (int a = 0; a < messArr.size(); a++) {
+                final MessageObject mo = messArr.get(a);
+                if (mo == null || mo.getId() <= 0) {
+                    continue;
+                }
+                present.add(mo.getId());
+                minId = Math.min(minId, mo.getId());
+                maxId = Math.max(maxId, mo.getId());
+            }
+            if (maxId == 0 || minId == Integer.MAX_VALUE) {
+                return;
+            }
+            final ArrayList<org.telegram.messenger.PengramHistory.Entry> snapshots =
+                    org.telegram.messenger.PengramHistory.getDeletedSnapshotsInRange(currentAccount, dialog_id, minId, maxId, 300);
+            if (snapshots.isEmpty()) {
+                return;
+            }
+            final boolean descending = messArr.size() < 2 || messArr.get(0).getId() >= messArr.get(messArr.size() - 1).getId();
+            for (int a = 0; a < snapshots.size(); a++) {
+                final org.telegram.messenger.PengramHistory.Entry snapshot = snapshots.get(a);
+                if (snapshot == null || snapshot.messageId <= 0 || present.contains(snapshot.messageId)) {
+                    continue;
+                }
+                // Своё удалённое без «сохранить у себя» и вычищенное — не воскрешаем.
+                if (org.telegram.messenger.PengramHistory.isUserDeleted(currentAccount, dialog_id, snapshot.messageId)) {
+                    continue;
+                }
+                final TLRPC.Message ghostMessage = org.telegram.messenger.PengramHistory.deserialize(snapshot.data, currentAccount);
+                if (ghostMessage == null || ghostMessage.id != snapshot.messageId) {
+                    continue;
+                }
+                int ghostTopId = 0;
+                if (ghostMessage.reply_to instanceof TLRPC.TL_messageReplyHeader) {
+                    ghostTopId = ((TLRPC.TL_messageReplyHeader) ghostMessage.reply_to).reply_to_top_id;
+                }
+                if (isTopic) {
+                    if (ghostTopId != threadMessageId && ghostMessage.id != threadMessageId) {
+                        continue;
+                    }
+                } else if (threadMessageId != 0) {
+                    // Обычный тред: merge только для основного таймлайна.
+                    continue;
+                } else if (ghostTopId != 0) {
+                    // Ответы в топиках не принадлежат главной ленте.
+                    continue;
+                }
+                final MessageObject ghost = new MessageObject(currentAccount, ghostMessage, false, false);
+                ghost.pengramDeleted = true;
+                ghost.deleted = false;
+                pengramUseSavedMediaCopy(ghost);
+                int insertAt = messArr.size();
+                for (int b = 0; b < messArr.size(); b++) {
+                    final int otherId = messArr.get(b).getId();
+                    if (descending ? otherId < ghost.getId() : otherId > ghost.getId()) {
+                        insertAt = b;
+                        break;
+                    }
+                }
+                messArr.add(insertAt, ghost);
+                present.add(ghost.getId());
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
     private void pengramApplyDeletedState(MessageObject message, View cell) {
         if (message == null) {
             return;
@@ -24313,6 +24390,11 @@ public class ChatActivity extends BaseFragment implements
         }
         ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
         layOutWidgetsForSideMenu(messArr);
+        final int pengramMessSizeBefore = messArr != null ? messArr.size() : -1;
+        // Pengram: призраки из снимков в окне батча — до основной обработки (AyuGram-механика)
+        if (chatMode == MODE_DEFAULT && currentEncryptedChat == null && dialog_id != 0 && messArr != null && !messArr.isEmpty() && (Long) args[0] == dialog_id) {
+            pengramMergeDeletedSnapshots(messArr);
+        }
         // Pengram: по самому раннему сообщению человека видно, что раньше него он точно был —
         // это честно уточняет оценку даты регистрации
         if (messArr != null) {
@@ -24475,6 +24557,10 @@ public class ChatActivity extends BaseFragment implements
         long did = (Long) args[0];
         int loadIndex = did == dialog_id ? 0 : 1;
         int count = (Integer) args[1];
+        // Pengram: merge призраков выше мог увеличить батч — логика полного батча не должна ломаться
+        if (pengramMessSizeBefore == count) {
+            count = messArr.size();
+        }
         int fnid = (Integer) args[4];
         int last_unread_date = (Integer) args[7];
         int load_type = (Integer) args[8];

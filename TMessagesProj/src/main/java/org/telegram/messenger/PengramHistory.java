@@ -1590,6 +1590,40 @@ public class PengramHistory extends SQLiteOpenHelper {
         }
     }
 
+    /**
+     * Pengram: снимки удалённых сообщений в окне id (account+dialog) — для merge
+     * призраков при загрузке чата: строка могла быть удалена storage штатно
+     * (каналы/гонки удержания), призрак пересобирается из снимка на каждом входе.
+     */
+    public static ArrayList<Entry> getDeletedSnapshotsInRange(int account, long dialogId, int minId, int maxId, int limit) {
+        final ArrayList<Entry> result = new ArrayList<>();
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId == 0 || minId <= 0 || maxId < minId) {
+            return result;
+        }
+        final PengramHistory history = getInstance();
+        if (history == null) {
+            return result;
+        }
+        Cursor c = null;
+        try {
+            c = history.getReadableDatabase().rawQuery(
+                    "SELECT message_id, data FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND action = ? AND data IS NOT NULL AND message_id >= ? AND message_id <= ? ORDER BY message_id LIMIT ?",
+                    new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(ACTION_DELETED),
+                            String.valueOf(minId), String.valueOf(maxId), String.valueOf(Math.max(1, Math.min(500, limit)))});
+            while (c.moveToNext()) {
+                final Entry entry = new Entry();
+                entry.messageId = c.getInt(0);
+                entry.data = c.getBlob(1);
+                result.add(entry);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignore) {}
+        }
+        return result;
+    }
+
     public static void unmarkDeleted(final int account, final long dialogId, final java.util.Collection<Integer> ids) {
         if (dialogId == 0 || ids == null || ids.isEmpty()) {
             return;
