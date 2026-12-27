@@ -1391,7 +1391,7 @@
     <string name="PengramQuoteBackground">Тип фона</string>
     <string name="PengramQuoteBackgroundColor">Свой цвет фона</string>
     <string name="PengramQuoteStickerTransparent">Прозрачный фон стикера</string>
-    <string name="PengramQuoteScale">Разрешение изображения</string>
+    <string name="PengramQuoteScale">Размер изображения</string>
     <string name="PengramQuotePadding">Внешние поля</string>
     <string name="PengramQuoteRadius">Скругление карточек</string>
     <string name="PengramQuoteQuality">Качество JPEG</string>

@@ -12674,7 +12674,7 @@
     <string name="PengramQuoteBackground">Background type</string>
     <string name="PengramQuoteBackgroundColor">Custom background color</string>
     <string name="PengramQuoteStickerTransparent">Transparent sticker background</string>
-    <string name="PengramQuoteScale">Image resolution</string>
+    <string name="PengramQuoteScale">Image size</string>
     <string name="PengramQuotePadding">Outer padding</string>
     <string name="PengramQuoteRadius">Card corner radius</string>
     <string name="PengramQuoteQuality">JPEG quality</string>

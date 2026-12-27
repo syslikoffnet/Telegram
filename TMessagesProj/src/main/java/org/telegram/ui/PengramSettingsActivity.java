@@ -133,8 +133,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_CHAT_MENU_BOTTOM = 542;
     private static final int BTN_SENDER_AVATAR_POSITION = 547;
     private static final int BTN_INPUT_ANIMATION = 548;
-    private static final int BTN_INPUT_ANIMATION_SPEED = 549;
-    private static final int BTN_INPUT_ANIMATION_INTENSITY = 550;
     private static final int BTN_TYPING_DELETE_STYLE = 552;
     private static final int BTN_TYPING_STATS_CLEAR = 553;
     private static final int BTN_NOTIFICATION_ICON = 554;
@@ -349,7 +347,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_QUOTE_STYLE = 1020;
     private static final int BTN_QUOTE_BACKGROUND = 1021;
     private static final int BTN_QUOTE_COLOR = 1022;
-    private static final int BTN_QUOTE_SCALE = 1023;
     private static final int BTN_QUOTE_FAKE_NAME = 1024;
     private static final int BTN_QUOTE_WATERMARK_TEXT = 1025;
     private static final int BTN_QUOTE_WATERMARK_POS = 1026;
@@ -5355,8 +5352,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                 getString(R.string.PengramQuoteAlignOutgoing), getString(R.string.PengramQuoteAlignOutgoingInfo)));
         final int scale = Math.max(0, Math.min(2, PengramConfig.getIntCached(
                 org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, 0)));
-        items.add(UItem.asSettingsCell(BTN_QUOTE_SCALE, R.drawable.msg_photo_settings,
-                getString(R.string.PengramQuoteScale), new String[]{"1×", "1.5×", "2×"}[scale]));
+        items.add(segmentedRow(getString(R.string.PengramQuoteScale), new CharSequence[]{"1×", "1.5×", "2×"}, scale,
+                value -> PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, value)));
         items.add(UItem.asHeader(getString(R.string.PengramQuotePadding)));
         items.add(UItem.asIntSlideView(1, 0, Math.max(0, Math.min(72,
                         PengramConfig.getIntCached(org.telegram.ui.Components.PengramQuoteMaker.KEY_PADDING, 24))), 72,
@@ -5483,8 +5480,18 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asButton(BTN_TYPING_JUICY_PRESET, R.drawable.msg_premium_liststar,
                 getString(R.string.PengramTypingJuicyPreset)));
         if (PengramConfig.getInputAnimation() != PengramConfig.INPUT_ANIM_NONE) {
-            items.add(UItem.asSettingsCell(BTN_INPUT_ANIMATION_SPEED, getString(R.string.PengramInputAnimationSpeed), inputAnimationSpeedName()));
-            items.add(UItem.asSettingsCell(BTN_INPUT_ANIMATION_INTENSITY, getString(R.string.PengramInputAnimationIntensity), inputAnimationIntensityName()));
+            items.add(segmentedRow(getString(R.string.PengramInputAnimationSpeed),
+                    new CharSequence[]{getString(R.string.PengramInputSpeedFast), getString(R.string.PengramInputSpeedNormal), getString(R.string.PengramInputSpeedSmooth)},
+                    PengramConfig.getInputAnimationSpeed(), value -> {
+                        PengramConfig.setInputAnimationSpeed(value);
+                        if (typingPreview != null) typingPreview.update();
+                    }));
+            items.add(segmentedRow(getString(R.string.PengramInputAnimationIntensity),
+                    new CharSequence[]{getString(R.string.PengramInputIntensitySoft), getString(R.string.PengramInputIntensityMedium), getString(R.string.PengramInputIntensityStrong)},
+                    PengramConfig.getInputAnimationIntensity() - 1, value -> {
+                        PengramConfig.setInputAnimationIntensity(value + 1);
+                        if (typingPreview != null) typingPreview.update();
+                    }));
             items.add(check(PengramConfig.KEY_INPUT_ANIMATION_HAPTIC, false, getString(R.string.PengramInputAnimationHaptic)));
             items.add(check(PengramConfig.KEY_TYPING_BLUR, true, getString(R.string.PengramTypingBlur)));
             if (PengramConfig.isTypingBlur()) {
@@ -5757,12 +5764,14 @@ public class PengramSettingsActivity extends UniversalFragment {
         return getString(names[PengramConfig.getInputAnimation()]);
     }
 
-    private CharSequence inputAnimationSpeedName() {
-        return getString(new int[]{R.string.PengramInputSpeedFast, R.string.PengramInputSpeedNormal, R.string.PengramInputSpeedSmooth}[PengramConfig.getInputAnimationSpeed()]);
-    }
-
-    private CharSequence inputAnimationIntensityName() {
-        return getString(new int[]{R.string.PengramInputIntensitySoft, R.string.PengramInputIntensityMedium, R.string.PengramInputIntensityStrong}[PengramConfig.getInputAnimationIntensity() - 1]);
+    /**
+     * Строка с выбором прямо в ней (сегменты). Значение применяется сразу, список
+     * не перестраивается: подсветка уже показывает текущий вариант.
+     */
+    private UItem segmentedRow(CharSequence title, CharSequence[] options, int selected,
+                               org.telegram.ui.Components.PengramSegmentedRow.OnChange onChange) {
+        return UItem.asFullyCustom(new org.telegram.ui.Components.PengramSegmentedRow(
+                getContext(), getResourceProvider(), title, options, selected, onChange));
     }
 
     private CharSequence typingDeleteStyleName() {
@@ -6058,22 +6067,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                     PengramConfig.setInputAnimation(value);
                     if (typingPreview != null) typingPreview.update();
                     updateList();
-                });
-                return;
-            }
-            case BTN_INPUT_ANIMATION_SPEED: {
-                final CharSequence[] options = {getString(R.string.PengramInputSpeedFast), getString(R.string.PengramInputSpeedNormal), getString(R.string.PengramInputSpeedSmooth)};
-                showChoicePicker(getString(R.string.PengramInputAnimationSpeed), options, PengramConfig.getInputAnimationSpeed(), value -> {
-                    PengramConfig.setInputAnimationSpeed(value);
-                    if (typingPreview != null) typingPreview.update();
-                });
-                return;
-            }
-            case BTN_INPUT_ANIMATION_INTENSITY: {
-                final CharSequence[] options = {getString(R.string.PengramInputIntensitySoft), getString(R.string.PengramInputIntensityMedium), getString(R.string.PengramInputIntensityStrong)};
-                showChoicePicker(getString(R.string.PengramInputAnimationIntensity), options, PengramConfig.getInputAnimationIntensity() - 1, value -> {
-                    PengramConfig.setInputAnimationIntensity(value + 1);
-                    if (typingPreview != null) typingPreview.update();
                 });
                 return;
             }
@@ -6812,13 +6805,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                             } catch (IllegalArgumentException e) {
                                 BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramQuoteInvalidColor)).show();
                             }
-                        });
-                return;
-            case BTN_QUOTE_SCALE:
-                showChoicePicker(getString(R.string.PengramQuoteScale), new CharSequence[]{"1×", "1.5×", "2×"},
-                        PengramConfig.getIntCached(org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, 0), value -> {
-                            PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, value);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
                 return;
             case BTN_QUOTE_FAKE_NAME:
