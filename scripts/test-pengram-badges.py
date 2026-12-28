@@ -158,5 +158,15 @@ assert 'PGBADGES-PUBKEY:' in badges
 assert 'STORAGE_PUBLIC_KEY' in badges and 'verifySignatureWithKey' in badges
 assert 'одной командой' in readme
 
+# --- GitHub-транспорт: подписанный файл в pengramapp/Pengram -----------------------
+assert 'GITHUB_RAW_URL' in badges and 'pengramapp/Pengram' in badges
+assert 'fetchFromGitHub()' in badges
+assert (server_dir / 'github-setup/badges/sign.py').exists()
+assert (server_dir / 'github-setup/.github/workflows/badges.yml').exists()
+assert (server_dir / 'github-setup/badges/data.json').exists()
+assert 'PGBADGES-SIG:' in (server_dir / 'github-setup/badges/sign.py').read_text()
+assert 'github-signing-key.pem' in gitignore
+assert not (server_dir / 'github-signing-key.pem').exists() or 'github-signing-key.pem' in gitignore
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

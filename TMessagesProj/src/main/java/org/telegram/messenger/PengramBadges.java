@@ -51,16 +51,25 @@ public final class PengramBadges {
     private static final String API_BASE = "http://95.163.84.18:18080";
     private static final String API_PROFILES = "/api/v1/profiles";
 
-    // Публичный RSA-2048 ключ сервера (SubjectPublicKeyInfo, base64 DER).
-    // Приватная пара лежит только на сервере (signing-key.pem): подделать
-    // подпись без неё нельзя, поэтому HTTP-транспорт не даёт MITM-инъекций.
-    private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv7HM3yKWqvkdWUp65GMe5DFlQXl+mK7/+MzZ2m7hwIgxYpV+XAbjhn0oPXXPcMvDkAAuHzNaXfl5BkWf6dTdP+PwQtP+I4WVNVcAVeeB2A8R2Y1g1kOG9WhRPL01QRTpIsAu7xKvoHfg8zfC9N/E6DilHm6PnT1OGfIma4XC2QAfgiTFPAR4/5cZZg5NGI/NuCQEheLgmEwfF2hAR4b1wrX8acr7dLPjiVFfgz5FJbslGAUCEu6150P3m3LbaPIZy275bD4wv1BJxwKM89We/yM85ks/m3BzMUkbpKVnVkn72etsEeL0H8FxOdvtW7QTRBom6/b7dp6kacp27kuxLQIDAQAB";
+    // Публичный RSA-2048 ключ (SubjectPublicKeyInfo, base64 DER).
+    // Приватная пара лежит только в секрете GitHub Actions репозитория
+    // pengramapp/Pengram (BADGES_SIGNING_KEY): подделать подпись без неё
+    // нельзя, поэтому ни GitHub-, ни HTTP-транспорт не дают MITM-инъекций.
+    // Ключ из служебного канала (если бот на своём сервере сгенерировал
+    // свою пару) проверяется раньше этого — см. STORAGE_PUBLIC_KEY.
+    private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA01QkRP7OR8Q+p0XMOuljkitS7xjPegn/yf4c4QYuKLtOmeHhyhRc3yuMT0JMHw82xTCnlq6msIC4jS/1xrdjOxFg5idrnJQvL35X+aWxh5NK5frTRZsLkzOrPjFbJ94qa4cPxaorkVVtQTfldLiKCOYmmHpMhu75XJL1YOitp6OpPnBwkL0+5KOwOJ29JaZuB6oTKEv7r47YNs0IuMkz3n1D4LHQ+sNjSp5agpV3E72/NH7UIl+YAuJZfCW2slufmhhKh0K612bHpSa1MRJ+1vjPWKt/GxhsM+GuvkmBk+45rIwtCm1IVayLJkvssIvTnjqIhPsUkkqLGdZEq/oQnwIDAQAB";
     private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
 
     // Основной транспорт: подписанный payload публикует бот в публичный канал.
     // Работает без проброшенных портов на VPS — через обычное MTProto-соединение
     // аккаунта; HTTP API выше остаётся запасным путём.
     private static final String CHANNEL_USERNAME = "pengram_badges";
+
+    // Бесплатный транспорт без сервера: подписанный payload лежит файлом
+    // в публичном репозитории pengramapp/Pengram (собирает GitHub Actions
+    // из badges/data.json при каждом изменении). Формат файла — как у
+    // канала: payload + "\nPGBADGES-SIG:<подпись>".
+    private static final String GITHUB_RAW_URL = "https://raw.githubusercontent.com/pengramapp/Pengram/main/badges/dist/badges-signed.json";
     private static final String STORAGE_CHANNEL_ID = "pengramBadgesChannelId";
     private static final String STORAGE_CHANNEL_LAST = "pengramBadgesChannelLast";
 
@@ -205,7 +214,7 @@ public final class PengramBadges {
         }
         final Thread thread = new Thread(() -> {
             try {
-                if (!fetchFromChannel()) {
+                if (!fetchFromChannel() && !fetchFromGitHub()) {
                     fetchFromHttp();
                 }
             } catch (Exception e) {
@@ -246,6 +255,43 @@ public final class PengramBadges {
                 }
         } catch (Exception e) {
             FileLog.e(e);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    /**
+     * Транспорт через GitHub: подписанный файл в публичном репозитории
+     * (raw.githubusercontent.com). Сервер и проброшенные порты не нужны;
+     * подпись сверяется тем же fail-closed путём, что и у канала/HTTP.
+     * Параметр ?t= пробивает CDN-кэш raw (до ~5 минут), чтобы правка
+     * data.json доезжала до клиентов быстро.
+     */
+    private static boolean fetchFromGitHub() {
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL(GITHUB_RAW_URL + "?t=" + System.currentTimeMillis());
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("User-Agent", "PengramBadges/1");
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return false;
+            }
+            final String text = new String(readBodyBytes(connection.getInputStream()), StandardCharsets.UTF_8);
+            final String sigMarker = "PGBADGES-SIG:";
+            final int sigAt = text.lastIndexOf("\n" + sigMarker);
+            if (sigAt <= 0) {
+                return false;
+            }
+            final byte[] payloadBytes = text.substring(0, sigAt).getBytes(StandardCharsets.UTF_8);
+            final String signature = text.substring(sigAt + 1 + sigMarker.length()).trim();
+            return applyVerifiedPayload(payloadBytes, signature, "");
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
         } finally {
             if (connection != null) {
                 connection.disconnect();

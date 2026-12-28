@@ -1,0 +1,37 @@
+name: Pengram Badges — подпись payload
+
+# Каждый раз, когда меняется badges/data.json, скрипт badges/sign.py
+# пересобирает подписанный файл badges/dist/badges-signed.json
+# (приватный ключ — секрет репозитория BADGES_SIGNING_KEY), а приложение
+# скачивает его с raw.githubusercontent.com и сверяет подпись.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'badges/data.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать и подписать payload
+        env:
+          BADGES_SIGNING_KEY: ${{ secrets.BADGES_SIGNING_KEY }}
+        run: python3 badges/sign.py
+      - name: Закоммитить подписанный файл
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/dist/badges-signed.json
+          if git diff --cached --quiet; then
+            echo "Подписанный файл уже актуален, коммит не нужен"
+          else
+            git commit -m "badges: подписанный payload"
+            git push
+          fi

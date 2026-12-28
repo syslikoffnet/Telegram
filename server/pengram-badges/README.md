@@ -165,6 +165,21 @@ Telegram. Порты наружу не нужны вообще (VPS сам хо�
 Команды работают только для id из `bot.admins`, остальные получают отказ
 с подсказкой их id. Логи бота: `journalctl -u pengram-badges-bot -f`.
 
+## Бесплатный вариант без сервера: GitHub (pengramapp/Pengram)
+
+Если VPS недоступен/дорог, бейджи можно держать вообще без сервера:
+в публичном репозитории `pengramapp/Pengram` лежит `badges/data.json`
+(вы его правите на сайте github.com), GitHub Actions скриптом
+`badges/sign.py` подписывает его ключом из секрета репозитория
+`BADGES_SIGNING_KEY` и публикует `badges/dist/badges-signed.json`,
+а приложение скачивает файл с raw.githubusercontent.com и сверяет
+подпись со встроенным публичным ключом. Порядок источников в клиенте:
+Telegram-канал → GitHub-файл → HTTP-сервер.
+
+Готовый набор файлов и пошаговая инструкция — в `github-setup/`
+(там же README). Приватный ключ `github-signing-key.pem` в git не лежит;
+публичная часть уже встроена в приложение вместо потерянной старой пары.
+
 ## Обновление и обслуживание
 
 - Логи: `journalctl -u pengram-badges -f`
