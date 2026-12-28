@@ -3,4 +3,7 @@ data.json
 data.json.tmp
 admin.token
 signing-key.pem
+bot.token
+bot.admins
+bot.channel
 __pycache__/

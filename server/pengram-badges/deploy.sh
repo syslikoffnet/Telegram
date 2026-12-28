@@ -56,6 +56,22 @@ cp -f "$SRC_DIR/badge-tool.sh" "$DEST/badge-tool.sh"
 chmod +x "$DEST/badge-tool.sh"
 ln -sf "$DEST/badge-tool.sh" /usr/local/bin/pengram-badge
 
+cp -f "$SRC_DIR/bot.py" "$DEST/bot.py"
+cp -f "$SRC_DIR/pengram-badges-bot.service" /etc/systemd/system/pengram-badges-bot.service
+systemctl daemon-reload
+if [ -f "$SRC_DIR/bot.token" ]; then
+  cp -f "$SRC_DIR/bot.token" "$DEST/bot.token"
+fi
+if [ -f "$DEST/bot.token" ]; then
+  chmod 600 "$DEST/bot.token" 2>/dev/null || true
+  systemctl enable --now pengram-badges-bot
+  echo "    pengram-badges-bot запущен"
+else
+  echo "    Бот пока не настроен (необязательно): создайте бота у @BotFather,"
+  echo "    положите токен в $DEST/bot.token, затем:"
+  echo "      systemctl enable --now pengram-badges-bot"
+fi
+
 chown -R "$SVC_USER:$SVC_USER" "$DEST"
 chmod 600 "$DEST/admin.token" 2>/dev/null || true
 
@@ -80,6 +96,7 @@ echo " ГОТОВО. Сервер бейджей Pengram запущен на п�
 echo " Публичный API:  http://<IP_сервера>:$PORT/api/v1/profiles"
 echo " Токен админа:   $TOKEN"
 echo " Выдача бейджей: pengram-badge grant <userId> <badgeId> [badgeId...]"
+echo " Или через Telegram-бота: /grant <userId> <badgeId> (см. README)"
 echo " (лежит в $DEST/admin.token — никому не отдавать!)"
 echo
 echo " Не забудьте в панели хостера добавить проброс NAT:"

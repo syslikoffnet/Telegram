@@ -54,6 +54,13 @@ public final class PengramBadges {
     private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv7HM3yKWqvkdWUp65GMe5DFlQXl+mK7/+MzZ2m7hwIgxYpV+XAbjhn0oPXXPcMvDkAAuHzNaXfl5BkWf6dTdP+PwQtP+I4WVNVcAVeeB2A8R2Y1g1kOG9WhRPL01QRTpIsAu7xKvoHfg8zfC9N/E6DilHm6PnT1OGfIma4XC2QAfgiTFPAR4/5cZZg5NGI/NuCQEheLgmEwfF2hAR4b1wrX8acr7dLPjiVFfgz5FJbslGAUCEu6150P3m3LbaPIZy275bD4wv1BJxwKM89We/yM85ks/m3BzMUkbpKVnVkn72etsEeL0H8FxOdvtW7QTRBom6/b7dp6kacp27kuxLQIDAQAB";
     private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
 
+    // Основной транспорт: подписанный payload публикует бот в публичный канал.
+    // Работает без проброшенных портов на VPS — через обычное MTProto-соединение
+    // аккаунта; HTTP API выше остаётся запасным путём.
+    private static final String CHANNEL_USERNAME = "pengram_badges";
+    private static final String STORAGE_CHANNEL_ID = "pengramBadgesChannelId";
+    private static final String STORAGE_CHANNEL_LAST = "pengramBadgesChannelLast";
+
     private static final String STORAGE_JSON = "pengramBadgesJson";
     private static final String STORAGE_ETAG = "pengramBadgesEtag";
     private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
@@ -193,8 +200,23 @@ public final class PengramBadges {
             return;
         }
         final Thread thread = new Thread(() -> {
-            HttpURLConnection connection = null;
             try {
+                if (!fetchFromChannel()) {
+                    fetchFromHttp();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                fetching.set(false);
+            }
+        }, "PengramBadges");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void fetchFromHttp() {
+        HttpURLConnection connection = null;
+        try {
                 final URL url = new URL(API_BASE + API_PROFILES);
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setConnectTimeout(10000);
@@ -213,34 +235,18 @@ public final class PengramBadges {
                     final String signature = connection.getHeaderField(SIGNATURE_HEADER);
                     // Fail-closed: без валидной подписи сервера payload не
                     // применяется и не кэшируется.
-                    if (bodyBytes.length > 0 && verifySignature(bodyBytes, signature)) {
-                        final String body = new String(bodyBytes, StandardCharsets.UTF_8);
-                        if (applyPayload(body)) {
-                            PengramConfig.setStringValue(STORAGE_JSON, body);
-                            PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
-                            final String newEtag = connection.getHeaderField("ETag");
-                            PengramConfig.setStringValue(STORAGE_ETAG, newEtag != null ? newEtag : "");
-                            PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
-                            synchronized (chipCache) {
-                                chipCache.clear();
-                            }
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-                        }
-                    } else {
+                    final String newEtag = connection.getHeaderField("ETag");
+                    if (!applyVerifiedPayload(bodyBytes, signature, newEtag)) {
                         FileLog.e("PengramBadges: rejected unsigned payload");
                     }
                 }
-            } catch (Exception e) {
-                FileLog.e(e);
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
-                fetching.set(false);
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
             }
-        }, "PengramBadges");
-        thread.setDaemon(true);
-        thread.start();
+        }
     }
 
     private static byte[] readBodyBytes(InputStream in) throws Exception {
@@ -271,6 +277,180 @@ public final class PengramBadges {
             return signature.verify(Base64.decode(signatureB64, Base64.DEFAULT));
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Проверка подписи + применение + кэш одним путём для канала и HTTP. */
+    private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature, String etag) {
+        if (bodyBytes == null || bodyBytes.length == 0 || !verifySignature(bodyBytes, signature)) {
+            return false;
+        }
+        final String body = new String(bodyBytes, StandardCharsets.UTF_8);
+        if (!applyPayload(body)) {
+            return false;
+        }
+        PengramConfig.setStringValue(STORAGE_JSON, body);
+        PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
+        PengramConfig.setStringValue(STORAGE_ETAG, etag != null ? etag : "");
+        PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
+        synchronized (chipCache) {
+            chipCache.clear();
+        }
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+        return true;
+    }
+
+    /**
+     * Основной путь получения свежего списка: последнее сообщение канала
+     * (публикует бот при каждом изменении). Идёт через штатное
+     * MTProto-соединение выбранного аккаунта — проброшенные порты на VPS
+     * не нужны. true = канал ответил (применили новое или уже актуально).
+     */
+    private static boolean fetchFromChannel() throws Exception {
+        final int account = UserConfig.selectedAccount;
+        long channelId = parseLong(PengramConfig.getStringValue(STORAGE_CHANNEL_ID, "0"));
+        if (channelId <= 0) {
+            channelId = resolveChannelId(account, CHANNEL_USERNAME);
+            if (channelId <= 0) {
+                return false;
+            }
+            PengramConfig.setStringValue(STORAGE_CHANNEL_ID, String.valueOf(channelId));
+        }
+        final MessagesController controller = MessagesController.getInstance(account);
+        final TLRPC.Chat chat = controller.getChat(channelId);
+        final TLRPC.InputPeer peer = chat != null ? controller.getInputPeer(-channelId) : null;
+        if (peer == null) {
+            PengramConfig.setStringValue(STORAGE_CHANNEL_ID, "0");
+            return false;
+        }
+        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+        req.peer = peer;
+        req.limit = 24;
+        final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
+        if (!(response instanceof TLRPC.messages_Messages)) {
+            return false;
+        }
+        final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+        if (res.messages.isEmpty()) {
+            return false;
+        }
+        // Сообщения идут от новых к старым; бот шлёт payload одним
+        // сообщением или частями "PGBADGES-PART i/N" (подпись — в части 1).
+        final String partMarker = "PGBADGES-PART ";
+        final String sigMarker = "PGBADGES-SIG:";
+        String singleBody = null;
+        String foundSignature = null;
+        int singleMsgId = 0;
+        final HashMap<Integer, String> parts = new HashMap<>();
+        int partsTotal = 0;
+        int newestPartMsgId = 0;
+        for (int i = 0; i < res.messages.size(); i++) {
+            final TLRPC.Message message = res.messages.get(i);
+            final String text = message.message;
+            if (TextUtils.isEmpty(text)) {
+                continue;
+            }
+            if (text.startsWith(partMarker)) {
+                final int nl = text.indexOf('\n');
+                final String head = nl >= 0 ? text.substring(0, nl) : text;
+                final String[] nums = head.substring(partMarker.length()).trim().split("/");
+                if (nums.length != 2 || nl < 0) {
+                    continue;
+                }
+                final int index = parseInt(nums[0]);
+                final int total = parseInt(nums[1]);
+                if (index <= 0 || total <= 0 || index > total || parts.containsKey(index)) {
+                    continue;
+                }
+                String body = text.substring(nl + 1);
+                if (body.startsWith(sigMarker)) {
+                    final int nl2 = body.indexOf('\n');
+                    if (nl2 < 0) {
+                        continue;
+                    }
+                    foundSignature = body.substring(sigMarker.length(), nl2).trim();
+                    body = body.substring(nl2 + 1);
+                }
+                parts.put(index, body);
+                partsTotal = total;
+                newestPartMsgId = Math.max(newestPartMsgId, message.id);
+            } else if (text.startsWith("{")) {
+                final int sigAt = text.lastIndexOf("\n" + sigMarker);
+                if (sigAt > 0 && singleBody == null) {
+                    singleBody = text.substring(0, sigAt);
+                    foundSignature = text.substring(sigAt + 1 + sigMarker.length()).trim();
+                    singleMsgId = message.id;
+                }
+            }
+            if (singleBody != null && parts.size() >= Math.max(partsTotal, 1)) {
+                break;
+            }
+        }
+        final String lastKey;
+        final byte[] payloadBytes;
+        final boolean isParts = partsTotal > 0 && (singleBody == null || newestPartMsgId > singleMsgId);
+        if (isParts) {
+            if (parts.size() < partsTotal) {
+                return false; // публикация ещё не долетела целиком
+            }
+            final StringBuilder joined = new StringBuilder();
+            for (int i = 1; i <= partsTotal; i++) {
+                final String part = parts.get(i);
+                if (part == null) {
+                    return false;
+                }
+                joined.append(part);
+            }
+            payloadBytes = joined.toString().getBytes(StandardCharsets.UTF_8);
+            lastKey = newestPartMsgId + ":" + partsTotal;
+        } else if (singleBody != null) {
+            payloadBytes = singleBody.getBytes(StandardCharsets.UTF_8);
+            lastKey = String.valueOf(singleMsgId);
+        } else {
+            return false;
+        }
+        if (lastKey.equals(PengramConfig.getStringValue(STORAGE_CHANNEL_LAST, ""))) {
+            PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
+            return true;
+        }
+        if (!applyVerifiedPayload(payloadBytes, foundSignature, "")) {
+            return false;
+        }
+        PengramConfig.setStringValue(STORAGE_CHANNEL_LAST, lastKey);
+        return true;
+    }
+
+    private static long resolveChannelId(int account, String username) throws Exception {
+        final TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        req.username = username;
+        final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
+        if (!(response instanceof TLRPC.TL_contacts_resolvedPeer)) {
+            return 0;
+        }
+        final TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
+        MessagesController.getInstance(account).putChats(res.chats, false);
+        final long peerId = MessageObject.getPeerId(res.peer);
+        return peerId < 0 ? -peerId : peerId;
+    }
+
+    private static org.telegram.tgnet.TLObject awaitRequest(int account, org.telegram.tgnet.TLObject req) throws Exception {
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        final org.telegram.tgnet.TLObject[] result = new org.telegram.tgnet.TLObject[1];
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            result[0] = error == null ? response : null;
+            latch.countDown();
+        });
+        if (!latch.await(20, java.util.concurrent.TimeUnit.SECONDS)) {
+            return null;
+        }
+        return result[0];
+    }
+
+    private static int parseInt(String value) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (Exception e) {
+            return 0;
         }
     }
 

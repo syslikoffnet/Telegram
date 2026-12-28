@@ -1,0 +1,17 @@
+[Unit]
+Description=Pengram Badges Telegram bot (management + channel publishing)
+After=network.target
+
+[Service]
+Type=simple
+User=pengrambdg
+WorkingDirectory=/opt/pengram-badges
+ExecStart=/usr/bin/python3 /opt/pengram-badges/bot.py
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ReadWritePaths=/opt/pengram-badges
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

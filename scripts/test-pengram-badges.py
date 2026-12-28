@@ -27,6 +27,8 @@ ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
 server_dir = root / 'server/pengram-badges'
 server_py = (server_dir / 'server.py').read_text()
 badge_tool = (server_dir / 'badge-tool.sh').read_text()
+bot_py = (server_dir / 'bot.py').read_text()
+bot_unit = (server_dir / 'pengram-badges-bot.service').read_text()
 seed = (server_dir / 'badges.seed.json').read_text()
 deploy = (server_dir / 'deploy.sh').read_text()
 unit = (server_dir / 'pengram-badges.service').read_text()
@@ -123,6 +125,27 @@ assert 'grant' in badge_tool and 'revoke' in badge_tool
 # аудит отрисовки: градиент чипа в локальных координатах, пузырь не шире нарисованного
 assert 'new LinearGradient(0, 0, w, h' in badges
 assert '(!viaBot || currentNameStatus != null)' in message_cell
+
+# --- транспорт без портов: канал + бот -------------------------------------------
+assert 'CHANNEL_USERNAME = "pengram_badges"' in badges
+assert 'fetchFromChannel()' in badges and 'fetchFromHttp()' in badges
+assert 'TL_contacts_resolveUsername' in badges
+assert 'TL_messages_getHistory' in badges
+assert 'PGBADGES-PART' in badges and 'PGBADGES-SIG:' in badges
+assert 'applyVerifiedPayload' in badges
+# бот: long polling, админ-команды, публикация в канал тем же форматом
+assert 'getUpdates' in bot_py
+assert 'def build_channel_messages(raw, signature)' in bot_py
+assert 'PGBADGES-PART %d/%d' in bot_py
+assert 'PGBADGES-SIG:' in bot_py
+for cmd in ('/grant', '/revoke', '/publish'):
+    assert cmd in bot_py or cmd.strip('/') in bot_py, cmd
+assert 'bot.token' in bot_py and 'bot.admins' in bot_py
+assert 'ExecStart=/usr/bin/python3 /opt/pengram-badges/bot.py' in bot_unit
+assert 'pengram-badges-bot' in deploy
+assert 'bot.token' in gitignore and 'bot.admins' in gitignore
+assert not (server_dir / 'bot.token').exists()
+assert 'Telegram-бота' in readme
 
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')
