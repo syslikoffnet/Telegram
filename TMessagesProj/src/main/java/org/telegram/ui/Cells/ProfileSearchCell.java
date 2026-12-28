@@ -646,7 +646,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             }
         }
         // [Pengram] серверные бейджи профиля в результатах поиска
-        final int pengramBadgeWidth = user != null ? org.telegram.messenger.PengramBadges.getWidthPxCapped(user.id, dp(16), dp(120)) : 0;
+        final int pengramBadgeWidth = user != null && user.id != UserConfig.getInstance(currentAccount).getClientUserId() ? org.telegram.messenger.PengramBadges.getWidthPxCapped(user.id, dp(16), dp(120)) : 0;
         if (pengramBadgeWidth > 0) {
             if (LocaleController.isRTL) {
                 nameLeft += pengramBadgeWidth + dp(4);
@@ -1052,7 +1052,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                 spamDrawable.draw(canvas);
             }
             // [Pengram] серверные бейджи профиля после статус/спам-маркера
-            if (user != null) {
+            if (user != null && user.id != UserConfig.getInstance(currentAccount).getClientUserId()) {
                 final int badgeHeight = dp(16);
                 final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(user.id, badgeHeight, dp(120));
                 pengramBadgeLeft = -1;

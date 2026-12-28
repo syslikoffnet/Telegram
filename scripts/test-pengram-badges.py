@@ -212,7 +212,7 @@ assert 'isLocalOnly(currentAccount) || org.telegram.messenger.PengramLocalKeep.i
 assert 'case "star"' in badges and 'userId == 0' in badges
 assert '"star"' in server_py and 'admin_ids' in server_py
 dialog_cell = (root / 'TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java').read_text()
-assert 'pengramBadgeWidth = currentDialogId != 0' in dialog_cell
+assert 'pengramBadgeWidth = currentDialogId != 0 && currentDialogId != UserConfig' in dialog_cell
 assert 'createComposite(null, -chat.id, dp(20))' in profile_activity
 assert '-currentChat.id' in chat_activity
 

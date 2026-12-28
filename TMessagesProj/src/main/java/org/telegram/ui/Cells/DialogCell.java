@@ -2474,7 +2474,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             nameWidth -= dp(21);
         }
         // [Pengram] серверные бейджи профиля: резерв ширины после статус-слота
-        final int pengramBadgeWidth = currentDialogId != 0 ? org.telegram.messenger.PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148)) : 0;
+        final int pengramBadgeWidth = currentDialogId != 0 && currentDialogId != UserConfig.getInstance(currentAccount).getClientUserId() ? org.telegram.messenger.PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148)) : 0;
         if (pengramBadgeWidth > 0) {
             final int pengramBadgeReserve = pengramBadgeWidth + dp(6);
             nameWidth -= pengramBadgeReserve;
@@ -4742,7 +4742,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
 
             // [Pengram] серверные бейджи профиля — сразу после статус-слота
-            if (currentDialogId != 0) {
+            // (в «Избранном» диалог с собой — бейджи не рисуем)
+            if (currentDialogId != 0 && currentDialogId != UserConfig.getInstance(currentAccount).getClientUserId()) {
                 final int badgeHeight = dp(16);
                 final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(currentDialogId, badgeHeight, dp(148));
                 pengramBadgeLeft = -1;
@@ -4756,6 +4757,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         int rtlAnchor = nameMuteLeft;
                         if ((dialogMuted || drawUnmute || dialogMutedProgress > 0) && (drawPremium || drawScam == DRAW_SCAM_SPAM)) {
                             rtlAnchor = nameMutedIconLeft;
+                        } else if (!drawVerified && !drawPremium && drawScam == 0 && !(dialogMuted || drawUnmute || dialogMutedProgress > 0)) {
+                            rtlAnchor = nameMuteLeft + Theme.dialogs_muteDrawable.getIntrinsicWidth();
                         }
                         badgeX = rtlAnchor - dp(6) - badgesWidth;
                     } else if (drawVerified) {
@@ -4764,8 +4767,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         badgeX = nameMuteLeft + dp(24) + dp(6);
                     } else if (drawScam != 0) {
                         badgeX = nameMuteLeft + getScamDrawable(drawScam).getIntrinsicWidth() + dp(6);
-                    } else {
+                    } else if (dialogMuted || drawUnmute || dialogMutedProgress > 0) {
                         badgeX = nameMuteLeft + Theme.dialogs_muteDrawable.getIntrinsicWidth() + dp(6);
+                    } else {
+                        badgeX = nameMuteLeft + dp(2);
                     }
                     final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148));
                     pengramBadgeLeft = badgeX;
