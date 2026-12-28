@@ -4871,7 +4871,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
     }
 
     @Override
-    protected boolean onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item) {
         boolean updateAll = false;
         switch (item.id) {
             case BTN_VOICE_GAIN_MAXIMUM: {
@@ -4879,14 +4879,14 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 PengramConfig.setVoiceGainDb(PengramConfig.VOICE_GAIN_MAX_DB);
                 PengramConfig.setVoiceGainDrive(100);
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                return;
+                return -1;
             }
             case BTN_VOICE_GAIN_PRESET: {
                 final CharSequence[] presets = new CharSequence[PengramConfig.VOICE_GAIN_OVERLOAD + 1];
                 for (int i = 0; i < presets.length; ++i) presets[i] = voiceGainPresetName(i);
                 showChoicePicker(getString(R.string.PengramVoiceGainPreset), presets,
                         PengramConfig.getVoiceGainPreset(), PengramConfig::setVoiceGainPreset);
-                return;
+                return -1;
             }
             case BTN_VOICE_PROFILE_COPY: {
                 try {
@@ -4896,7 +4896,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     FileLog.e(e);
                     BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramVoiceProfileInvalid)).show();
                 }
-                return;
+                return -1;
             }
             case BTN_VOICE_PROFILE_IMPORT: {
                 try {
@@ -4909,20 +4909,20 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     FileLog.e(e);
                     BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramVoiceProfileInvalid)).show();
                 }
-                return;
+                return -1;
             }
             case BTN_TYPING_JUICY_PRESET: {
                 PengramConfig.applyJuicyTypingPreset();
                 if (typingPreview != null) typingPreview.update();
                 updateList();
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.PengramPresetAppliedToast)).show();
-                return;
+                return -1;
             }
             case BTN_CYLINDER_JUICY_PRESET: {
                 PengramConfig.applyJuicyCylinderPreset();
                 updateList();
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.PengramPresetAppliedToast)).show();
-                return;
+                return -1;
             }
             case BTN_GLASS_JUICY_PRESET: {
                 PengramConfig.applyJuicyGlassPreset();
@@ -4935,7 +4935,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 updateList();
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
                         getString(R.string.PengramPresetAppliedToast)).show();
-                return;
+                return -1;
             }
             case BTN_INPUT_ANIMATION: {
                 final CharSequence[] options = new CharSequence[PengramConfig.INPUT_ANIM_COUNT];
@@ -4947,7 +4947,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     if (typingPreview != null) typingPreview.update();
                     updateList();
                 });
-                return;
+                return -1;
             }
             case BTN_INPUT_ANIMATION_SPEED: {
                 final CharSequence[] options = {getString(R.string.PengramInputSpeedFast), getString(R.string.PengramInputSpeedNormal), getString(R.string.PengramInputSpeedSmooth)};
@@ -4955,7 +4955,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setInputAnimationSpeed(value);
                     if (typingPreview != null) typingPreview.update();
                 });
-                return;
+                return -1;
             }
             case BTN_INPUT_ANIMATION_INTENSITY: {
                 final CharSequence[] options = {getString(R.string.PengramInputIntensitySoft), getString(R.string.PengramInputIntensityMedium), getString(R.string.PengramInputIntensityStrong)};
@@ -4963,7 +4963,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setInputAnimationIntensity(value + 1);
                     if (typingPreview != null) typingPreview.update();
                 });
-                return;
+                return -1;
             }
             case BTN_TYPING_DELETE_STYLE: {
                 final CharSequence[] options = {getString(R.string.PengramTypingParticleDust), getString(R.string.PengramTypingParticleSparks),
@@ -4972,7 +4972,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setIntValue(PengramConfig.KEY_TYPING_DELETE_STYLE, value);
                     if (typingPreview != null) typingPreview.update();
                 });
-                return;
+                return -1;
             }
             case BTN_QUICK_ADD: {
                 final int index = PengramConfig.getQuickActionCount();
@@ -4980,7 +4980,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     // Не создаём пустую кнопку заранее: отмена любого диалога оставляет список неизменным.
                     editQuickAction(index, true);
                 }
-                return;
+                return -1;
             }
             case BTN_SENDER_AVATAR_POSITION: {
                 final CharSequence[] options = new CharSequence[]{
@@ -4998,20 +4998,20 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_DELETED_MARK:
                 showMarkPicker(false);
-                return;
+                return -1;
             case BTN_EDITED_MARK:
                 showMarkPicker(true);
-                return;
+                return -1;
             case BTN_KEEP_DAYS:
                 showKeepDaysPicker();
-                return;
+                return -1;
             case BTN_SEND_STYLE:
                 showSendStylePicker();
-                return;
+                return -1;
             case BTN_EXTERNAL_TRANSLATOR: {
                 final CharSequence[] options = new CharSequence[]{
                         getString(R.string.PengramExternalTranslatorTelegram),
@@ -5035,15 +5035,15 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         getMessagesController().getTranslateController().cancelAllExternalTranslations();
                     }
                 });
-                return;
+                return -1;
             }
             case BTN_SWIPE_MESSAGE_ACTION: {
                 showMessageGestureActionPicker(true);
-                return;
+                return -1;
             }
             case BTN_DOUBLE_TAP_MESSAGE_ACTION: {
                 showMessageGestureActionPicker(false);
-                return;
+                return -1;
             }
             case BTN_REG_STYLE_PICK: {
                 final CharSequence[] options = new CharSequence[]{
@@ -5056,7 +5056,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 showChoicePicker(getString(R.string.PengramRegStyle), options, PengramConfig.getRegDateStyle(), value -> {
                     PengramConfig.setRegDateStyle(value);
                 });
-                return;
+                return -1;
             }
             case BTN_REG_PLACE: {
                 final int[] placeValues = new int[]{
@@ -5082,7 +5082,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         PengramConfig.setRegDatePlace(placeValues[idx]);
                     }
                 });
-                return;
+                return -1;
             }
             case BTN_REG_ICON: {
                 final CharSequence[] options = new CharSequence[]{
@@ -5097,14 +5097,14 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 showChoicePicker(getString(R.string.PengramRegIcon), options, PengramConfig.getRegDateIcon(), value -> {
                     PengramConfig.setRegDateIcon(value);
                 });
-                return;
+                return -1;
             }
             case BTN_QUICK_TILES:
                 showQuickTilesPicker();
-                return;
+                return -1;
             case BTN_MONET_STRENGTH:
                 showMonetStrengthPicker();
-                return;
+                return -1;
             case BTN_CHAT_ENTER_STYLE: {
                 final CharSequence[] options = new CharSequence[]{
                         getString(R.string.PengramChatEnterStyleDepth),
@@ -5117,7 +5117,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setChatEnterStyle(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_AVATAR_SHAPE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.AVATAR_SHAPE_COUNT];
@@ -5135,7 +5135,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_CHECKMARK_STYLE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.CHECKMARK_STYLE_COUNT];
@@ -5152,7 +5152,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_ONLINE_BADGE_STYLE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.ONLINE_STYLE_COUNT];
@@ -5167,7 +5167,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_BUBBLE_SHADOW_MODE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.BUBBLE_SHADOW_COUNT];
@@ -5180,7 +5180,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             refreshBubbleStudioPreview();
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_CALC_CURRENCY: {
                 final String[] codes = PengramConfig.CALC_CURRENCY_CODES;
@@ -5200,7 +5200,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
                             }
                         });
-                return;
+                return -1;
             }
             case BTN_CALC_ANGLE: {
                 final CharSequence[] options = new CharSequence[]{
@@ -5211,7 +5211,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setInlineAngleDegrees(value == 0);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_CALC_REFRESH_RATES: {
                 org.telegram.messenger.PengramCurrencyRates.refreshNow(currentAccount, ok -> {
@@ -5227,7 +5227,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 if (listView != null && listView.adapter != null) {
                     listView.adapter.update(true);
                 }
-                return;
+                return -1;
             }
             case BTN_WEB_SEARCH_PREFIX: {
                 final String[] presets = PengramConfig.WEB_SEARCH_PRESET_PREFIXES;
@@ -5255,7 +5255,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         showCustomWebPrefixDialog();
                     }
                 });
-                return;
+                return -1;
             }
             case BTN_WEB_SEARCH_ENGINE: {
                 final CharSequence[] engines = new CharSequence[PengramConfig.WEB_ENGINE_COUNT];
@@ -5267,7 +5267,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setInlineWebSearchEngine(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_PARTICLE_MODE: {
                 showChoicePicker(getString(R.string.PengramParticleType), particleNames(),
@@ -5275,7 +5275,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setIntValue(PengramConfig.KEY_PARTICLE_MODE, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_TITLE_MODE: {
                 final CharSequence[] options = new CharSequence[]{
@@ -5292,11 +5292,11 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         AndroidUtilities.runOnUIThread(this::showTitleCustomDialog, 220);
                     }
                 });
-                return;
+                return -1;
             }
             case BTN_TITLE_CUSTOM:
                 showTitleCustomDialog();
-                return;
+                return -1;
             case BTN_TABBAR_SIZE: {
                 final int[] sizes = new int[]{80, 90, 100, 110, 120, 130};
                 final CharSequence[] options = new CharSequence[sizes.length];
@@ -5311,17 +5311,17 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setTabBarSize(sizes[value]);
                     applyTabsSizeNow();
                 });
-                return;
+                return -1;
             }
             case BTN_MENU_ITEMS:
                 presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_MENU));
-                return;
+                return -1;
             case BTN_MENU_READ_ALL:
                 PengramConfig.setReadAllMenuShown(!PengramConfig.isReadAllMenuShown());
                 if (listView != null && listView.adapter != null) {
                     listView.adapter.update(true);
                 }
-                return;
+                return -1;
             case BTN_FONT_SIZE: {
                 final int[] sizes = new int[]{12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30};
                 final CharSequence[] options = new CharSequence[sizes.length];
@@ -5333,7 +5333,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     }
                 }
                 showChoicePicker(getString(R.string.TextSizeHeader), options, selected, value -> applyFontSize(sizes[value]));
-                return;
+                return -1;
             }
             case BTN_BUBBLE_RADIUS: {
                 final int[] radii = new int[]{0, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17};
@@ -5346,7 +5346,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     }
                 }
                 showChoicePicker(getString(R.string.BubbleRadius), options, selected, value -> applyBubbleRadius(radii[value]));
-                return;
+                return -1;
             }
             case BTN_SWIPE_ACTION: {
                 final int[] actions = new int[]{
@@ -5369,20 +5369,20 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 showChoicePicker(getString(R.string.PengramSwipeAction), options, selected, value -> {
                     SharedConfig.updateChatListSwipeSetting(actions[value]);
                 });
-                return;
+                return -1;
             }
             case BTN_SETTINGS_ITEMS:
                 presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_SETTINGS));
-                return;
+                return -1;
             case BTN_CHAT_ITEMS:
                 presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_CHAT));
-                return;
+                return -1;
             case BTN_DEVICE_MODEL:
                 showDeviceModelPicker();
-                return;
+                return -1;
             case BTN_DEVICE_VERSION:
                 showDeviceVersionPicker();
-                return;
+                return -1;
             case BTN_MENTION_ALL_MODE:
                 showChoicePicker(getString(R.string.PengramMentionAllMode), new CharSequence[]{
                                 getString(R.string.PengramMentionAllEveryone),
@@ -5393,10 +5393,10 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             org.telegram.messenger.PengramMentionAll.resetCache();
                             refreshRows();
                         });
-                return;
+                return -1;
             case BTN_MENTION_ALL_LIMIT:
                 showMentionAllLimitPicker();
-                return;
+                return -1;
             case BTN_MENTION_ALL_STYLE:
                 showChoicePicker(getString(R.string.PengramMentionAllStyle), new CharSequence[]{
                                 getString(R.string.PengramMentionAllStyleFull),
@@ -5407,7 +5407,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             org.telegram.messenger.PengramMentionAll.setStyle(value);
                             refreshRows();
                         });
-                return;
+                return -1;
             case BTN_MENTION_ALL_COOLDOWN:
                 showChoicePicker(getString(R.string.PengramMentionAllCooldown),
                         mentionAllCooldownNames(),
@@ -5417,19 +5417,19 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                                     org.telegram.messenger.PengramMentionAll.COOLDOWNS[value]);
                             refreshRows();
                         });
-                return;
+                return -1;
             case BTN_DEVICE_RANDOM:
                 org.telegram.messenger.PengramDeviceName.setValue(org.telegram.messenger.PengramDeviceName.randomPreset());
                 org.telegram.messenger.PengramDeviceName.setEnabled(true);
                 refreshRows();
                 requestDeviceRestart();
-                return;
+                return -1;
             case BTN_DEVICE_APPLY:
                 requestDeviceRestart();
-                return;
+                return -1;
             case BTN_MESSAGE_ISLAND_ITEMS:
                 presentFragment(new PengramMenuItemsActivity(PengramMenuItemsActivity.MODE_MESSAGE));
-                return;
+                return -1;
             case BTN_MESSAGE_ISLAND_POSITION:
                 showChoicePicker(getString(R.string.PengramMessageIslandPosition), new CharSequence[]{
                                 getString(R.string.PengramMessageIslandPositionTop),
@@ -5441,7 +5441,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                                     : PengramConfig.MESSAGE_ISLAND_POSITION_TOP);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_MESSAGE_ISLAND_TINT:
                 showChoicePicker(getString(R.string.PengramMessageIslandTint), new CharSequence[]{
                                 getString(R.string.PengramMessageIslandTintPlain),
@@ -5452,7 +5452,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setMessageIslandTint(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_PENGUIN_SKIN: {
                 final CharSequence[] options = new CharSequence[PengramConfig.SKIN_COUNT];
                 for (int a = 0; a < options.length; ++a) {
@@ -5462,7 +5462,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setPenguinSkin(value);
                     applyPenguinSkinToHeaders();
                 });
-                return;
+                return -1;
             }
             case BTN_MEDIA_LIMIT: {
                 int selected = 0;
@@ -5476,63 +5476,63 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 showChoicePicker(getString(R.string.PengramMediaLimitHeader), options, selected, value -> {
                     PengramConfig.setMediaMaxSizeMb(MEDIA_LIMITS[value]);
                 });
-                return;
+                return -1;
             }
             case BTN_PROFILE_HISTORY:
                 presentFragment(new PengramProfileHistorySettingsActivity());
-                return;
+                return -1;
             case BTN_OPEN_BY_ID:
                 showOpenByIdDialog();
-                return;
+                return -1;
             case BTN_EXTRA_BASE + 52:
                 // экран кружков раньше жил только в отладочном меню — теперь рядом с камерой
                 presentFragment(new RoundVideoSettingsActivity());
-                return;
+                return -1;
             case BTN_CFG_EXPORT:
                 exportSettings();
-                return;
+                return -1;
             case BTN_CFG_IMPORT:
                 importSettings();
-                return;
+                return -1;
             case BTN_CFG_RESET:
                 resetSettings();
-                return;
+                return -1;
             case BTN_OPEN_DELETED_CHAT:
                 openHistoryChat(PengramHistoryChatActivity.MODE_DELETED);
-                return;
+                return -1;
             case BTN_OPEN_EDITED_CHAT:
                 openHistoryChat(PengramHistoryChatActivity.MODE_EDITED);
-                return;
+                return -1;
             case BTN_SECTION_PROFILE:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_PROFILE));
-                return;
+                return -1;
             case BTN_SECTION_GHOST:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_GHOST));
-                return;
+                return -1;
             case BTN_SECTION_HISTORY:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_HISTORY));
-                return;
+                return -1;
             case BTN_SECTION_APPEARANCE:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_APPEARANCE));
-                return;
+                return -1;
             case BTN_SECTION_CHAT_ACTIONS:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_ACTIONS));
-                return;
+                return -1;
             case BTN_SECTION_CHAT_MESSAGES:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_MESSAGES));
-                return;
+                return -1;
             case BTN_SECTION_QUOTES:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_QUOTES));
-                return;
+                return -1;
             case BTN_SECTION_LINK_ASSISTANT:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LINK_ASSISTANT));
-                return;
+                return -1;
             case BTN_SECTION_INPUT_TOOLS:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_INPUT_TOOLS));
-                return;
+                return -1;
             case BTN_LINK_PLATFORMS:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LINK_PLATFORMS));
-                return;
+                return -1;
             case BTN_LINK_PREVIEW_MODE:
                 showChoicePicker(getString(R.string.PengramLinkPreviewMode), new CharSequence[]{
                         getString(R.string.PengramLinkPreviewOff),
@@ -5543,7 +5543,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkPreviewMode(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_LINK_PHOTO_STITCH:
                 showChoicePicker(getString(R.string.PengramLinkPhotoStitchMode), new CharSequence[]{
                         getString(R.string.PengramLinkStitchNever),
@@ -5553,7 +5553,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkPhotoStitchMode(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_LINK_FALLBACK_MODE:
                 showChoicePicker(getString(R.string.PengramLinkFallbackMode), new CharSequence[]{
                         getString(R.string.PengramLinkFallbackNone),
@@ -5563,7 +5563,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkFallbackMode(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_LINK_CAPTION_MODE:
                 showChoicePicker(getString(R.string.PengramLinkCaptionMode), new CharSequence[]{
                         getString(R.string.PengramLinkCaptionFull),
@@ -5573,7 +5573,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkCaptionMode(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_LINK_QUALITY_MODE:
                 showChoicePicker(getString(R.string.PengramLinkQualityMode), new CharSequence[]{
                         getString(R.string.PengramLinkQualityAuto1080),
@@ -5583,7 +5583,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkQualityMode(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_LINK_DEFAULT_FORMAT:
                 showChoicePicker(getString(R.string.PengramLinkDefaultFormat), new CharSequence[]{
                         getString(R.string.PengramLinkFormatVideo),
@@ -5592,7 +5592,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setLinkDefaultFormat(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_VOICE_AMBIENCE:
                 showChoicePicker(getString(R.string.PengramVoiceAmbience), new CharSequence[]{
                         getString(R.string.PengramVoiceAmbienceOff),
@@ -5607,17 +5607,17 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setVoiceAmbience(value);
                     updateList();
                 });
-                return;
+                return -1;
             case BTN_VOICE_AMBIENCE_PREVIEW:
                 org.telegram.ui.Components.PengramVoiceAmbiencePlayer.toggle(this::updateList);
-                return;
+                return -1;
             case BTN_VOICE_SELF_RECORD:
                 PengramVoiceSelfPreview.toggleRecording();
                 updateList();
-                return;
+                return -1;
             case BTN_VOICE_SELF_PLAY:
                 PengramVoiceSelfPreview.playProcessed();
-                return;
+                return -1;
             case BTN_PLAYER_FAV_TARGET:
                 showChoicePicker(getString(R.string.PengramPlayerFavTarget), new CharSequence[]{
                         getString(R.string.PengramPlayerFavTargetAutoChannel),
@@ -5632,10 +5632,10 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         updateList();
                     }
                 });
-                return;
+                return -1;
             case BTN_PLAYER_FAV_OPEN:
                 org.telegram.messenger.PengramMusicFavorites.openVaultChat(this);
-                return;
+                return -1;
             case BTN_QUOTE_RESET_APPEARANCE:
                 PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_BACKGROUND, 0);
                 PengramConfig.setBool(org.telegram.ui.Components.PengramQuoteMaker.KEY_THEME_STYLE, true);
@@ -5650,7 +5650,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 PengramConfig.setBool(org.telegram.ui.Components.PengramQuoteMaker.KEY_PEER_NAME_COLOR, true);
                 PengramConfig.setBool(org.telegram.ui.Components.PengramQuoteMaker.KEY_ALIGN_OUTGOING, false);
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                return;
+                return -1;
             case BTN_QUOTE_AVATAR_LAYOUT:
                 showChoicePicker(getString(R.string.PengramQuoteAvatarLayout),
                         getContext().getResources().getStringArray(R.array.pengram_quote_avatar_layouts),
@@ -5658,7 +5658,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_AVATAR_LAYOUT, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_QUOTE_ACTION_MODE:
                 showChoicePicker(getString(R.string.PengramQuoteTapAction), new CharSequence[]{
                         getString(R.string.PengramQuoteTapPreview),
@@ -5669,7 +5669,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_ACTION_MODE, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_QUOTE_STYLE:
                 final String[] quoteStyles = getContext().getResources().getStringArray(R.array.pengram_quote_styles);
                 new AlertDialog.Builder(getContext(), getResourceProvider())
@@ -5680,7 +5680,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                                     org.telegram.ui.Components.PengramQuoteMaker.KEY_STYLE, which - 1);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         }).show();
-                return;
+                return -1;
             case BTN_QUOTE_BACKGROUND:
                 showChoicePicker(getString(R.string.PengramQuoteBackground),
                         getContext().getResources().getStringArray(R.array.pengram_quote_backgrounds),
@@ -5688,7 +5688,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_BACKGROUND, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_QUOTE_COLOR:
                 showQuoteTextDialog(getString(R.string.PengramQuoteBackgroundColor),
                         String.format(java.util.Locale.US, "#%06X", PengramConfig.getIntCached(
@@ -5701,22 +5701,22 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                                 BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramQuoteInvalidColor)).show();
                             }
                         });
-                return;
+                return -1;
             case BTN_QUOTE_SCALE:
                 showChoicePicker(getString(R.string.PengramQuoteScale), new CharSequence[]{"1×", "1.5×", "2×"},
                         PengramConfig.getIntCached(org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, 0), value -> {
                             PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_SCALE, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_QUOTE_FAKE_NAME:
                 showQuoteTextDialog(getString(R.string.PengramQuoteFakeName), PengramConfig.getQuoteFakeName(),
                         false, PengramConfig::setQuoteFakeName);
-                return;
+                return -1;
             case BTN_QUOTE_WATERMARK_TEXT:
                 showQuoteTextDialog(getString(R.string.PengramQuoteWatermarkText), PengramConfig.getQuoteWatermarkText(),
                         false, PengramConfig::setQuoteWatermarkText);
-                return;
+                return -1;
             case BTN_QUOTE_LOGO:
                 try {
                     android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
@@ -5727,11 +5727,11 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 } catch (Throwable e) {
                     BulletinFactory.of(this).createErrorBulletin(getString(R.string.PengramQuoteLogoError)).show();
                 }
-                return;
+                return -1;
             case BTN_QUOTE_LOGO_CLEAR:
                 org.telegram.ui.Components.PengramQuoteMaker.logoFile(getContext()).delete();
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                return;
+                return -1;
             case BTN_QUOTE_WATERMARK_POS:
                 showChoicePicker(getString(R.string.PengramQuoteWatermarkPosition),
                         getContext().getResources().getStringArray(R.array.pengram_quote_positions),
@@ -5739,32 +5739,32 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setIntValue(org.telegram.ui.Components.PengramQuoteMaker.KEY_WATERMARK_POSITION, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             case BTN_SECTION_TYPING:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_TYPING));
-                return;
+                return -1;
             case BTN_SECTION_CHAT_INTERFACE:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_INTERFACE));
-                return;
+                return -1;
             case BTN_SECTION_CHAT_MENUS:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_MENUS));
-                return;
+                return -1;
             case BTN_SECTION_FREEDOM:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_FREEDOM));
-                return;
+                return -1;
             case BTN_SECTION_MEDIA:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_MEDIA));
-                return;
+                return -1;
             case BTN_SECTION_GENERAL:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_GENERAL));
-                return;
+                return -1;
             case BTN_SECTION_ABOUT:
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_ABOUT));
-                return;
+                return -1;
             case BTN_ABOUT_COPY:
                 AndroidUtilities.addToClipboard(org.telegram.messenger.PengramVersion.report());
                 BulletinFactory.of(this).createCopyBulletin(getString(R.string.PengramAboutCopied)).show();
-                return;
+                return -1;
             case BTN_NOTIFICATION_ICON: {
                 CharSequence[] names = new CharSequence[notificationIconNames.length];
                 for (int i = 0; i < names.length; i++) names[i] = getString(notificationIconNames[i]);
@@ -5774,7 +5774,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             org.telegram.messenger.PengramNotificationIcon.setStyle(value);
                             updateList();
                         });
-                return;
+                return -1;
             }
             case BTN_TYPING_STATS_CLEAR: {
                 if (getParentActivity() == null) return;
@@ -5787,12 +5787,12 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 });
                 b.setNegativeButton(getString(R.string.Cancel), null);
                 showDialog(b.create());
-                return;
+                return -1;
             }
             case BTN_RESET_SECTION: {
                 final String[] keys = sectionKeys(section);
                 if (keys == null || getParentActivity() == null) {
-                    return;
+                    return -1;
                 }
                 final AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
                 b.setTitle(getString(R.string.PengramResetSection));
@@ -5805,11 +5805,11 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 });
                 b.setNegativeButton(getString(R.string.Cancel), null);
                 showDialog(b.create());
-                return;
+                return -1;
             }
             case BTN_RESET_ALL: {
                 if (getParentActivity() == null) {
-                    return;
+                    return -1;
                 }
                 final AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
                 b.setTitle(getString(R.string.PengramResetAll));
@@ -5821,7 +5821,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 });
                 b.setNegativeButton(getString(R.string.Cancel), null);
                 showDialog(b.create());
-                return;
+                return -1;
             }
             case BTN_HIST_MAX: {
                 final int[] limits = new int[]{2000, 10000, 20000, 50000, 0};
@@ -5838,12 +5838,12 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramHistory.enforceEntryLimit();
                     if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 });
-                return;
+                return -1;
             }
             case BTN_SECTION_PLAYER:
             case BTN_PLAYER_STYLE:
                 presentFragment(new PengramPlayerStyleActivity());
-                return;
+                return -1;
             case BTN_PLAYER_SEEK_STYLE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.PLAYER_SEEK_STYLE_COUNT];
                 for (int i = 0; i < options.length; i++) {
@@ -5854,7 +5854,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setPlayerSeekStyle(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_PLAYER_HEART_SIDE: {
                 final CharSequence[] options = new CharSequence[]{
@@ -5865,7 +5865,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setPlayerHeartSide(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_CALL_RECORDING_LIMIT: {
                 final CharSequence[] options = new CharSequence[PengramConfig.CALL_RECORDING_LIMITS_MB.length];
@@ -5881,7 +5881,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     PengramConfig.setCallRecordingLimitMb(PengramConfig.CALL_RECORDING_LIMITS_MB[value]);
                     if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 });
-                return;
+                return -1;
             }
             case BTN_CALL_RECORDING_FORMAT: {
                 final CharSequence[] options = {
@@ -5892,44 +5892,44 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setCallRecordingFormat(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_CALL_RECORDINGS: {
                 PengramCallRecordingsActivity recordings = new PengramCallRecordingsActivity();
                 recordings.setCurrentAccount(currentAccount);
                 presentFragment(recordings);
-                return;
+                return -1;
             }
             case BTN_CHAT_LOOK:
             case BTN_AVATAR_POS:
                 presentFragment(new PengramChatLookActivity());
-                return;
+                return -1;
             case BTN_CONSTRUCTOR:
                 presentFragment(new PengramConstructorActivity());
-                return;
+                return -1;
             case BTN_BYPASS:
                 presentFragment(new PengramBypassActivity());
-                return;
+                return -1;
             case BTN_ANTICRASH_STATS:
                 PengramAntiCrash.resetStats();
                 listView.adapter.update(true);
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
                         getString(R.string.PengramAntiCrashStatsReset)).show();
-                return;
+                return -1;
             case BTN_CRASH_AUTOCOPY:
                 org.telegram.messenger.PengramCrashReport.setCopyEnabled(
                         !org.telegram.messenger.PengramCrashReport.isCopyEnabled());
                 listView.adapter.update(true);
-                return;
+                return -1;
             case BTN_CRASH_REPORTS:
                 org.telegram.ui.Components.PengramCrashDialogs.showJournal(this);
-                return;
+                return -1;
             case BTN_ANTICRASH_LOG:
                 showAntiCrashLog();
-                return;
+                return -1;
             case BTN_DELETE_EFFECT:
                 presentFragment(new PengramDeleteEffectActivity());
-                return;
+                return -1;
             case BTN_LYRICS_SOURCE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.LYRICS_SOURCE_COUNT];
                 for (int a = 0; a < options.length; ++a) {
@@ -5941,7 +5941,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramLyrics.clearAll();
                             listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_TRACKLIST_VARIANT_MINI:
             case BTN_TRACKLIST_VARIANT_PLAYER: {
@@ -5955,7 +5955,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setTrackListVariant(surface, value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_HEADER_ISLAND_STYLE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.HEADER_ISLAND_COUNT];
@@ -5967,7 +5967,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                             PengramConfig.setHeaderIslandStyle(value);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         });
-                return;
+                return -1;
             }
             case BTN_HEADER_LYRICS_ANIM: {
                 final CharSequence[] options = new CharSequence[PengramConfig.LYRICS_ANIM_COUNT + 1];
@@ -5977,7 +5977,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 showChoicePicker(getString(R.string.PengramHeaderLyricsAnim), options, PengramConfig.getHeaderLyricsAnim() + 1,
                         value -> PengramConfig.setHeaderLyricsAnim(value - 1));
-                return;
+                return -1;
             }
             case BTN_PLAYER_BG: {
                 final CharSequence[] options = new CharSequence[4];
@@ -5986,7 +5986,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 showChoicePicker(getString(R.string.PengramPlayerBg), options, PengramConfig.getPlayerBg(),
                         value -> PengramConfig.setPlayerBg(value));
-                return;
+                return -1;
             }
             case BTN_COVER_SHAPE: {
                 final CharSequence[] options = new CharSequence[3];
@@ -5995,7 +5995,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 showChoicePicker(getString(R.string.PengramCoverShape), options, PengramConfig.getCoverShape(),
                         value -> PengramConfig.setCoverShape(value));
-                return;
+                return -1;
             }
             case BTN_LYRICS_ANIM: {
                 final CharSequence[] options = new CharSequence[PengramConfig.LYRICS_ANIM_COUNT];
@@ -6004,7 +6004,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 showChoicePicker(getString(R.string.PengramLyricsAnim), options, PengramConfig.getLyricsAnim(),
                         value -> PengramConfig.setLyricsAnim(value));
-                return;
+                return -1;
             }
             case BTN_LYRICS_ALIGN: {
                 final CharSequence[] options = new CharSequence[3];
@@ -6013,7 +6013,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 showChoicePicker(getString(R.string.PengramLyricsAlign), options, PengramConfig.getLyricsAlign(),
                         value -> PengramConfig.setLyricsAlign(value));
-                return;
+                return -1;
             }
             case BTN_GHOST_ACCOUNT:
                 showAccountScopeSheet(ghostScopeAccount, account -> {
@@ -6065,13 +6065,13 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         getString(R.string.PengramTabletAuto), getString(R.string.PengramTabletOff),
                         getString(R.string.PengramTabletOn)
                 }, SharedConfig.getTabletMode(), SharedConfig::setTabletMode);
-                return;
+                return -1;
             }
             case BTN_TRACK_CARD_FORMAT: {
                 showChoicePicker(getString(R.string.PengramTrackCardFormat), new CharSequence[]{
                         getString(R.string.PengramTrackCardImage), getString(R.string.PengramTrackCardText)
                 }, PengramConfig.getTrackCardFormat(), PengramConfig::setTrackCardFormat);
-                return;
+                return -1;
             }
             case BTN_TRACK_FORWARD_MODE: {
                 final CharSequence[] options = new CharSequence[]{
@@ -6081,34 +6081,34 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 };
                 showChoicePicker(getString(R.string.PengramTrackForwardMode), options, PengramConfig.getTrackForwardMode(),
                         value -> PengramConfig.setTrackForwardMode(value));
-                return;
+                return -1;
             }
             case BTN_LYRICS_CLEAR: {
                 org.telegram.messenger.PengramLyrics.clearAll();
                 if (listView != null && listView.adapter != null) {
                     listView.adapter.update(true);
                 }
-                return;
+                return -1;
             }
             case BTN_LINK_CHANNEL:
                 openLink(LINK_CHANNEL);
-                return;
+                return -1;
             case BTN_LINK_AUTHOR:
                 openLink(LINK_AUTHOR);
-                return;
+                return -1;
             case BTN_ID_FORMAT_PICK:
                 showChoicePicker(getString(R.string.PengramIdFormatPicker), new CharSequence[]{
                         getString(R.string.PengramIdFormatHide),
                         getString(R.string.PengramIdFormatTelegram),
                         getString(R.string.PengramIdFormatBot)
                 }, PengramConfig.getIdFormat(), PengramConfig::setIdFormat);
-                return;
+                return -1;
             case BTN_ID_PLACEMENT_PICK:
                 showChoicePicker(getString(R.string.PengramIdPlacementPicker), new CharSequence[]{
                         getString(R.string.PengramIdStyleOff), getString(R.string.PengramIdStyleRow),
                         getString(R.string.PengramIdStyleRowDc), getString(R.string.PengramIdStyleInline)
                 }, PengramConfig.getIdStyle(), PengramConfig::setIdStyle);
-                return;
+                return -1;
             case BTN_MEDIA_TIME_DEFAULT:
             case BTN_MEDIA_TIME_STICKERS:
             case BTN_MEDIA_TIME_MEDIA:
@@ -6378,7 +6378,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 }
                 break;
         }
-        return updateAll;
+        return updateAll ? 1 : 0;
     }
 
     @Override

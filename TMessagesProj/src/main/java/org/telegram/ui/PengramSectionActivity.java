@@ -445,14 +445,17 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         if (handleCommonRanges(item, view)) {
             return;
         }
-        final boolean updateAll = onSectionSwitch(item);
+        final int switchResult = onSectionSwitch(item);
+        if (switchResult < 0) {
+            return;
+        }
         if (previewView != null) {
             previewView.update();
         }
         if (previewMessages != null) {
             previewMessages.update();
         }
-        if (updateAll && listView != null && listView.adapter != null) {
+        if (switchResult > 0 && listView != null && listView.adapter != null) {
             listView.adapter.update(true);
         }
     }
@@ -462,8 +465,12 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         return false;
     }
 
-    /** Кейсы свитча кликов этого раздела; вернуть true, если нужен общий refresh списка. */
-    protected abstract boolean onSectionSwitch(UItem item);
+    /**
+     * Кейсы свитча кликов этого раздела. Возврат: 1 — нужен общий refresh списка,
+     * 0 — просто выход из свитча, -1 — кейс завершился return'ом: хвост клика
+     * (обновление превью и refresh) пропускается, как в исходном onClick.
+     */
+    protected abstract int onSectionSwitch(UItem item);
 
     /** Действия сразу после переключения generic-строки (вкладки, залго, локальная копия...). */
     protected void onGenericToggled(UItem item, View view) {
