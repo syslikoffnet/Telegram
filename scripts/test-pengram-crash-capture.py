@@ -34,6 +34,12 @@ check("6 watchdog report has events+stack", "main thread stuck" in CR and "event
       and "События перед зависанием" in CR and "Стек главного потока" in CR)
 check("7 install starts watchdog", "startWatchdog();" in CR)
 check("8 watchdog tag readable", '"зафиксировано зависание интерфейса"' in CR)
+# Простаивающий главный поток (MessageQueue.nativePollOnce — очередь пуста,
+# поток спит) НЕ зависание: раньше простой в фоне считался фризом и писал
+# ложный отчёт. Исключение должно стоять до сравнения сигнатур.
+wd = CR[CR.index("private static void runWatchdog"):]
+check("8b idle looper is not stuck", '"android.os.MessageQueue".equals(st[0].getClassName())' in wd
+      and wd.index("android.os.MessageQueue") < wd.index("s.equals(lastSig)"))
 
 # 3) OOM-устойчивость: append-store и emergency-буфер
 store_region = CR[CR.index("private static synchronized void store"):CR.index("private static void write")]

@@ -375,6 +375,19 @@ public final class PengramCrashReport {
                 if (st == null || st.length == 0) {
                     continue;
                 }
+                // Главный поток в MessageQueue — не зависание, а ожидание
+                // работы: очередь пуста, поток здоров и просто спит. Такое
+                // бывает минутами (приложение в фоне, экран выключен, чинят
+                // VPN) — и раньше считалось зависанием: сигнатура простоя
+                // вечно одинакова. Настоящий фриз показывает сверху кадры
+                // приложения, а не ожидание в очереди, поэтому сэмпл простоя
+                // не считаем и счётчик сбрасываем.
+                if (st.length > 0 && "android.os.MessageQueue".equals(st[0].getClassName())) {
+                    lastSig = null;
+                    reportedSig = null;
+                    stuck = 0;
+                    continue;
+                }
                 final StringBuilder sig = new StringBuilder(256);
                 for (int i = 0; i < st.length && i < 6; i++) {
                     sig.append(st[i].getClassName()).append('.').append(st[i].getMethodName())
