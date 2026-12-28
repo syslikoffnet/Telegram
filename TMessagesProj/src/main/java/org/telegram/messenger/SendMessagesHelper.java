@@ -9643,6 +9643,73 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final static int ERROR_TYPE_UNSUPPORTED = 1;
     private final static int ERROR_TYPE_FILE_TOO_LARGE = 2;
 
+    // Длительность Ogg-потока по грануле позиции последней страницы
+    // (для Opus это сэмплы на 48 кГц). Страницы идут последовательно с
+    // нуля; первый невалидный заголовок останавливает проход, берётся
+    // последняя корректная гранула. Нужно там, где MediaMetadata-
+    // Retriever не умеет Ogg/Opus и длительность иначе остаётся 0.
+    private static int getOggDurationSeconds(File file) {
+        try (InputStream in = new FileInputStream(file)) {
+            final byte[] header = new byte[27];
+            final byte[] segTable = new byte[255];
+            long granule = 0;
+            while (readFully(in, header, 27)) {
+                if (header[0] != 'O' || header[1] != 'g' || header[2] != 'g' || header[3] != 'S' || header[4] != 0) {
+                    break;
+                }
+                long pageGranule = 0;
+                for (int i = 7; i >= 0; i--) {
+                    pageGranule = (pageGranule << 8) | (header[6 + i] & 0xFFL);
+                }
+                final int segments = header[26] & 0xFF;
+                if (segments > 0 && !readFully(in, segTable, segments)) {
+                    break;
+                }
+                long body = 0;
+                for (int i = 0; i < segments; i++) {
+                    body += segTable[i] & 0xFF;
+                }
+                if (pageGranule >= 0) {
+                    granule = pageGranule;
+                }
+                if (!skipFully(in, body)) {
+                    break;
+                }
+            }
+            return granule > 0 ? (int) ((granule + 47999) / 48000) : 0;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return 0;
+        }
+    }
+
+    private static boolean readFully(InputStream in, byte[] buf, int len) throws IOException {
+        int off = 0;
+        while (off < len) {
+            final int n = in.read(buf, off, len - off);
+            if (n < 0) {
+                return false;
+            }
+            off += n;
+        }
+        return true;
+    }
+
+    private static boolean skipFully(InputStream in, long len) throws IOException {
+        long remaining = len;
+        while (remaining > 0) {
+            final long skipped = in.skip(remaining);
+            if (skipped > 0) {
+                remaining -= skipped;
+            } else if (in.read() < 0) {
+                return false;
+            } else {
+                remaining--;
+            }
+        }
+        return true;
+    }
+
     private static int prepareSendingDocumentInternal(AccountInstance accountInstance, String path, String originalPath, Uri uri, String mime, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, final ArrayList<TLRPC.MessageEntity> entities, final MessageObject editingMessageObject, long[] groupId, boolean isGroupFinal, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, Integer[] docType, boolean forceDocument, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, PollSendParams pollSendParams, int pollIndex) {
         final long forcedPollGroupId = pollSendParams != null ? pollSendParams.groupId : 0;
 
@@ -9748,6 +9815,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     FileLog.e(e);
                 }
             }
+        }
+        if (duration == 0 && (extL.equals("ogg") || extL.equals("opus"))) {
+            // Ряд OEM-retriever'ов не разбирают Ogg/Opus вообще: без
+            // длительности файл уезжал вообще без аудио-атрибута — ни
+            // длительности в чате, ни встроенного плеера. Гранула
+            // позиции последней страницы Ogg — точная длительность.
+            duration = getOggDurationSeconds(f);
         }
         if (duration != 0) {
             attributeAudio = new TLRPC.TL_documentAttributeAudio();

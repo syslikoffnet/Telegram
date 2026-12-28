@@ -293,6 +293,19 @@ for name in ["PengramCallRecordingShareBundle", "PengramCallRecordingShareBundle
     check(f"85 string EN {name}", f'name="{name}"' in EN)
     check(f"86 string RU {name}", f'name="{name}"' in RU)
 
+
+# 15) Forwarded Ogg must carry its duration even where the device retriever
+#     cannot parse Ogg/Opus, and the Opus stream must start with a valid
+#     OpusHead regardless of OEM encoder csd quirks.
+check("87 opus head magic-validated, synthesised fallback",
+      "startsWithMagic(head" in REC and 'startsWithMagic(tags, "OpusTags")' in REC
+      and "synthesizedOpusHead" in REC and "opus csd-0 missing" not in REC)
+check("88 final ogg granule never goes backwards",
+      "Math.max(samplesFed * 3, lastGranule)" in REC)
+check("89 ogg duration fallback in send helper",
+      "getOggDurationSeconds" in SMH and "duration = getOggDurationSeconds(f);" in SMH
+      and 'extL.equals("ogg")' in SMH and "(granule + 47999) / 48000" in SMH)
+
 print()
 if fails:
     print("FAILURES:", len(fails)); sys.exit(1)

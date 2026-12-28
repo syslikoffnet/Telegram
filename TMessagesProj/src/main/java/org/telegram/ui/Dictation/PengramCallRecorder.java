@@ -1862,10 +1862,15 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     tags = new byte[csd1.remaining()];
                     csd1.get(tags);
                 }
-                if (head == null) {
-                    throw new IOException("opus csd-0 missing");
+                // Не все OEM-кодеры кладут в csd-0 честный OpusHead: без
+                // валидного заголовка строгие плееры (и сам Telegram)
+                // не могут ни определить длительность, ни сыграть файл.
+                // Доверяем csd только при совпадении магии, иначе собираем
+                // заголовок сами — параметры известны (моно, SAMPLE_RATE).
+                if (head == null || !startsWithMagic(head, "OpusHead")) {
+                    head = synthesizedOpusHead();
                 }
-                if (tags == null) {
+                if (tags == null || !startsWithMagic(tags, "OpusTags")) {
                     tags = minimalOpusTags();
                 }
                 writeOggPacket(head, 0, 0x02);
@@ -1882,6 +1887,31 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             final byte[] magic = {'O', 'p', 'u', 's', 'T', 'a', 'g', 's'};
             System.arraycopy(magic, 0, tags, 0, magic.length);
             return tags;
+        }
+
+        private static boolean startsWithMagic(byte[] data, String magic) {
+            if (data == null || data.length < magic.length()) {
+                return false;
+            }
+            for (int i = 0; i < magic.length(); i++) {
+                if (data[i] != (byte) magic.charAt(i)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static byte[] synthesizedOpusHead() {
+            final byte[] head = new byte[19];
+            final byte[] magic = {'O', 'p', 'u', 's', 'H', 'e', 'a', 'd'};
+            System.arraycopy(magic, 0, head, 0, magic.length);
+            head[8] = 1; // version
+            head[9] = 1; // channels: mono
+            // preskip = 0 (байты 10–11): задержка кодера в пару мс тишины
+            // на слух не влияет, а плеер остаётся довольным.
+            putIntLE(head, 12, SAMPLE_RATE); // input sample rate
+            // output gain = 0, channel mapping family = 0 (байты 16–18)
+            return head;
         }
 
         private void onPacket(byte[] packet, long ptsUs) throws IOException {
@@ -1975,7 +2005,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 drain(true);
                 if (opus && pendingPacket != null) {
                     // Granule position is in 48 kHz samples: 16 kHz samples * 3.
-                    writeOggPacket(pendingPacket, samplesFed * 3, 0x04);
+                    writeOggPacket(pendingPacket, Math.max(samplesFed * 3, lastGranule), 0x04);
                     pendingPacket = null;
                 }
             } catch (IOException e) {
