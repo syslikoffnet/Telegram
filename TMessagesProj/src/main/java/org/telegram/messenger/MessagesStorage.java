@@ -5438,6 +5438,12 @@ public class MessagesStorage extends BaseController {
                 }
                 cursor.dispose();
                 cursor = null;
+                if (PengramLocalKeep.keepDialog()) {
+                    // [Pengram] offline copies (kicked / unavailable dialogs kept by
+                    // the local-keep toggles) are excluded from the full-resync wipe:
+                    // their rows and cached messages survive below.
+                    dids.removeIf(did -> did < 0 && PengramLocalKeep.isOfflineCopyDialog(currentAccount, did));
+                }
                 String ids = "(" + TextUtils.join(",", dids) + ")";
 
                 database.beginTransaction();

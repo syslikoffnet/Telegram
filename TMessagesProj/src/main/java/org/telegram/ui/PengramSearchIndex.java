@@ -93,6 +93,8 @@ public final class PengramSearchIndex {
             {R.string.PengramSaveForMyselfOption, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramSaveForMyselfDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramLocalKeep, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepInfo},
+            {R.string.PengramLocalKeepLeftChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepLeftChatsInfo},
+            {R.string.PengramLocalKeepUnavailableChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepUnavailableChatsInfo},
             {R.string.PengramProfileHistory, PengramSettingsActivity.SECTION_HISTORY, 0, 0, 0},
             {R.string.PengramDeletedReplyQuote, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
             {R.string.PengramDeletedReplySign, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
@@ -600,6 +602,8 @@ public final class PengramSearchIndex {
             0x3bb0d277, // PengramSaveForMyselfOption (SECTION_HISTORY)
             0x32c52a6c, // PengramSaveForMyselfDefault (SECTION_HISTORY)
             0x1f5a80d7, // PengramLocalKeep (SECTION_HISTORY)
+            0x1e845249, // PengramLocalKeepLeftChats (SECTION_HISTORY)
+            0x3eb10773, // PengramLocalKeepUnavailableChats (SECTION_HISTORY)
             0x15d9da00, // PengramProfileHistory (SECTION_HISTORY)
             0x3cf9eac5, // PengramDeletedReplyQuote (SECTION_HISTORY)
             0x124d3ac1, // PengramDeletedReplySign (SECTION_HISTORY)

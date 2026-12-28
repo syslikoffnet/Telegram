@@ -12213,6 +12213,10 @@
     <string name="PengramLocalKeepHeader">Local copy</string>
     <string name="PengramLocalKeep">Keep chats and history on the device</string>
     <string name="PengramLocalKeepInfo">If you are removed from a group or a chat becomes unavailable, it stays in the list and opens read-only with everything already downloaded. Messages deleted on the server stay in the chat, and a revoked session no longer signs you out: the account keeps working offline as a local copy. Nothing is sent anywhere.</string>
+    <string name="PengramLocalKeepLeftChats">Chats I was removed from stay openable</string>
+    <string name="PengramLocalKeepLeftChatsInfo">After a kick or leaving, the chat stays in the list and opens read-only with everything already downloaded. A full copy is also saved to Pengram\'s own storage, so the history survives even a Telegram cache clear. Turn off if you want removed chats to disappear as usual.</string>
+    <string name="PengramLocalKeepUnavailableChats">Unavailable groups stay openable</string>
+    <string name="PengramLocalKeepUnavailableChatsInfo">Groups Telegram marks unavailable (“this group is no longer accessible”, rules violation) stay in the list and open read-only from the local cache instead of showing the dead-end alert. Turn off for the stock behaviour.</string>
     <string name="PengramOfflineCopy">Offline copy · read only</string>
     <string name="PengramMentionsHeader">Mentions</string>
     <string name="PengramMentionName">Mention by name on long press</string>

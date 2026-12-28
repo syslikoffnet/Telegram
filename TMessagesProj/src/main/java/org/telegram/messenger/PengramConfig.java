@@ -4336,7 +4336,7 @@ public class PengramConfig {
             "linkAssistantReddit", "linkAssistantRutube", "linkAssistantSlideAudio",
             "linkAssistantSlideSec", "linkAssistantSoundcloud", "linkAssistantTiktok",
             "linkAssistantTwitter", "linkAssistantVk", "linkAssistantYandex", "linkAssistantYoutube",
-            "localKeep", "localPremium", "localPremiumStatus", "localEmojiStatus",
+            "localKeep", "localKeepLeftChats", "localKeepUnavailableChats", "localPremium", "localPremiumStatus", "localEmojiStatus",
             "lyricsAlign", "lyricsAnim", "lyricsAuto", "lyricsAutoScroll", "lyricsBold",
             "lyricsDim", "lyricsOffset", "lyricsShadow", "lyricsSize",
             "lyricsSmooth", "lyricsSource", "lyricsSpeed", "lyricsStretch",

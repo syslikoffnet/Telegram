@@ -5812,6 +5812,8 @@ public class MessagesController extends BaseController implements NotificationCe
 
                     putUsers(res.users, false);
                     putChats(res.chats, false);
+                    // [Pengram] full chat loaded fine — the group is reachable again.
+                    PengramLocalKeep.clearUnavailable(currentAccount, -chatId);
                     if (res.full_chat.stickerset != null) {
                         getMediaDataController().getGroupStickerSetById(res.full_chat.stickerset);
                     }
@@ -8245,6 +8247,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteDialog(final long did, int onlyHistory, boolean revoke) {
+        // [Pengram] ручное удаление диалога снимает и метку недоступной группы:
+        // если чат позже вернётся в список, он не должен считаться офлайн-копией.
+        PengramLocalKeep.clearUnavailable(currentAccount, did);
         deleteDialog(did, 1, onlyHistory, 0, revoke, null, 0);
     }
 
@@ -11441,9 +11446,21 @@ public class MessagesController extends BaseController implements NotificationCe
                 putUsers(dialogsRes.users, false);
                 putChats(dialogsRes.chats, false);
 
+                // [Pengram] offline copies (kicked / unavailable dialogs kept by
+                // local-keep toggles) survive a full server resync untouched.
+                final java.util.HashSet<Long> pengramKeptDialogs = new java.util.HashSet<>();
+                if (PengramLocalKeep.keepDialog()) {
+                    for (int a = 0; a < allDialogs.size(); a++) {
+                        final long keptId = allDialogs.get(a).id;
+                        if (!DialogObject.isEncryptedDialog(keptId) && PengramLocalKeep.isOfflineCopyDialog(currentAccount, keptId)) {
+                            pengramKeptDialogs.add(keptId);
+                        }
+                    }
+                }
+
                 for (int a = 0; a < allDialogs.size(); a++) {
                     TLRPC.Dialog oldDialog = allDialogs.get(a);
-                    if (!DialogObject.isEncryptedDialog(oldDialog.id)) {
+                    if (!DialogObject.isEncryptedDialog(oldDialog.id) && !pengramKeptDialogs.contains(oldDialog.id)) {
                         dialogs_dict.remove(oldDialog.id);
                         ArrayList<MessageObject> messages = dialogMessage.get(oldDialog.id);
                         dialogMessage.remove(oldDialog.id);
@@ -14520,7 +14537,11 @@ public class MessagesController extends BaseController implements NotificationCe
             request = req;
         }
         if (self) {
-            deleteDialog(-chatId, 0, revoke);
+            if (PengramLocalKeep.keepLeftDialog()) {
+                getMessagesStorage().pengramArchiveDialog(-chatId);
+            } else {
+                deleteDialog(-chatId, 0, revoke);
+            }
         }
         getConnectionsManager().sendRequest(request, (response, error) -> {
             if (error != null) {
@@ -14604,7 +14625,11 @@ public class MessagesController extends BaseController implements NotificationCe
             request = req;
         }
         if (UserObject.isUserSelf(user)) {
-            deleteDialog(-chatId, 0, revoke);
+            if (PengramLocalKeep.keepLeftDialog()) {
+                getMessagesStorage().pengramArchiveDialog(-chatId);
+            } else {
+                deleteDialog(-chatId, 0, revoke);
+            }
         }
         getConnectionsManager().sendRequest(request, (response, error) -> {
             if (error != null) {
@@ -15487,17 +15512,29 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void checkChannelError(String text, long channelId) {
+        int reason = -1;
         switch (text) {
             case "CHANNEL_PRIVATE":
-                getNotificationCenter().postNotificationName(NotificationCenter.chatInfoCantLoad, channelId, 0);
+                reason = 0;
                 break;
             case "CHANNEL_PUBLIC_GROUP_NA":
-                getNotificationCenter().postNotificationName(NotificationCenter.chatInfoCantLoad, channelId, 1);
+                reason = 1;
+                // [Pengram] Telegram marks the group unavailable (rules violation):
+                // remember the dialog so the local-keep toggle can open it offline.
+                PengramLocalKeep.markUnavailable(currentAccount, -channelId);
                 break;
             case "USER_BANNED_IN_CHANNEL":
-                getNotificationCenter().postNotificationName(NotificationCenter.chatInfoCantLoad, channelId, 2);
+                reason = 2;
                 break;
         }
+        if (reason < 0) {
+            return;
+        }
+        // [Pengram] a kept offline copy opens read-only from cache — no dead-end alert.
+        if (PengramLocalKeep.isOfflineCopyDialog(currentAccount, -channelId)) {
+            return;
+        }
+        getNotificationCenter().postNotificationName(NotificationCenter.chatInfoCantLoad, channelId, reason);
     }
 
     public void getDifference() {
@@ -18971,7 +19008,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             } else if (ChatObject.isNotInChat(chat) && dialog != null && !isNewsOnlyDialog(dialog.id) && (promoDialog == null || promoDialog.id != dialog.id)) {
                                 // Pengram: локальная копия — чат остаётся в списке
                                 // и открывается только на чтение из кэша
-                                if (PengramLocalKeep.keepDialog()) {
+                                if (PengramLocalKeep.keepLeftDialog()) {
                                     // Бан/кик: сервер больше не отдаёт историю —
                                     // снимаем полную копию чата в собственную базу.
                                     getMessagesStorage().pengramArchiveDialog(dialog.id);
@@ -19016,7 +19053,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             TLRPC.Dialog dialog = dialogs_dict.get(-chat.id);
                             if (dialog != null) {
-                                if (PengramLocalKeep.keepDialog()) {
+                                if (PengramLocalKeep.keepLeftDialog()) {
                                     // Кик из основной группы: копия чата в собственную базу,
                                     // чтобы переписка переживала очистку кэша Telegram.
                                     getMessagesStorage().pengramArchiveDialog(dialog.id);

@@ -55,7 +55,7 @@ assert messages.count('deleteDialog(dialog.id, 0);') == 2
 # каждая бан/кик-ветка: при включённой локальной копии — полная копия чата
 # в собственную базу, иначе — штатное удаление диалога
 guard = re.compile(
-    r'if \(PengramLocalKeep\.keepDialog\(\)\) \{'
+    r'if \(PengramLocalKeep\.keepLeftDialog\(\)\) \{'
     r'\s*(?://[^\n]*\n\s*)*getMessagesStorage\(\)\.pengramArchiveDialog\(dialog\.id\);'
     r'\s*\} else \{\s*deleteDialog\(dialog\.id, 0\);\s*\}'
 )
@@ -120,13 +120,45 @@ pos_guard = connections.index('PengramLocalKeep.keepRevokedAccount(currentAccoun
 pos_clear = connections.index('accountInstance.getUserConfig().clearConfig();', pos_guard - 600)
 assert pos_guard < pos_clear
 
+# --- два раздельных тумблера: убранные чаты / недоступные группы -------------
+assert 'public static final String KEY_LEFT_CHATS = "localKeepLeftChats";' in keep
+assert 'public static final String KEY_UNAVAILABLE_CHATS = "localKeepUnavailableChats";' in keep
+assert 'PengramConfig.getBool(KEY_LEFT_CHATS, true)' in keep
+assert 'PengramConfig.getBool(KEY_UNAVAILABLE_CHATS, true)' in keep
+assert 'public static boolean keepLeftDialog()' in keep
+assert 'public static boolean keepUnavailableDialog()' in keep
+assert 'return keepLeftDialog() || keepUnavailableDialog();' in keep
+# метки недоступных групп: серверный NA -> офлайн-копия; успешная загрузка -> снята
+assert 'public static void markUnavailable(int account, long dialogId)' in keep
+assert 'public static void clearUnavailable(int account, long dialogId)' in keep
+assert 'public static boolean isUnavailableDialog(int account, long dialogId)' in keep
+assert 'PengramLocalKeep.markUnavailable(currentAccount, -channelId);' in messages
+assert 'PengramLocalKeep.clearUnavailable(currentAccount, -chatId);' in messages
+# checkChannelError: офлайн-копия не получает тупиковый алерт вовсе
+assert 'if (PengramLocalKeep.isOfflineCopyDialog(currentAccount, -channelId)) {' in messages
+# полный ресинк с сервером не сносит удержанные диалоги — ни в памяти, ни в БД
+assert 'pengramKeptDialogs' in messages
+assert '!pengramKeptDialogs.contains(oldDialog.id)' in messages
+assert 'dids.removeIf(did -> did < 0 && PengramLocalKeep.isOfflineCopyDialog(currentAccount, did));' in storage
+# само-выход/само-кик тоже архивируются вместо deleteDialog
+assert messages.count('getMessagesStorage().pengramArchiveDialog(-chatId);') == 2
+assert 'PengramLocalKeep.clearUnavailable(currentAccount, did);' in messages
+# страховка в UI: даже если нотификация дошла, алерт не показывается
+assert 'if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, -chatId)) {' in chat
+# офлайн-копия по недоступной группе не требует объекта чата (переживает рестарт)
+assert 'if (keepUnavailableDialog() && isUnavailableDialog(account, dialogId)) {' in keep
+
 # --- настройки и строки ------------------------------------------------------
 assert 'items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_ENABLED, true,' in settings
+assert 'items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_LEFT_CHATS, true,' in settings
+assert 'items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_UNAVAILABLE_CHATS, true,' in settings
 assert 'PengramHistory.notifyMarksChanged()' in settings
 assert 'getString(R.string.PengramLocalKeepHeader)' in settings
 assert 'getString(R.string.PengramLocalKeepInfo)' in settings
 for locale, text in (('en', en), ('ru', ru)):
-    for key in ('PengramLocalKeepHeader', 'PengramLocalKeep', 'PengramLocalKeepInfo', 'PengramOfflineCopy'):
+    for key in ('PengramLocalKeepHeader', 'PengramLocalKeep', 'PengramLocalKeepInfo', 'PengramOfflineCopy',
+                'PengramLocalKeepLeftChats', 'PengramLocalKeepLeftChatsInfo',
+                'PengramLocalKeepUnavailableChats', 'PengramLocalKeepUnavailableChatsInfo'):
         assert 'name="%s"' % key in text, (locale, key)
 
 print('local copy: ban keeps dialog, server deletions keep messages, '

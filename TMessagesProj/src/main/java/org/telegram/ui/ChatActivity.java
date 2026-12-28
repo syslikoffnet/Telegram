@@ -26649,6 +26649,11 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.chatInfoCantLoad) {
             long chatId = (Long) args[0];
+            // [Pengram] kept offline copy (kicked / unavailable): opens read-only
+            // from cache — never trap the user in the "no longer accessible" alert.
+            if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, -chatId)) {
+                return;
+            }
             if (currentChat != null && currentChat.id == chatId) {
                 int reason = (Integer) args[1];
                 if (getParentActivity() == null || closeChatDialog != null) {

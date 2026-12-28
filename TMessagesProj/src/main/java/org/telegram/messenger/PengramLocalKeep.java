@@ -78,9 +78,102 @@ public final class PengramLocalKeep {
         }
     }
 
-    /** чат остаётся в списке, даже если сервер считает, что мы не участники */
+    /** Чаты, откуда меня выгнали или я вышел: диалог остаётся и открывается на чтение. */
+    public static final String KEY_LEFT_CHATS = "localKeepLeftChats";
+    /** Группы, объявленные Telegram недоступными (нарушение правил): остаются и открываются на чтение. */
+    public static final String KEY_UNAVAILABLE_CHATS = "localKeepUnavailableChats";
+    private static final String KEY_UNAVAILABLE_PREFIX = "localKeepUnavailableDialogs_";
+
+    private static final java.util.Map<Integer, java.util.Set<Long>> unavailableDialogsCache = new java.util.HashMap<>();
+
+    private static String unavailableKey(int account) {
+        return KEY_UNAVAILABLE_PREFIX + account;
+    }
+
+    private static java.util.Set<Long> unavailableDialogs(int account) {
+        synchronized (unavailableDialogsCache) {
+            java.util.Set<Long> set = unavailableDialogsCache.get(account);
+            if (set == null) {
+                set = new java.util.HashSet<>();
+                final String raw = PengramConfig.getStringValue(unavailableKey(account), "");
+                if (raw != null && !raw.isEmpty()) {
+                    for (String part : raw.split(",")) {
+                        try {
+                            final long did = Long.parseLong(part.trim());
+                            if (did < 0) {
+                                set.add(did);
+                            }
+                        } catch (NumberFormatException ignore) {
+                        }
+                    }
+                }
+                unavailableDialogsCache.put(account, set);
+            }
+            return set;
+        }
+    }
+
+    private static void persistUnavailable(int account) {
+        final StringBuilder sb = new StringBuilder();
+        synchronized (unavailableDialogsCache) {
+            final java.util.Set<Long> set = unavailableDialogsCache.get(account);
+            if (set != null) {
+                for (Long did : set) {
+                    if (sb.length() > 0) {
+                        sb.append(',');
+                    }
+                    sb.append(did.longValue());
+                }
+            }
+        }
+        PengramConfig.setStringValue(unavailableKey(account), sb.toString());
+    }
+
+    /** Сервер сказал CHANNEL_PUBLIC_GROUP_NA: группа недоступна, диалог помечается офлайн-копией. */
+    public static void markUnavailable(int account, long dialogId) {
+        if (account < 0 || dialogId >= 0) {
+            return;
+        }
+        synchronized (unavailableDialogsCache) {
+            unavailableDialogs(account).add(dialogId);
+        }
+        persistUnavailable(account);
+    }
+
+    /** Группа снова отвечает штатно (дифф/полная инфа загрузились) — метка снимается. */
+    public static void clearUnavailable(int account, long dialogId) {
+        if (account < 0 || dialogId >= 0) {
+            return;
+        }
+        boolean changed;
+        synchronized (unavailableDialogsCache) {
+            changed = unavailableDialogs(account).remove(dialogId);
+        }
+        if (changed) {
+            persistUnavailable(account);
+        }
+    }
+
+    public static boolean isUnavailableDialog(int account, long dialogId) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId >= 0) {
+            return false;
+        }
+        synchronized (unavailableDialogsCache) {
+            return unavailableDialogs(account).contains(dialogId);
+        }
+    }
+
+    /** чат остаётся в списке, даже если сервер считает, что мы не участники (любой из двух тумблеров) */
     public static boolean keepDialog() {
-        return isEnabled();
+        return keepLeftDialog() || keepUnavailableDialog();
+    }
+
+    public static boolean keepLeftDialog() {
+        return isEnabled() && PengramConfig.getBool(KEY_LEFT_CHATS, true);
+    }
+
+    public static boolean keepUnavailableDialog() {
+        return isEnabled() && PengramConfig.getBool(KEY_UNAVAILABLE_CHATS, true);
     }
 
     /** удалённые на сервере сообщения остаются в переписке */
@@ -105,11 +198,18 @@ public final class PengramLocalKeep {
         if (dialogId > 0) {
             return false;
         }
-        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+        final MessagesController controller = MessagesController.getInstance(account);
+        if (keepUnavailableDialog() && isUnavailableDialog(account, dialogId)) {
+            return controller.getDialog(dialogId) != null;
+        }
+        if (!keepLeftDialog()) {
+            return false;
+        }
+        final TLRPC.Chat chat = controller.getChat(-dialogId);
         if (chat == null || !ChatObject.isNotInChat(chat)) {
             return false;
         }
-        return MessagesController.getInstance(account).getDialog(dialogId) != null;
+        return controller.getDialog(dialogId) != null;
     }
 
     /**

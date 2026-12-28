@@ -1686,7 +1686,9 @@ public class PengramSettingsActivity extends UniversalFragment {
             // без пересборки фона (она нужна только ползункам)
             org.telegram.ui.MainTabsActivity.refreshPengramGlassOverlayOnly();
         }
-        if (org.telegram.messenger.PengramLocalKeep.KEY_ENABLED.equals(key)) {
+        if (org.telegram.messenger.PengramLocalKeep.KEY_ENABLED.equals(key)
+                || org.telegram.messenger.PengramLocalKeep.KEY_LEFT_CHATS.equals(key)
+                || org.telegram.messenger.PengramLocalKeep.KEY_UNAVAILABLE_CHATS.equals(key)) {
             // локальная копия меняет судьбу удалённых сообщений — открытые чаты
             // должны перекраситься сразу, без перезахода
             org.telegram.messenger.PengramHistory.notifyMarksChanged();
@@ -3444,6 +3446,10 @@ public class PengramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.PengramLocalKeepHeader)));
         items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_ENABLED, true,
                 getString(R.string.PengramLocalKeep), getString(R.string.PengramLocalKeepInfo)));
+        items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_LEFT_CHATS, true,
+                getString(R.string.PengramLocalKeepLeftChats), getString(R.string.PengramLocalKeepLeftChatsInfo)));
+        items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_UNAVAILABLE_CHATS, true,
+                getString(R.string.PengramLocalKeepUnavailableChats), getString(R.string.PengramLocalKeepUnavailableChatsInfo)));
 
         items.add(moreButton(GROUP_SPY_ADVANCED, getString(R.string.PengramSpyMore)));
         if (expanded(GROUP_SPY_ADVANCED)) fillHistoryAdvanced(items);
