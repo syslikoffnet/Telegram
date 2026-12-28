@@ -168,6 +168,7 @@ check("54 group id learned + upgraded", "gid != 0 && groupId == 0" in REC and "a
 check("55 selection chrome animation", "animateSelectionChrome" in LIB)
 check("56 string EN PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in EN)
 check("56 string RU PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in RU)
+check("57 tap rejects negative frame length", "length < 0 || length > b.remaining()" in TAP)
 
 print()
 if fails:

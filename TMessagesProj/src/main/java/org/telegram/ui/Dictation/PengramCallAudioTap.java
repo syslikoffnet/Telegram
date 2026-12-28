@@ -100,7 +100,7 @@ public final class PengramCallAudioTap {
                         final int ssrc = b.getInt();
                         final int length = b.getInt() * 2;
                         final int offset = b.position();
-                        if (length > b.remaining()) {
+                        if (length < 0 || length > b.remaining()) {
                             break;
                         }
                         b.position(offset + length);
