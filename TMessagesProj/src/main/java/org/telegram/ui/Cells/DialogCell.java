@@ -2474,7 +2474,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             nameWidth -= dp(21);
         }
         // [Pengram] серверные бейджи профиля: резерв ширины после статус-слота
-        final int pengramBadgeWidth = currentDialogId > 0 ? org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, dp(16)) : 0;
+        final int pengramBadgeWidth = currentDialogId != 0 ? org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, dp(16)) : 0;
         if (pengramBadgeWidth > 0) {
             final int pengramBadgeReserve = pengramBadgeWidth + dp(6);
             nameWidth -= pengramBadgeReserve;
@@ -4742,7 +4742,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
 
             // [Pengram] серверные бейджи профиля — сразу после статус-слота
-            if (currentDialogId > 0) {
+            if (currentDialogId != 0) {
                 final int badgeHeight = dp(16);
                 final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, badgeHeight);
                 pengramBadgeLeft = -1;

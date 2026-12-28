@@ -188,7 +188,7 @@ public final class PengramBadges {
     }
 
     public static List<BadgeDef> getBadges(long userId) {
-        if (userId <= 0) {
+        if (userId == 0) {
             return Collections.emptyList();
         }
         final List<BadgeDef> badges = profilesMap.get(userId);
@@ -474,7 +474,7 @@ public final class PengramBadges {
         final int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             badgeTapConsumed.remove(view);
-            if (userId <= 0 || left >= right || top >= bottom || !shouldShowBadgesInfo(userId)) {
+            if (userId == 0 || left >= right || top >= bottom || !shouldShowBadgesInfo(userId)) {
                 return false;
             }
             final int slop = AndroidUtilities.dp(6);
@@ -873,6 +873,18 @@ public final class PengramBadges {
                             parseColor(def.optString("color2", ""), icon, true)));
                 }
             }
+            final JSONArray admins = root.optJSONArray("admins");
+            final ArrayList<Long> mgrs = new ArrayList<>();
+            if (admins != null) {
+                for (int i = 0; i < admins.length(); i++) {
+                    final long managerId = admins.optLong(i, 0);
+                    if (managerId > 0) {
+                        mgrs.add(managerId);
+                    }
+                }
+            }
+            managersList = Collections.unmodifiableList(mgrs);
+            botUsername = root.optString("bot", "").replace("@", "").trim();
             final JSONArray profiles = root.optJSONArray("profiles");
             final Map<Long, List<BadgeDef>> map = new HashMap<>();
             final Map<Long, ProfileExtra> extraMap = new HashMap<>();
@@ -883,7 +895,7 @@ public final class PengramBadges {
                         continue;
                     }
                     final long userId = entry.optLong("userId", 0);
-                    if (userId <= 0) {
+                    if (userId == 0) {
                         continue;
                     }
                     final ArrayList<BadgeDef> defs = new ArrayList<>();
@@ -906,7 +918,8 @@ public final class PengramBadges {
                         map.put(userId, Collections.unmodifiableList(defs));
                     }
                     final String title = entry.optString("title", "");
-                    final boolean verified = entry.optBoolean("verified", false);
+                    // [Pengram] verified-печать — только админам payload: престиж одного человека
+                    final boolean verified = entry.optBoolean("verified", false) && mgrs.contains(userId);
                     if (!TextUtils.isEmpty(title) || verified) {
                         BadgeDef titleDef = null;
                         if (!TextUtils.isEmpty(title)) {
@@ -933,18 +946,6 @@ public final class PengramBadges {
             profilesMap = Collections.unmodifiableMap(map);
             profilesExtra = Collections.unmodifiableMap(extraMap);
             catalogMap = Collections.unmodifiableMap(catalog);
-            final JSONArray admins = root.optJSONArray("admins");
-            final ArrayList<Long> mgrs = new ArrayList<>();
-            if (admins != null) {
-                for (int i = 0; i < admins.length(); i++) {
-                    final long managerId = admins.optLong(i, 0);
-                    if (managerId > 0) {
-                        mgrs.add(managerId);
-                    }
-                }
-            }
-            managersList = Collections.unmodifiableList(mgrs);
-            botUsername = root.optString("bot", "").replace("@", "").trim();
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -964,6 +965,7 @@ public final class PengramBadges {
                 return second ? 0xFF818CF8 : 0xFF22D3EE;
             case "shield":
                 return second ? 0xFF10B981 : 0xFF34D399;
+            case "star":
             case "crown":
                 return second ? 0xFFF59E0B : 0xFFFACC15;
             case "bolt":
@@ -1038,6 +1040,19 @@ public final class PengramBadges {
                     path.lineTo(9f, 22.4f);
                     path.lineTo(20f, 9.7f);
                     path.lineTo(13.1f, 9.7f);
+                    path.close();
+                    break;
+                case "star":
+                    path.moveTo(12f, 2.6f);
+                    path.lineTo(14.9f, 9.1f);
+                    path.lineTo(21.7f, 9.6f);
+                    path.lineTo(16.4f, 14.1f);
+                    path.lineTo(18.1f, 20.7f);
+                    path.lineTo(12f, 17f);
+                    path.lineTo(5.9f, 20.7f);
+                    path.lineTo(7.6f, 14.1f);
+                    path.lineTo(2.3f, 9.6f);
+                    path.lineTo(9.1f, 9.1f);
                     path.close();
                     break;
                 case "spark":

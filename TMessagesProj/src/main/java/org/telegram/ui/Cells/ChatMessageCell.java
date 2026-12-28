@@ -1977,7 +1977,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         setClipChildren(false);
         setClipToPadding(false);
         // [Pengram] тап по бейджам отправителя открывает их лист (вне зоны — штатная логика)
-        setOnTouchListener((v, event) -> org.telegram.messenger.PengramBadges.handleBadgeZoneTouch(v, event, currentUser != null ? currentUser.id : 0, resourcesProvider, pengramBadgeLeft, pengramBadgeTop, pengramBadgeRight, pengramBadgeBottom));
+        setOnTouchListener((v, event) -> org.telegram.messenger.PengramBadges.handleBadgeZoneTouch(v, event, currentUser != null ? currentUser.id : (currentMessageObject != null ? currentMessageObject.getSenderId() : 0), resourcesProvider, pengramBadgeLeft, pengramBadgeTop, pengramBadgeRight, pengramBadgeBottom));
 
         backgroundDrawable = new MessageBackgroundDrawable(this);
         avatarImage = new ImageReceiver();
@@ -16866,8 +16866,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     nameWidth += dp(4 + 12 + 4);
                 }
                 // [Pengram] серверные бейджи отправителя расширяют пузырь
-                if (currentUser != null && (!viaBot || currentNameStatus != null)) {
-                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentUser.id, dp(16));
+                if ((!viaBot || currentNameStatus != null) && (currentUser != null || messageObject.getSenderId() < 0)) {
+                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16));
                     if (pengramBadgeWidth > 0) {
                         nameWidth += pengramBadgeWidth + dp(4);
                     }
@@ -19458,15 +19458,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentNameStatusDrawable.draw(canvas);
             }
             // [Pengram] серверные бейджи отправителя — после статус-иконки имени
-            if (currentUser != null && (viaNameWidth <= 0 || currentNameStatusDrawable != null)) {
+            final long pengramSenderId = currentUser != null ? currentUser.id : currentMessageObject.getSenderId();
+            if (pengramSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null)) {
                 final int badgeHeight = dp(16);
                 pengramBadgeLeft = -1;
                 pengramBadgeRight = -1;
-                if (org.telegram.messenger.PengramBadges.hasBadges(currentUser.id)) {
+                if (org.telegram.messenger.PengramBadges.hasBadges(pengramSenderId)) {
                     final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
                     final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
                     final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
-                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadges(canvas, currentUser.id, badgeX, badgeY, badgeHeight);
+                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadges(canvas, pengramSenderId, badgeX, badgeY, badgeHeight);
                     pengramBadgeLeft = badgeX;
                     pengramBadgeTop = badgeY;
                     pengramBadgeRight = badgeX + badgeWidth;

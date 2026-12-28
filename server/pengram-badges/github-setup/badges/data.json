@@ -6,7 +6,12 @@
     "gem":    { "icon": "gem",    "color": "#22D3EE", "color2": "#818CF8" },
     "shield": { "icon": "shield", "color": "#34D399", "color2": "#10B981" },
     "crown":  { "icon": "crown",  "color": "#FACC15", "color2": "#F59E0B" },
-    "bolt":   { "icon": "bolt",   "color": "#FB923C", "color2": "#EF4444" }
+    "bolt":   { "icon": "bolt",   "color": "#FB923C", "color2": "#EF4444" },
+    "owner":  { "type": "text", "text": "ВЛАДЕЛЕЦ", "color": "#FACC15", "color2": "#F59E0B", "name": "Владелец", "desc": "Основатель Pengram" },
+    "support": { "type": "text", "text": "SUPPORT", "color": "#38BDF8", "color2": "#2563EB", "name": "Поддержка Pengram", "desc": "Официальная поддержка" },
+    "dev": { "type": "text", "text": "DEV", "color": "#7C5CFF", "color2": "#38BDF8", "name": "Разработчик", "desc": "Разработка Pengram" },
+    "admin": { "type": "text", "text": "ADMIN", "color": "#F43F5E", "color2": "#FB923C", "name": "Администратор", "desc": "Администрация сообщества" },
+    "official": { "icon": "star", "color": "#FACC15", "color2": "#F59E0B", "name": "Официальное сообщество", "desc": "Официальный канал/чат Pengram" }
   },
   "profiles": [],
   "deleted": []

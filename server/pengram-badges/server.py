@@ -56,7 +56,7 @@ TOKEN_FILE = os.path.join(HERE, "admin.token")
 HOST = os.environ.get("BADGES_HOST", "0.0.0.0")
 PORT = int(os.environ.get("BADGES_PORT", "18080"))
 
-ICONS = {"spark", "gem", "shield", "crown", "bolt"}
+ICONS = {"spark", "gem", "shield", "crown", "bolt", "star"}
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_BADGES_PER_USER = 8
 MAX_BODY = 64 * 1024
@@ -104,6 +104,8 @@ def save_data_locked(data):
 
 
 def public_payload(data):
+    # verified-печать — только админам payload (престиж одного человека)
+    admin_ids = {int(x) for x in data.get("admins", [])}
     profiles = []
     for p in data.get("profiles", []):
         if not (p.get("badges") or p.get("title") or p.get("verified")):
@@ -115,7 +117,7 @@ def public_payload(data):
                 entry["titleColor"] = p["titleColor"]
             if p.get("titleColor2"):
                 entry["titleColor2"] = p["titleColor2"]
-        if p.get("verified"):
+        if p.get("verified") and int(p.get("userId", 0)) in admin_ids:
             entry["verified"] = True
         profiles.append(entry)
     return {
@@ -445,10 +447,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self.check_admin():
             return
 
-        m = re.match(r"^/admin/profiles/(\d+)$", path)
+        m = re.match(r"^/admin/profiles/(-?\d+)$", path)
         if m:
             uid = int(m.group(1))
-            if uid <= 0 or uid > 9223372036854775807:
+            if uid == 0 or uid < -9223372036854775807 or uid > 9223372036854775807:
                 self.send_json(400, {"error": "bad userId"})
                 return
             body = self.read_json_body()
@@ -572,10 +574,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self.check_admin():
             return
 
-        m = re.match(r"^/admin/profiles/(\d+)$", path)
+        m = re.match(r"^/admin/profiles/(-?\d+)$", path)
         if m:
             uid = int(m.group(1))
-            if uid <= 0 or uid > 9223372036854775807:
+            if uid == 0 or uid < -9223372036854775807 or uid > 9223372036854775807:
                 self.send_json(400, {"error": "bad userId"})
                 return
             with _lock:

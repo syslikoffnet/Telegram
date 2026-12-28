@@ -6103,7 +6103,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             // [Pengram] тап именно по бейджам открывает их лист; тап по тексту
             // имени и свайп по-прежнему переключают оригинальное имя
             final Rect bounds = nameTextView.getRightDrawable2Bounds();
-            if (userId <= 0 || bounds == null || !org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(userId)) {
+            final long badgeId = userId != 0 ? userId : (chatId != 0 ? -chatId : 0);
+            if (badgeId == 0 || bounds == null || !org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(badgeId)) {
                 return false;
             }
             final float x = event.getX();
@@ -6111,7 +6112,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (x < bounds.left - dp(6) || x > bounds.right + dp(6) || y < bounds.top - dp(6) || y > bounds.bottom + dp(6)) {
                 return false;
             }
-            org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, userId);
+            org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, badgeId);
             return true;
         });
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
@@ -13213,14 +13214,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nameTextView.setRightDrawableOutside(false);
                 nameTextView.setRightDrawableOnClick(null);
                 nameTextViewRightDrawable2ContentDescription = null;
+                // [Pengram] серверные бейджи чата/канала следом за scam/verified
                 if (chat.scam || chat.fake) {
-                    nameTextView.setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(getScamDrawable(chat.scam ? 0 : 1), -chat.id, dp(20)));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.ScamMessage);
                 } else if (chat.verified) {
-                    nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(getVerifiedCrossfadeDrawable(), -chat.id, dp(20)));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrVerified);
                 } else {
-                    nameTextView.setRightDrawable2(null);
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(null, -chat.id, dp(20)));
                     nameTextViewRightDrawableContentDescription = null;
                 }
                 if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {

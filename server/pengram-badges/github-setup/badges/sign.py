@@ -27,6 +27,8 @@ _SHA256_DIGESTINFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
 
 def public_payload(data):
+    # verified-печать — только админам payload (престиж одного человека)
+    admin_ids = {int(x) for x in data.get("admins", [])}
     profiles = []
     for p in data.get("profiles", []):
         if not (p.get("badges") or p.get("title") or p.get("verified")):
@@ -38,7 +40,7 @@ def public_payload(data):
                 entry["titleColor"] = p["titleColor"]
             if p.get("titleColor2"):
                 entry["titleColor2"] = p["titleColor2"]
-        if p.get("verified"):
+        if p.get("verified") and int(p.get("userId", 0)) in admin_ids:
             entry["verified"] = True
         profiles.append(entry)
     return {

@@ -59,20 +59,20 @@ assert 'org.telegram.messenger.PengramBadges.init();' in loader
 # --- клиент: шесть точек отрисовки -------------------------------------------
 assert 'PengramBadges.getWidthPx(currentDialogId, dp(16))' in dialog_cell
 assert 'PengramBadges.drawBadges(canvas, currentDialogId, badgeX, badgeY, badgeHeight)' in dialog_cell
-assert 'PengramBadges.getWidthPx(currentUser.id, dp(16))' in message_cell
-assert 'PengramBadges.drawBadges(canvas, currentUser.id, badgeX, badgeY, badgeHeight)' in message_cell
+assert 'PengramBadges.getWidthPx(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16))' in message_cell
+assert 'PengramBadges.drawBadges(canvas, pengramSenderId, badgeX, badgeY, badgeHeight)' in message_cell
 assert 'PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)' in message_cell
 assert 'pengramWrapTopBadge(verifiedDrawable)' in avatar_container
 assert 'pengramWrapTopBadge(drawable)' in avatar_container
 assert 'pengramWrapTopBadge(null)' in avatar_container
 assert 'PengramBadges.unwrapBase(titleTextView.getRightDrawable2())' in avatar_container
 assert 'public void pengramSetBadgeUserId(long userId)' in avatar_container
-assert chat_activity.count('avatarContainer.pengramSetBadgeUserId(') == 2
+assert chat_activity.count('avatarContainer.pengramSetBadgeUserId(') == 3
 assert 'PengramBadges.createComposite(null, currentUser.id, dp(16))' in user_cell
 assert 'nameTextView.setRightDrawable2(currentUser != null' in user_cell
 assert 'PengramBadges.getWidthPx(user.id, dp(16))' in search_cell
 assert 'PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight)' in search_cell
-assert profile_activity.count('PengramBadges.createComposite(') == 3
+assert profile_activity.count('PengramBadges.createComposite(') == 6
 
 # --- настройки и строки: тумблера нет в принципе --------------------------------
 assert 'PengramBadges.KEY_ENABLED' not in settings
@@ -204,6 +204,15 @@ chat_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ChatActivit
 assert 'PengramBadges.maybeRefresh()' in chat_activity
 # офлайн-копия: мёртвая плашка только для localOnly/unavailable, "вышел" — штатный Join
 assert 'isLocalOnly(currentAccount) || org.telegram.messenger.PengramLocalKeep.isUnavailableDialog' in chat_activity
+
+
+# --- бейджи чатов/каналов (отрицательный id), verified только админам, звезда ---
+assert 'case "star"' in badges and 'userId == 0' in badges
+assert '"star"' in server_py and 'admin_ids' in server_py
+dialog_cell = (root / 'TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java').read_text()
+assert 'pengramBadgeWidth = currentDialogId != 0' in dialog_cell
+assert 'createComposite(null, -chat.id, dp(20))' in profile_activity
+assert '-currentChat.id' in chat_activity
 
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')
