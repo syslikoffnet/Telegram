@@ -15,7 +15,7 @@ def chk(cond, msg):
 
 calc = (ROOT/"TMessagesProj/src/main/java/org/telegram/messenger/PengramInlineCalc.java").read_text(encoding="utf-8")
 cfg  = (ROOT/"TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java").read_text(encoding="utf-8")
-ui   = (ROOT/"TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text(encoding="utf-8")
+ui   = (ROOT/"TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text(encoding="utf-8") + (ROOT/"TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java").read_text(encoding="utf-8")
 en   = (ROOT/"TMessagesProj/src/main/res/values/strings.xml").read_text(encoding="utf-8")
 ru   = (ROOT/"TMessagesProj/src/main/res/values-ru/strings.xml").read_text(encoding="utf-8")
 

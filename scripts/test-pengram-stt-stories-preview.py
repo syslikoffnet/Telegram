@@ -54,7 +54,7 @@ check("stt: retry keeps first result when the retry is also wrong",
 check("stt: model download forced when our transcription is on",
       "whenReady(r.model, org.telegram.messenger.PengramConfig.isLocalVoiceTranscription(), ok -> {" in asr)
 
-sa = read("ui/PengramSettingsActivity.java")
+sa = read("ui/PengramSettingsActivity.java") + read("ui/PengramSectionActivity.java")
 check("stt: settings row in ghost section", "KEY_LOCAL_VOICE_TRANSCRIPTION, true," in sa)
 check("stt: enabling prefetches speech models", "pengramEnsureSpeechModels();" in sa and "DictationLid.ensureForFile(app)" in sa)
 check("copy: settings row defaults on", "checkInfo(PengramConfig.KEY_COPY_SIGN_AUTHOR, true," in sa)

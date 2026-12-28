@@ -17,7 +17,7 @@ jni = root / 'TMessagesProj/jni'
 
 device = (java / 'org/telegram/messenger/PengramDeviceName.java').read_text()
 connections = (java / 'org/telegram/tgnet/ConnectionsManager.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
 sheet = (java / 'org/telegram/ui/Components/PengramDeviceNameSheet.java').read_text()
 sheet_list = (java / 'org/telegram/ui/Components/PengramSheetList.java').read_text()
 wrapper = (jni / 'TgNetWrapper.cpp').read_text()
@@ -74,7 +74,7 @@ assert 'PengramSheetList' in sheet and sheet.count('PengramSheetList') >= 2
 assert 'PengramSheetList' in settings
 assert 'sheetList.addRow(cells[a], 0);' in settings
 # длинный список моделей больше не обрезает вторую строку (бейдж устройства)
-assert 'LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50)' not in settings.split('private void showChoicePicker(CharSequence title, CharSequence[] options, CharSequence[] subtitles,')[1][:4000]
+assert 'LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50)' not in settings.split('protected void showChoicePicker(CharSequence title, CharSequence[] options, CharSequence[] subtitles,')[1][:4000]
 # своё имя открывается и долгим нажатием на строку модели
 assert 'private void showDeviceCustomDialog()' in settings
 assert 'if (item.id == BTN_DEVICE_MODEL) {' in settings

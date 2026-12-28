@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONFIG = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java').read_text()
 INDEX = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java').read_text()
 META = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchMetadata.java').read_text()
-SETTINGS = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text()
+SETTINGS = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java').read_text()
 PROFILE = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java').read_text()
 
 # --- корпус и релевантность ---------------------------------------------------
@@ -35,10 +35,10 @@ assert 'private static boolean wordMatches(' in META
 assert 'PengramSearchMetadata.relevance(entry, terms)' in SETTINGS
 assert 'Collections.sort(order, (a, b) ->' in SETTINGS
 assert 'result.object = entry[0];' in SETTINGS, 'результат должен помнить свой строковый ресурс'
-assert 'private void pengramTagRows(ArrayList<UItem> items)' in SETTINGS
+assert 'protected void pengramTagRows(ArrayList<UItem> items)' in SETTINGS
 assert 'pengramTagRows(items);' in SETTINGS
 assert 'item.object instanceof Integer && (Integer) item.object == stringRes' in SETTINGS
-assert 'private void pengramJumpTo(int stringRes, int tries)' in SETTINGS
+assert 'protected void pengramJumpTo(int stringRes, int tries)' in SETTINGS
 assert "if (tries < 12 && listView.adapter.getItemCount() < 3)" in SETTINGS
 assert SETTINGS.count('TextUtils.equals(target, item.text)') == 2
 assert 'R.string.PengramSearchParentOff' in SETTINGS
@@ -71,7 +71,7 @@ assert 'pengramApplySearch' not in SETTINGS
 # и выдача, и список «Недавние» открывают целевой переход через единый метод
 assert 'final ArrayList<int[]> recent = PengramSearchMetadata.recentEntries();' in SETTINGS
 assert 'PengramSearchMetadata.emphasizedPath(entry, "")' in SETTINGS
-assert 'private void pengramOpenSearchEntry(int[] found)' in SETTINGS
+assert 'protected void pengramOpenSearchEntry(int[] found)' in SETTINGS
 assert 'pengramOpenSearchEntry(recentSearchEntries.get(index))' in SETTINGS
 assert 'pengramOpenSearchEntry(searchResults.get(item.id - BTN_SEARCH_BASE))' in SETTINGS
 assert 'PengramSearchMetadata.removeRecentEntry(entry)' in SETTINGS

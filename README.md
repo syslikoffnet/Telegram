@@ -634,6 +634,6 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramVideoMux`, `PengramVoiceChanger`, `PengramVoicePickerView`, `PengramVoiceProfile`,
   `PengramVoiceAmbiencePlayer`, `PengramVoiceSelfPreview` (запись себя и
   A/B-прослушка движков) — голосовые; `PengramDeleteEffectView`,
-  `PengramDeleteEffectActivity` — эффекты удаления; `PengramChatLookActivity` — вид сообщений.
+  `PengramDeleteEffectActivity` — эффекты удаления; `PengramChatLookActivity` — вид сообщений; `PengramSectionActivity` — общая база экранов настроек Pengram (поиск, шаблон строк и кликов).
 - **Пингвин**: `org/telegram/ui/Components/PengramPenguinView.java` — 3D-пингвин, жесты и скины.
 - **Прочее служебное**: `PengramServiceProfileOpener`, `PengramSheetList`.

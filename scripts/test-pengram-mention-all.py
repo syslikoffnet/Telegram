@@ -16,7 +16,7 @@ java = root / 'TMessagesProj/src/main/java'
 mention = (java / 'org/telegram/messenger/PengramMentionAll.java').read_text()
 chat = (java / 'org/telegram/ui/ChatActivity.java').read_text()
 enter = (java / 'org/telegram/ui/Components/ChatActivityEnterView.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
 en = (root / 'TMessagesProj/src/main/res/values/strings.xml').read_text()
 ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
 
@@ -74,10 +74,10 @@ part_pos = enter.index('pengramMentionAllTextForSend(part)')
 assert can_pos < part_pos
 
 # --- настройки: без дублей, с вариантами -------------------------------------
-assert 'private static final int BTN_MENTION_ALL_MODE = 1038;' in settings
-assert 'private static final int BTN_MENTION_ALL_LIMIT = 1039;' in settings
-assert 'private static final int BTN_MENTION_ALL_COOLDOWN = 1040;' in settings
-assert 'private static final int BTN_MENTION_ALL_STYLE = 1050;' in settings
+assert 'protected static final int BTN_MENTION_ALL_MODE = 1038;' in settings
+assert 'protected static final int BTN_MENTION_ALL_LIMIT = 1039;' in settings
+assert 'protected static final int BTN_MENTION_ALL_COOLDOWN = 1040;' in settings
+assert 'protected static final int BTN_MENTION_ALL_STYLE = 1050;' in settings
 assert 'case BTN_MENTION_ALL_MODE:' in settings and 'case BTN_MENTION_ALL_LIMIT:' in settings
 assert 'case BTN_MENTION_ALL_COOLDOWN:' in settings
 assert 'case BTN_MENTION_ALL_STYLE:' in settings

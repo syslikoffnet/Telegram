@@ -25,7 +25,7 @@ def read(rel):
 
 def main():
     config = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
-    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java')
     sheet = read('TMessagesProj/src/main/java/org/telegram/ui/Components/PengramMusicPlayerSheet.java')
     mps = read('TMessagesProj/src/main/java/org/telegram/messenger/MusicPlayerService.java')
     index = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')
@@ -46,7 +46,7 @@ def main():
         'ключ должен быть в экспортном списке рядом с остальными playerFav*'
 
     # 2. Настройки: кнопка, строка в блоке избранного, выбор по тапу
-    assert 'private static final int BTN_PLAYER_HEART_SIDE = 1449;' in settings
+    assert 'protected static final int BTN_PLAYER_HEART_SIDE = 1449;' in settings
     assert 'UItem.asSettingsCell(BTN_PLAYER_HEART_SIDE, R.drawable.ic_pengram_heart_outline,' in settings
     assert 'getString(R.string.PengramPlayerHeartSide)' in settings
     assert 'case BTN_PLAYER_HEART_SIDE:' in settings

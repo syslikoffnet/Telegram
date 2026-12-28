@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java'
 METADATA = ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchMetadata.java'
 SETTINGS = ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java'
+BASE = ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java'
 PROFILE = ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java'
 rows = re.findall(r'\{R\.string\.(\w+), PengramSettingsActivity\.(SECTION_\w+), (?:R\.string\.(\w+)|0), ([012]), (?:R\.string\.(\w+)|0)\}', INDEX.read_text())
 assert len(rows) >= 344, len(rows)
@@ -26,7 +27,7 @@ assert any(name == 'PengramIdPlacementPicker' and section == 'SECTION_PROFILE' f
 assert any(name == 'PengramSendStyle' and section == 'SECTION_TYPING' for name, section, *_ in rows)
 assert not any(name == 'PengramSendStyle' and section == 'SECTION_CHATS' for name, section, *_ in rows)
 assert any(name == 'PengramMediaTimeStickers' for name, *_ in rows), 'media radio missing'
-assert all(section in SETTINGS.read_text() for _, section, *_ in rows)
+assert all(section in (SETTINGS.read_text() + BASE.read_text()) for _, section, *_ in rows)
 
 resources = {}
 for locale in ('values', 'values-ru'):
@@ -39,12 +40,12 @@ for name, _, group, _, info in rows:
 assert sum(bool(info) for *_, info in rows) >= 80, 'missing per-control descriptions'
 for translated in ('PengramAvatarPos', 'PengramDialogAvatars', 'PengramProfileLimitSize'):
     assert translated in resources['values-ru'], translated
-assert 'PengramSearchMetadata.relevance(entry, terms)' in SETTINGS.read_text()
+assert 'PengramSearchMetadata.relevance(entry, terms)' in (SETTINGS.read_text() + BASE.read_text())
 assert 'PengramSearchMetadata.matches(result.pengramEntry, pengramTerms)' in PROFILE.read_text()
-assert 'searchRevealGroups = true' in SETTINGS.read_text()
-assert 'result.adaptiveLayout = true' in SETTINGS.read_text()
+assert 'searchRevealGroups = true' in (SETTINGS.read_text() + BASE.read_text())
+assert 'result.adaptiveLayout = true' in (SETTINGS.read_text() + BASE.read_text())
 assert 'аватарка аву' in METADATA.read_text()
-assert 'PengramSearchMetadata.open(this, found)' in SETTINGS.read_text()
+assert 'PengramSearchMetadata.open(this, found)' in (SETTINGS.read_text() + BASE.read_text())
 
 import tempfile
 committed = INDEX.read_bytes()

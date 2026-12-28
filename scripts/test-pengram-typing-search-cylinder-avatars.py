@@ -24,7 +24,7 @@ cyl = (JAVA / "ui/Components/PengramCylinderScroll.java").read_text(encoding="ut
 web_sheet = (JAVA / "ui/Components/PengramWebSearchSheet.java").read_text(encoding="utf-8")
 cell = (JAVA / "ui/Cells/ChatMessageCell.java").read_text(encoding="utf-8")
 chat = (JAVA / "ui/ChatActivity.java").read_text(encoding="utf-8")
-settings = (JAVA / "ui/PengramSettingsActivity.java").read_text(encoding="utf-8")
+settings = (JAVA / "ui/PengramSettingsActivity.java").read_text(encoding="utf-8") + (JAVA / "ui/PengramSectionActivity.java").read_text(encoding="utf-8")
 meta = (JAVA / "ui/PengramSearchMetadata.java").read_text(encoding="utf-8")
 dialogs_search = (JAVA / "ui/Adapters/DialogsSearchAdapter.java").read_text(encoding="utf-8")
 msg_search = (JAVA / "ui/Adapters/MessagesSearchAdapter.java").read_text(encoding="utf-8")

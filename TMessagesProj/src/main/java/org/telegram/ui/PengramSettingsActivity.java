@@ -78,76 +78,19 @@ import java.util.ArrayList;
  * Настройки клиента Pengram: призрак-режим и отображение ID в профиле
  * с живым превью карточки профиля.
  */
-public class PengramSettingsActivity extends UniversalFragment {
+public class PengramSettingsActivity extends PengramSectionActivity {
 
-    private static final int BTN_GHOST = 100;
-    private static final int BTN_GHOST_ACCOUNT = 1801;
-    private static final int BTN_GHOST_PROFILE = 1802;
-    private static final int BTN_GHOST_AUTO_OFFLINE = 1803;
-    private static final int BTN_GHOST_VOICE_READ = 1804;
-    private static final int BTN_GHOST_REACTIONS = 1805;
-    private static final int BTN_GHOST_READ_ON_REPLY = 1806;
-    private static final int BTN_GHOST_STORIES_WARN = 1807;
-    private static final int BTN_GHOST_SEND_DELAY = 1808;
-    private static final int BTN_SPY_ACCOUNT = 1809;
-    private static final int BTN_HIDE_ONLINE = 101;
-    private static final int BTN_DONT_READ = 102;
-    private static final int BTN_DONT_TYPE = 103;
-    private static final int BTN_DONT_STORY = 104;
 
-    private static final int BTN_ID_COPY = 210;
-    private static final int BTN_ID_FORMAT_PICK = 211;
-    private static final int BTN_ID_PLACEMENT_PICK = 212;
 
-    private static final int BTN_REG_OFF = 300;
-    private static final int BTN_REG_DATE = 301;
-    private static final int BTN_REG_DATE_AGE = 302;
 
-    private static final int BTN_HIST_DELETED = 400;
-    private static final int BTN_HIST_EDITED = 401;
-    private static final int BTN_HIST_MESSAGES = 409;
-    private static final int BTN_HIST_EDITED_MEDIA = 408;
-    private static final int BTN_HIST_OUTGOING = 402;
-    private static final int BTN_HIST_PROFILE = 403;
-    private static final int BTN_HIST_OPEN = 404;
-    private static final int BTN_HIST_CLEAR = 405;
-    private static final int BTN_PROFILE_HISTORY = 406;
 
-    private static final int BTN_MEDIA_SAVE = 450;
-    private static final int BTN_MEDIA_FOLDER = 451;
-    private static final int BTN_MEDIA_PATTERN = 452;
 
-    private static final int BTN_SCREENSHOTS = 500;
-    private static final int BTN_NO_SS_NOTIFY = 501;
-    private static final int BTN_FORWARDS = 502;
-    private static final int BTN_KEEP_ONCE = 503;
-    private static final int BTN_ADS = 510;
-    private static final int BTN_LOCAL_PREMIUM = 520;
-    private static final int BTN_FONT_PICK = 530;
-    private static final int BTN_SHARE_PHONE_MODE = 535;
-    private static final int BTN_EMPTY_COVER = 536;
-    private static final int BTN_PLAYER_ACCENT = 537;
-    private static final int BTN_PLAYER_BEAT = 538;
-    private static final int BTN_CHAT_MENU = 540;
-    private static final int BTN_CHAT_MENU_TOP = 541;
-    private static final int BTN_CHAT_MENU_BOTTOM = 542;
-    private static final int BTN_SENDER_AVATAR_POSITION = 547;
-    private static final int BTN_INPUT_ANIMATION = 548;
-    private static final int BTN_INPUT_ANIMATION_SPEED = 549;
-    private static final int BTN_INPUT_ANIMATION_INTENSITY = 550;
-    private static final int BTN_TYPING_DELETE_STYLE = 552;
-    private static final int BTN_TYPING_STATS_CLEAR = 553;
-    private static final int BTN_NOTIFICATION_ICON = 554;
     private static final int[] notificationIconNames = {
             R.string.PengramNotifyPlane, R.string.PengramNotifyPenguin,
             R.string.PengramNotifyBubble, R.string.PengramNotifyBell, R.string.PengramNotifyStar
     };
-    private static final int BTN_QUICK_ADD = 543;
-    private static final int BTN_QUICK_ACTION_BASE = 560;
 
 
-    private static final int BTN_LINK_CHANNEL = 1500;
-    private static final int BTN_LINK_AUTHOR = 1501;
 
     public static final String LINK_CHANNEL = "mishadox";
     public static final String LINK_AUTHOR = "handsgod";
@@ -176,256 +119,27 @@ public class PengramSettingsActivity extends UniversalFragment {
     public static final int SECTION_INPUT_TOOLS = 22;
     public static final int SECTION_LINK_PLATFORMS = 23;
 
-    private static final int BTN_SECTION_PROFILE = 1001;
-    private static final int BTN_SECTION_GHOST = 1002;
-    private static final int BTN_SECTION_HISTORY = 1003;
-    private static final int BTN_SECTION_APPEARANCE = 1004;
-    private static final int BTN_SECTION_FREEDOM = 1006;
-    private static final int BTN_SECTION_MEDIA = 1007;
-    private static final int BTN_SECTION_GENERAL = 1008;
-    private static final int BTN_SECTION_PLAYER = 1011;
-    private static final int BTN_SECTION_CHAT_ACTIONS = 1012;
-    private static final int BTN_SECTION_CHAT_MESSAGES = 1013;
-    private static final int BTN_SECTION_CHAT_INTERFACE = 1014;
-    private static final int BTN_SECTION_CHAT_MENUS = 1015;
-    private static final int BTN_SECTION_AI = 1016;
-    private static final int BTN_SECTION_LYRICS = 1017;
 
     // AI: сервисы, роли и поведение ответа
-    private static final int BTN_ORIGINAL_NAME = 1710;
-    private static final int BTN_MENU_READ_ALL = 1711;
-    private static final int BTN_MONET_STRENGTH = 1720;
-    private static final int BTN_AI_ADD_SERVICE = 1700;
-    private static final int BTN_AI_ADD_ROLE = 1701;
-    private static final int BTN_AI_STREAM = 1702;
-    private static final int BTN_AI_ONLY_ANSWER = 1703;
-    private static final int BTN_AI_AS_QUOTE = 1704;
-    private static final int BTN_AI_HISTORY = 1705;
-    private static final int BTN_AI_DEPTH = 1706;
-    private static final int BTN_AI_RESET = 1707;
-    private static final int BTN_AI_EDIT_SERVICE = 1708;
-    private static final int BTN_AI_EDIT_ROLE = 1709;
-    private static final int BTN_AI_SERVICES_EXPAND = 1744;
-    private static final int BTN_AI_ROLES_EXPAND = 1745;
-    private static final int BTN_AI_MANUAL_INFO = 1746;
-    private static final int BTN_AI_AUTO_MASTER = 1731;
-    private static final int BTN_AI_AUTO_STYLE = 1732;
-    private static final int BTN_AI_AUTO_ADD = 1733;
-    private static final int BTN_AI_AUTO_QUIET = 1734;
-    private static final int BTN_AI_AUTO_COOLDOWN = 1735;
-    private static final int BTN_AI_AUTO_REFRESH = 1736;
-    private static final int BTN_AI_AUTO_JUMP = 1737;
-    private static final int BTN_AI_AUTO_CONTEXT = 1738;
-    private static final int BTN_AI_AUTO_SPAM_COUNT = 1739;
-    private static final int BTN_AI_AUTO_SPAM_PAUSE = 1740;
-    private static final int BTN_AI_AUTO_CONTEXT_LIMIT = 1741;
-    private static final int BTN_AI_AUTO_ADVANCED = 1742;
-    private static final int BTN_AI_AUTO_INFO = 1743;
-    private static final int BTN_AI_AUTO_RULE_BASE = 9700;
     /** строки сервисов и ролей: к базе прибавляется номер в списке */
-    private static final int BTN_AI_SERVICE_BASE = 9000;
-    private static final int BTN_AI_ROLE_BASE = 9500;
 
-    private static final int BTN_BOOST_OFF = 1300;
-    private static final int BTN_BOOST_FAST = 1301;
-    private static final int BTN_BOOST_EXTREME = 1302;
-    private static final int BTN_VOICE_BASE = 1310; // + режим
-    private static final int BTN_VOICE_GAIN_PRESET = 1330;
-    private static final int BTN_VOICE_GAIN_MAXIMUM = 1333;
-    private static final int BTN_VOICE_PROFILE_COPY = 1331;
-    private static final int BTN_VOICE_PROFILE_IMPORT = 1332;
-    private static final int BTN_VOICE_SELF_RECORD = 1334;
-    private static final int BTN_VOICE_SELF_PLAY = 1335;
 
-    private static final int BTN_HIDE_PHONE = 1100;
-    private static final int BTN_SAVE_IN_BOTS = 1101;
-    private static final int BTN_SAVE_READ_DATE = 1102;
-    private static final int BTN_SAVE_LAST_ONLINE = 1103;
-    private static final int BTN_MEDIA_LIMIT = 1104;
-    private static final int BTN_MEDIA_CLEAR = 1105;
 
-    private static final int BTN_HIDE_MENU_NEW_GROUP = 1200;
-    private static final int BTN_HIDE_MENU_SAVED = 1201;
-    private static final int BTN_HIDE_MENU_SETTINGS = 1202;
-    private static final int BTN_HIDE_MENU_THEME = 1203;
-    private static final int BTN_HIDE_CHAT_SEARCH = 1210;
-    private static final int BTN_HIDE_CHAT_TRANSLATE = 1211;
-    private static final int BTN_HIDE_CHAT_CLEAR = 1212;
-    private static final int BTN_HIDE_CHAT_WALLPAPER = 1213;
-    private static final int BTN_HIDE_CHAT_SHORTCUT = 1214;
-    private static final int BTN_HIDE_CHAT_REPORT = 1215;
-    private static final int BTN_HIDE_CHAT_CALL = 1216;
-    private static final int BTN_HIDE_CHAT_AUTODELETE = 1217;
-    private static final int BTN_HIDE_CHAT_SHARE_NUMBER = 1218;
 
-    private static final int BTN_DELETED_MARK = 1400;
-    private static final int BTN_OPEN_DELETED_CHAT = 1401;
-    private static final int BTN_OPEN_EDITED_CHAT = 1402;
-    private static final int BTN_EDITED_MARK = 1403;
-    private static final int BTN_KEEP_DAYS = 1404;
-    private static final int BTN_OPEN_BY_ID = 1405;
-    private static final int BTN_CFG_EXPORT = 1406;
-    private static final int BTN_CFG_IMPORT = 1407;
-    private static final int BTN_CFG_RESET = 1408;
-    private static final int BTN_SEND_STYLE = 1409;
-    private static final int BTN_REG_STYLE_PICK = 1410;
-    private static final int BTN_REG_PLACE = 1411;
-    private static final int BTN_REG_ICON = 1412;
-    private static final int BTN_PARTICLE_MODE = 1460;
-    private static final int BTN_CHAT_ENTER_STYLE = 1468;
-    private static final int BTN_TITLE_MODE = 1413;
-    private static final int BTN_TITLE_CUSTOM = 1414;
-    private static final int BTN_TABBAR_SIZE = 1415;
-    private static final int BTN_MENU_ITEMS = 1416;
-    private static final int BTN_SETTINGS_ITEMS = 1417;
-    private static final int BTN_FONT_SIZE = 1419;
-    private static final int BTN_BUBBLE_RADIUS = 1420;
-    private static final int BTN_SWIPE_ACTION = 1421;
-    private static final int BTN_CHAT_ITEMS = 1418;
-    private static final int BTN_PENGUIN_SKIN = 1422;
-    private static final int BTN_FIND_BY_ID = 1423;
-    private static final int BTN_SELECTION_LIMIT = 1424;
-    private static final int BTN_AVATAR_POS = 1425;
-    private static final int BTN_LYRICS_ANIM = 1426;
-    private static final int BTN_LYRICS_ALIGN = 1427;
-    private static final int BTN_PLAYER_BG = 1428;
-    private static final int BTN_COVER_SHAPE = 1429;
-    private static final int BTN_LYRICS_CLEAR = 1430;
-    private static final int BTN_PLAYER_STYLE = 1431;
-    private static final int BTN_TRACK_FORWARD_MODE = 1446;
-    private static final int BTN_TRACK_CARD_FORMAT = 1447;
-    private static final int BTN_PLAYER_SEEK_STYLE = 1448;
-    private static final int BTN_PLAYER_HEART_SIDE = 1449;
-    private static final int BTN_QUICK_TILES = 1450;
-    private static final int BTN_TABLET_MODE = 1451;
-    private static final int BTN_SPY_PROFILE = 1453;
-    private static final int BTN_GLASS_JUICY_PRESET = 1454;
-    private static final int BTN_CHAT_LOOK = 1432;
-    private static final int BTN_CONSTRUCTOR = 1433;
-    private static final int BTN_HEADER_LYRICS_ANIM = 1434;
-    private static final int BTN_HEADER_ISLAND_STYLE = 1436;
-    private static final int BTN_TRACKLIST_VARIANT_MINI = 1520;
-    private static final int BTN_TRACKLIST_VARIANT_PLAYER = 1521;
-    private static final int BTN_LYRICS_SOURCE = 1435;
 
     // время поверх медиа (стикеры / кружки / фото)
-    private static final int BTN_MEDIA_TIME_DEFAULT = 1440;
-    private static final int BTN_MEDIA_TIME_STICKERS = 1441;
-    private static final int BTN_MEDIA_TIME_MEDIA = 1442;
     /** экран выбора анимации удаления */
-    private static final int BTN_DELETE_EFFECT = 1490;
     /** экран обхода блокировок */
-    private static final int BTN_BYPASS = 1491;
-    private static final int BTN_ANTICRASH_STATS = 1492;
-    private static final int BTN_ANTICRASH_LOG = 1493;
-    private static final int BTN_CRASH_REPORTS = 1494;
-    private static final int BTN_CRASH_AUTOCOPY = 1495;
-    private static final int BTN_SECTION_ABOUT = 1496;
-    private static final int BTN_ABOUT_COPY = 1497;
-    private static final int BTN_RESET_SECTION = 1498;
-    private static final int BTN_RESET_ALL = 1499;
-    private static final int BTN_CALL_RECORDING_LIMIT = 1503;
-    private static final int BTN_CALL_RECORDINGS = 1504;
-    private static final int BTN_CALL_RECORDING_FORMAT = 1505;
-    private static final int BTN_HIST_MAX = 407;
     /** строки выбора скина пингвина: BTN_SKIN_BASE + номер скина */
-    private static final int BTN_SKIN_BASE = 1600;
-    private static final int BTN_SEARCH = 1447;
     /** строки результатов поиска: BTN_SEARCH_BASE + номер в списке найденного */
-    private static final int BTN_SEARCH_BASE = 7000;
     /** недавние переходы в поиске по настройкам — как в поиске настроек Telegram */
-    private static final int BTN_SEARCH_HISTORY_BASE = 7800;
-    private static final int BTN_SEARCH_HISTORY_CLEAR = 7900;
-    private static final int BTN_SEARCH_QUICK_SECTION_BASE = 7920;
-    private static final int SEARCH_HISTORY_LIMIT = PengramConfig.SEARCH_HISTORY_MAX;
-    private static final int BTN_PENGUIN_FLIP = 1443;
-    private static final int BTN_PENGUIN_DANCE = 1444;
-    private static final int BTN_PENGUIN_STRAIGHTEN = 1445;
     /** переключатели «чужих» настроек Telegram и LiteMode */
-    private static final int BTN_EXTRA_BASE = 4000;
-    private static final int BTN_GENERIC_BASE = 2000;
 
     /** раскрывающиеся блоки: id кнопки «Показать ещё» = BTN_COLLAPSE_BASE + группа */
-    private static final int BTN_COLLAPSE_BASE = 3000;
-    private static final int BTN_SECTION_TYPING = 1018;
-    private static final int BTN_SECTION_QUOTES = 1019;
-    private static final int BTN_QUOTE_STYLE = 1020;
-    private static final int BTN_QUOTE_BACKGROUND = 1021;
-    private static final int BTN_QUOTE_COLOR = 1022;
-    private static final int BTN_QUOTE_SCALE = 1023;
-    private static final int BTN_QUOTE_FAKE_NAME = 1024;
-    private static final int BTN_QUOTE_WATERMARK_TEXT = 1025;
-    private static final int BTN_QUOTE_WATERMARK_POS = 1026;
-    private static final int BTN_QUOTE_LOGO = 1027;
-    private static final int BTN_QUOTE_LOGO_CLEAR = 1028;
-    private static final int BTN_QUOTE_ACTION_MODE = 1029;
-    private static final int BTN_QUOTE_RESET_APPEARANCE = 1030;
-    private static final int BTN_MESSAGE_ISLAND_ITEMS = 1031;
-    private static final int BTN_MESSAGE_ISLAND_POSITION = 1032;
-    private static final int BTN_MESSAGE_ISLAND_TINT = 1033;
     /** подмена имени устройства: выбор модели, случайная, «применить» */
-    private static final int BTN_DEVICE_MODEL = 1034;
-    private static final int BTN_DEVICE_RANDOM = 1035;
-    private static final int BTN_DEVICE_APPLY = 1036;
-    private static final int BTN_DEVICE_VERSION = 1037;
-    private static final int BTN_MENTION_ALL_MODE = 1038;
-    private static final int BTN_MENTION_ALL_LIMIT = 1039;
-    private static final int BTN_MENTION_ALL_COOLDOWN = 1040;
-    private static final int BTN_MENTION_ALL_STYLE = 1050;
-    private static final int BTN_SECTION_LINK_ASSISTANT = 1051;
-    private static final int BTN_LINK_PREVIEW_MODE = 1052;
-    private static final int BTN_LINK_PHOTO_STITCH = 1053;
-    private static final int BTN_LINK_FALLBACK_MODE = 1054;
-    private static final int BTN_LINK_CAPTION_MODE = 1055;
-    private static final int BTN_AVATAR_SHAPE = 1056;
-    private static final int BTN_CHECKMARK_STYLE = 1057;
-    private static final int BTN_ONLINE_BADGE_STYLE = 1058;
-    private static final int BTN_BUBBLE_SHADOW_MODE = 1059;
-    private static final int BTN_CALC_CURRENCY = 1060;
-    private static final int BTN_CALC_REFRESH_RATES = 1061;
-    private static final int BTN_WEB_SEARCH_PREFIX = 1062;
-    private static final int BTN_WEB_SEARCH_ENGINE = 1063;
-    private static final int BTN_SECTION_INPUT_TOOLS = 1064;
-    private static final int BTN_TYPING_MASTER = 1065;
-    private static final int BTN_TYPING_JUICY_PRESET = 1066;
-    private static final int BTN_CYLINDER_JUICY_PRESET = 1067;
-    private static final int BTN_QUOTE_AVATAR_LAYOUT = 1068;
-    private static final int BTN_LINK_QUALITY_MODE = 1069;
-    private static final int BTN_LINK_DEFAULT_FORMAT = 1070;
-    private static final int BTN_LINK_PLATFORMS = 1099;
-    private static final int BTN_VOICE_AMBIENCE = 1071;
-    private static final int BTN_VOICE_AMBIENCE_PREVIEW = 1072;
-    private static final int BTN_PLAYER_FAV_TARGET = 1073;
-    private static final int BTN_PLAYER_FAV_OPEN = 1074;
-    private static final int BTN_SWIPE_MESSAGE_ACTION = 1075;
-    private static final int BTN_DOUBLE_TAP_MESSAGE_ACTION = 1076;
-    private static final int BTN_EXTERNAL_TRANSLATOR = 1077;
-    private static final int BTN_CALC_ANGLE = 1078;
-    private static final int REQUEST_PICK_QUOTE_LOGO = 4712;
-    private static final int REQUEST_PICK_VOICE_PROFILE = 4713;
-    private static final int GROUP_VOICE = 1;
-    private static final int GROUP_MENU_MAIN = 2;
-    private static final int GROUP_MENU_CHAT = 3;
-    private static final int GROUP_HISTORY_MEDIA = 4;
-    private static final int GROUP_EFFECTS = 5;
-    private static final int GROUP_MD3 = 6;
-    private static final int GROUP_MONET = 7;
-    private static final int GROUP_SNOW = 8;
-    private static final int GROUP_TEXT = 9;
-    private static final int GROUP_SPY_ADVANCED = 10;
-    private static final int GROUP_PROFILE_ID = 11;
-    private static final int GROUP_GLASS = 12;
 
-    /** ключ состояния раскрытого блока (состояние переживает выход с экрана) */
-    private static String expandedKey(int group) {
-        return "uiExpandedGroup_" + group;
-    }
 
-    private final java.util.HashMap<String, Integer> boolIds = new java.util.HashMap<>();
-    private final ArrayList<String> boolKeys = new ArrayList<>();
-    private final ArrayList<Boolean> boolDefaults = new ArrayList<>();
 
-    private final int section;
 
     public PengramSettingsActivity() {
         this(SECTION_ROOT);
@@ -447,38 +161,35 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     public PengramSettingsActivity(int section, int highlightRes, int groupRes) {
-        super();
-        this.section = section;
-        this.highlightRes = highlightRes;
-        this.searchFallbackRes = groupRes;
-        this.searchRevealGroups = highlightRes != 0;
+        super(section, highlightRes, groupRes);
     }
 
-    /** строка, к которой нужно прокрутить сразу после открытия раздела */
-    private final int highlightRes;
-    private int searchFallbackRes;
-    private boolean searchRevealGroups;
+    /**
+     * Экран раздела по его SECTION_*: корень — этим классом, остальные —
+     * своими активностями разделов. Точка входа для поиска, диплинков и
+     * внешних переходов, чтобы вызывающим не знать про внутреннее деление.
+     */
+    public static org.telegram.ui.BaseFragment fragmentForSection(int section) {
+        return fragmentForSection(section, 0, 0);
+    }
+
+    public static org.telegram.ui.BaseFragment fragmentForSection(int section, int highlightRes, int groupRes) {
+        if (section == SECTION_ROOT) {
+            return new PengramSettingsActivity(SECTION_ROOT, highlightRes, groupRes);
+        }
+        return new PengramSettingsActivity(section, highlightRes, groupRes);
+    }
+
 
     private static final int[] MEDIA_LIMITS = new int[]{0, 1024, 2048, 4096, 8192, 16384, 32768, 65536};
 
-    private PengramHeaderView headerView;
-    /** шапка корня: тот же пингвин, но компактной карточкой */
-    private PengramHeaderView headerViewCompact;
     /** UI-only disclosure state. Reopening the section always starts compact. */
     private boolean ghostExpanded;
     /** -1 edits the shared defaults, otherwise edits an account override. */
     private int spySelectedAccount = -1;
     private int ghostScopeAccount = -1;
-    private final java.util.HashSet<Integer> temporaryExpanded = new java.util.HashSet<>();
-    private ProfilePreviewView previewView;
     private VoicePreviewView voicePreview;
     private org.telegram.ui.Components.PengramVoicePickerView voicePicker;
-    private org.telegram.ui.Components.PengramMessagePreviewView previewMessages;
-    private org.telegram.ui.Components.PengramMessagePreviewView historyPreview;
-    private org.telegram.ui.Components.PengramLyricsPreviewView lyricsPreview;
-    private org.telegram.ui.Components.PengramMessagePreviewView bubbleStudioPreview;
-    private org.telegram.ui.Components.PengramDialogPreviewView appearanceDialogPreview;
-    private org.telegram.ui.Components.PengramDialogPreviewView chatInterfaceDialogPreview;
     private FrameLayout islandPreviewRow;
     private PengramMessageIslandView islandPreview;
     private org.telegram.ui.Components.PengramIslandPreviewView headerIslandPreview;
@@ -489,10 +200,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private boolean islandPreviewLabels;
     private org.telegram.ui.Cells.AppIconsSelectorCell appIconsCell;
 
-    @Override
-    protected CharSequence getTitle() {
-        return sectionTitle(section);
-    }
 
     /**
      * Ряд быстрых плиток над разделами.
@@ -628,29 +335,7 @@ public class PengramSettingsActivity extends UniversalFragment {
         showDialog(builder.create());
     }
 
-    /** карточка-шапка раздела: цветной значок, название и зачем сюда заходить */
-    private org.telegram.ui.Components.PengramSectionHero heroView;
 
-    private void addSectionHero(ArrayList<UItem> items) {
-        // в разделах, которые и так открываются большим превью или шапкой с пингвином,
-        // вторая крупная карточка подряд только мешает
-        if (section == SECTION_ROOT || section == SECTION_PENGUIN
-                || section == SECTION_PROFILE
-                || section == SECTION_AI) {
-            return;
-        }
-        final int info = sectionInfo(section);
-        if (info == 0 || getContext() == null) {
-            return;
-        }
-        if (heroView == null) {
-            final IconBackgroundColors colors = sectionColors(section);
-            heroView = new org.telegram.ui.Components.PengramSectionHero(getContext(),
-                    sectionIcon(section), sectionTitle(section), getString(info), colors.top, colors.bottom);
-        }
-        items.add(UItem.asCustom(heroView));
-        items.add(UItem.asShadow(null));
-    }
 
     /** цвет раздела — тот же, что у его строки в корне настроек */
     public static IconBackgroundColors sectionColors(int section) {
@@ -762,339 +447,22 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
     }
 
-    /** текст в строке поиска; null — поиск закрыт */
-    private String searchQuery;
-    /** поле поиска в шапке: нужно, чтобы подставить запрос из истории */
-    private ActionBarMenuItem searchItem;
     /** локализованный заголовок → его строковый ресурс: точный прыжок к строке */
     private java.util.HashMap<String, Integer> searchTitleRes;
-    /** что сейчас показано в выдаче: разделы по номерам строк */
-    private final ArrayList<int[]> searchResults = new ArrayList<>();
-    /** недавние переходы, показанные при пустом поле поиска */
-    private final ArrayList<int[]> recentSearchEntries = new ArrayList<>();
+
+
+
+
+
+
+
+
+
+
+
 
     @Override
-    public View createView(Context context) {
-        final View view = super.createView(context);
-        // Поиск прямо внутри настроек Pengram: не нужно помнить, в каком разделе лежит функция.
-        final ActionBarMenu menu = actionBar.createMenu();
-        PengramSearchMetadata.warmupAsync();
-        searchItem = menu.addItem(BTN_SEARCH, R.drawable.outline_header_search)
-                .setIsSearchField(true)
-                .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
-                    @Override
-                    public void onSearchExpand() {
-                        searchQuery = "";
-                        setHeadersPausedForSearch(true);
-                        updateSearchList();
-                    }
-
-                    @Override
-                    public void onSearchCollapse() {
-                        searchQuery = null;
-                        searchResults.clear();
-                        recentSearchEntries.clear();
-                        setHeadersPausedForSearch(false);
-                        updateSearchList();
-                    }
-
-                    @Override
-                    public void onTextChanged(EditText editText) {
-                        final String next = editText.getText() == null ? "" : editText.getText().toString();
-                        final String prevTrim = searchQuery == null ? null : searchQuery.trim();
-                        final String nextTrim = next.trim();
-                        searchQuery = next;
-                        if (prevTrim != null && prevTrim.equals(nextTrim)) {
-                            return;
-                        }
-                        updateSearchList();
-                    }
-
-                    @Override
-                    public void onSearchPressed(EditText editText) {
-                        // Как в поиске настроек Telegram: сохраняется сам переход при выборе пункта, а не сырой текст запроса.
-                        AndroidUtilities.hideKeyboard(editText);
-                    }
-                });
-        searchItem.setSearchFieldHint(getString(R.string.Search));
-        searchItem.setContentDescription(getString(R.string.Search));
-        if (highlightRes != 0) {
-            AndroidUtilities.runOnUIThread(() -> pengramJumpTo(highlightRes), 120);
-        }
-        return view;
-    }
-
-    /** прокрутить список к строке с таким заголовком и подсветить её */
-    private void pengramJumpTo(int stringRes) {
-        pengramJumpTo(stringRes, 0);
-    }
-
-    /**
-     * tries — сколько раз уже ждали, пока список наполнится. Сразу после
-     * открытия раздела адаптер бывает пустым, и переход «в никуда» как раз
-     * выглядел как «открылось не то, что выбрал».
-     */
-    private void pengramJumpTo(int stringRes, int tries) {
-        if (stringRes == 0) {
-            return;
-        }
-        if (listView == null || listView.adapter == null) {
-            if (tries < 12) {
-                AndroidUtilities.runOnUIThread(() -> pengramJumpTo(stringRes, tries + 1), 60);
-            }
-            return;
-        }
-        final CharSequence target = getString(stringRes);
-        if (TextUtils.isEmpty(target)) {
-            return;
-        }
-        int position = -1;
-        for (int i = 0; i < listView.adapter.getItemCount(); ++i) {
-            final UItem item = listView.adapter.getItem(i);
-            if (item != null && item.object instanceof Integer && (Integer) item.object == stringRes) {
-                position = i;
-                break;
-            }
-        }
-        if (position < 0) {
-            // Запасной путь — по тексту: только кликабельные строки, а не заголовки.
-            for (int i = 0; i < listView.adapter.getItemCount(); ++i) {
-                final UItem item = listView.adapter.getItem(i);
-                if (item != null && item.id != 0 && item.text != null && TextUtils.equals(target, item.text)) {
-                    position = i;
-                    break;
-                }
-            }
-        }
-        if (position < 0) {
-            // Совсем безымянные строки (слайдеры) ищутся по заголовку группы:
-            // подсветить сам слайдер нечем, но экран уже прокручен к нему.
-            for (int i = 0; i < listView.adapter.getItemCount(); ++i) {
-                final UItem item = listView.adapter.getItem(i);
-                if (item != null && item.text != null && TextUtils.equals(target, item.text)) {
-                    position = i;
-                    break;
-                }
-            }
-        }
-        if (position < 0) {
-            // Раздел мог ещё не построить строки — ждём и пробуем снова.
-            if (tries < 12 && listView.adapter.getItemCount() < 3) {
-                AndroidUtilities.runOnUIThread(() -> pengramJumpTo(stringRes, tries + 1), 60);
-                return;
-            }
-            // Строки нет, потому что она появляется только после включения
-            // раздела. Показываем его заголовок и честно объясняем, почему.
-            if (searchFallbackRes != 0 && searchFallbackRes != stringRes) {
-                final int fallback = searchFallbackRes;
-                searchFallbackRes = 0;
-                try {
-                    org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                            org.telegram.messenger.LocaleController.formatString(
-                                    R.string.PengramSearchParentOff, getString(fallback))).show();
-                } catch (Throwable ignore) {
-                }
-                pengramJumpTo(fallback, tries);
-            }
-            return;
-        }
-        final int found = position;
-        if (listView.getLayoutManager() instanceof LinearLayoutManager) {
-            ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(found, AndroidUtilities.dp(96));
-        }
-        // подсветка включается после прокрутки — иначе ячейки ещё нет на экране
-        AndroidUtilities.runOnUIThread(() -> {
-            if (listView != null) {
-                listView.highlightRow(() -> found, 2000);
-            }
-        }, 180);
-    }
-
-    @Override
-    public boolean onBackPressed(boolean invoked) {
-        if (searchQuery != null && actionBar != null && actionBar.isSearchFieldVisible()) {
-            if (invoked) {
-                actionBar.closeSearchField();
-            }
-            return false;
-        }
-        return super.onBackPressed(invoked);
-    }
-
-    private void setHeadersPausedForSearch(boolean searching) {
-        final boolean pause = searching || isPaused;
-        if (headerView != null) {
-            headerView.setPaused(pause);
-        }
-        if (headerViewCompact != null) {
-            headerViewCompact.setPaused(pause);
-        }
-    }
-
-    private void updateList() {
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
-        }
-    }
-
-    /** Мгновенное обновление выдачи поиска без O(N^2) DiffUtil и каскада анимаций на каждом нажатии клавиши. */
-    private void updateSearchList() {
-        if (listView != null && listView.adapter != null) {
-            if (listView.getItemAnimator() != null) {
-                listView.getItemAnimator().endAnimations();
-            }
-            listView.adapter.update(false);
-            listView.scrollToPosition(0);
-        }
-    }
-
-    private static final int MAX_RENDERED_SEARCH_RESULTS = 60;
-
-    /** выдача поиска по всем разделам сразу */
-    private void fillSearch(ArrayList<UItem> items) {
-        searchResults.clear();
-        recentSearchEntries.clear();
-        final String query = searchQuery == null ? "" : searchQuery.trim();
-        if (query.length() == 0) {
-            // Пустое поле — как в поиске настроек Telegram: недавние переходы (сам пункт + путь) и подсказка.
-            final ArrayList<int[]> recent = PengramSearchMetadata.recentEntries();
-            if (!recent.isEmpty()) {
-                items.add(UItem.asHeader(getString(R.string.PengramSearchRecent)));
-                final int count = Math.min(recent.size(), SEARCH_HISTORY_LIMIT);
-                for (int i = 0; i < count; i++) {
-                    final int[] entry = recent.get(i);
-                    final String recentTitle = PengramSearchMetadata.cachedTitle(entry);
-                    final UItem row = UItem.asSettingsCell(
-                            BTN_SEARCH_HISTORY_BASE + recentSearchEntries.size(),
-                            sectionIcon(entry[1]),
-                            recentTitle != null ? recentTitle : getString(entry[0]),
-                            PengramSearchMetadata.emphasizedPath(entry, ""));
-                    row.adaptiveLayout = true;
-                    row.object = entry[0];
-                    items.add(row);
-                    recentSearchEntries.add(entry);
-                }
-                items.add(UItem.asButton(BTN_SEARCH_HISTORY_CLEAR, R.drawable.msg_clear_recent,
-                        getString(R.string.PengramSearchHistoryClear)).red());
-                items.add(UItem.asShadow(null));
-            }
-            items.add(UItem.asHeader(getString(R.string.PengramSearchQuickSections)));
-            final int[] quickSections = new int[]{
-                    SECTION_GHOST, SECTION_APPEARANCE, SECTION_CHAT_MESSAGES,
-                    SECTION_INPUT_TOOLS, SECTION_TYPING, SECTION_HISTORY
-            };
-            for (int targetSection : quickSections) {
-                items.add(UItem.asSettingsCell(
-                        BTN_SEARCH_QUICK_SECTION_BASE + targetSection,
-                        sectionIcon(targetSection),
-                        sectionTitle(targetSection),
-                        null));
-            }
-            items.add(UItem.asShadow(getString(R.string.PengramSearchHint)));
-            return;
-        }
-        final String flippedSuggestion = PengramSearchMetadata.suggestedFlippedQuery(query);
-        final String[] terms = PengramSearchMetadata.queryTerms(query);
-        final ArrayList<int[]> matched = new ArrayList<>();
-        final ArrayList<Integer> scores = new ArrayList<>();
-        for (int[] entry : PengramSearchIndex.ITEMS) {
-            final String title = PengramSearchMetadata.cachedTitle(entry);
-            if (title == null) continue;
-            final int score = PengramSearchMetadata.relevance(entry, terms);
-            if (score <= 0) continue;
-            matched.add(entry);
-            scores.add(score);
-        }
-        if (flippedSuggestion != null && !matched.isEmpty()) {
-            items.add(UItem.asHeader(LocaleController.formatString(R.string.PengramSearchFlippedHeader, flippedSuggestion)));
-        }
-        // Более точные совпадения — выше: заголовок важнее синонимов и описания.
-        final ArrayList<Integer> order = new ArrayList<>(matched.size());
-        for (int i = 0; i < matched.size(); i++) order.add(i);
-        java.util.Collections.sort(order, (a, b) -> {
-            final int byScore = Integer.compare(scores.get(b), scores.get(a));
-            return byScore != 0 ? byScore : Integer.compare(a, b);
-        });
-        final int maxResults = Math.min(MAX_RENDERED_SEARCH_RESULTS, BTN_SEARCH_HISTORY_BASE - BTN_SEARCH_BASE);
-        for (int index : order) {
-            if (searchResults.size() >= maxResults) {
-                break;
-            }
-            final int[] entry = matched.get(index);
-            final String title = PengramSearchMetadata.cachedTitle(entry);
-            final UItem result = UItem.asSettingsCell(BTN_SEARCH_BASE + searchResults.size(),
-                    sectionIcon(entry[1]), title != null ? title : getString(entry[0]),
-                    PengramSearchMetadata.emphasizedPath(entry, query));
-            result.adaptiveLayout = true; // keep the COMPLETE path legible on narrow screens
-            result.object = entry[0];
-            items.add(result);
-            searchResults.add(entry);
-        }
-        if (searchResults.isEmpty()) {
-            items.add(UItem.asShadow(getString(R.string.NoResult)));
-        } else {
-            items.add(UItem.asShadow(null));
-        }
-    }
-
-    /** открыть найденный или недавний пункт настройки и сохранить сам переход (как в Telegram) */
-    private void pengramOpenSearchEntry(int[] found) {
-        if (found == null || found.length < 2) {
-            return;
-        }
-        PengramSearchMetadata.rememberEntry(found);
-        if (fragmentView != null) {
-            AndroidUtilities.hideKeyboard(fragmentView);
-        }
-        final int targetSection = found[1];
-        final int targetRes = found[0];
-        if (targetSection == section && (found.length < 4 || found[3] == 0)) {
-            // мы уже здесь — закрываем поиск и прыгаем к самой строке
-            if (actionBar != null && actionBar.isSearchFieldVisible()) {
-                actionBar.closeSearchField();
-            } else {
-                searchQuery = null;
-            }
-            searchRevealGroups = true;
-            searchFallbackRes = found.length > 2 ? found[2] : 0;
-            updateList();
-            AndroidUtilities.runOnUIThread(() -> pengramJumpTo(targetRes), 160);
-        } else {
-            PengramSearchMetadata.open(this, found);
-        }
-    }
-
-    private void confirmClearSearchHistory() {
-        final Context context = getContext();
-        if (context == null) {
-            PengramConfig.clearSearchHistory();
-            updateList();
-            return;
-        }
-        final AlertDialog dialog = new AlertDialog.Builder(context, resourceProvider)
-                .setTitle(getString(R.string.ClearSearchAlertTitle))
-                .setMessage(getString(R.string.ClearSearchAlert))
-                .setPositiveButton(getString(R.string.ClearButton), (d, which) -> {
-                    PengramConfig.clearSearchHistory();
-                    updateList();
-                })
-                .setNegativeButton(getString(R.string.Cancel), null)
-                .create();
-        showDialog(dialog);
-        final View positive = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-        if (positive instanceof TextView) {
-            ((TextView) positive).setTextColor(Theme.getColor(Theme.key_text_RedBold, resourceProvider));
-        }
-    }
-
-    @Override
-    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        PengramConfig.init();
-        if (searchQuery != null) {
-            fillSearch(items);
-            return;
-        }
-        addSectionHero(items);
+    protected void fillSection(ArrayList<UItem> items) {
         switch (section) {
             case SECTION_PROFILE: fillProfile(items); break;
             case SECTION_GHOST: fillGhost(items); break;
@@ -1119,71 +487,11 @@ public class PengramSettingsActivity extends UniversalFragment {
             case SECTION_LYRICS: fillLyrics(items); break;
             default: fillRoot(items); break;
         }
-        addResetRow(items);
-        compactSectionDescriptions(items);
-        for (UItem item : items) {
-            if (item.viewType == UniversalAdapter.VIEW_TYPE_TEXT_CHECK
-                    || item.viewType == UniversalAdapter.VIEW_TYPE_ICON_TEXT_CHECK
-                    || item.viewType == UniversalAdapter.VIEW_TYPE_TEXT_SETTINGS
-                    || item.viewType == UniversalAdapter.VIEW_TYPE_CHECK
-                    || item.viewType == UniversalAdapter.VIEW_TYPE_CHECKRIPPLE) {
-                item.adaptiveLayout = true;
-            }
-        }
-        pengramTagRows(items);
     }
 
-    /**
-     * Привязать строки списка к ресурсам их заголовков. Переход из поиска тогда
-     * находит ровно ту строку, которую выбрали, даже если такой же текст есть
-     * в другом месте экрана.
-     */
-    private void pengramTagRows(ArrayList<UItem> items) {
-        if (searchTitleRes == null) {
-            searchTitleRes = new java.util.HashMap<>();
-            for (int[] entry : PengramSearchIndex.ITEMS) {
-                if (entry.length == 0) continue;
-                final String title = getString(entry[0]);
-                if (!TextUtils.isEmpty(title) && !title.startsWith("LOC_ERR")
-                        && !searchTitleRes.containsKey(title)) {
-                    searchTitleRes.put(title, entry[0]);
-                }
-            }
-        }
-        for (UItem item : items) {
-            if (item == null || item.id == 0 || item.object != null || TextUtils.isEmpty(item.text)) {
-                continue;
-            }
-            final Integer res = searchTitleRes.get(item.text.toString());
-            if (res != null) {
-                item.object = res;
-            }
-        }
-    }
 
-    /** Compact long explanations without adding another button or an extra dialog. */
-    private static String shortDescription(String text, int max) {
-        if (text.length() <= max) return text;
-        int end = text.lastIndexOf(' ', max);
-        if (end < max / 2) end = max;
-        return text.substring(0, end).trim() + "…";
-    }
 
-    private void compactSectionDescriptions(ArrayList<UItem> items) {
-        if (section == SECTION_ROOT || section == SECTION_ABOUT || section == SECTION_AI) return;
-        for (int i = 0; i < items.size(); i++) {
-            UItem item = items.get(i);
-            if ((item.viewType == UniversalAdapter.VIEW_TYPE_TEXT_CHECK
-                    || item.viewType == UniversalAdapter.VIEW_TYPE_ICON_TEXT_CHECK)
-                    && !TextUtils.isEmpty(item.subtext) && item.subtext.length() > 48) {
-                item.subtext = shortDescription(item.subtext.toString(), 40);
-            }
-            if (item.viewType == UniversalAdapter.VIEW_TYPE_SHADOW
-                    && !TextUtils.isEmpty(item.text) && item.text.length() > 150) {
-                items.set(i, UItem.asShadow(null));
-            }
-        }
-    }
+
 
     // ------------------------------------------------------------ сброс настроек
 
@@ -1192,7 +500,7 @@ public class PengramSettingsActivity extends UniversalFragment {
      * Таблица нужна кнопке «сбросить раздел»: она удаляет ровно эти ключи,
      * а всё остальное (другие разделы, состояние экранов) не трогает.
      */
-    private static String[] sectionKeys(int section) {
+    public static String[] sectionKeys(int section) {
         switch (section) {
             case SECTION_PROFILE:
                 return new String[]{"id*", "regDate*", "regTapText", "copyIdOnTap", "hidePhoneNumber", "originalName",
@@ -1252,17 +560,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         }
     }
 
-    /** красная кнопка внизу раздела: вернуть этот раздел к заводским значениям */
-    private void addResetRow(ArrayList<UItem> items) {
-        if (searchQuery != null || section == SECTION_ROOT || section == SECTION_ABOUT) {
-            return;
-        }
-        if (sectionKeys(section) == null) {
-            return;
-        }
-        items.add(UItem.asButton(BTN_RESET_SECTION, R.drawable.msg_reset, getString(R.string.PengramResetSection)).red());
-        items.add(UItem.asShadow(getString(R.string.PengramResetSectionInfo)));
-    }
 
     /** экран «О программе»: всё, что нужно приложить к баг-репорту */
     private void fillAbout(ArrayList<UItem> items) {
@@ -1287,8 +584,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     /** строки «О программе»: id раздаём по порядку, значение помним для копирования */
-    private static final int BTN_ABOUT_ROW_BASE = 8000;
-    private final android.util.SparseArray<CharSequence> aboutValues = new android.util.SparseArray<>();
     private int aboutRowIndex;
 
     /** строка «название — значение», по тапу значение уходит в буфер */
@@ -1303,27 +598,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         boolean get();
     }
 
-    private final android.util.SparseArray<BoolGetter> extraGetters = new android.util.SparseArray<>();
-    private final android.util.SparseArray<Runnable> extraToggles = new android.util.SparseArray<>();
 
-    /** переключатель настройки Telegram (не Pengram) */
-    private UItem tgCheck(int id, CharSequence text, BoolGetter getter, Runnable toggle) {
-        extraGetters.put(id, getter);
-        extraToggles.put(id, toggle);
-        return UItem.asCheck(id, text).setChecked(getter.get());
-    }
 
-    /** переключатель настройки Telegram с подписью */
-    private UItem tgCheckInfo(int id, CharSequence text, CharSequence subtext, BoolGetter getter, Runnable toggle) {
-        extraGetters.put(id, getter);
-        extraToggles.put(id, toggle);
-        return UItem.asButtonCheck(id, text, subtext).setChecked(getter.get());
-    }
 
-    /** переключатель флага «экономии» LiteMode */
-    private UItem liteCheck(int id, int flag, CharSequence text) {
-        return tgCheck(id, text, () -> LiteMode.isEnabled(flag), () -> LiteMode.toggleFlag(flag));
-    }
 
     /** системные эмодзи вместо телеграмных */
     private void toggleSystemEmoji() {
@@ -1516,225 +793,15 @@ public class PengramSettingsActivity extends UniversalFragment {
         return total + " · " + LocaleController.formatString(R.string.PengramAntiCrashLast, kind);
     }
 
-    private UItem check(String key, boolean def, CharSequence text) {
-        Integer id = boolIds.get(key);
-        if (id == null) {
-            id = BTN_GENERIC_BASE + boolKeys.size();
-            boolIds.put(key, id);
-            boolKeys.add(key);
-            boolDefaults.add(def);
-        }
-        return UItem.asCheck(id, text).setChecked(PengramConfig.getBool(key, def));
-    }
 
-    /** свитч с подписью — родная ячейка NotificationsCheckCell; иконка подбирается по ключу */
-    private UItem checkInfo(String key, boolean def, CharSequence text, CharSequence subtext) {
-        Integer id = boolIds.get(key);
-        if (id == null) {
-            id = BTN_GENERIC_BASE + boolKeys.size();
-            boolIds.put(key, id);
-            boolKeys.add(key);
-            boolDefaults.add(def);
-        }
-        final boolean value = PengramConfig.getBool(key, def);
-        final int icon = iconForKey(key);
-        if (icon != 0) {
-            return UItem.asIconButtonCheck(id, icon, text, subtext).setChecked(value);
-        }
-        return UItem.asButtonCheck(id, text, subtext).setChecked(value);
-    }
 
-    /** свитч с подписью и явной иконкой слева */
-    private UItem checkIcon(String key, boolean def, int icon, CharSequence text, CharSequence subtext) {
-        Integer id = boolIds.get(key);
-        if (id == null) {
-            id = BTN_GENERIC_BASE + boolKeys.size();
-            boolIds.put(key, id);
-            boolKeys.add(key);
-            boolDefaults.add(def);
-        }
-        return UItem.asIconButtonCheck(id, icon, text, subtext).setChecked(PengramConfig.getBool(key, def));
-    }
 
-    /**
-     * Иконка для переключателя с подписью. Без неё строки с заголовком и описанием
-     * выглядят одинаковыми «кирпичами», а глазу нужна зацепка, чтобы находить нужный пункт.
-     */
-    private static int iconForKey(String key) {
-        if (key == null) {
-            return 0;
-        }
-        switch (key) {
-            case PengramConfig.KEY_NO_ROUNDING: return R.drawable.msg_views;
-            case PengramConfig.KEY_TIME_SECONDS: return R.drawable.msg_contacts_time;
-            case PengramConfig.KEY_VIBRATION: return R.drawable.msg_tone_on;
-            case PengramConfig.KEY_SHOW_ACCOUNTS_SETTINGS: return R.drawable.msg_contacts;
-            case PengramConfig.KEY_ZALGO: return R.drawable.msg_text_outlined;
-            case PengramConfig.KEY_HIDE_SPONSORED: return R.drawable.msg_info;
-            case PengramConfig.KEY_REG_TAP_TEXT: return R.drawable.msg_calendar2;
-            case PengramConfig.KEY_GHOST_STORIES_WARN: return R.drawable.msg_media;
-            case PengramConfig.KEY_GHOST_SEND_DELAY: return R.drawable.msg_recent;
-            case PengramConfig.KEY_FORCE_SNOW: return R.drawable.msg_theme;
-            case PengramConfig.KEY_PENGUIN_TIPS: return R.drawable.msg_info;
-            case PengramConfig.KEY_PENGUIN_AUTO_SKIN: return R.drawable.msg_customize;
-            case PengramConfig.KEY_TRACK_FORWARD_BUTTON: return R.drawable.msg_forward;
-            case PengramConfig.KEY_TRACK_FORWARD_CAPTION: return R.drawable.msg_edit;
-            case PengramConfig.KEY_LYRICS_AUTO: return R.drawable.msg_download;
-            case PengramConfig.KEY_LYRICS_STRETCH: return R.drawable.msg_select;
-            case PengramConfig.KEY_LYRICS_SMOOTH: return R.drawable.msg_speed;
-            case PengramConfig.KEY_HEADER_LYRICS: return R.drawable.msg_played;
-            case PengramConfig.KEY_HEADER_LYRICS_MARQUEE: return R.drawable.msg_reorder;
-            case PengramConfig.KEY_FORWARD_LOCK: return R.drawable.msg_mini_lock3;
-            case PengramConfig.KEY_KEEP_FORMATTING: return R.drawable.msg_copy;
-            case PengramConfig.KEY_HIDE_TAIL: return R.drawable.msg_msgbubble3;
-            case PengramConfig.KEY_HIDE_EDITED_LABEL: return R.drawable.msg_edit;
-            case PengramConfig.KEY_FORCE_DELETE_FOR_ALL: return R.drawable.msg_delete;
-            case PengramConfig.KEY_HIDE_STORIES: return R.drawable.msg_media;
-            case PengramConfig.KEY_DIALOG_SENDER_AVATARS: return R.drawable.msg_openprofile;
-            case PengramConfig.KEY_PENGRAM_CARD: return R.drawable.msg_settings;
-            case org.telegram.messenger.PengramDeviceName.KEY_VERSION_ENABLED: return R.drawable.msg_info;
-            case PengramConfig.KEY_GLASS_SHEEN: return R.drawable.msg_theme;
-            case PengramConfig.KEY_GLASS_DRAG: return R.drawable.msg_reorder;
-            case PengramConfig.KEY_GLASS_RIM: return R.drawable.msg_customize;
-            case PengramConfig.KEY_SERVICE_JOIN_LEAVE_PROFILE: return R.drawable.msg_openprofile;
-            case PengramConfig.KEY_BUBBLE_GLASS: return R.drawable.msg_theme;
-            case PengramConfig.KEY_BUBBLE_RIM: return R.drawable.msg_customize;
-            case PengramConfig.KEY_INLINE_CALC: return R.drawable.msg_stats;
-            case PengramConfig.KEY_INLINE_CURRENCY: return R.drawable.msg_language;
-            case PengramConfig.KEY_INLINE_WEB_SEARCH: return R.drawable.msg_search;
-            default: return 0;
-        }
-    }
 
-    /** круглая галочка внутри раскрывающегося блока */
-    private UItem subCheck(String key, boolean def, CharSequence text) {
-        Integer id = boolIds.get(key);
-        if (id == null) {
-            id = BTN_GENERIC_BASE + boolKeys.size();
-            boolIds.put(key, id);
-            boolKeys.add(key);
-            boolDefaults.add(def);
-        }
-        return UItem.asRoundCheckbox(id, text).setChecked(PengramConfig.getBool(key, def)).setPad(1);
-    }
 
-    private int boolId(String key) {
-        Integer id = boolIds.get(key);
-        return id == null ? -1 : id;
-    }
 
-    /** раскрыт ли блок */
-    private boolean expanded(int group) {
-        if (searchRevealGroups) return true;
-        if (group == GROUP_MD3 || group == GROUP_MONET || group == GROUP_SNOW
-                || group == GROUP_TEXT || group == GROUP_EFFECTS || group == GROUP_SPY_ADVANCED
-                || group == GROUP_PROFILE_ID) {
-            return temporaryExpanded.contains(group);
-        }
-        return PengramConfig.getBool(expandedKey(group), false);
-    }
 
-    /** строка-переключатель «Показать ещё ▾» / «Свернуть ▴» под блоком */
-    private UItem moreButton(int group, CharSequence moreText) {
-        final boolean open = expanded(group);
-        return UItem.asShadowCollapseButton(BTN_COLLAPSE_BASE + group, open ? getString(R.string.PengramShowLess) : moreText)
-                .setCollapsed(!open)
-                .accent();
-    }
 
-    private UItem moreButton(int group) {
-        return moreButton(group, getString(R.string.PengramShowMore));
-    }
 
-    private boolean onGenericClick(UItem item, View view) {
-        final int index = item.id - BTN_GENERIC_BASE;
-        if (index < 0 || index >= boolKeys.size()) {
-            return false;
-        }
-        final String key = boolKeys.get(index);
-        final boolean value = PengramConfig.toggle(key, boolDefaults.get(index));
-        if (view instanceof TextCheckCell) {
-            ((TextCheckCell) view).setChecked(value);
-        } else if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
-            ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(value, true);
-        } else if (view instanceof org.telegram.ui.Cells.NotificationsCheckCell) {
-            ((org.telegram.ui.Cells.NotificationsCheckCell) view).setChecked(value);
-        }
-        // короткая тактильная отдача: переключение должно ощущаться, а не только выглядеть
-        AndroidUtilities.vibrateCursor(view);
-        // слой Material 3 меняет отрисовку чужих экранов — просим их перерисоваться
-        if (org.telegram.messenger.PengramDeviceName.KEY_VERSION_ENABLED.equals(key)) {
-            // версия читается при старте так же, как имя устройства
-            requestDeviceRestart();
-        }
-        if (PengramConfig.KEY_SETTINGS_SURFACE_GLASS.equals(key)
-                || PengramConfig.KEY_INPUT_GLASS.equals(key)
-                || PengramConfig.KEY_HEADER_GLASS.equals(key)
-                || PengramConfig.KEY_CHAT_HEADER_GLASS.equals(key)
-                || PengramConfig.KEY_CHAT_PINNED_GLASS.equals(key)
-                || PengramConfig.KEY_TAB_GLASS.equals(key)
-                || key.startsWith("tabBarGlass")) {
-            org.telegram.ui.Components.PengramGlassSkin.notifyChanged();
-        }
-        if (PengramConfig.KEY_TAB_GLASS.equals(key)) {
-            org.telegram.ui.MainTabsActivity.refreshPengramGlass();
-        } else if (PengramConfig.KEY_GLASS_SHEEN.equals(key)
-                || PengramConfig.KEY_GLASS_DRAG.equals(key)
-                || PengramConfig.KEY_GLASS_RIM.equals(key)) {
-            // блики и кант живут в слое панели — перерисовываем её сразу,
-            // без пересборки фона (она нужна только ползункам)
-            org.telegram.ui.MainTabsActivity.refreshPengramGlassOverlayOnly();
-        }
-        if (org.telegram.messenger.PengramLocalKeep.KEY_ENABLED.equals(key)
-                || org.telegram.messenger.PengramLocalKeep.KEY_LEFT_CHATS.equals(key)
-                || org.telegram.messenger.PengramLocalKeep.KEY_UNAVAILABLE_CHATS.equals(key)) {
-            // локальная копия меняет судьбу удалённых сообщений — открытые чаты
-            // должны перекраситься сразу, без перезахода
-            org.telegram.messenger.PengramHistory.notifyMarksChanged();
-            org.telegram.messenger.NotificationCenter.getGlobalInstance()
-                    .postNotificationName(org.telegram.messenger.NotificationCenter.dialogsNeedReload, true);
-        }
-        if (key.startsWith("md3")) {
-            org.telegram.messenger.PengramMD3.notifyChanged();
-            if (key.startsWith("md3Monet")) {
-                org.telegram.messenger.PengramMonet.update(getContext());
-            }
-            AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.NotificationCenter.getGlobalInstance()
-                    .postNotificationName(org.telegram.messenger.NotificationCenter.reloadInterface));
-        }
-        // список перестраиваем всегда и с анимацией: зависимые пункты
-        // должны выезжать/сворачиваться прямо при переключении
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
-        }
-        if (previewMessages != null) {
-            previewMessages.update();
-        }
-        if (historyPreview != null) {
-            historyPreview.update();
-        }
-        if (lyricsPreview != null) {
-            lyricsPreview.update();
-        }
-        if (bubbleStudioPreview != null) {
-            bubbleStudioPreview.update();
-        }
-        if (appearanceDialogPreview != null) {
-            appearanceDialogPreview.invalidate();
-        }
-        if (chatInterfaceDialogPreview != null) {
-            chatInterfaceDialogPreview.invalidate();
-        }
-        if (key.startsWith("bubble") || PengramConfig.KEY_HIDE_TAIL.equals(key)
-                || PengramConfig.KEY_SERVICE_JOIN_LEAVE_PROFILE.equals(key)) {
-            org.telegram.messenger.NotificationCenter.getGlobalInstance()
-                    .postNotificationName(org.telegram.messenger.NotificationCenter.reloadInterface);
-        }
-        if (md3Preview != null) {
-            md3Preview.update();
-        }
-        return true;
-    }
 
     private CharSequence monetStrengthName() {
         switch (org.telegram.messenger.PengramMonet.strength()) {
@@ -1763,10 +830,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 });
     }
 
-    /** «Вкл» / «Выкл» справа в строке раздела */
-    private CharSequence onOff(boolean value) {
-        return getString(value ? R.string.PengramValueOn : R.string.PengramValueOff);
-    }
 
     /**
      * Состояние раздела «Текст песни».
@@ -1946,12 +1009,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         return count <= 0 ? "" : LocaleController.formatPluralString("PengramHiddenItems", count);
     }
 
-    /** перерисовать список настроек (вызывается, когда дочитались фоновые счётчики) */
-    private void refreshList() {
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
-        }
-    }
 
     /** «Вкл · 128» — сколько всего сохранено */
     private CharSequence spySectionValue() {
@@ -2250,7 +1307,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private org.telegram.ui.Components.PengramTabsMockView tabsMockView;
     private org.telegram.ui.Components.PengramTypingPreviewView typingPreview;
     private org.telegram.ui.Components.PengramFontPreviewView fontPreview;
-    private org.telegram.ui.Components.PengramMD3PreviewView md3Preview;
 
     private void applyTabsNow() {
         try {
@@ -2626,87 +1682,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         return 1;
     }
 
-    /** имя устройства читается при старте приложения — предлагаем перезапуск */
-    private void requestDeviceRestart() {
-        final Context context = getContext();
-        if (context == null) {
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
-        builder.setTitle(getString(R.string.PengramDeviceRestartTitle));
-        builder.setMessage(getString(R.string.PengramDeviceRestartInfo));
-        builder.setPositiveButton(getString(R.string.PengramDeviceRestartButton), (d, w) ->
-                org.telegram.messenger.PengramDeviceName.restartApp(
-                        org.telegram.messenger.ApplicationLoader.applicationContext));
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
 
-    /** перестроить список строк: значения в подписях могли измениться */
-    private void refreshRows() {
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
-        }
-    }
 
-    private void showChoicePicker(CharSequence title, CharSequence[] options, int selected, Utilities.Callback<Integer> onSelected) {
-        showChoicePicker(title, options, null, selected, onSelected);
-    }
 
-    /**
-     * Тот же выбор, но с подписью под каждой строкой — она и служит бейджем
-     * устройства («iPhone · iOS 18.4»), чтобы тип заявленного девайса был
-     * виден прямо в списке, а не угадывался по названию модели.
-     */
-    private void showChoicePicker(CharSequence title, CharSequence[] options, CharSequence[] subtitles,
-                                  int selected, Utilities.Callback<Integer> onSelected) {
-        final Context context = getContext();
-        if (context == null) {
-            return;
-        }
-        final org.telegram.ui.ActionBar.BottomSheet.Builder builder =
-                new org.telegram.ui.ActionBar.BottomSheet.Builder(context, false, getResourceProvider());
-        builder.setTitle(title, true);
-
-        // Прокручиваемый список: длинные перечни (модели устройства, версии)
-        // раньше обрезались по нижней границе шторки — до «Своего» было не добраться.
-        final org.telegram.ui.Components.PengramSheetList sheetList =
-                new org.telegram.ui.Components.PengramSheetList(context);
-        final org.telegram.ui.Cells.RadioColorCell[] cells = new org.telegram.ui.Cells.RadioColorCell[options.length];
-        for (int a = 0; a < options.length; ++a) {
-            final int index = a;
-            cells[a] = new org.telegram.ui.Cells.RadioColorCell(context, getResourceProvider());
-            cells[a].setPadding(dp(4), 0, dp(4), 0);
-            cells[a].setCheckColor(Theme.getColor(Theme.key_radioBackground, getResourceProvider()), Theme.getColor(Theme.key_dialogRadioBackgroundChecked, getResourceProvider()));
-            if (subtitles != null && a < subtitles.length && subtitles[a] != null) {
-                cells[a].setTextAndText2AndValue(options[a], subtitles[a], selected == a);
-            } else {
-                cells[a].setTextAndValue(options[a], selected == a);
-            }
-            cells[a].setBackground(Theme.getSelectorDrawable(false));
-            cells[a].setOnClickListener(v -> {
-                for (int b = 0; b < cells.length; ++b) {
-                    cells[b].setChecked(b == index, true);
-                }
-                // Закрываем именно этот picker до callback. Иначе callback успевает открыть
-                // следующий диалог, а отложенный dismiss закрывает уже его.
-                try {
-                    if (visibleDialog != null) {
-                        visibleDialog.dismiss();
-                    }
-                } catch (Throwable ignore) {}
-                onSelected.run(index);
-                if (listView != null && listView.adapter != null) {
-                    listView.adapter.update(true);
-                }
-            });
-            // высоту строки считает сама ячейка: у неё бывает вторая строка
-            // (бейдж устройства), и фиксированные 50dp её обрезали
-            sheetList.addRow(cells[a], 0);
-        }
-        builder.setCustomView(sheetList);
-        showDialog(builder.create());
-    }
 
     private void showKeepDaysPicker() {
         final CharSequence[] options = new CharSequence[KEEP_DAYS.length];
@@ -2814,7 +1792,6 @@ public class PengramSettingsActivity extends UniversalFragment {
         builder.show();
     }
 
-    private static final int REQUEST_PICK_BACKUP = 4711;
 
     /** системный выбор файла — так .pen открывается откуда угодно, хоть из Избранного */
     private void pickBackupFile() {
@@ -5874,17 +4851,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     }
 
     @Override
-    protected void onClick(UItem item, View view, int position, float x, float y) {
-        boolean updateAll = false;
-        // «О программе»: тап по любой строке кладёт её значение в буфер
-        if (item.id >= BTN_ABOUT_ROW_BASE && aboutValues.indexOfKey(item.id) >= 0) {
-            final CharSequence value = aboutValues.get(item.id);
-            if (!TextUtils.isEmpty(value)) {
-                AndroidUtilities.addToClipboard(value.toString());
-                BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
-            }
-            return;
-        }
+    protected boolean onSectionRange(UItem item, View view) {
         // выбор скина пингвина — применяется мгновенно, прямо на превью сверху
         if (item.id >= BTN_SKIN_BASE && item.id < BTN_SKIN_BASE + PengramConfig.SKIN_COUNT) {
             PengramConfig.setPenguinSkin(item.id - BTN_SKIN_BASE);
@@ -5892,131 +4859,20 @@ public class PengramSettingsActivity extends UniversalFragment {
             if (listView != null && listView.adapter != null) {
                 listView.adapter.update(true);
             }
-            return;
+            return true;
         }
-        if (item.id >= BTN_SEARCH_HISTORY_BASE && item.id < BTN_SEARCH_HISTORY_BASE + SEARCH_HISTORY_LIMIT) {
-            final int index = item.id - BTN_SEARCH_HISTORY_BASE;
-            if (index >= 0 && index < recentSearchEntries.size()) {
-                pengramOpenSearchEntry(recentSearchEntries.get(index));
-            }
-            return;
-        }
-        if (item.id == BTN_SEARCH_HISTORY_CLEAR) {
-            confirmClearSearchHistory();
-            return;
-        }
-        if (item.id >= BTN_SEARCH_QUICK_SECTION_BASE && item.id < BTN_SEARCH_QUICK_SECTION_BASE + 100) {
-            final int targetSec = item.id - BTN_SEARCH_QUICK_SECTION_BASE;
-            presentFragment(new PengramSettingsActivity(targetSec));
-            return;
-        }
-        if (item.id >= BTN_SEARCH_BASE && item.id < BTN_SEARCH_HISTORY_BASE
-                && item.id - BTN_SEARCH_BASE < searchResults.size()) {
-            pengramOpenSearchEntry(searchResults.get(item.id - BTN_SEARCH_BASE));
-            return;
-        }
+
         if (item.id == BTN_PENGUIN_FLIP || item.id == BTN_PENGUIN_DANCE || item.id == BTN_PENGUIN_STRAIGHTEN) {
             if (headerView != null) {
                 headerView.doAction(item.id);
             }
-            return;
+            return true;
         }
+
         if (onAIClick(item)) {
-            return;
+            return true;
         }
-        final Runnable extraToggle = extraToggles.get(item.id);
-        if (extraToggle != null) {
-            extraToggle.run();
-            final BoolGetter getter = extraGetters.get(item.id);
-            if (view instanceof TextCheckCell && getter != null) {
-                ((TextCheckCell) view).setChecked(getter.get());
-            } else if (listView != null && listView.adapter != null) {
-                listView.adapter.update(true);
-            }
-            if (PengramConfig.isVibrationEnabled() && view != null) {
-                try {
-                    view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-                } catch (Throwable ignore) {
-                }
-            }
-            return;
-        }
-        if (item.id >= BTN_COLLAPSE_BASE && item.id < BTN_COLLAPSE_BASE + 100) {
-            searchRevealGroups = false;
-            final int group = item.id - BTN_COLLAPSE_BASE;
-            if (group == GROUP_MD3 || group == GROUP_MONET || group == GROUP_SNOW
-                    || group == GROUP_TEXT || group == GROUP_EFFECTS || group == GROUP_SPY_ADVANCED
-                    || group == GROUP_PROFILE_ID) {
-                if (!temporaryExpanded.add(group)) temporaryExpanded.remove(group);
-            } else {
-                PengramConfig.setBool(expandedKey(group), !expanded(group));
-            }
-            if (listView != null && listView.adapter != null) {
-                listView.adapter.update(true);
-            }
-            return;
-        }
-        if (item.id >= BTN_GENERIC_BASE && onGenericClick(item, view)) {
-            if (item.id == boolId(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION)
-                    && PengramConfig.isLocalVoiceTranscription()) {
-                pengramEnsureSpeechModels();
-            }
-            if (item.id == boolId(PengramConfig.KEY_TAB_CONTACTS) || item.id == boolId(PengramConfig.KEY_TAB_CALLS)
-                    || item.id == boolId(PengramConfig.KEY_TAB_SETTINGS) || item.id == boolId(PengramConfig.KEY_TAB_PROFILE)) {
-                applyTabsNow();
-            }
-            if (item.id == boolId(PengramConfig.KEY_PREMIUM_STATUS)) {
-                getUserConfig().pengramApplyLocalPremiumStatus();
-            }
-            if (item.id == boolId(PengramConfig.KEY_ZALGO)) {
-                // чистим уже загруженные имена и названия, иначе эффект был бы виден только после перезапуска
-                getMessagesController().pengramApplyZalgoFilter();
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
-                // описание самой настройки тоже подчиняется фильтру: включено — ровный текст,
-                // выключено — слово «Zalgo» снова написано зальго-символами
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            }
-            if (item.id == boolId(PengramConfig.KEY_HIDE_SHARE_PHONE_OPTION) || item.id == boolId(PengramConfig.KEY_ANTICRASH_JOURNAL) || item.id == boolId(PengramConfig.KEY_DIALOG_SENDER_AVATARS)) {
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                if (item.id == boolId(PengramConfig.KEY_DIALOG_SENDER_AVATARS)) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-                }
-            }
-            if (item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_NAME)
-                    || item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_JPEG)
-                    || item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_WATERMARK)) {
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            }
-            if (item.id == boolId(PengramConfig.KEY_BACKGROUND_MODE)) {
-                org.telegram.messenger.PengramBackgroundService.update(getContext());
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            } else if (item.id == boolId(org.telegram.messenger.PengramLocalKeep.KEY_ENABLED)
-                    || item.id == boolId(PengramConfig.KEY_DELETED_REPLY_QUOTE)
-                    || item.id == boolId(PengramConfig.KEY_FADE_DELETED)) {
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            } else if (item.id == boolId(PengramConfig.KEY_DISABLE_VOICE_PROXIMITY)) {
-                org.telegram.messenger.MediaController.getInstance().onPengramProximitySettingChanged();
-            } else if (item.id == boolId(PengramConfig.KEY_CALL_RECORDING)) {
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            } else if (item.id == boolId(PengramConfig.KEY_PLAYER_FAVORITES)) {
-                org.telegram.messenger.PengramMusicFavorites.notifyServiceChanged();
-                final org.telegram.messenger.MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
-                NotificationCenter.getInstance(currentAccount).postNotificationName(
-                        NotificationCenter.messagePlayingPlayStateChanged, playing != null ? playing.getId() : 0);
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            } else if (item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_FULL_PLAYER)
-                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_MINI_PLAYER)
-                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_CHAT_LIST)
-                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_NOTIFICATION)) {
-                org.telegram.messenger.PengramMusicFavorites.notifyServiceChanged();
-                final org.telegram.messenger.MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
-                NotificationCenter.getInstance(currentAccount).postNotificationName(
-                        NotificationCenter.messagePlayingPlayStateChanged, playing != null ? playing.getId() : 0);
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            }
-            return;
-        }
+
         if (item.id >= BTN_VOICE_BASE && item.id <= BTN_VOICE_BASE + PengramVoiceChanger.MODE_MAX) {
             PengramConfig.setVoiceChangerMode(item.id - BTN_VOICE_BASE);
             PengramVoiceChanger.reset();
@@ -6026,12 +4882,19 @@ public class PengramSettingsActivity extends UniversalFragment {
             if (listView != null && listView.adapter != null) {
                 listView.adapter.update(true);
             }
-            return;
+            return true;
         }
+
         if (item.id >= BTN_QUICK_ACTION_BASE && item.id < BTN_QUICK_ACTION_BASE + PengramConfig.QUICK_ACTION_LIMIT) {
             editQuickAction(item.id - BTN_QUICK_ACTION_BASE, false);
-            return;
+            return true;
         }
+        return false;
+    }
+
+    @Override
+    protected boolean onSectionSwitch(UItem item) {
+        boolean updateAll = false;
         switch (item.id) {
             case BTN_VOICE_GAIN_MAXIMUM: {
                 PengramConfig.setVoiceGainPreset(PengramConfig.VOICE_GAIN_OVERLOAD);
@@ -7537,44 +6400,74 @@ public class PengramSettingsActivity extends UniversalFragment {
                 }
                 break;
         }
-        if (previewView != null) {
-            previewView.update();
-        }
-        if (previewMessages != null) {
-            previewMessages.update();
-        }
-        if (updateAll && listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
-        }
+        return updateAll;
     }
 
     @Override
-    public void onPause() {
-        super.onPause();
-        org.telegram.ui.Components.PengramVoiceAmbiencePlayer.stop();
-        if (headerView != null) {
-            headerView.setPaused(true);
-        }
-        if (headerViewCompact != null) {
-            headerViewCompact.setPaused(true);
-        }
+    protected void onGenericToggled(UItem item, View view) {
+            if (item.id == boolId(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION)
+                    && PengramConfig.isLocalVoiceTranscription()) {
+                pengramEnsureSpeechModels();
+            }
+            if (item.id == boolId(PengramConfig.KEY_TAB_CONTACTS) || item.id == boolId(PengramConfig.KEY_TAB_CALLS)
+                    || item.id == boolId(PengramConfig.KEY_TAB_SETTINGS) || item.id == boolId(PengramConfig.KEY_TAB_PROFILE)) {
+                applyTabsNow();
+            }
+            if (item.id == boolId(PengramConfig.KEY_PREMIUM_STATUS)) {
+                getUserConfig().pengramApplyLocalPremiumStatus();
+            }
+            if (item.id == boolId(PengramConfig.KEY_ZALGO)) {
+                // чистим уже загруженные имена и названия, иначе эффект был бы виден только после перезапуска
+                getMessagesController().pengramApplyZalgoFilter();
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
+                // описание самой настройки тоже подчиняется фильтру: включено — ровный текст,
+                // выключено — слово «Zalgo» снова написано зальго-символами
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            }
+            if (item.id == boolId(PengramConfig.KEY_HIDE_SHARE_PHONE_OPTION) || item.id == boolId(PengramConfig.KEY_ANTICRASH_JOURNAL) || item.id == boolId(PengramConfig.KEY_DIALOG_SENDER_AVATARS)) {
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                if (item.id == boolId(PengramConfig.KEY_DIALOG_SENDER_AVATARS)) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+                }
+            }
+            if (item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_NAME)
+                    || item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_JPEG)
+                    || item.id == boolId(org.telegram.ui.Components.PengramQuoteMaker.KEY_WATERMARK)) {
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            }
+            if (item.id == boolId(PengramConfig.KEY_BACKGROUND_MODE)) {
+                org.telegram.messenger.PengramBackgroundService.update(getContext());
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            } else if (item.id == boolId(org.telegram.messenger.PengramLocalKeep.KEY_ENABLED)
+                    || item.id == boolId(PengramConfig.KEY_DELETED_REPLY_QUOTE)
+                    || item.id == boolId(PengramConfig.KEY_FADE_DELETED)) {
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            } else if (item.id == boolId(PengramConfig.KEY_DISABLE_VOICE_PROXIMITY)) {
+                org.telegram.messenger.MediaController.getInstance().onPengramProximitySettingChanged();
+            } else if (item.id == boolId(PengramConfig.KEY_CALL_RECORDING)) {
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            } else if (item.id == boolId(PengramConfig.KEY_PLAYER_FAVORITES)) {
+                org.telegram.messenger.PengramMusicFavorites.notifyServiceChanged();
+                final org.telegram.messenger.MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
+                NotificationCenter.getInstance(currentAccount).postNotificationName(
+                        NotificationCenter.messagePlayingPlayStateChanged, playing != null ? playing.getId() : 0);
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            } else if (item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_FULL_PLAYER)
+                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_MINI_PLAYER)
+                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_CHAT_LIST)
+                    || item.id == boolId(PengramConfig.KEY_PLAYER_FAV_SHOW_NOTIFICATION)) {
+                org.telegram.messenger.PengramMusicFavorites.notifyServiceChanged();
+                final org.telegram.messenger.MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
+                NotificationCenter.getInstance(currentAccount).postNotificationName(
+                        NotificationCenter.messagePlayingPlayStateChanged, playing != null ? playing.getId() : 0);
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            }
+            return;
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        final boolean searching = searchQuery != null;
-        if (headerView != null) {
-            headerView.setPaused(searching);
-        }
-        if (headerViewCompact != null) {
-            headerViewCompact.setPaused(searching);
-        }
-        // значения справа в строках разделов могли измениться на вложенном экране
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(!searching);
-        }
-    }
+
+
 
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
@@ -7619,55 +6512,9 @@ public class PengramSettingsActivity extends UniversalFragment {
         return true;
     }
 
-    private void openLink(String username) {
-        if (getContext() == null) {
-            return;
-        }
-        Browser.openUrl(getContext(), "https://t.me/" + username);
-    }
 
-    /** поделиться ссылкой через выбор чата внутри Telegram */
-    private void shareLink(String url) {
-        if (getContext() == null) {
-            return;
-        }
-        try {
-            showDialog(new org.telegram.ui.Components.ShareAlert(getContext(), null, url, false, url, false));
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
 
-    private void showTextDialog(String title, String current, String hint, Utilities.Callback<String> onDone) {
-        showTextDialog(title, current, hint, getString(R.string.Save), onDone);
-    }
 
-    private void showTextDialog(String title, String current, String hint, String button, Utilities.Callback<String> onDone) {
-        final Context context = getContext();
-        if (context == null) {
-            return;
-        }
-        final EditTextBoldCursor editText = new EditTextBoldCursor(context);
-        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        editText.setText(current);
-        editText.setHint(hint);
-        editText.setSingleLine(true);
-        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
-        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, getResourceProvider()));
-        editText.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
-        editText.setBackgroundDrawable(null);
-        editText.setPadding(dp(22), dp(8), dp(22), dp(8));
-        if (current != null) {
-            editText.setSelection(current.length());
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(title);
-        builder.setView(editText);
-        builder.setPositiveButton(button, (d, w) -> onDone.run(editText.getText().toString()));
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
 
 
     // ------------------------------------------------------------ AI-сервисы

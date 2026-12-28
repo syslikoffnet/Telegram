@@ -46,7 +46,7 @@ def main() -> None:
     preview = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTypingPreviewView.java")
     require(preview, "PengramTypingEffects.clearGlyphsOnly(input);", "PengramTypingPreviewView")
 
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java")
     forbid(settings, "if (inputStyle != PengramConfig.INPUT_ANIM_NONE) {\n                items.add(tgCheck(BTN_CURSOR_SMOOTH", "PengramSettingsActivity")
     require(settings, "BTN_CHAT_ENTER_STYLE", "PengramSettingsActivity")
 
