@@ -20,11 +20,13 @@ chat_activity = (java / 'ui/ChatActivity.java').read_text()
 user_cell = (java / 'ui/Cells/UserCell.java').read_text()
 search_cell = (java / 'ui/Cells/ProfileSearchCell.java').read_text()
 profile_activity = (java / 'ui/ProfileActivity.java').read_text()
+dialogs_activity = (java / 'ui/DialogsActivity.java').read_text()
 en = (root / 'TMessagesProj/src/main/res/values/strings.xml').read_text()
 ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
 
 server_dir = root / 'server/pengram-badges'
 server_py = (server_dir / 'server.py').read_text()
+badge_tool = (server_dir / 'badge-tool.sh').read_text()
 seed = (server_dir / 'badges.seed.json').read_text()
 deploy = (server_dir / 'deploy.sh').read_text()
 unit = (server_dir / 'pengram-badges.service').read_text()
@@ -93,6 +95,34 @@ assert '18080' in readme
 assert not (server_dir / 'admin.token').exists()
 assert not (server_dir / 'data.json').exists()
 assert 'data.json' in gitignore and 'admin.token' in gitignore
+
+# --- защита от подделки и мгновенные обновления ----------------------------------
+assert 'public static void maybeRefresh()' in badges
+assert 'MIN_REFRESH_INTERVAL_MS = 60_000L' in badges
+assert 'org.telegram.messenger.PengramBadges.maybeRefresh();' in dialogs_activity
+assert 'org.telegram.messenger.PengramBadges.maybeRefresh();' in profile_activity
+# fail-closed подпись: клиент не применяет payload без валидной RSA-подписи
+assert 'SHA256withRSA' in badges
+assert 'PUBLIC_KEY_B64' in badges
+assert 'verifySignature' in badges
+assert 'X-Pengram-Badges-Signature' in badges
+assert 'rejected unsigned payload' in badges
+# сервер подписывает тем же заголовком (SHA256withRSA, ключ только на сервере)
+assert 'X-Pengram-Badges-Signature' in server_py
+assert 'def sign_payload(raw)' in server_py
+assert '_SHA256_DIGESTINFO' in server_py
+assert 'SIGNING_KEY_FILE' in server_py
+assert 'signing-key.pem' in gitignore
+assert 'signing-key.pem' in deploy
+# троттлинг чужих админ-токенов и таймаут сокета
+assert '_admin_fails' in server_py
+assert 'settimeout(15)' in server_py
+# выдача одной командой на сервере
+assert 'pengram-badge grant' in readme or 'pengram-badge grant' in deploy
+assert 'grant' in badge_tool and 'revoke' in badge_tool
+# аудит отрисовки: градиент чипа в локальных координатах, пузырь не шире нарисованного
+assert 'new LinearGradient(0, 0, w, h' in badges
+assert '(!viaBot || currentNameStatus != null)' in message_cell
 
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

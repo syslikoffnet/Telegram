@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
+import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -18,6 +19,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -43,10 +48,17 @@ public final class PengramBadges {
     private static final String API_BASE = "http://95.163.84.18:18080";
     private static final String API_PROFILES = "/api/v1/profiles";
 
+    // Публичный RSA-2048 ключ сервера (SubjectPublicKeyInfo, base64 DER).
+    // Приватная пара лежит только на сервере (signing-key.pem): подделать
+    // подпись без неё нельзя, поэтому HTTP-транспорт не даёт MITM-инъекций.
+    private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv7HM3yKWqvkdWUp65GMe5DFlQXl+mK7/+MzZ2m7hwIgxYpV+XAbjhn0oPXXPcMvDkAAuHzNaXfl5BkWf6dTdP+PwQtP+I4WVNVcAVeeB2A8R2Y1g1kOG9WhRPL01QRTpIsAu7xKvoHfg8zfC9N/E6DilHm6PnT1OGfIma4XC2QAfgiTFPAR4/5cZZg5NGI/NuCQEheLgmEwfF2hAR4b1wrX8acr7dLPjiVFfgz5FJbslGAUCEu6150P3m3LbaPIZy275bD4wv1BJxwKM89We/yM85ks/m3BzMUkbpKVnVkn72etsEeL0H8FxOdvtW7QTRBom6/b7dp6kacp27kuxLQIDAQAB";
+    private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
+
     private static final String STORAGE_JSON = "pengramBadgesJson";
     private static final String STORAGE_ETAG = "pengramBadgesEtag";
+    private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
-    private static final long FETCH_TTL_MS = 6L * 60L * 60L * 1000L;
+    private static final long MIN_REFRESH_INTERVAL_MS = 60_000L;
     private static final int MAX_PAYLOAD = 512 * 1024;
 
     public static class BadgeDef {
@@ -72,17 +84,31 @@ public final class PengramBadges {
 
     public static void init() {
         loadCached();
+        maybeRefresh();
+    }
+
+    /** Лёгкая проверка свежести: не чаще раза в минуту, дальше — ETag/304. */
+    public static void maybeRefresh() {
         final long lastFetch = parseLong(PengramConfig.getStringValue(STORAGE_FETCH_AT, "0"));
-        if (System.currentTimeMillis() - lastFetch > FETCH_TTL_MS) {
+        if (System.currentTimeMillis() - lastFetch > MIN_REFRESH_INTERVAL_MS) {
             refreshAsync();
         }
     }
 
     private static void loadCached() {
         final String json = PengramConfig.getStringValue(STORAGE_JSON, "");
-        if (!TextUtils.isEmpty(json)) {
-            applyPayload(json);
+        if (TextUtils.isEmpty(json)) {
+            return;
         }
+        // Кэш проверяем так же строго, как сеть: подпись не сошлась — не верим.
+        final String signature = PengramConfig.getStringValue(STORAGE_SIGNATURE, "");
+        if (!verifySignature(json.getBytes(StandardCharsets.UTF_8), signature)) {
+            PengramConfig.setStringValue(STORAGE_JSON, "");
+            PengramConfig.setStringValue(STORAGE_SIGNATURE, "");
+            PengramConfig.setStringValue(STORAGE_ETAG, "");
+            return;
+        }
+        applyPayload(json);
     }
 
     public static List<BadgeDef> getBadges(long userId) {
@@ -183,16 +209,25 @@ public final class PengramBadges {
                 if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
                     PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
                 } else if (code == HttpURLConnection.HTTP_OK) {
-                    final String body = readBody(connection.getInputStream());
-                    if (!TextUtils.isEmpty(body) && applyPayload(body)) {
-                        PengramConfig.setStringValue(STORAGE_JSON, body);
-                        final String newEtag = connection.getHeaderField("ETag");
-                        PengramConfig.setStringValue(STORAGE_ETAG, newEtag != null ? newEtag : "");
-                        PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
-                        synchronized (chipCache) {
-                            chipCache.clear();
+                    final byte[] bodyBytes = readBodyBytes(connection.getInputStream());
+                    final String signature = connection.getHeaderField(SIGNATURE_HEADER);
+                    // Fail-closed: без валидной подписи сервера payload не
+                    // применяется и не кэшируется.
+                    if (bodyBytes.length > 0 && verifySignature(bodyBytes, signature)) {
+                        final String body = new String(bodyBytes, StandardCharsets.UTF_8);
+                        if (applyPayload(body)) {
+                            PengramConfig.setStringValue(STORAGE_JSON, body);
+                            PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
+                            final String newEtag = connection.getHeaderField("ETag");
+                            PengramConfig.setStringValue(STORAGE_ETAG, newEtag != null ? newEtag : "");
+                            PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
+                            synchronized (chipCache) {
+                                chipCache.clear();
+                            }
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                         }
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+                    } else {
+                        FileLog.e("PengramBadges: rejected unsigned payload");
                     }
                 }
             } catch (Exception e) {
@@ -208,7 +243,7 @@ public final class PengramBadges {
         thread.start();
     }
 
-    private static String readBody(InputStream in) throws Exception {
+    private static byte[] readBodyBytes(InputStream in) throws Exception {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final byte[] buffer = new byte[8192];
         int total = 0;
@@ -220,7 +255,23 @@ public final class PengramBadges {
             }
             out.write(buffer, 0, read);
         }
-        return out.toString("UTF-8");
+        return out.toByteArray();
+    }
+
+    private static boolean verifySignature(byte[] data, String signatureB64) {
+        if (data == null || TextUtils.isEmpty(signatureB64)) {
+            return false;
+        }
+        try {
+            final java.security.PublicKey publicKey = KeyFactory.getInstance("RSA")
+                    .generatePublic(new X509EncodedKeySpec(Base64.decode(PUBLIC_KEY_B64, Base64.DEFAULT)));
+            final Signature signature = Signature.getInstance("SHA256withRSA");
+            signature.initVerify(publicKey);
+            signature.update(data);
+            return signature.verify(Base64.decode(signatureB64, Base64.DEFAULT));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Парсит payload сервера в снапшот словарей; true при успехе. */
@@ -416,13 +467,18 @@ public final class PengramBadges {
                 return;
             }
             if (gradient == null || gradientW != w || gradientH != h) {
-                gradient = new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom, def.color, def.color2, Shader.TileMode.CLAMP);
+                // Градиент в локальных координатах: чип кэшируется и ездит
+                // по экрану — абсолютные координаты дали бы сдвиг цвета.
+                gradient = new LinearGradient(0, 0, w, h, def.color, def.color2, Shader.TileMode.CLAMP);
                 gradientW = w;
                 gradientH = h;
             }
             backgroundPaint.setShader(gradient);
             final float radius = h * 0.34f;
-            canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, radius, radius, backgroundPaint);
+            canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            canvas.drawRoundRect(0, 0, w, h, radius, radius, backgroundPaint);
+            canvas.restore();
             strokePaint.setAlpha(alpha);
             canvas.drawRoundRect(bounds.left + 0.5f, bounds.top + 0.5f, bounds.right - 0.5f, bounds.bottom - 0.5f, radius, radius, strokePaint);
 

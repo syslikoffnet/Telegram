@@ -16858,7 +16858,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     nameWidth += dp(4 + 12 + 4);
                 }
                 // [Pengram] серверные бейджи отправителя расширяют пузырь
-                if (currentUser != null) {
+                if (currentUser != null && (!viaBot || currentNameStatus != null)) {
                     final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentUser.id, dp(16));
                     if (pengramBadgeWidth > 0) {
                         nameWidth += pengramBadgeWidth + dp(4);

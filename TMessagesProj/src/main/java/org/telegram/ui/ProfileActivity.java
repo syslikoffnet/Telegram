@@ -10727,6 +10727,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        // [Pengram] бейджи: лёгкая проверка свежести при открытии профиля
+        org.telegram.messenger.PengramBadges.maybeRefresh();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }

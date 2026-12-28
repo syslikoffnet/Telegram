@@ -36,6 +36,26 @@ if [ ! -f "$DEST/admin.token" ]; then
   chmod 600 "$DEST/admin.token"
   echo "    admin.token создан"
 fi
+echo "==> Ключ подписи payload (signing-key.pem)"
+if [ ! -f "$DEST/signing-key.pem" ]; then
+  if [ -f "$SRC_DIR/signing-key.pem" ]; then
+    cp -f "$SRC_DIR/signing-key.pem" "$DEST/signing-key.pem"
+    echo "    signing-key.pem скопирован из папки деплоя"
+  else
+    echo "    ВНИМАНИЕ: signing-key.pem не найден рядом с server.py!"
+    echo "    Генерирую временную пару. Клиент примет подписи только"
+    echo "    после встраивания этого публичного ключа в сборку:"
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$DEST/signing-key.pem"
+    echo "    Публичный ключ (base64 DER) — отправить разработчику:"
+    openssl rsa -in "$DEST/signing-key.pem" -pubout -outform DER 2>/dev/null | base64 -w0
+    echo
+  fi
+fi
+chmod 600 "$DEST/signing-key.pem" 2>/dev/null || true
+cp -f "$SRC_DIR/badge-tool.sh" "$DEST/badge-tool.sh"
+chmod +x "$DEST/badge-tool.sh"
+ln -sf "$DEST/badge-tool.sh" /usr/local/bin/pengram-badge
+
 chown -R "$SVC_USER:$SVC_USER" "$DEST"
 chmod 600 "$DEST/admin.token" 2>/dev/null || true
 
@@ -59,6 +79,7 @@ echo "================================================================"
 echo " ГОТОВО. Сервер бейджей Pengram запущен на порту $PORT"
 echo " Публичный API:  http://<IP_сервера>:$PORT/api/v1/profiles"
 echo " Токен админа:   $TOKEN"
+echo " Выдача бейджей: pengram-badge grant <userId> <badgeId> [badgeId...]"
 echo " (лежит в $DEST/admin.token — никому не отдавать!)"
 echo
 echo " Не забудьте в панели хостера добавить проброс NAT:"

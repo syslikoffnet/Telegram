@@ -62,6 +62,7 @@ MAX_BADGES_PER_USER = 8
 MAX_BODY = 64 * 1024
 
 _lock = threading.Lock()
+_admin_fails = {}  # ip -> (count, last_ts): троттлинг чужих токенов
 _data = None
 _data_mtime = 0.0
 
@@ -126,6 +127,103 @@ def etag_of(raw):
     return '"' + hashlib.sha256(raw).hexdigest() + '"'
 
 
+# --- RSA-подпись payload (SHA256withRSA, PKCS#1 v1.5, чистый stdlib) -------
+# Приватный ключ живёт только на сервере (signing-key.pem). Клиент вшит
+# публичным ключом и отклоняет payload без валидной подписи (fail-closed):
+# подделать ответ с чужого адреса/MITM невозможно даже при голом HTTP.
+import base64 as _b64
+
+SIGNING_KEY_FILE = os.path.join(HERE, "signing-key.pem")
+SIGNATURE_HEADER = "X-Pengram-Badges-Signature"
+_SHA256_DIGESTINFO = bytes.fromhex("3031300d060960864801650304020105000420")
+_signing_key = None            # (n, d, klen) или None, если ключа нет
+_signing_key_mtime = 0.0
+_signature_cache = {}          # etag -> подпись base64 (подпись дорогая — кэшируем)
+
+
+def _der_read_len(data, i):
+    first = data[i]
+    i += 1
+    if first < 0x80:
+        return first, i
+    count = first & 0x7F
+    value = 0
+    for _ in range(count):
+        value = (value << 8) | data[i]
+        i += 1
+    return value, i
+
+
+def _der_read_tlv(data, i):
+    tag = data[i]
+    length, j = _der_read_len(data, i + 1)
+    return tag, data[j:j + length], j + length
+
+
+def _der_children(data):
+    out = []
+    i = 0
+    while i < len(data):
+        tag, value, i = _der_read_tlv(data, i)
+        out.append((tag, value))
+    return out
+
+
+def _load_signing_key():
+    global _signing_key, _signing_key_mtime
+    try:
+        mt = os.path.getmtime(SIGNING_KEY_FILE)
+    except OSError:
+        if _signing_key is not None:
+            sys.stdout.write("PengramBadges: signing-key.pem пропал, подписи отключены\n")
+            sys.stdout.flush()
+        _signing_key = None
+        return None
+    if _signing_key is not None and mt == _signing_key_mtime:
+        return _signing_key
+    with open(SIGNING_KEY_FILE, "r", encoding="utf-8") as fh:
+        pem = "".join(line.strip() for line in fh if "-----" not in line)
+    der = _b64.b64decode(pem)
+    # PKCS#8: SEQUENCE { version, algId, privateKey OCTET STRING(PKCS#1) }
+    _tag, seq_bytes, _end = _der_read_tlv(der, 0)
+    octet = next(v for t, v in _der_children(seq_bytes) if t == 0x04)
+    _tag2, rsa_bytes, _end2 = _der_read_tlv(octet, 0)
+    ints = [int.from_bytes(v, "big") for t, v in _der_children(rsa_bytes) if t == 0x02]
+    n, d = ints[1], ints[3]
+    _signing_key = (n, d, (n.bit_length() + 7) // 8)
+    _signing_key_mtime = mt
+    _signature_cache.clear()
+    sys.stdout.write("PengramBadges: signing key loaded\n")
+    sys.stdout.flush()
+    return _signing_key
+
+
+def sign_payload(raw):
+    """SHA256withRSA подпись по байтам payload, base64. None — нет ключа."""
+    key = _load_signing_key()
+    if key is None:
+        return None
+    n, d, klen = key
+    t = _SHA256_DIGESTINFO + hashlib.sha256(raw).digest()
+    em = b"\x00\x01" + b"\xff" * (klen - len(t) - 3) + b"\x00" + t
+    sig = pow(int.from_bytes(em, "big"), d, n).to_bytes(klen, "big")
+    return _b64.b64encode(sig).decode("ascii")
+
+
+def signature_for(raw):
+    etag = etag_of(raw)
+    with _lock:
+        cached = _signature_cache.get(etag)
+    if cached is not None:
+        return cached
+    sig = sign_payload(raw)
+    if sig is not None:
+        with _lock:
+            _signature_cache.clear()
+            _signature_cache[etag] = sig
+    return sig
+
+
 def admin_token():
     env = os.environ.get("BADGES_ADMIN_TOKEN", "").strip()
     if env:
@@ -146,6 +244,10 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     # --- утилиты -----------------------------------------------------------
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
     def log_message(self, fmt, *args):
         sys.stdout.write("[%s] %s - %s\n" % (self.log_date_time_string(), self.address_string(), fmt % args))
         sys.stdout.flush()
@@ -171,6 +273,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(raw)
 
+    def send_signed_raw(self, code, raw, headers):
+        sig = signature_for(raw)
+        if sig is not None:
+            headers = dict(headers)
+            headers[SIGNATURE_HEADER] = sig
+        self.send_raw(code, raw, headers)
+
     def read_json_body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -184,9 +293,19 @@ class Handler(BaseHTTPRequestHandler):
     def check_admin(self):
         token = admin_token()
         given = self.headers.get("X-Admin-Token", "")
-        if not token or not hmac.compare_digest(given, token):
+        ip = self.client_address[0] if self.client_address else ""
+        with _lock:
+            fails, last = _admin_fails.get(ip, (0, 0.0))
+            locked_out = fails >= 10 and time.time() - last < 60.0
+        if locked_out or not token or not hmac.compare_digest(given, token):
+            with _lock:
+                fails, _last = _admin_fails.get(ip, (0, 0.0))
+                _admin_fails[ip] = (fails + 1, time.time())
+            time.sleep(min(0.2 * (fails + 1), 2.0))
             self.send_json(401, {"error": "unauthorized"})
             return False
+        with _lock:
+            _admin_fails.pop(ip, None)
         return True
 
     # --- маршруты ----------------------------------------------------------
@@ -198,7 +317,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _guarded(self, handler):
+        try:
+            handler()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            sys.stdout.write("PengramBadges: handler error\n")
+            sys.stdout.flush()
+            try:
+                self.send_json(500, {"error": "internal"})
+            except Exception:
+                pass
+
     def do_GET(self):
+        self._guarded(self._do_GET)
+
+    def do_HEAD(self):
+        self._guarded(self._do_GET)
+
+    def _do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         query = parse_qs(parsed.query)
@@ -225,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_raw(304, b"", headers)
                 return
             headers["Content-Type"] = "application/json; charset=utf-8"
-            self.send_raw(200, raw, headers)
+            self.send_signed_raw(200, raw, headers)
             return
 
         if path == "/api/v1/profiles/updates":
@@ -241,12 +379,16 @@ class Handler(BaseHTTPRequestHandler):
                     if p.get("updatedAt", 0) > since and p.get("badges")
                 ]
                 removed = [d["userId"] for d in data.get("deleted", []) if d.get("updatedAt", 0) > since]
-            self.send_json(200, {
+            raw = json.dumps({
                 "version": data.get("version", 1),
                 "updatedAt": data.get("updatedAt", 0),
                 "profiles": changed,
                 "deleted": removed,
-            }, {"Access-Control-Allow-Origin": "*"})
+            }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self.send_signed_raw(200, raw, {
+                "Access-Control-Allow-Origin": "*",
+                "Content-Type": "application/json; charset=utf-8",
+            })
             return
 
         m = re.match(r"^/api/v1/profiles/(\d+)$", path)
@@ -259,11 +401,15 @@ class Handler(BaseHTTPRequestHandler):
             if prof is None:
                 self.send_json(404, {"error": "not_found", "userId": uid})
                 return
-            self.send_json(200, {
+            raw = json.dumps({
                 "userId": uid,
                 "badges": list(prof.get("badges", [])),
                 "defs": {b: catalog.get(b, {}) for b in prof.get("badges", [])},
-            }, {"Access-Control-Allow-Origin": "*"})
+            }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self.send_signed_raw(200, raw, {
+                "Access-Control-Allow-Origin": "*",
+                "Content-Type": "application/json; charset=utf-8",
+            })
             return
 
         if path == "/admin/profiles":
@@ -281,6 +427,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "not_found"})
 
     def do_PUT(self):
+        self._guarded(self._do_PUT)
+
+    def _do_PUT(self):
         path = urlparse(self.path).path.rstrip("/")
         if not self.check_admin():
             return
@@ -288,12 +437,15 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/admin/profiles/(\d+)$", path)
         if m:
             uid = int(m.group(1))
+            if uid <= 0 or uid > 9223372036854775807:
+                self.send_json(400, {"error": "bad userId"})
+                return
             body = self.read_json_body()
             if not isinstance(body, dict) or not isinstance(body.get("badges"), list):
                 self.send_json(400, {"error": "expected {\"badges\": [..]}"})
                 return
             badges = body["badges"]
-            if len(badges) > MAX_BADGES_PER_USER or not all(isinstance(b, str) and b for b in badges):
+            if len(badges) > MAX_BADGES_PER_USER or not all(isinstance(b, str) and 0 < len(b) <= 64 for b in badges):
                 self.send_json(400, {"error": "badges must be list of strings, max %d" % MAX_BADGES_PER_USER})
                 return
             with _lock:
@@ -343,6 +495,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "not_found"})
 
     def do_DELETE(self):
+        self._guarded(self._do_DELETE)
+
+    def _do_DELETE(self):
         path = urlparse(self.path).path.rstrip("/")
         if not self.check_admin():
             return
@@ -350,6 +505,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/admin/profiles/(\d+)$", path)
         if m:
             uid = int(m.group(1))
+            if uid <= 0 or uid > 9223372036854775807:
+                self.send_json(400, {"error": "bad userId"})
+                return
             with _lock:
                 data = load_data_locked()
                 ts = now_ms()

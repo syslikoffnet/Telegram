@@ -1,5 +1,6 @@
-# Живые данные и секрет — не в git, создаются deploy.sh на сервере
+# Живые данные и секреты — не в git
 data.json
 data.json.tmp
 admin.token
+signing-key.pem
 __pycache__/
