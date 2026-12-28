@@ -636,55 +636,60 @@ public final class PengramBadges {
                 return path;
             }
             path = new Path();
+            // Глифы в поле 24x24, заливка, толстые силуэты: на размере
+            // чипа 14-18dp контурные тонкие формы читаются как пыль.
             switch (icon == null ? "" : icon) {
                 case "gem":
-                    path.moveTo(7.5f, 3f);
-                    path.lineTo(16.5f, 3f);
-                    path.lineTo(21f, 9f);
+                    path.moveTo(6.8f, 3f);
+                    path.lineTo(17.2f, 3f);
+                    path.lineTo(21f, 9.5f);
                     path.lineTo(12f, 21f);
-                    path.lineTo(3f, 9f);
+                    path.lineTo(3f, 9.5f);
                     path.close();
                     break;
                 case "shield":
-                    path.moveTo(12f, 2.5f);
-                    path.lineTo(19.5f, 5f);
-                    path.lineTo(19.5f, 11.5f);
-                    path.cubicTo(19.5f, 16.3f, 16.4f, 19.6f, 12f, 21.5f);
-                    path.cubicTo(7.6f, 19.6f, 4.5f, 16.3f, 4.5f, 11.5f);
-                    path.lineTo(4.5f, 5f);
+                    path.moveTo(12f, 2.2f);
+                    path.lineTo(19.8f, 4.8f);
+                    path.lineTo(19.8f, 11f);
+                    path.cubicTo(19.8f, 16.8f, 16.6f, 20f, 12f, 21.8f);
+                    path.cubicTo(7.4f, 20f, 4.2f, 16.8f, 4.2f, 11f);
+                    path.lineTo(4.2f, 4.8f);
                     path.close();
                     break;
                 case "crown":
-                    path.moveTo(3.5f, 17.5f);
-                    path.lineTo(4.8f, 7.5f);
-                    path.lineTo(9.2f, 12f);
-                    path.lineTo(12f, 5.5f);
-                    path.lineTo(14.8f, 12f);
-                    path.lineTo(19.2f, 7.5f);
-                    path.lineTo(20.5f, 17.5f);
+                    path.moveTo(4f, 17.8f);
+                    path.lineTo(5.2f, 7.4f);
+                    path.lineTo(9.4f, 12.6f);
+                    path.lineTo(12f, 4.8f);
+                    path.lineTo(14.6f, 12.6f);
+                    path.lineTo(18.8f, 7.4f);
+                    path.lineTo(20f, 17.8f);
                     path.close();
-                    path.moveTo(5.5f, 20.2f);
-                    path.lineTo(18.5f, 20.2f);
-                    path.lineTo(18.5f, 21.2f);
-                    path.lineTo(5.5f, 21.2f);
+                    path.addCircle(5.2f, 7.4f, 1.45f, Path.Direction.CW);
+                    path.addCircle(12f, 4.8f, 1.55f, Path.Direction.CW);
+                    path.addCircle(18.8f, 7.4f, 1.45f, Path.Direction.CW);
+                    path.moveTo(4.4f, 19f);
+                    path.lineTo(19.6f, 19f);
+                    path.lineTo(19.6f, 21.2f);
+                    path.lineTo(4.4f, 21.2f);
                     path.close();
                     break;
                 case "bolt":
-                    path.moveTo(13.2f, 2f);
-                    path.lineTo(4.6f, 13.8f);
-                    path.lineTo(11f, 13.8f);
-                    path.lineTo(9.3f, 22f);
-                    path.lineTo(19.4f, 9.6f);
-                    path.lineTo(13f, 9.6f);
+                    path.moveTo(13.4f, 1.6f);
+                    path.lineTo(4.2f, 13.8f);
+                    path.lineTo(10.9f, 13.8f);
+                    path.lineTo(9f, 22.4f);
+                    path.lineTo(20f, 9.7f);
+                    path.lineTo(13.1f, 9.7f);
                     path.close();
                     break;
                 case "spark":
                 default:
-                    path.moveTo(12f, 1.5f);
-                    path.cubicTo(13f, 7f, 17f, 11f, 22.5f, 12f);
-                    path.cubicTo(17f, 13f, 13f, 17f, 12f, 22.5f);
-                    path.cubicTo(11f, 17f, 7f, 13f, 1.5f, 12f);
-                    path.cubicTo(7f, 11f, 11f, 7f, 12f, 1.5f);
+                    path.moveTo(12f, 1.6f);
+                    path.cubicTo(13.3f, 7.4f, 16.6f, 10.7f, 22.4f, 12f);
+                    path.cubicTo(16.6f, 13.3f, 13.3f, 16.6f, 12f, 22.4f);
+                    path.cubicTo(10.7f, 16.6f, 7.4f, 13.3f, 1.6f, 12f);
+                    path.cubicTo(7.4f, 10.7f, 10.7f, 7.4f, 12f, 1.6f);
                     path.close();
                     break;
             }
@@ -693,14 +698,29 @@ public final class PengramBadges {
         }
     }
 
+    private static int shiftColor(int color, float factor) {
+        final int r = Math.min(255, Math.max(0, Math.round(((color >> 16) & 0xFF) * factor)));
+        final int g = Math.min(255, Math.max(0, Math.round(((color >> 8) & 0xFF) * factor)));
+        final int b = Math.min(255, Math.max(0, Math.round((color & 0xFF) * factor)));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     private static class ChipDrawable extends Drawable {
         private final BadgeDef def;
         private final int heightPx;
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint glyphPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glyphShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint facetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint facetFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private LinearGradient gradient;
+        private LinearGradient glossGradient;
+        private LinearGradient shadeGradient;
+        private final Path clipPath = new Path();
         private int gradientW;
         private int gradientH;
         private int alpha = 255;
@@ -710,12 +730,17 @@ public final class PengramBadges {
             this.heightPx = heightPx;
             glyphPaint.setStyle(Paint.Style.FILL);
             glyphPaint.setColor(0xFFFFFFFF);
+            glyphShadowPaint.setStyle(Paint.Style.FILL);
+            glyphShadowPaint.setColor(0x40000000);
             facetPaint.setStyle(Paint.Style.STROKE);
-            facetPaint.setStrokeWidth(1.1f);
-            facetPaint.setColor(0x66FFFFFF);
+            facetPaint.setStrokeWidth(1.25f);
+            facetPaint.setColor(0x2E000000);
+            facetFillPaint.setStyle(Paint.Style.FILL);
+            facetFillPaint.setColor(0x24000000);
+            // Тёмная рамка вместо белой: белая на светлых цветах чипа
+            // (crown и т.п.) растворяется, тёмная держит силуэт везде.
             strokePaint.setStyle(Paint.Style.STROKE);
-            strokePaint.setStrokeWidth(1f);
-            strokePaint.setColor(0x40FFFFFF);
+            strokePaint.setColor(0x2E000000);
         }
 
         @Override
@@ -727,50 +752,73 @@ public final class PengramBadges {
                 return;
             }
             if (gradient == null || gradientW != w || gradientH != h) {
-                // Градиент в локальных координатах: чип кэшируется и ездит
+                // Градиенты в локальных координатах: чип кэшируется и ездит
                 // по экрану — абсолютные координаты дали бы сдвиг цвета.
-                gradient = new LinearGradient(0, 0, w, h, def.color, def.color2, Shader.TileMode.CLAMP);
+                // Цвета углублены (верх чуть светлее, низ темнее): сырые
+                // пары вида жёлтый→янтарь с белым глифом выглядят бледно.
+                gradient = new LinearGradient(0, 0, w, h, shiftColor(def.color, 1.03f), shiftColor(def.color2, 0.80f), Shader.TileMode.CLAMP);
+                glossGradient = new LinearGradient(0, 0, 0, h * 0.55f, 0x3DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+                shadeGradient = new LinearGradient(0, h * 0.45f, 0, h, 0x00000000, 0x33000000, Shader.TileMode.CLAMP);
+                clipPath.reset();
+                clipPath.addRoundRect(0, 0, w, h, h * 0.30f, h * 0.30f, Path.Direction.CW);
                 gradientW = w;
                 gradientH = h;
             }
-            backgroundPaint.setShader(gradient);
-            final float radius = h * 0.34f;
+            final float radius = h * 0.30f;
             canvas.save();
             canvas.translate(bounds.left, bounds.top);
+            // Мягкая падающая тень двумя проходами (без blur — он не везде
+            // работает на аппаратном слое): тонкая, но чип больше не «лежит».
+            shadowPaint.setColor(0x14000000);
+            canvas.drawRoundRect(0, h * 0.075f, w, h + h * 0.075f, radius, radius, shadowPaint);
+            shadowPaint.setColor(0x1E000000);
+            canvas.drawRoundRect(0, h * 0.04f, w, h + h * 0.04f, radius, radius, shadowPaint);
+            // База и объём: глянец сверху, затемнение снизу — в клипе чипа.
+            backgroundPaint.setShader(gradient);
             canvas.drawRoundRect(0, 0, w, h, radius, radius, backgroundPaint);
+            canvas.save();
+            canvas.clipPath(clipPath, android.graphics.Region.Op.INTERSECT);
+            glossPaint.setShader(glossGradient);
+            canvas.drawRect(0, 0, w, h * 0.55f, glossPaint);
+            shadePaint.setShader(shadeGradient);
+            canvas.drawRect(0, h * 0.45f, w, h, shadePaint);
             canvas.restore();
-            strokePaint.setAlpha(alpha);
-            canvas.drawRoundRect(bounds.left + 0.5f, bounds.top + 0.5f, bounds.right - 0.5f, bounds.bottom - 0.5f, radius, radius, strokePaint);
+            canvas.restore();
 
-            final float glyphBox = h * 0.68f;
+            strokePaint.setStrokeWidth(Math.max(1f, h * 0.06f));
+            final float inset = strokePaint.getStrokeWidth() / 2f;
+            canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset, radius, radius, strokePaint);
+
+            final float glyphBox = h * 0.74f;
             final float scale = glyphBox / 24f;
             final float cx = bounds.left + w / 2f;
             final float cy = bounds.top + h / 2f;
             canvas.save();
             canvas.translate(cx - 12f * scale, cy - 12f * scale);
             canvas.scale(scale, scale);
-            glyphPaint.setAlpha(alpha);
-            facetPaint.setAlpha(alpha);
             final Path glyph = glyphPath(def.icon);
+            // Тень глифа со сдвигом вниз: белый по светлому не тонет.
+            canvas.save();
+            canvas.translate(0f, 0.9f);
+            canvas.drawPath(glyph, glyphShadowPaint);
+            canvas.restore();
             canvas.drawPath(glyph, glyphPaint);
             if ("gem".equals(def.icon)) {
-                canvas.drawLine(3f, 9f, 21f, 9f, facetPaint);
-                canvas.drawLine(7.5f, 3f, 12f, 9f, facetPaint);
-                canvas.drawLine(16.5f, 3f, 12f, 9f, facetPaint);
-                canvas.drawLine(12f, 9f, 12f, 21f, facetPaint);
+                canvas.drawLine(3f, 9.5f, 21f, 9.5f, facetPaint);
+                canvas.drawLine(6.8f, 3f, 9.4f, 9.5f, facetPaint);
+                canvas.drawLine(17.2f, 3f, 14.6f, 9.5f, facetPaint);
+                canvas.drawLine(9.4f, 9.5f, 12f, 21f, facetPaint);
+                canvas.drawLine(14.6f, 9.5f, 12f, 21f, facetPaint);
             } else if ("shield".equals(def.icon)) {
-                final Paint inner = facetPaint;
-                inner.setStyle(Paint.Style.FILL);
-                inner.setColor(def.color);
-                final Path diamond = new Path();
-                diamond.moveTo(12f, 8f);
-                diamond.lineTo(15f, 12f);
-                diamond.lineTo(12f, 16f);
-                diamond.lineTo(9f, 12f);
-                diamond.close();
-                canvas.drawPath(diamond, inner);
-                inner.setStyle(Paint.Style.STROKE);
-                inner.setColor(0x66FFFFFF);
+                // Вдавленный внутренний щит — объём вместо ромба-наклейки.
+                canvas.save();
+                canvas.translate(12f, 11.8f);
+                canvas.scale(0.58f, 0.58f);
+                canvas.translate(-12f, -11.8f);
+                canvas.drawPath(glyph, facetFillPaint);
+                canvas.restore();
+            } else if ("crown".equals(def.icon)) {
+                canvas.drawLine(4f, 17.8f, 20f, 17.8f, facetPaint);
             }
             canvas.restore();
         }
@@ -779,12 +827,27 @@ public final class PengramBadges {
         public void setAlpha(int alpha) {
             this.alpha = alpha;
             backgroundPaint.setAlpha(alpha);
+            glossPaint.setAlpha(alpha);
+            shadePaint.setAlpha(alpha);
+            shadowPaint.setAlpha(alpha);
+            glyphPaint.setAlpha(alpha);
+            glyphShadowPaint.setAlpha(alpha);
+            facetPaint.setAlpha(alpha);
+            facetFillPaint.setAlpha(alpha);
+            strokePaint.setAlpha(alpha);
         }
 
         @Override
         public void setColorFilter(android.graphics.ColorFilter colorFilter) {
             backgroundPaint.setColorFilter(colorFilter);
+            glossPaint.setColorFilter(colorFilter);
+            shadePaint.setColorFilter(colorFilter);
+            shadowPaint.setColorFilter(colorFilter);
             glyphPaint.setColorFilter(colorFilter);
+            glyphShadowPaint.setColorFilter(colorFilter);
+            facetPaint.setColorFilter(colorFilter);
+            facetFillPaint.setColorFilter(colorFilter);
+            strokePaint.setColorFilter(colorFilter);
         }
 
         @Override
