@@ -33,7 +33,7 @@ msgs_ctrl = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesCon
 send_hlp = read("TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java")
 voice = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceChanger.java")
 voice_prof = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceProfile.java")
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java")
 
 
 def unescape_java_str(raw: str) -> str:

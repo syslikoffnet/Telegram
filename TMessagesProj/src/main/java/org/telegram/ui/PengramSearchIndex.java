@@ -313,16 +313,6 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
-            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderGeneral, 0, R.string.PengramLinkAssistantInfo},
             {R.string.PengramLinkQualityMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
             {R.string.PengramLinkDefaultFormat, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
@@ -505,6 +495,16 @@ public final class PengramSearchIndex {
             {R.string.PengramAIAutoAdd, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIAutoRefresh, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIReset, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, R.string.PengramAIResetInfo},
+            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramVoiceTrolling, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, R.string.PengramVoiceTrollingInfo},
             {R.string.PengramAvatarPos, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramAvatarPosInfo},
             {R.string.PengramDialogAvatars, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramDialogAvatarsInfo},
@@ -821,16 +821,6 @@ public final class PengramSearchIndex {
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
-            0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
-            0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
-            0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
-            0x3cfa5639, // PengramLinkPlatformTwitterRow (SECTION_LINK_PLATFORMS)
-            0x3cab827d, // PengramLinkPlatformPinterestRow (SECTION_LINK_PLATFORMS)
-            0x1d06bf55, // PengramLinkPlatformVkRow (SECTION_LINK_PLATFORMS)
-            0x3f05a55f, // PengramLinkPlatformRutubeRow (SECTION_LINK_PLATFORMS)
-            0x1216c2fd, // PengramLinkPlatformRedditRow (SECTION_LINK_PLATFORMS)
-            0x1043f598, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_PLATFORMS)
-            0x30aff189, // PengramLinkPlatformYandexRow (SECTION_LINK_PLATFORMS)
             0x19fa1f8b, // PengramLinkAssistant (SECTION_LINK_ASSISTANT)
             0x102ba2ba, // PengramLinkQualityMode (SECTION_LINK_ASSISTANT)
             0x140cba8a, // PengramLinkDefaultFormat (SECTION_LINK_ASSISTANT)
@@ -1013,6 +1003,16 @@ public final class PengramSearchIndex {
             0x323c2c91, // PengramAIAutoAdd (SECTION_AI)
             0x150a18b1, // PengramAIAutoRefresh (SECTION_AI)
             0x1e6d9b05, // PengramAIReset (SECTION_AI)
+            0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
+            0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
+            0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
+            0x3cfa5639, // PengramLinkPlatformTwitterRow (SECTION_LINK_PLATFORMS)
+            0x3cab827d, // PengramLinkPlatformPinterestRow (SECTION_LINK_PLATFORMS)
+            0x1d06bf55, // PengramLinkPlatformVkRow (SECTION_LINK_PLATFORMS)
+            0x3f05a55f, // PengramLinkPlatformRutubeRow (SECTION_LINK_PLATFORMS)
+            0x1216c2fd, // PengramLinkPlatformRedditRow (SECTION_LINK_PLATFORMS)
+            0x1043f598, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_PLATFORMS)
+            0x30aff189, // PengramLinkPlatformYandexRow (SECTION_LINK_PLATFORMS)
             0x174919ac, // PengramVoiceTrolling (SECTION_MEDIA)
             0x3585f382, // PengramAvatarPos (SECTION_CHAT_MESSAGES)
             0x3d4293eb, // PengramDialogAvatars (SECTION_CHAT_MESSAGES)

@@ -126,7 +126,7 @@ public class PengramChatLookActivity extends BaseFragment {
         more.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(12),
                 Theme.getColor(Theme.key_featuredStickers_addButton),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
-        more.setOnClickListener(v -> presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_CHAT_MESSAGES)));
+        more.setOnClickListener(v -> presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_CHAT_MESSAGES)));
         content.addView(more, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 12, 18, 12, 0));
 
         if (highlightRes == R.string.PengramAvatarPos || highlightRes == R.string.PengramDialogAvatars || highlightRes == R.string.PengramAvatarShape) {

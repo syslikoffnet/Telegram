@@ -346,7 +346,7 @@ public class LinkManager {
             else if ("media".equalsIgnoreCase(second) || "voice".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_MEDIA;
             else if ("freedom".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_FREEDOM;
             else if ("profile".equalsIgnoreCase(second)) section = PengramSettingsActivity.SECTION_PROFILE;
-            presentFragment(new PengramSettingsActivity(section), false);
+            presentFragment(PengramSettingsActivity.fragmentForSection(section), false);
             return true;
         }
         final String fourth = segments.size() > 3 ? segments.get(3) : null;

@@ -628,7 +628,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramTranslatorTokens`.
 - **Ссылки и цитаты**: `PengramLinkResolver` — разбор ссылок платформ;
   `PengramLinkAssistant` — помощник ссылок; `PengramLinkPreviewSheet` — предпросмотр;
-  `PengramQuoteMaker` — цитаты-картинки.
+  `PengramQuoteMaker` — цитаты-картинки; `PengramTextActivity` — экраны ссылок, цитат и ввода Pengram.
 - **Звонки**: `PengramCallAudioTap` — единый читатель входящего аудио звонка (субтитры и запись); `PengramCallRecorder` — тихая запись групповых звонков по участникам и общий микс; `PengramCallRecordingsActivity` — библиотека записей аккаунта.
 - **Медиа**: `PengramPhotoSlideshow`, `PengramPhotoClipboard`, `PengramPdfActivity`,
   `PengramVideoMux`, `PengramVoiceChanger`, `PengramVoicePickerView`, `PengramVoiceProfile`,

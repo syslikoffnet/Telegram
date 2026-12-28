@@ -130,7 +130,7 @@ public class PengramPlayerStyleActivity extends BaseFragment {
         more.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(12),
                 Theme.getColor(Theme.key_featuredStickers_addButton),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
-        more.setOnClickListener(v -> presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PLAYER)));
+        more.setOnClickListener(v -> presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_PLAYER)));
         content.addView(more, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 12, 18, 12, 0));
 
         fragmentView = scrollView;

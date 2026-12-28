@@ -177,6 +177,9 @@ public class PengramSettingsActivity extends PengramSectionActivity {
         if (section == SECTION_ROOT) {
             return new PengramSettingsActivity(SECTION_ROOT, highlightRes, groupRes);
         }
+        if (section == SECTION_LINK_PLATFORMS) {
+            return new PengramTextActivity(section, highlightRes, groupRes);
+        }
         return new PengramSettingsActivity(section, highlightRes, groupRes);
     }
 
@@ -473,7 +476,6 @@ public class PengramSettingsActivity extends PengramSectionActivity {
             case SECTION_TYPING: fillTyping(items); break;
             case SECTION_QUOTES: fillQuotes(items); break;
             case SECTION_LINK_ASSISTANT: fillLinkAssistant(items); break;
-            case SECTION_LINK_PLATFORMS: fillLinkPlatforms(items); break;
             case SECTION_INPUT_TOOLS: fillInputTools(items); break;
             case SECTION_CHAT_INTERFACE: fillChatInterface(items); break;
             case SECTION_CHAT_MENUS: fillChatMenus(items); break;
@@ -3887,30 +3889,6 @@ public class PengramSettingsActivity extends PengramSectionActivity {
         return on + " / 10";
     }
 
-    private void fillLinkPlatforms(ArrayList<UItem> items) {
-        items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderPlatforms)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_YOUTUBE, true,
-                getString(R.string.PengramLinkPlatformYoutubeRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_TIKTOK, true,
-                getString(R.string.PengramLinkPlatformTiktokRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_INSTAGRAM, true,
-                getString(R.string.PengramLinkPlatformInstagramRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_TWITTER, true,
-                getString(R.string.PengramLinkPlatformTwitterRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_PINTEREST, true,
-                getString(R.string.PengramLinkPlatformPinterestRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_VK, true,
-                getString(R.string.PengramLinkPlatformVkRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_RUTUBE, true,
-                getString(R.string.PengramLinkPlatformRutubeRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_REDDIT, true,
-                getString(R.string.PengramLinkPlatformRedditRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_SOUNDCLOUD, true,
-                getString(R.string.PengramLinkPlatformSoundcloudRow)));
-        items.add(check(PengramConfig.KEY_LINK_PLAT_YANDEX, true,
-                getString(R.string.PengramLinkPlatformYandexRow)));
-        items.add(UItem.asShadow(getString(R.string.PengramLinkPlatformsInfo)));
-    }
 
     private void fillLinkAssistant(ArrayList<UItem> items) {
         items.add(UItem.asHeader(getString(R.string.PengramLinkHeaderGeneral)));
@@ -5526,34 +5504,34 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 openHistoryChat(PengramHistoryChatActivity.MODE_EDITED);
                 return;
             case BTN_SECTION_PROFILE:
-                presentFragment(new PengramSettingsActivity(SECTION_PROFILE));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_PROFILE));
                 return;
             case BTN_SECTION_GHOST:
-                presentFragment(new PengramSettingsActivity(SECTION_GHOST));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_GHOST));
                 return;
             case BTN_SECTION_HISTORY:
-                presentFragment(new PengramSettingsActivity(SECTION_HISTORY));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_HISTORY));
                 return;
             case BTN_SECTION_APPEARANCE:
-                presentFragment(new PengramSettingsActivity(SECTION_APPEARANCE));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_APPEARANCE));
                 return;
             case BTN_SECTION_CHAT_ACTIONS:
-                presentFragment(new PengramSettingsActivity(SECTION_CHAT_ACTIONS));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_ACTIONS));
                 return;
             case BTN_SECTION_CHAT_MESSAGES:
-                presentFragment(new PengramSettingsActivity(SECTION_CHAT_MESSAGES));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_MESSAGES));
                 return;
             case BTN_SECTION_QUOTES:
-                presentFragment(new PengramSettingsActivity(SECTION_QUOTES));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_QUOTES));
                 return;
             case BTN_SECTION_LINK_ASSISTANT:
-                presentFragment(new PengramSettingsActivity(SECTION_LINK_ASSISTANT));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LINK_ASSISTANT));
                 return;
             case BTN_SECTION_INPUT_TOOLS:
-                presentFragment(new PengramSettingsActivity(SECTION_INPUT_TOOLS));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_INPUT_TOOLS));
                 return;
             case BTN_LINK_PLATFORMS:
-                presentFragment(new PengramSettingsActivity(SECTION_LINK_PLATFORMS));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LINK_PLATFORMS));
                 return;
             case BTN_LINK_PREVIEW_MODE:
                 showChoicePicker(getString(R.string.PengramLinkPreviewMode), new CharSequence[]{
@@ -5763,25 +5741,25 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                         });
                 return;
             case BTN_SECTION_TYPING:
-                presentFragment(new PengramSettingsActivity(SECTION_TYPING));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_TYPING));
                 return;
             case BTN_SECTION_CHAT_INTERFACE:
-                presentFragment(new PengramSettingsActivity(SECTION_CHAT_INTERFACE));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_INTERFACE));
                 return;
             case BTN_SECTION_CHAT_MENUS:
-                presentFragment(new PengramSettingsActivity(SECTION_CHAT_MENUS));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_CHAT_MENUS));
                 return;
             case BTN_SECTION_FREEDOM:
-                presentFragment(new PengramSettingsActivity(SECTION_FREEDOM));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_FREEDOM));
                 return;
             case BTN_SECTION_MEDIA:
-                presentFragment(new PengramSettingsActivity(SECTION_MEDIA));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_MEDIA));
                 return;
             case BTN_SECTION_GENERAL:
-                presentFragment(new PengramSettingsActivity(SECTION_GENERAL));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_GENERAL));
                 return;
             case BTN_SECTION_ABOUT:
-                presentFragment(new PengramSettingsActivity(SECTION_ABOUT));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_ABOUT));
                 return;
             case BTN_ABOUT_COPY:
                 AndroidUtilities.addToClipboard(org.telegram.messenger.PengramVersion.report());
@@ -7323,10 +7301,10 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 return true;
             }
             case BTN_SECTION_LYRICS:
-                presentFragment(new PengramSettingsActivity(SECTION_LYRICS));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LYRICS));
                 return true;
             case BTN_SECTION_AI:
-                presentFragment(new PengramSettingsActivity(SECTION_AI));
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_AI));
                 return true;
             case BTN_ORIGINAL_NAME:
                 showOriginalNamePicker();
@@ -7452,7 +7430,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     // 10 быстрых тапов — все настройки пингвина
                     try {
                         if (section != SECTION_PENGUIN) {
-                            presentFragment(new PengramSettingsActivity(SECTION_PENGUIN));
+                            presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_PENGUIN));
                         }
                     } catch (Throwable ignore) {}
                 });

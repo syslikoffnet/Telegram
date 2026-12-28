@@ -72,9 +72,29 @@ FILL_RE = re.compile(r"^\s{4}private\s+void\s+(fill[A-Za-z]*)\s*\(")
 RES_RE = re.compile(r"R\.string\.([A-Za-z0-9_]+)")
 
 
+# Экраны разделов живут отдельными файлами (PengramTextActivity и т.д.):
+# генератор читает монолит и их в фиксированном порядке; порядок строк
+# в индексе — по мере разбора файлов, на поиск не влияет (ранжируются по score).
+SECTION_FILES = [
+    "PengramTextActivity.java",
+    "PengramAiActivity.java",
+    "PengramChatsActivity.java",
+    "PengramAppearanceActivity.java",
+    "PengramPrivacyActivity.java",
+    "PengramMediaActivity.java",
+    "PengramGeneralActivity.java",
+]
+
+
 def main():
-    with open(SRC, encoding="utf-8") as f:
-        lines = f.readlines()
+    lines = []
+    for name in ["PengramSettingsActivity.java"] + SECTION_FILES:
+        path = os.path.join(os.path.dirname(SRC), name)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            lines += f.readlines()
+        lines.append("\n")
 
     # Склеиваем многострочные вызовы items.add(...) в одну строку, иначе заголовок,
     # перенесённый на следующую строку, терялся бы.

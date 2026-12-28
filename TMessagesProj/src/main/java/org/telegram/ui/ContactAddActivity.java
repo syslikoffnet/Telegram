@@ -555,7 +555,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
                 if (sharePhoneBadge == null && getContext() != null) {
                     sharePhoneBadge = new org.telegram.ui.Components.PengramSharePhoneBadge(getContext());
                     sharePhoneBadge.setOnClickListener(v ->
-                            presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_PROFILE,
+                            presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_PROFILE,
                                     R.string.PengramSharePhoneMode)));
                 }
                 if (sharePhoneBadge != null) {

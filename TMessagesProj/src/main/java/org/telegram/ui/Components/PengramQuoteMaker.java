@@ -2789,7 +2789,7 @@ public final class PengramQuoteMaker {
         gearBtn.setBackground(Theme.createSelectorDrawable(0x18000000, 1));
         gearBtn.setOnClickListener(v -> {
             if (ref[0] != null) ref[0].dismiss();
-            chat.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_QUOTES));
+            chat.presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_QUOTES));
         });
         LinearLayout.LayoutParams gearLp = new LinearLayout.LayoutParams(AndroidUtilities.dp(34), AndroidUtilities.dp(34));
         gearLp.leftMargin = AndroidUtilities.dp(6);

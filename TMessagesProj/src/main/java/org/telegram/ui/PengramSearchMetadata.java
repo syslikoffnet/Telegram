@@ -340,9 +340,9 @@ public final class PengramSearchMetadata {
         } else if (entry.length > 3 && entry[3] == 2) {
             fragment.presentFragment(new PengramProfileHistorySettingsActivity(entry[0]));
         } else if (entry[0] == R.string.PengramInputToolsSection) {
-            fragment.presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_INPUT_TOOLS));
+            fragment.presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_INPUT_TOOLS));
         } else {
-            fragment.presentFragment(new PengramSettingsActivity(entry[1], entry[0],
+            fragment.presentFragment(PengramSettingsActivity.fragmentForSection(entry[1], entry[0],
                     entry.length > 2 ? entry[2] : 0));
         }
     }

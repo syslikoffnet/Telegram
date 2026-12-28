@@ -3054,7 +3054,7 @@ public class ChatActivity extends BaseFragment implements
             BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
                     LocaleController.getString(R.string.PengramAINoService),
                     LocaleController.getString(R.string.PengramAIAddService),
-                    () -> presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_AI))).show();
+                    () -> presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_AI))).show();
             return;
         }
         final org.telegram.messenger.PengramAIRoles.Role role = org.telegram.messenger.PengramAIRoles.active();
@@ -3718,7 +3718,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onLinkAssistantOpenSettings() {
-            presentFragment(new PengramSettingsActivity(PengramSettingsActivity.SECTION_LINK_ASSISTANT));
+            presentFragment(PengramSettingsActivity.fragmentForSection(PengramSettingsActivity.SECTION_LINK_ASSISTANT));
         }
 
         @Override
