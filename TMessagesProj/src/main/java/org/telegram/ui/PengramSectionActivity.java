@@ -1360,4 +1360,19 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         showDialog(builder.create());
     }
 
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        onSectionActivityResult(requestCode, resultCode, data);
+    }
+
+    /** Результат выбора файла своим разделом: логотип цитаты, голосовой профиль, импорт бэкапа. */
+    protected void onSectionActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+    }
+
+    protected CharSequence inputAnimationName() {
+        final int[] names = {R.string.PengramInputAnimNone, R.string.PengramInputAnimFade, R.string.PengramInputAnimPop,
+                R.string.PengramInputAnimSlide, R.string.PengramInputAnimRise, R.string.PengramInputAnimBounce, R.string.PengramInputAnimShake};
+        return getString(names[PengramConfig.getInputAnimation()]);
+    }
 }

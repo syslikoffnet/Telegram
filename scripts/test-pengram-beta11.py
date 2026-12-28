@@ -17,7 +17,7 @@ reg_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/PengramReg
 profile_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java").read_text(encoding="utf-8")
 typing_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTypingEffects.java").read_text(encoding="utf-8")
 quote_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/PengramQuoteMaker.java").read_text(encoding="utf-8")
-settings_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text(encoding="utf-8")
+settings_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text(encoding="utf-8") + (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java").read_text(encoding="utf-8")
 search_idx_src = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java").read_text(encoding="utf-8")
 en_xml = ET.parse(ROOT / "TMessagesProj/src/main/res/values/strings.xml")
 ru_xml = ET.parse(ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml")

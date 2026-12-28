@@ -72,7 +72,7 @@ def check_inline_calc_and_ui():
     top = read("TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterTopView.java")
     enter = read("TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java")
     cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java")
     search_idx = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
 
     assert "UNICODE_CHARACTER_CLASS" not in calc and "(?U)" not in calc
@@ -139,7 +139,7 @@ def check_prefix_web_search():
     top = read("TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterTopView.java")
     enter = read("TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java")
     cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java")
     search_idx = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
 
     assert "UNICODE_CHARACTER_CLASS" not in web and "(?U)" not in web

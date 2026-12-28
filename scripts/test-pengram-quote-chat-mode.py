@@ -25,7 +25,7 @@ SETTINGS = "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.
 CONFIG = "TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java"
 INDEX = "TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java"
 
-maker = read(MAKER); settings = read(SETTINGS); config = read(CONFIG); index = read(INDEX)
+maker = read(MAKER); settings = read(SETTINGS) + read("TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java"); config = read(CONFIG); index = read(INDEX)
 fail = []
 def chk(cond, msg):
     if not cond: fail.append(msg)

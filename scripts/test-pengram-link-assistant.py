@@ -328,7 +328,7 @@ check("FlowChipsLayout" in preview_sheet and "selectionRow" in preview_sheet,
 
 slide_int = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/SlideIntChooseView.java")
 typing_preview = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramTypingPreviewView.java")
-fill_typing = settings[settings.index("private void fillTyping("):settings.index("private void fillMediaTime(") if "private void fillMediaTime(" in settings else len(settings)]
+fill_typing = settings[settings.index("private void fillTyping("):settings.index("private void fillInputTools(") if "private void fillInputTools(" in settings else len(settings)]
 check('": " + value' not in fill_typing,
       "typing: ни один слайдер в SECTION_TYPING не передаёт длинный заголовок в min/value/max")
 for typing_hdr in ("PengramTypingBlurRadius", "PengramTypingDeleteCount", "PengramTypingDeleteSpeed",

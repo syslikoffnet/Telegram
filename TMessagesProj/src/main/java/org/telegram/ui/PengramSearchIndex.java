@@ -313,21 +313,6 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
-            {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderGeneral, 0, R.string.PengramLinkAssistantInfo},
-            {R.string.PengramLinkQualityMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
-            {R.string.PengramLinkDefaultFormat, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
-            {R.string.PengramLinkAudioChip, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, R.string.PengramLinkAudioChipInfo},
-            {R.string.PengramLinkIncomingWatch, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, R.string.PengramLinkIncomingWatchInfo},
-            {R.string.PengramLinkIncomingOutgoing, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
-            {R.string.PengramLinkHeaderPlatforms, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
-            {R.string.PengramLinkPreviewMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, 0},
-            {R.string.PengramLinkIslandPreviewBtn, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, R.string.PengramLinkIslandPreviewBtnInfo},
-            {R.string.PengramLinkLivePhotos, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, R.string.PengramLinkLivePhotosInfo},
-            {R.string.PengramLinkPhotoStitchMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
-            {R.string.PengramLinkSlideAudio, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
-            {R.string.PengramLinkSlideDuration, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
-            {R.string.PengramLinkFallbackMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
-            {R.string.PengramLinkCaptionMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
             {R.string.PengramQuickAdd, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramQuickActions, 0, 0},
             {R.string.PengramSwipeMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
             {R.string.PengramDoubleTapMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
@@ -365,6 +350,86 @@ public final class PengramSearchIndex {
             {R.string.PengramMentionAllLimit, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramMentionAllCooldown, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
             {R.string.PengramMentionAllStyle, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
+            {R.string.PengramMediaTimeDefault, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeDefaultInfo},
+            {R.string.PengramMediaTimeStickers, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeStickersInfo},
+            {R.string.PengramMediaTimeMedia, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeMediaInfo},
+            {R.string.PengramMediaTimeRound, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
+            {R.string.PengramMediaTimeSending, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
+            {R.string.PengramAvatarShape, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramAvatarShapeInfo},
+            {R.string.PengramHideWriteButton, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramThreeLines, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramHideArchive, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramHideStories, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramHideStoriesInfo},
+            {R.string.PengramSenderAvatars, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramSenderAvatarsInfo},
+            {R.string.PengramSenderAvatarPosition, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramSwipeAction, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramGesturesHeader, 0, 0},
+            {R.string.PengramChatMenu, PengramSettingsActivity.SECTION_CHAT_MENUS, 0, 0, 0},
+            {R.string.PengramChatMenuTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
+            {R.string.PengramChatMenuBottom, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
+            {R.string.PengramMenuItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramMenuReadAll, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramSettingsItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramChatItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramCardOnTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, R.string.PengramCardOnTopInfo},
+            {R.string.PengramHideChatSearch, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatTranslate, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatClear, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatWallpaper, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatShortcut, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatReport, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatCall, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatAutoDelete, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatShareNumber, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramExternalTranslator, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramExternalTranslatorHeader, 0, R.string.PengramExternalTranslatorInfo},
+            {R.string.PengramAIAutoJump, PengramSettingsActivity.SECTION_AI, 0, 0, 0},
+            {R.string.PengramAIServices, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, R.string.PengramAIServicesInfo},
+            {R.string.PengramAIEditService, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
+            {R.string.PengramAIAddService, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
+            {R.string.PengramAIRoles, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, R.string.PengramAIRolesInfo},
+            {R.string.PengramAIEditRole, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
+            {R.string.PengramAIAddRole, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
+            {R.string.PengramAIStream, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIStreamInfo},
+            {R.string.PengramAIOnlyAnswer, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIOnlyAnswerInfo},
+            {R.string.PengramAIAsQuote, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIAsQuoteInfo},
+            {R.string.PengramAIHistory, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIHistoryInfo},
+            {R.string.PengramAIDepth, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, 0},
+            {R.string.PengramAIAutoMaster, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
+            {R.string.PengramAIAutoContext, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, R.string.PengramAIAutoContextInfo},
+            {R.string.PengramAIAutoContextLimit, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
+            {R.string.PengramAIAutoStyle, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, R.string.PengramAIAutoStyleInfo},
+            {R.string.PengramAIAutoAdvanced, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
+            {R.string.PengramAIAutoQuiet, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
+            {R.string.PengramAIAutoCooldown, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
+            {R.string.PengramAIAutoSpamCount, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoSpamHeader, 0, 0},
+            {R.string.PengramAIAutoSpamPause, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoSpamHeader, 0, 0},
+            {R.string.PengramAIAutoAdd, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
+            {R.string.PengramAIAutoRefresh, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
+            {R.string.PengramAIReset, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, R.string.PengramAIResetInfo},
+            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
+            {R.string.PengramLinkAssistant, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderGeneral, 0, R.string.PengramLinkAssistantInfo},
+            {R.string.PengramLinkQualityMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
+            {R.string.PengramLinkDefaultFormat, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, 0},
+            {R.string.PengramLinkAudioChip, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderQuality, 0, R.string.PengramLinkAudioChipInfo},
+            {R.string.PengramLinkIncomingWatch, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, R.string.PengramLinkIncomingWatchInfo},
+            {R.string.PengramLinkIncomingOutgoing, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
+            {R.string.PengramLinkHeaderPlatforms, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderIncoming, 0, 0},
+            {R.string.PengramLinkPreviewMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, 0},
+            {R.string.PengramLinkIslandPreviewBtn, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPreview, 0, R.string.PengramLinkIslandPreviewBtnInfo},
+            {R.string.PengramLinkLivePhotos, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, R.string.PengramLinkLivePhotosInfo},
+            {R.string.PengramLinkPhotoStitchMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
+            {R.string.PengramLinkSlideAudio, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
+            {R.string.PengramLinkSlideDuration, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderPhotos, 0, 0},
+            {R.string.PengramLinkFallbackMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
+            {R.string.PengramLinkCaptionMode, PengramSettingsActivity.SECTION_LINK_ASSISTANT, R.string.PengramLinkHeaderFallback, 0, 0},
             {R.string.PengramQuoteTapAction, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, 0},
             {R.string.PengramQuoteChatMode, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuoteBehavior, 0, R.string.PengramQuoteChatModeInfo},
             {R.string.PengramQuoteNames, PengramSettingsActivity.SECTION_QUOTES, R.string.PengramQuotePrivacyHeader, 0, R.string.PengramQuoteNamesInfo},
@@ -440,71 +505,6 @@ public final class PengramSearchIndex {
             {R.string.PengramCalcDefaultCurrency, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
             {R.string.PengramCalcAngleUnit, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
             {R.string.PengramCalcRefreshRates, PengramSettingsActivity.SECTION_INPUT_TOOLS, R.string.PengramCalcHeader, 0, 0},
-            {R.string.PengramMediaTimeDefault, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeDefaultInfo},
-            {R.string.PengramMediaTimeStickers, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeStickersInfo},
-            {R.string.PengramMediaTimeMedia, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeMediaInfo},
-            {R.string.PengramMediaTimeRound, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
-            {R.string.PengramMediaTimeSending, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
-            {R.string.PengramAvatarShape, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramAvatarShapeInfo},
-            {R.string.PengramHideWriteButton, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramThreeLines, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramHideArchive, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramHideStories, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramHideStoriesInfo},
-            {R.string.PengramSenderAvatars, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramSenderAvatarsInfo},
-            {R.string.PengramSenderAvatarPosition, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramSwipeAction, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramGesturesHeader, 0, 0},
-            {R.string.PengramChatMenu, PengramSettingsActivity.SECTION_CHAT_MENUS, 0, 0, 0},
-            {R.string.PengramChatMenuTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
-            {R.string.PengramChatMenuBottom, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
-            {R.string.PengramMenuItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramMenuReadAll, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramSettingsItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramChatItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramCardOnTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, R.string.PengramCardOnTopInfo},
-            {R.string.PengramHideChatSearch, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatTranslate, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatClear, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatWallpaper, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatShortcut, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatReport, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatCall, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatAutoDelete, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatShareNumber, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramExternalTranslator, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramExternalTranslatorHeader, 0, R.string.PengramExternalTranslatorInfo},
-            {R.string.PengramAIAutoJump, PengramSettingsActivity.SECTION_AI, 0, 0, 0},
-            {R.string.PengramAIServices, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, R.string.PengramAIServicesInfo},
-            {R.string.PengramAIEditService, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
-            {R.string.PengramAIAddService, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
-            {R.string.PengramAIRoles, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, R.string.PengramAIRolesInfo},
-            {R.string.PengramAIEditRole, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
-            {R.string.PengramAIAddRole, PengramSettingsActivity.SECTION_AI, R.string.PengramAISetupHeader, 0, 0},
-            {R.string.PengramAIStream, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIStreamInfo},
-            {R.string.PengramAIOnlyAnswer, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIOnlyAnswerInfo},
-            {R.string.PengramAIAsQuote, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIAsQuoteInfo},
-            {R.string.PengramAIHistory, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, R.string.PengramAIHistoryInfo},
-            {R.string.PengramAIDepth, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAnswer, 0, 0},
-            {R.string.PengramAIAutoMaster, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
-            {R.string.PengramAIAutoContext, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, R.string.PengramAIAutoContextInfo},
-            {R.string.PengramAIAutoContextLimit, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
-            {R.string.PengramAIAutoStyle, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, R.string.PengramAIAutoStyleInfo},
-            {R.string.PengramAIAutoAdvanced, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
-            {R.string.PengramAIAutoQuiet, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
-            {R.string.PengramAIAutoCooldown, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoHeader, 0, 0},
-            {R.string.PengramAIAutoSpamCount, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoSpamHeader, 0, 0},
-            {R.string.PengramAIAutoSpamPause, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoSpamHeader, 0, 0},
-            {R.string.PengramAIAutoAdd, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
-            {R.string.PengramAIAutoRefresh, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
-            {R.string.PengramAIReset, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, R.string.PengramAIResetInfo},
-            {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformTwitterRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformPinterestRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformVkRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformRedditRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformSoundcloudRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
-            {R.string.PengramLinkPlatformYandexRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramVoiceTrolling, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, R.string.PengramVoiceTrollingInfo},
             {R.string.PengramAvatarPos, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramAvatarPosInfo},
             {R.string.PengramDialogAvatars, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramDialogAvatarsInfo},
@@ -821,21 +821,6 @@ public final class PengramSearchIndex {
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
-            0x19fa1f8b, // PengramLinkAssistant (SECTION_LINK_ASSISTANT)
-            0x102ba2ba, // PengramLinkQualityMode (SECTION_LINK_ASSISTANT)
-            0x140cba8a, // PengramLinkDefaultFormat (SECTION_LINK_ASSISTANT)
-            0x3515f2a0, // PengramLinkAudioChip (SECTION_LINK_ASSISTANT)
-            0x351ecd79, // PengramLinkIncomingWatch (SECTION_LINK_ASSISTANT)
-            0x19300406, // PengramLinkIncomingOutgoing (SECTION_LINK_ASSISTANT)
-            0x13b96a8c, // PengramLinkHeaderPlatforms (SECTION_LINK_ASSISTANT)
-            0x1d7dcd31, // PengramLinkPreviewMode (SECTION_LINK_ASSISTANT)
-            0x3b85fcfe, // PengramLinkIslandPreviewBtn (SECTION_LINK_ASSISTANT)
-            0x3debb3c7, // PengramLinkLivePhotos (SECTION_LINK_ASSISTANT)
-            0x12abf83a, // PengramLinkPhotoStitchMode (SECTION_LINK_ASSISTANT)
-            0x3c0992cf, // PengramLinkSlideAudio (SECTION_LINK_ASSISTANT)
-            0x30cfb07d, // PengramLinkSlideDuration (SECTION_LINK_ASSISTANT)
-            0x151c1c6d, // PengramLinkFallbackMode (SECTION_LINK_ASSISTANT)
-            0x3c27d54b, // PengramLinkCaptionMode (SECTION_LINK_ASSISTANT)
             0x152e8766, // PengramQuickAdd (SECTION_CHAT_ACTIONS)
             0x337c7fe6, // PengramSwipeMessageAction (SECTION_CHAT_ACTIONS)
             0x19fd93a1, // PengramDoubleTapMessageAction (SECTION_CHAT_ACTIONS)
@@ -873,6 +858,86 @@ public final class PengramSearchIndex {
             0x334c142f, // PengramMentionAllLimit (SECTION_CHAT_MESSAGES)
             0x315fab66, // PengramMentionAllCooldown (SECTION_CHAT_MESSAGES)
             0x378c225d, // PengramMentionAllStyle (SECTION_CHAT_MESSAGES)
+            0x1361bea8, // PengramMediaTimeDefault (SECTION_CHAT_MESSAGES)
+            0x14f53d03, // PengramMediaTimeStickers (SECTION_CHAT_MESSAGES)
+            0x39bfce64, // PengramMediaTimeMedia (SECTION_CHAT_MESSAGES)
+            0x1b048c6b, // PengramMediaTimeRound (SECTION_CHAT_MESSAGES)
+            0x3911a98c, // PengramMediaTimeSending (SECTION_CHAT_MESSAGES)
+            0x19df8a2e, // PengramAvatarShape (SECTION_CHAT_INTERFACE)
+            0x3a3f24e9, // PengramHideWriteButton (SECTION_CHAT_INTERFACE)
+            0x191824b2, // PengramThreeLines (SECTION_CHAT_INTERFACE)
+            0x393bcd34, // PengramHideArchive (SECTION_CHAT_INTERFACE)
+            0x3575b4bf, // PengramHideStories (SECTION_CHAT_INTERFACE)
+            0x34d6128f, // PengramSenderAvatars (SECTION_CHAT_INTERFACE)
+            0x3e59107d, // PengramSenderAvatarPosition (SECTION_CHAT_INTERFACE)
+            0x33d55341, // PengramSwipeAction (SECTION_CHAT_INTERFACE)
+            0x3821536c, // PengramChatMenu (SECTION_CHAT_MENUS)
+            0x1e13e0df, // PengramChatMenuTop (SECTION_CHAT_MENUS)
+            0x324fd549, // PengramChatMenuBottom (SECTION_CHAT_MENUS)
+            0x3184b510, // PengramMenuItemsTitle (SECTION_CHAT_MENUS)
+            0x176bc91c, // PengramMenuReadAll (SECTION_CHAT_MENUS)
+            0x1d821a1f, // PengramSettingsItemsTitle (SECTION_CHAT_MENUS)
+            0x331c82d3, // PengramChatItemsTitle (SECTION_CHAT_MENUS)
+            0x390793f8, // PengramCardOnTop (SECTION_CHAT_MENUS)
+            0x32febb23, // PengramHideChatSearch (SECTION_CHAT_MENUS)
+            0x34048d29, // PengramHideChatTranslate (SECTION_CHAT_MENUS)
+            0x39d647b7, // PengramHideChatClear (SECTION_CHAT_MENUS)
+            0x3cbb3f62, // PengramHideChatWallpaper (SECTION_CHAT_MENUS)
+            0x3ebafa99, // PengramHideChatShortcut (SECTION_CHAT_MENUS)
+            0x32bf3c20, // PengramHideChatReport (SECTION_CHAT_MENUS)
+            0x1f9e66ef, // PengramHideChatCall (SECTION_CHAT_MENUS)
+            0x34797da0, // PengramHideChatAutoDelete (SECTION_CHAT_MENUS)
+            0x1c143a49, // PengramHideChatShareNumber (SECTION_CHAT_MENUS)
+            0x1a977345, // PengramExternalTranslator (SECTION_CHAT_MENUS)
+            0x3fed4013, // PengramAIAutoJump (SECTION_AI)
+            0x10106019, // PengramAIServices (SECTION_AI)
+            0x1fe643c5, // PengramAIEditService (SECTION_AI)
+            0x3c40e0ea, // PengramAIAddService (SECTION_AI)
+            0x3141b738, // PengramAIRoles (SECTION_AI)
+            0x37978b30, // PengramAIEditRole (SECTION_AI)
+            0x16486369, // PengramAIAddRole (SECTION_AI)
+            0x344c2692, // PengramAIStream (SECTION_AI)
+            0x1003ff76, // PengramAIOnlyAnswer (SECTION_AI)
+            0x1df14b9e, // PengramAIAsQuote (SECTION_AI)
+            0x3a93e757, // PengramAIHistory (SECTION_AI)
+            0x36a4268c, // PengramAIDepth (SECTION_AI)
+            0x313122bc, // PengramAIAutoMaster (SECTION_AI)
+            0x1f68811d, // PengramAIAutoContext (SECTION_AI)
+            0x374015d3, // PengramAIAutoContextLimit (SECTION_AI)
+            0x37b7460c, // PengramAIAutoStyle (SECTION_AI)
+            0x1d840053, // PengramAIAutoAdvanced (SECTION_AI)
+            0x1e2d1227, // PengramAIAutoQuiet (SECTION_AI)
+            0x1e450bbe, // PengramAIAutoCooldown (SECTION_AI)
+            0x1d9fac87, // PengramAIAutoSpamCount (SECTION_AI)
+            0x1b4fe532, // PengramAIAutoSpamPause (SECTION_AI)
+            0x323c2c91, // PengramAIAutoAdd (SECTION_AI)
+            0x150a18b1, // PengramAIAutoRefresh (SECTION_AI)
+            0x1e6d9b05, // PengramAIReset (SECTION_AI)
+            0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
+            0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
+            0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
+            0x3cfa5639, // PengramLinkPlatformTwitterRow (SECTION_LINK_PLATFORMS)
+            0x3cab827d, // PengramLinkPlatformPinterestRow (SECTION_LINK_PLATFORMS)
+            0x1d06bf55, // PengramLinkPlatformVkRow (SECTION_LINK_PLATFORMS)
+            0x3f05a55f, // PengramLinkPlatformRutubeRow (SECTION_LINK_PLATFORMS)
+            0x1216c2fd, // PengramLinkPlatformRedditRow (SECTION_LINK_PLATFORMS)
+            0x1043f598, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_PLATFORMS)
+            0x30aff189, // PengramLinkPlatformYandexRow (SECTION_LINK_PLATFORMS)
+            0x19fa1f8b, // PengramLinkAssistant (SECTION_LINK_ASSISTANT)
+            0x102ba2ba, // PengramLinkQualityMode (SECTION_LINK_ASSISTANT)
+            0x140cba8a, // PengramLinkDefaultFormat (SECTION_LINK_ASSISTANT)
+            0x3515f2a0, // PengramLinkAudioChip (SECTION_LINK_ASSISTANT)
+            0x351ecd79, // PengramLinkIncomingWatch (SECTION_LINK_ASSISTANT)
+            0x19300406, // PengramLinkIncomingOutgoing (SECTION_LINK_ASSISTANT)
+            0x13b96a8c, // PengramLinkHeaderPlatforms (SECTION_LINK_ASSISTANT)
+            0x1d7dcd31, // PengramLinkPreviewMode (SECTION_LINK_ASSISTANT)
+            0x3b85fcfe, // PengramLinkIslandPreviewBtn (SECTION_LINK_ASSISTANT)
+            0x3debb3c7, // PengramLinkLivePhotos (SECTION_LINK_ASSISTANT)
+            0x12abf83a, // PengramLinkPhotoStitchMode (SECTION_LINK_ASSISTANT)
+            0x3c0992cf, // PengramLinkSlideAudio (SECTION_LINK_ASSISTANT)
+            0x30cfb07d, // PengramLinkSlideDuration (SECTION_LINK_ASSISTANT)
+            0x151c1c6d, // PengramLinkFallbackMode (SECTION_LINK_ASSISTANT)
+            0x3c27d54b, // PengramLinkCaptionMode (SECTION_LINK_ASSISTANT)
             0x3dfea57a, // PengramQuoteTapAction (SECTION_QUOTES)
             0x1e831faa, // PengramQuoteChatMode (SECTION_QUOTES)
             0x3f4aa12a, // PengramQuoteNames (SECTION_QUOTES)
@@ -948,71 +1013,6 @@ public final class PengramSearchIndex {
             0x3716142c, // PengramCalcDefaultCurrency (SECTION_INPUT_TOOLS)
             0x34e354b6, // PengramCalcAngleUnit (SECTION_INPUT_TOOLS)
             0x10e3f8e1, // PengramCalcRefreshRates (SECTION_INPUT_TOOLS)
-            0x1361bea8, // PengramMediaTimeDefault (SECTION_CHAT_MESSAGES)
-            0x14f53d03, // PengramMediaTimeStickers (SECTION_CHAT_MESSAGES)
-            0x39bfce64, // PengramMediaTimeMedia (SECTION_CHAT_MESSAGES)
-            0x1b048c6b, // PengramMediaTimeRound (SECTION_CHAT_MESSAGES)
-            0x3911a98c, // PengramMediaTimeSending (SECTION_CHAT_MESSAGES)
-            0x19df8a2e, // PengramAvatarShape (SECTION_CHAT_INTERFACE)
-            0x3a3f24e9, // PengramHideWriteButton (SECTION_CHAT_INTERFACE)
-            0x191824b2, // PengramThreeLines (SECTION_CHAT_INTERFACE)
-            0x393bcd34, // PengramHideArchive (SECTION_CHAT_INTERFACE)
-            0x3575b4bf, // PengramHideStories (SECTION_CHAT_INTERFACE)
-            0x34d6128f, // PengramSenderAvatars (SECTION_CHAT_INTERFACE)
-            0x3e59107d, // PengramSenderAvatarPosition (SECTION_CHAT_INTERFACE)
-            0x33d55341, // PengramSwipeAction (SECTION_CHAT_INTERFACE)
-            0x3821536c, // PengramChatMenu (SECTION_CHAT_MENUS)
-            0x1e13e0df, // PengramChatMenuTop (SECTION_CHAT_MENUS)
-            0x324fd549, // PengramChatMenuBottom (SECTION_CHAT_MENUS)
-            0x3184b510, // PengramMenuItemsTitle (SECTION_CHAT_MENUS)
-            0x176bc91c, // PengramMenuReadAll (SECTION_CHAT_MENUS)
-            0x1d821a1f, // PengramSettingsItemsTitle (SECTION_CHAT_MENUS)
-            0x331c82d3, // PengramChatItemsTitle (SECTION_CHAT_MENUS)
-            0x390793f8, // PengramCardOnTop (SECTION_CHAT_MENUS)
-            0x32febb23, // PengramHideChatSearch (SECTION_CHAT_MENUS)
-            0x34048d29, // PengramHideChatTranslate (SECTION_CHAT_MENUS)
-            0x39d647b7, // PengramHideChatClear (SECTION_CHAT_MENUS)
-            0x3cbb3f62, // PengramHideChatWallpaper (SECTION_CHAT_MENUS)
-            0x3ebafa99, // PengramHideChatShortcut (SECTION_CHAT_MENUS)
-            0x32bf3c20, // PengramHideChatReport (SECTION_CHAT_MENUS)
-            0x1f9e66ef, // PengramHideChatCall (SECTION_CHAT_MENUS)
-            0x34797da0, // PengramHideChatAutoDelete (SECTION_CHAT_MENUS)
-            0x1c143a49, // PengramHideChatShareNumber (SECTION_CHAT_MENUS)
-            0x1a977345, // PengramExternalTranslator (SECTION_CHAT_MENUS)
-            0x3fed4013, // PengramAIAutoJump (SECTION_AI)
-            0x10106019, // PengramAIServices (SECTION_AI)
-            0x1fe643c5, // PengramAIEditService (SECTION_AI)
-            0x3c40e0ea, // PengramAIAddService (SECTION_AI)
-            0x3141b738, // PengramAIRoles (SECTION_AI)
-            0x37978b30, // PengramAIEditRole (SECTION_AI)
-            0x16486369, // PengramAIAddRole (SECTION_AI)
-            0x344c2692, // PengramAIStream (SECTION_AI)
-            0x1003ff76, // PengramAIOnlyAnswer (SECTION_AI)
-            0x1df14b9e, // PengramAIAsQuote (SECTION_AI)
-            0x3a93e757, // PengramAIHistory (SECTION_AI)
-            0x36a4268c, // PengramAIDepth (SECTION_AI)
-            0x313122bc, // PengramAIAutoMaster (SECTION_AI)
-            0x1f68811d, // PengramAIAutoContext (SECTION_AI)
-            0x374015d3, // PengramAIAutoContextLimit (SECTION_AI)
-            0x37b7460c, // PengramAIAutoStyle (SECTION_AI)
-            0x1d840053, // PengramAIAutoAdvanced (SECTION_AI)
-            0x1e2d1227, // PengramAIAutoQuiet (SECTION_AI)
-            0x1e450bbe, // PengramAIAutoCooldown (SECTION_AI)
-            0x1d9fac87, // PengramAIAutoSpamCount (SECTION_AI)
-            0x1b4fe532, // PengramAIAutoSpamPause (SECTION_AI)
-            0x323c2c91, // PengramAIAutoAdd (SECTION_AI)
-            0x150a18b1, // PengramAIAutoRefresh (SECTION_AI)
-            0x1e6d9b05, // PengramAIReset (SECTION_AI)
-            0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
-            0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
-            0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
-            0x3cfa5639, // PengramLinkPlatformTwitterRow (SECTION_LINK_PLATFORMS)
-            0x3cab827d, // PengramLinkPlatformPinterestRow (SECTION_LINK_PLATFORMS)
-            0x1d06bf55, // PengramLinkPlatformVkRow (SECTION_LINK_PLATFORMS)
-            0x3f05a55f, // PengramLinkPlatformRutubeRow (SECTION_LINK_PLATFORMS)
-            0x1216c2fd, // PengramLinkPlatformRedditRow (SECTION_LINK_PLATFORMS)
-            0x1043f598, // PengramLinkPlatformSoundcloudRow (SECTION_LINK_PLATFORMS)
-            0x30aff189, // PengramLinkPlatformYandexRow (SECTION_LINK_PLATFORMS)
             0x174919ac, // PengramVoiceTrolling (SECTION_MEDIA)
             0x3585f382, // PengramAvatarPos (SECTION_CHAT_MESSAGES)
             0x3d4293eb, // PengramDialogAvatars (SECTION_CHAT_MESSAGES)

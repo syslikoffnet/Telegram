@@ -14,7 +14,7 @@ copy = (java / 'messenger/PengramCopySender.java').read_text()
 forward = (java / 'messenger/SendMessagesHelper.java').read_text()
 chat = (java / 'ui/ChatActivity.java').read_text()
 quote = (java / 'ui/Components/PengramQuoteMaker.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramTextActivity.java').read_text()
 index = (java / 'ui/PengramSearchIndex.java').read_text()
 
 # Chat auto-delete does not protect messages against native forwarding.

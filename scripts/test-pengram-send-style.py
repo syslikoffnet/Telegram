@@ -11,7 +11,7 @@ java = root / 'java/org/telegram'
 style = (java / 'messenger/PengramTextStyle.java').read_text()
 config = (java / 'messenger/PengramConfig.java').read_text()
 send = (java / 'messenger/SendMessagesHelper.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramTextActivity.java').read_text()
 index = (java / 'ui/PengramSearchIndex.java').read_text()
 metadata = (java / 'ui/PengramSearchMetadata.java').read_text()
 
