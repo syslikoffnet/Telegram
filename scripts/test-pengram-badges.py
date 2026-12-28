@@ -214,5 +214,7 @@ assert 'pengramBadgeWidth = currentDialogId != 0' in dialog_cell
 assert 'createComposite(null, -chat.id, dp(20))' in profile_activity
 assert '-currentChat.id' in chat_activity
 
+assert 'installSimpleTextBadgeTap(nameTextView, () -> dialogId' in (ui / 'Cells/UserCell.java').read_text()
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

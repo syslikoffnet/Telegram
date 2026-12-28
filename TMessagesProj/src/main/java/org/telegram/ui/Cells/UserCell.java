@@ -193,7 +193,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 + (checkbox == 2 ? 18 : 0) + additionalPadding : (64 + padding), 10, LocaleController.isRTL ? (64 + padding) : 28 + (checkbox == 2 ? 18 : 0) + additionalPadding, 0));
         // [Pengram] тап по бейджам имени открывает их лист
-        org.telegram.messenger.PengramBadges.installSimpleTextBadgeTap(nameTextView, () -> currentUser != null ? currentUser.id : 0, resourcesProvider);
+        org.telegram.messenger.PengramBadges.installSimpleTextBadgeTap(nameTextView, () -> dialogId, resourcesProvider);
 
         botVerification = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, dp(20));
         emojiStatus = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, dp(20));
