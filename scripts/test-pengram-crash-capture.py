@@ -2,7 +2,7 @@
 # Pin-тест: перехват смертей процесса, которые Java-хэндлер не видит.
 # OOM на полной куче, зависание главного потока (ANR) и убийства системой
 # (LMK/OOM-kill) не оставляют отчёта штатными средствами — поэтому:
-# breadcrumbs в файл на ключевых точках входа в чат, watchdog стека
+# журнал событий в файл на ключевых точках входа в чат, watchdog стека
 # главного потока, append-store без перечитывания журнала и recovery
 # по ApplicationExitInfo при следующем запуске.
 import sys
@@ -12,6 +12,7 @@ def read(p):
 
 CR = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramCrashReport.java")
 C = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
+H = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
 
 fails = []
 def check(name, cond):
@@ -19,39 +20,45 @@ def check(name, cond):
     if not cond:
         fails.append(name)
 
-# 1) Хлебные крошки: файл + кольцо, flush на каждой метке
-check("1 breadcrumbs file + ring", "pengram_breadcrumbs.txt" in CR and "breadcrumbRing" in CR
-      and "public static void breadcrumb(String tag)" in CR and "w.flush()" in CR)
-check("2 breadcrumbs rotated", "BREADCRUMB_MAX_BYTES" in CR and "f.delete()" in CR)
-check("3 install opens breadcrumbs", "openBreadcrumbs();" in CR)
+# 1) Журнал событий: файл + кольцо, flush на каждой записи, перенос старого файла
+check("1 event log file + ring", "pengram_events.txt" in CR and "eventRing" in CR
+      and "public static void logEvent(String" in CR and "w.flush()" in CR)
+check("2 event log rotated", "EVENT_LOG_MAX_BYTES" in CR and "f.delete()" in CR)
+check("3 install opens event log", "openEventLog();" in CR)
+check("4 legacy file migrated", "pengram_breadcrumbs.txt" in CR and "renameTo" in CR)
 
 # 2) Watchdog главного потока: тот же верх стека ~3.5 c = отчёт со стеком
-check("4 watchdog samples main thread", "Looper.getMainLooper()" in CR and "getStackTrace()" in CR
+check("5 watchdog samples main thread", "Looper.getMainLooper()" in CR and "getStackTrace()" in CR
       and "stuck >= 7" in CR and "PengramWatchdog" in CR)
-check("5 watchdog report has crumbs+stack", "main thread stuck" in CR and "breadcrumbsTail()" in CR
-      and "Стек главного потока" in CR)
-check("6 install starts watchdog", "startWatchdog();" in CR)
+check("6 watchdog report has events+stack", "main thread stuck" in CR and "eventLogTail()" in CR
+      and "События перед зависанием" in CR and "Стек главного потока" in CR)
+check("7 install starts watchdog", "startWatchdog();" in CR)
+check("8 watchdog tag readable", '"зафиксировано зависание интерфейса"' in CR)
 
 # 3) OOM-устойчивость: append-store и emergency-буфер
 store_region = CR[CR.index("private static synchronized void store"):CR.index("private static void write")]
-check("7 store appends first", "new FileOutputStream(file, true)" in store_region
+check("9 store appends first", "new FileOutputStream(file, true)" in store_region
       and "SEPARATOR_BYTES" in store_region and "appended" in store_region)
-check("8 emergency OOM path", "catch (OutOfMemoryError oom)" in CR and "emergencyStore(thread, oom)" in CR
-      and "emergencyBuffer = new char[12288]" in CR and "EMERGENCY out-of-memory" in CR)
-check("9 normal reports embed crumbs", CR.count("Хлебные крошки:") >= 2)
+check("10 emergency OOM path", "catch (OutOfMemoryError oom)" in CR and "emergencyStore(thread, oom)" in CR
+      and "emergencyBuffer = new char[12288]" in CR and "Last events before crash" in CR)
 
 # 4) Recovery смертей системой: ANR/LMK/OOM-kill по рефлексии констант
-check("10 sys-exit recovery reasons", "isReportableSysExit" in CR
+check("11 sys-exit recovery reasons", "isReportableSysExit" in CR
       and '"REASON_ANR"' in CR and '"REASON_LOW_MEMORY"' in CR
       and '"REASON_EXCESSIVE_RESOURCE_USAGE"' in CR and '"REASON_CRASH"' in CR)
-check("11 sys-exit report uses file crumbs", "buildSysExitReport" in CR and "breadcrumbsFileTail()" in CR
-      and "pengram_breadcrumbs.txt" in CR)
+check("12 sys-exit report uses file events", "buildSysExitReport" in CR and "eventLogFileTail()" in CR
+      and "События перед завершением процесса" in CR)
 
-# 5) Точки цепочки входа в чат размечены
-check("12 breadcrumb chat resume", '"chat resume dialog="' in C)
-check("13 breadcrumb didLoaded", '"didLoaded dialog="' in C)
-check("14 breadcrumb merge start/end", '"merge start dialog="' in C and '"merge end inserted="' in C
-      and "timeboxed=" in C)
+# 5) Человеческие заголовки и подписи; старого жаргона в отчётах нет
+check("13 readable headings", CR.count("События перед") >= 3
+      and '"Хлебные крошки' not in CR and '"B: "' not in CR
+      and "public static void breadcrumb" not in CR and "watchdog fired" not in CR)
+check("14 tag chat open", '"открыт диалог "' in C and "logEvent(" in C)
+check("15 tag batch loaded", '"загружена очередная партия сообщений: диалог "' in C)
+check("16 tag merge start/end", '"встраивание удалённых сообщений: начало, диалог "' in C
+      and '"встраивание удалённых сообщений: готово, вставлено "' in C
+      and "остальное довстроится при следующих партиях" in C)
+check("17 tag corrupt snapshot", '"битый снимок сообщения "' in H and "PengramCrashReport.logEvent(" in H)
 
 print()
 if fails:

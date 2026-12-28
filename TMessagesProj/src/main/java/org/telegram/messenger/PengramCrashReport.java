@@ -59,10 +59,10 @@ public final class PengramCrashReport {
     private static final long MAX_PENDING_AGE_MS = 24L * 3600000L;
     private static final String SEPARATOR = "\n=== pengram crash ===\n";
     private static final byte[] SEPARATOR_BYTES = "\n=== pengram crash ===\n".getBytes(StandardCharsets.UTF_8);
-    private static final int BREADCRUMB_RING_LIMIT = 60;
-    private static final long BREADCRUMB_MAX_BYTES = 65536L;
-    private static final ArrayDeque<String> breadcrumbRing = new ArrayDeque<>();
-    private static BufferedWriter breadcrumbWriter;
+    private static final int EVENT_RING_LIMIT = 60;
+    private static final long EVENT_LOG_MAX_BYTES = 65536L;
+    private static final ArrayDeque<String> eventRing = new ArrayDeque<>();
+    private static BufferedWriter eventWriter;
     private static boolean watchdogStarted;
     private static char[] emergencyBuffer;
 
@@ -118,7 +118,7 @@ public final class PengramCrashReport {
         } catch (Throwable ignore) {
         }
         try {
-            openBreadcrumbs();
+            openEventLog();
         } catch (Throwable ignore) {
         }
         try {
@@ -207,40 +207,59 @@ public final class PengramCrashReport {
         }
     }
 
-    // ------------------------------------------------------------ хлебные крошки
+    // ------------------------------------------------------------ журнал событий
     // Последние события перед смертью: OOM/ANR/LMK не оставляют Java-стека,
     // поэтому ключевые точки входа пишем в кольцевой буфер и (с flush) в файл —
     // следующий запуск восстановит хвост и приложит к отчёту.
 
-    private static void openBreadcrumbs() {
+    private static File eventLogFile() {
         try {
             final File dir = ApplicationLoader.getFilesDirFixed();
-            if (dir == null) {
+            return dir != null ? new File(dir, "pengram_events.txt") : null;
+        } catch (Throwable ignore) {
+            return null;
+        }
+    }
+
+    private static void openEventLog() {
+        try {
+            final File f = eventLogFile();
+            if (f == null) {
                 return;
             }
-            final File f = new File(dir, "pengram_breadcrumbs.txt");
             try {
-                if (f.exists() && f.length() > BREADCRUMB_MAX_BYTES) {
+                final File legacy = new File(f.getParentFile(), "pengram_breadcrumbs.txt");
+                if (!f.exists() && legacy.exists()) {
+                    // Журнал до переименования: переносим, события не теряем.
+                    //noinspection ResultOfMethodCallIgnored
+                    legacy.renameTo(f);
+                }
+            } catch (Throwable ignore) {
+            }
+            try {
+                if (f.exists() && f.length() > EVENT_LOG_MAX_BYTES) {
                     //noinspection ResultOfMethodCallIgnored
                     f.delete();
                 }
             } catch (Throwable ignore) {
             }
-            breadcrumbWriter = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(f, true), StandardCharsets.UTF_8));
+            eventWriter = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(f, true), StandardCharsets.UTF_8));
         } catch (Throwable ignore) {
         }
     }
 
-    /** Метка события цепочки входа; никогда не бросает наружу. */
-    public static void breadcrumb(String tag) {
+    /** Событие цепочки входа в журнал событий; никогда не бросает наружу. */
+    public static void logEvent(String tag) {
         try {
-            final String line = System.currentTimeMillis() + " " + (tag == null ? "" : tag);
             synchronized (PengramCrashReport.class) {
-                breadcrumbRing.addLast(line);
-                while (breadcrumbRing.size() > BREADCRUMB_RING_LIMIT) {
-                    breadcrumbRing.removeFirst();
+                final String line = new SimpleDateFormat("HH:mm:ss", Locale.US)
+                        .format(new Date(System.currentTimeMillis()))
+                        + " " + (tag == null ? "" : tag);
+                eventRing.addLast(line);
+                while (eventRing.size() > EVENT_RING_LIMIT) {
+                    eventRing.removeFirst();
                 }
-                final BufferedWriter w = breadcrumbWriter;
+                final BufferedWriter w = eventWriter;
                 if (w != null) {
                     w.write(line);
                     w.newLine();
@@ -251,12 +270,12 @@ public final class PengramCrashReport {
         }
     }
 
-    private static String breadcrumbsTail() {
+    private static String eventLogTail() {
         try {
             synchronized (PengramCrashReport.class) {
                 final StringBuilder sb = new StringBuilder();
-                for (String line : breadcrumbRing) {
-                    sb.append("B: ").append(line).append('\n');
+                for (String line : eventRing) {
+                    sb.append(line).append('\n');
                 }
                 return sb.toString();
             }
@@ -265,16 +284,23 @@ public final class PengramCrashReport {
         }
     }
 
-    /** Хвост файла крошек с прошлого запуска (процесс умер без Java-исключения). */
-    private static String breadcrumbsFileTail() {
+    /** Хвост файла событий с прошлого запуска (процесс умер без Java-исключения). */
+    private static String eventLogFileTail() {
         try {
-            final File dir = ApplicationLoader.getFilesDirFixed();
-            if (dir == null) {
-                return "";
-            }
-            final File f = new File(dir, "pengram_breadcrumbs.txt");
-            if (!f.exists() || f.length() == 0) {
-                return "";
+            File f = eventLogFile();
+            if (f == null || !f.exists() || f.length() == 0) {
+                f = null;
+                try {
+                    final File dir = ApplicationLoader.getFilesDirFixed();
+                    final File legacy = dir != null ? new File(dir, "pengram_breadcrumbs.txt") : null;
+                    if (legacy != null && legacy.exists() && legacy.length() > 0) {
+                        f = legacy;
+                    }
+                } catch (Throwable ignore) {
+                }
+                if (f == null) {
+                    return "";
+                }
             }
             final long len = f.length();
             final int want = (int) Math.min(len, 4096);
@@ -312,7 +338,7 @@ public final class PengramCrashReport {
     // Зависание главного потока (фриз на секунды с последующим убийством
     // процесса системой) Java-хэндлер не видит в принципе. Watchdog сэмплирует
     // стек главного потока: один и тот же верх стека дольше ~3.5 секунд —
-    // пишем отчёт со стеком и крошками в тот же журнал.
+    // пишем отчёт со стеком и журналом событий в тот же журнал.
 
     private static void startWatchdog() {
         synchronized (PengramCrashReport.class) {
@@ -386,13 +412,13 @@ public final class PengramCrashReport {
                         .append(Debug.getNativeHeapAllocatedSize() / 1048576L).append(" МБ\n");
             } catch (Throwable ignore) {
             }
-            sb.append("\nХлебные крошки:\n").append(breadcrumbsTail());
+            sb.append("\nСобытия перед зависанием:\n").append(eventLogTail());
             sb.append("\nСтек главного потока:\n");
             for (StackTraceElement e : st) {
                 sb.append("  at ").append(e).append('\n');
             }
             store(sb.toString());
-            breadcrumb("watchdog fired");
+            logEvent("зафиксировано зависание интерфейса");
         } catch (Throwable ignore) {
         }
     }
@@ -432,10 +458,10 @@ public final class PengramCrashReport {
                         + " / " + runtime.maxMemory() / 1048576L + " MB\n");
             } catch (Throwable ignore) {
             }
-            pos = emergencyPut(buf, pos, "\nBreadcrumbs:\n");
+            pos = emergencyPut(buf, pos, "\nLast events before crash:\n");
             synchronized (PengramCrashReport.class) {
-                for (String line : breadcrumbRing) {
-                    pos = emergencyPut(buf, pos, "B: " + line + "\n");
+                for (String line : eventRing) {
+                    pos = emergencyPut(buf, pos, line + "\n");
                     if (pos >= buf.length - 128) {
                         break;
                     }
@@ -502,14 +528,14 @@ public final class PengramCrashReport {
             sb.append("Устройство: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
             sb.append("Причина: процесс завершён системой, reason=").append(info.getReason())
                     .append(", status=").append(info.getStatus()).append('\n');
-            sb.append("Примечание: Java-обработчик такую смерть не видит (OOM/ANR/LMK); ниже — последние хлебные крошки.\n");
+            sb.append("Примечание: Java-обработчик такую смерть не видит (OOM/ANR/LMK); ниже — журнал последних событий перед завершением.\n");
         } catch (Throwable ignore) {
         }
         sb.append('\n');
         try {
-            final String crumbs = breadcrumbsFileTail();
-            if (!crumbs.isEmpty()) {
-                sb.append("Хлебные крошки перед смертью:\n").append(crumbs).append('\n');
+            final String events = eventLogFileTail();
+            if (!events.isEmpty()) {
+                sb.append("События перед завершением процесса:\n").append(events).append('\n');
             }
         } catch (Throwable ignore) {
         }
@@ -560,9 +586,9 @@ public final class PengramCrashReport {
         }
         sb.append('\n');
         try {
-            final String crumbs = breadcrumbsTail();
-            if (!crumbs.isEmpty()) {
-                sb.append("Хлебные крошки:\n").append(crumbs).append('\n');
+            final String events = eventLogTail();
+            if (!events.isEmpty()) {
+                sb.append("События перед вылетом:\n").append(events).append('\n');
             }
         } catch (Throwable ignore) {
         }

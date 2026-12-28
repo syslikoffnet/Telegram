@@ -2108,7 +2108,7 @@ public class ChatActivity extends BaseFragment implements
             if (snapshots.isEmpty()) {
                 return;
             }
-            org.telegram.messenger.PengramCrashReport.breadcrumb("merge start dialog=" + dialog_id + " snaps=" + snapshots.size() + " range=" + minId + "-" + maxId);
+            org.telegram.messenger.PengramCrashReport.logEvent("встраивание удалённых сообщений: начало, диалог " + dialog_id + ", снимков " + snapshots.size());
             final boolean descending = messArr.size() < 2 || messArr.get(0).getId() >= messArr.get(messArr.size() - 1).getId();
             // Этот мердж идёт на главном потоке внутри didLoadedMessages: при
             // сотнях снимков (Избранное) запрос+распаковка+сборка всех подряд —
@@ -2181,8 +2181,9 @@ public class ChatActivity extends BaseFragment implements
                 pengramInserted++;
                 present.add(ghost.getId());
             }
-            org.telegram.messenger.PengramCrashReport.breadcrumb("merge end inserted=" + pengramInserted
-                    + " ms=" + (System.currentTimeMillis() - mergeStartMs) + " timeboxed=" + pengramTimeboxed);
+            org.telegram.messenger.PengramCrashReport.logEvent("встраивание удалённых сообщений: готово, вставлено " + pengramInserted
+                    + " из " + snapshots.size() + ", заняло " + (System.currentTimeMillis() - mergeStartMs) + " мс"
+                    + (pengramTimeboxed ? ", остальное довстроится при следующих партиях" : ""));
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -24435,7 +24436,7 @@ public class ChatActivity extends BaseFragment implements
         ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
         layOutWidgetsForSideMenu(messArr);
         final int pengramMessSizeBefore = messArr != null ? messArr.size() : -1;
-        org.telegram.messenger.PengramCrashReport.breadcrumb("didLoaded dialog=" + dialog_id + " mess=" + pengramMessSizeBefore + " cache=" + isCache);
+        org.telegram.messenger.PengramCrashReport.logEvent("загружена очередная партия сообщений: диалог " + dialog_id + ", сообщений на экране " + pengramMessSizeBefore + ", из кэша: " + isCache);
         // Pengram: призраки из снимков в окне батча — до основной обработки (AyuGram-механика)
         org.telegram.messenger.PengramHistory.warmUp();
         if (chatMode == MODE_DEFAULT && currentEncryptedChat == null && dialog_id != 0 && messArr != null && !messArr.isEmpty() && (Long) args[0] == dialog_id) {
@@ -35116,7 +35117,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onResume() {
-        org.telegram.messenger.PengramCrashReport.breadcrumb("chat resume dialog=" + dialog_id + " mode=" + chatMode);
+        org.telegram.messenger.PengramCrashReport.logEvent("открыт диалог " + dialog_id);
         org.telegram.ui.Components.PengramGlassSkin.register(pengramGlassRefresh);
         super.onResume();
         checkShowBlur(false);

@@ -890,8 +890,7 @@ public class PengramHistory extends SQLiteOpenHelper {
             return;
         }
         try {
-            PengramCrashReport.breadcrumb("snapshot corrupt quarantined dialog=" + dialogId
-                    + " msg=" + messageId + " len=" + length);
+            PengramCrashReport.logEvent("битый снимок сообщения " + messageId + " в диалоге " + dialogId + " изолирован и больше не читается");
         } catch (Throwable ignore) {
         }
         executor.execute(() -> {
