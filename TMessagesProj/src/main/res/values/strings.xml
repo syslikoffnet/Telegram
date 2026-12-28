@@ -11845,6 +11845,9 @@
     <string name="PengramVoiceAssistantPreview">Electronic assistant · local effect</string>
     <string name="PengramVoiceArmorPreview">Helmet comms · local effect</string>
     <string name="PengramVoiceTrollingPreview">Clear speech · automatic level</string>
+    <string name="PengramVoiceBarrier">Sound Barrier</string>
+    <string name="PengramVoiceBarrierInfo">No-limit mode: no limiter, no normalisation, no clipping at the edges — the wave folds through its own limits to the opposite side and the sound gets wrecked. Gain and overdrive sliders don\'t apply to this mode.</string>
+    <string name="PengramVoiceBarrierPreview">No brakes · sound over the edge</string>
     <string name="PengramVoiceStudioPreview">Custom chain · pitch, tone, room and texture</string>
     <string name="PengramVoiceStudioDrive">Saturation · 0 = off</string>
     <string name="PengramVoiceStudioRobot">Electronic texture · 0 = off</string>

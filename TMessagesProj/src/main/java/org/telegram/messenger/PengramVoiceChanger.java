@@ -44,6 +44,9 @@ public class PengramVoiceChanger {
     public static final int MODE_ASSISTANT = 17;  // clean electronic assistant
     public static final int MODE_ARMOR = 18;      // cinematic helmet comms
     public static final int MODE_TROLLING = 19;   // loud, intelligible conference speech
+    public static final int MODE_BARRIER = 20;    // звуковой барьер: всё без лимитов
+    /** верхний допустимый id режима — граница для конфига и UI */
+    public static final int MODE_MAX = MODE_BARRIER;
 
     // ---- фоновый шум (Ambience / Soundboard) для голосовых, кружочков и звонков ----
     public static final int AMBIENCE_OFF = 0;
@@ -68,6 +71,7 @@ public class PengramVoiceChanger {
     public static final int[] MODES = {
             MODE_OFF,
             MODE_TROLLING,
+            MODE_BARRIER,
             MODE_ANONYMOUS,
             MODE_FEMALE,
             MODE_MALE,
@@ -126,6 +130,16 @@ public class PengramVoiceChanger {
     private static final int ECHO_SIZE = 48000;  // 1 с
     private static final float[] echo = new float[ECHO_SIZE];
     private static int echoPos;
+    // --- «звуковой барьер»: собственное состояние тракта без лимитов ---
+    private static int barrierSeed = 0x2545F491;
+    private static float barrierPhase;
+    private static float barrierFreqInc;
+    private static int barrierFreqLeft;
+    private static float barrierHoldVal;
+    private static int barrierHoldLeft;
+    private static float barrierFb;
+    private static int barrierCrushLeft;
+    private static float barrierStep = 0.5f;
     private static final Biquad formant1 = new Biquad();
     private static final Biquad formant2 = new Biquad();
     private static final Biquad bandLow = new Biquad();
@@ -195,6 +209,15 @@ public class PengramVoiceChanger {
         writePos = 0;
         readPhase = 0;
         echoPos = 0;
+        barrierSeed = 0x2545F491;
+        barrierPhase = 0f;
+        barrierFreqInc = 0f;
+        barrierFreqLeft = 0;
+        barrierHoldVal = 0f;
+        barrierHoldLeft = 0;
+        barrierFb = 0f;
+        barrierCrushLeft = 0;
+        barrierStep = 0.5f;
         lfoPhase = 0;
         lfo2Phase = 0;
         lowpassState = 0;
@@ -474,6 +497,20 @@ public class PengramVoiceChanger {
             }
             return;
         }
+        if (mode == MODE_BARRIER) {
+            // Отдельный тракт без единого ограничителя на выходе: что
+            // намололи — то и ушло, включая перенос через край диапазона.
+            // Усиление, дисторшн, гейт и микс сюда не вмешиваются.
+            try {
+                if (!initialized) reset();
+                processBarrier(buffer, len);
+            } catch (Throwable e) {
+                disabledForSession = true;
+                initialized = false;
+                FileLog.e(e);
+            }
+            return;
+        }
         final int boostDb = PengramConfig.getVoiceGainDb();
         final int overdrive = PengramConfig.getVoiceGainDrive();
         final int ambience = PengramConfig.getVoiceAmbience();
@@ -618,6 +655,89 @@ public class PengramVoiceChanger {
             initialized = false;
             muteIfAnonymous(buffer, len, mode);
             FileLog.e(e);
+        }
+    }
+
+    /** Дёшево и без аллокаций: хаос для барьера — линейный генератор на месте. */
+    private static float barrierRand() {
+        barrierSeed = barrierSeed * 1664525 + 1013904223;
+        return (barrierSeed >>> 8) * (1f / 16777216f);
+    }
+
+    /**
+     * Перенос через край вместо отсечки: значение за пределами int16
+     * оборачивается по модулю 65536. Волна не упирается в потолок, а
+     * ломается через него на противоположный край — отсюда «убитый» звук.
+     */
+    private static short wrap16(float v) {
+        int i = (int) v;
+        i &= 0xFFFF;
+        if (i >= 32768) {
+            i -= 65536;
+        }
+        return (short) i;
+    }
+
+    /**
+     * «Звуковой барьер»: тракт специально без ограничителей. Давка частоты
+     * дискретизации со случайным удержанием сэмпла, кольцевая модуляция со
+     * скачущей частотой, самоподпитывающаяся гребёнка, асимметричный
+     * перегруз, плывущий биткраш с диттером — и на выходе не кламп, а
+     * перенос через край диапазона. Единственная защита внутри — от NaN/Inf:
+     * отравленный сэмпл заменили бы шумом, иначе звук умер бы в тишину,
+     * а не в хлам. Нагрузка — тот же порядок, что у остальных режимов.
+     */
+    private static void processBarrier(ByteBuffer buffer, int len) {
+        final ByteOrder previousOrder = buffer.order();
+        buffer.order(ByteOrder.LITTLE_ENDIAN);
+        try {
+            final int count = Math.min(len, buffer.limit()) / 2;
+            for (int i = 0; i < count; ++i) {
+                float y = buffer.getShort(i * 2) * (1f / 32768f);
+
+                // Давка частоты: случайный сэмпл держится случайно долго.
+                if (--barrierHoldLeft <= 0) {
+                    barrierHoldVal = y;
+                    barrierHoldLeft = 1 + (int) (barrierRand() * 24f);
+                }
+                y = barrierHoldVal;
+
+                // Кольцевая модуляция: частота скачет каждые десятки сэмплов.
+                if (--barrierFreqLeft <= 0) {
+                    barrierFreqLeft = 32 + (int) (barrierRand() * 96f);
+                    final float freq = 30f + barrierRand() * barrierRand() * 9000f;
+                    barrierFreqInc = (float) (TWO_PI * freq / sampleRate);
+                }
+                barrierPhase += barrierFreqInc;
+                y *= sine(barrierPhase) * 2.6f;
+
+                // Гребёнка с обратной связью: прошлый выход уже пережил
+                // перенос и лежит в ±1, поэтому резонанс нарастает сам,
+                // а состояние ограничено конструктивно, без клампов.
+                y += barrierFb * 0.93f;
+
+                // Асимметричный перегруз без нормализации: куб + квадрат.
+                y = y * y * y * 5.0f + y * y * 2.5f + y * 11.0f;
+
+                // Биткраш: глубина ступеней плывёт от чистой формы до шума.
+                if (--barrierCrushLeft <= 0) {
+                    barrierCrushLeft = 128 + (int) (barrierRand() * 512f);
+                    final int bits = 1 + (int) (barrierRand() * 4f);
+                    barrierStep = 2f / (1 << bits);
+                }
+                final float step = barrierStep;
+                y = (float) (Math.floor(y / step) * step) + (barrierRand() - 0.5f) * step * 0.9f;
+
+                if (!Float.isFinite(y)) {
+                    y = barrierRand() * 2f - 1f;
+                }
+                final short out = wrap16(y * 32768f);
+                barrierFb = out * (1f / 32768f);
+                buffer.putShort(i * 2, out);
+            }
+        } finally {
+            barrierPhase %= TWO_PI;
+            buffer.order(previousOrder);
         }
     }
 
@@ -1027,6 +1147,7 @@ public class PengramVoiceChanger {
             case MODE_ASSISTANT: return LocaleController.getString(R.string.PengramVoiceAssistant);
             case MODE_ARMOR: return LocaleController.getString(R.string.PengramVoiceArmor);
             case MODE_TROLLING: return LocaleController.getString(R.string.PengramVoiceTrolling);
+            case MODE_BARRIER: return LocaleController.getString(R.string.PengramVoiceBarrier);
             case MODE_CAVE: return LocaleController.getString(R.string.PengramVoiceCave);
             case MODE_UNDERWATER: return LocaleController.getString(R.string.PengramVoiceUnderwater);
             case MODE_WHISPER: return LocaleController.getString(R.string.PengramVoiceWhisper);
@@ -1052,6 +1173,7 @@ public class PengramVoiceChanger {
             case MODE_ASSISTANT: return "\uD83D\uDCBB";
             case MODE_ARMOR: return "\uD83D\uDEE1\uFE0F";
             case MODE_TROLLING: return "\uD83D\uDCE2";
+            case MODE_BARRIER: return "\uD83D\uDCA5";
             case MODE_CAVE: return "\uD83D\uDD73\uFE0F";
             case MODE_UNDERWATER: return "\uD83C\uDF0A";
             case MODE_WHISPER: return "\uD83E\uDD2B";

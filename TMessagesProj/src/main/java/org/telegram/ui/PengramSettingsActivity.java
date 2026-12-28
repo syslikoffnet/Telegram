@@ -4256,8 +4256,9 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asShadow(getString(R.string.PengramVoiceInfo)));
         }
 
-        if (mode == PengramVoiceChanger.MODE_TROLLING) {
-            items.add(UItem.asShadow(getString(R.string.PengramVoiceTrollingGainBypass)));
+        if (mode == PengramVoiceChanger.MODE_TROLLING || mode == PengramVoiceChanger.MODE_BARRIER) {
+            items.add(UItem.asShadow(getString(mode == PengramVoiceChanger.MODE_BARRIER
+                    ? R.string.PengramVoiceBarrierInfo : R.string.PengramVoiceTrollingGainBypass)));
         } else {
             // Independent manual gain and intentional distortion. The dedicated
             // speech-leveling mode does not stack these controls on top of itself.
@@ -4397,6 +4398,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             case PengramVoiceChanger.MODE_ASSISTANT: return getString(R.string.PengramVoiceAssistantInfo);
             case PengramVoiceChanger.MODE_ARMOR: return getString(R.string.PengramVoiceArmorInfo);
             case PengramVoiceChanger.MODE_TROLLING: return getString(R.string.PengramVoiceTrollingInfo);
+            case PengramVoiceChanger.MODE_BARRIER: return getString(R.string.PengramVoiceBarrierInfo);
             case PengramVoiceChanger.MODE_CAVE: return getString(R.string.PengramVoiceCaveValue);
             case PengramVoiceChanger.MODE_UNDERWATER: return getString(R.string.PengramVoiceUnderwaterValue);
             case PengramVoiceChanger.MODE_WHISPER: return getString(R.string.PengramVoiceWhisperValue);
@@ -6005,7 +6007,7 @@ public class PengramSettingsActivity extends UniversalFragment {
             }
             return;
         }
-        if (item.id >= BTN_VOICE_BASE && item.id <= BTN_VOICE_BASE + PengramVoiceChanger.MODE_TROLLING) {
+        if (item.id >= BTN_VOICE_BASE && item.id <= BTN_VOICE_BASE + PengramVoiceChanger.MODE_MAX) {
             PengramConfig.setVoiceChangerMode(item.id - BTN_VOICE_BASE);
             PengramVoiceChanger.reset();
             if (voicePreview != null) {
@@ -9014,6 +9016,8 @@ public class PengramSettingsActivity extends UniversalFragment {
                 subtitle = getString(R.string.PengramVoiceArmorPreview);
             } else if (mode == PengramVoiceChanger.MODE_TROLLING) {
                 subtitle = getString(R.string.PengramVoiceTrollingPreview);
+            } else if (mode == PengramVoiceChanger.MODE_BARRIER) {
+                subtitle = getString(R.string.PengramVoiceBarrierPreview);
             } else if (mode == PengramVoiceChanger.MODE_CUSTOM) {
                 subtitle = getString(R.string.PengramVoiceStudioPreview);
             } else {

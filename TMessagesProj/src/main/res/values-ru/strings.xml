@@ -562,6 +562,9 @@
     <string name="PengramVoiceAssistantPreview">Электронный ассистент · локальный эффект</string>
     <string name="PengramVoiceArmorPreview">Связь в шлеме · локальный эффект</string>
     <string name="PengramVoiceTrollingPreview">Чёткая речь · автоматический уровень</string>
+    <string name="PengramVoiceBarrier">Звуковой барьер</string>
+    <string name="PengramVoiceBarrierInfo">Режим без тормозов: ни ограничителя, ни нормализации, ни отсечки по краям диапазона — волна переламывается через собственные пределы с переносом на противоположную сторону, и звук разносится в хлам. Ползунки усиления и дисторшна на этот режим не действуют.</string>
+    <string name="PengramVoiceBarrierPreview">Без тормозов · звук через край</string>
     <string name="PengramVoiceStudioPreview">Своя цепочка · тон, тембр, комната и фактура</string>
     <string name="PengramVoiceStudioDrive">Насыщение · 0 = выкл.</string>
     <string name="PengramVoiceStudioRobot">Электронная фактура · 0 = выкл.</string>

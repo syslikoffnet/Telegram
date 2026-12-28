@@ -94,4 +94,35 @@ settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActi
 check('check(PengramConfig.KEY_VOICE_ROUND, true,' in settings, "UI: строка кружочков def=true")
 check('check(PengramConfig.KEY_VOICE_CALLS, true,' in settings, "UI: строка звонков def=true")
 
+# 9. «Звуковой барьер»: отдельный режим без лимитов. Границы конфига/UI
+#    больше не зашиты на MODE_TROLLING, а тракт не должен проходить через
+#    общий кламп limit() — на выходе перенос wrap16, а не отсечка.
+changer = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceChanger.java")
+check("MODE_BARRIER = 20" in changer and "MODE_MAX = MODE_BARRIER" in changer,
+      "barrier: режим 20 и MODE_MAX")
+check("            MODE_BARRIER,\n" in changer, "barrier: режим в списке MODES (виден в пикере)")
+check("if (mode == MODE_BARRIER) {" in changer and "processBarrier(buffer, len);" in changer,
+      "barrier: отдельная ветка в process()")
+barrier_body = changer[changer.index("private static void processBarrier"):]
+barrier_body = barrier_body[:barrier_body.index("\n    /**", 10)]
+check("wrap16(y * 32768f)" in barrier_body and "(short) limit(" not in barrier_body,
+      "barrier: выход через wrap16, без клампа limit()")
+check("Float.isFinite" in barrier_body, "barrier: защита только от NaN/Inf")
+check("case MODE_BARRIER: return LocaleController.getString(R.string.PengramVoiceBarrier);" in changer,
+      "barrier: имя режима")
+check('case MODE_BARRIER: return "\\uD83D\\uDCA5";' in changer, "barrier: эмодзи режима")
+check("Math.min(PengramVoiceChanger.MODE_MAX, mode)" in config
+      and "voiceChangerMode > PengramVoiceChanger.MODE_MAX" in config,
+      "barrier: конфиг клампит по MODE_MAX, а не по MODE_TROLLING")
+check("BTN_VOICE_BASE + PengramVoiceChanger.MODE_MAX" in settings,
+      "barrier: UI-клик по режимам принимает новый id")
+check("case PengramVoiceChanger.MODE_BARRIER: return getString(R.string.PengramVoiceBarrierInfo);" in settings,
+      "barrier: описание режима в UI")
+check("mode == PengramVoiceChanger.MODE_TROLLING || mode == PengramVoiceChanger.MODE_BARRIER" in settings,
+      "barrier: ползунки усиления скрыты как у TROLLING")
+for loc in ("values/strings.xml", "values-ru/strings.xml"):
+    strings = read("TMessagesProj/src/main/res/" + loc)
+    check('name="PengramVoiceBarrier"' in strings and 'name="PengramVoiceBarrierInfo"' in strings
+          and 'name="PengramVoiceBarrierPreview"' in strings, f"barrier: строки в {loc}")
+
 print("ALL OK: голосовые пути всех источников проходят через PengramVoiceChanger")
