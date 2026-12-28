@@ -1375,4 +1375,18 @@ public abstract class PengramSectionActivity extends UniversalFragment {
                 R.string.PengramInputAnimSlide, R.string.PengramInputAnimRise, R.string.PengramInputAnimBounce, R.string.PengramInputAnimShake};
         return getString(names[PengramConfig.getInputAnimation()]);
     }
+
+    /** подпись режима «второе имя»: выключено / нажатие / свайп / оба */
+    protected CharSequence originalNameModeName() {
+        switch (org.telegram.messenger.PengramOriginalName.mode()) {
+            case org.telegram.messenger.PengramOriginalName.MODE_TAP:
+                return getString(R.string.PengramOriginalNameTap);
+            case org.telegram.messenger.PengramOriginalName.MODE_SWIPE:
+                return getString(R.string.PengramOriginalNameSwipe);
+            case org.telegram.messenger.PengramOriginalName.MODE_BOTH:
+                return getString(R.string.PengramOriginalNameBoth);
+            default:
+                return getString(R.string.PengramOriginalNameOff);
+        }
+    }
 }
