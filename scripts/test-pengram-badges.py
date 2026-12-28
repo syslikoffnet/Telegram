@@ -32,8 +32,10 @@ readme = (server_dir / 'README.md').read_text()
 gitignore = (server_dir / '.gitignore').read_text()
 
 # --- клиент: ядро ------------------------------------------------------------
-assert 'public static final String KEY_ENABLED = "pengramBadgesEnabled";' in badges
-assert 'PengramConfig.getBool(KEY_ENABLED, true)' in badges
+# встроенная функция без отключения: никакого ключа настройки и гейта
+assert 'KEY_ENABLED' not in badges
+assert 'isEnabled' not in badges
+assert 'pengramBadgesEnabled' not in config          # и в бэкапе ей делать нечего
 assert 'API_PROFILES = "/api/v1/profiles"' in badges
 assert 'If-None-Match' in badges                      # ETag/304 как в exteraGram sync
 assert 'HTTP_NOT_MODIFIED' in badges
@@ -49,7 +51,6 @@ assert 'class CompositeDrawable extends Drawable implements Drawable.Callback' i
 assert 'class ChipDrawable extends Drawable' in badges
 assert 'LinearGradient' in badges
 assert 'org.telegram.messenger.PengramBadges.init();' in loader
-assert '"pengramBadgesEnabled"' in config              # бэкап-экспорт ключа (см. test-pengram-backup)
 
 # --- клиент: шесть точек отрисовки -------------------------------------------
 assert 'PengramBadges.getWidthPx(currentDialogId, dp(16))' in dialog_cell
@@ -69,12 +70,11 @@ assert 'PengramBadges.getWidthPx(user.id, dp(16))' in search_cell
 assert 'PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight)' in search_cell
 assert profile_activity.count('PengramBadges.createComposite(') == 3
 
-# --- настройки и строки --------------------------------------------------------
-assert 'items.add(checkInfo(org.telegram.messenger.PengramBadges.KEY_ENABLED, true,' in settings
-assert 'org.telegram.messenger.PengramBadges.refreshAsync();' in settings
-for locale, text in (('en', en), ('ru', ru)):
-    for key in ('PengramBadgesHeader', 'PengramBadges', 'PengramBadgesInfo'):
-        assert 'name="%s"' % key in text, (locale, key)
+# --- настройки и строки: тумблера нет в принципе --------------------------------
+assert 'PengramBadges.KEY_ENABLED' not in settings
+assert 'R.string.PengramBadges' not in settings
+for text in (en, ru):
+    assert 'name="PengramBadges' not in text
 
 # --- сервер ---------------------------------------------------------------------
 for route in ('/api/v1/profiles', '/api/v1/profiles/updates', '/admin/profiles', '/admin/badges', '/health'):

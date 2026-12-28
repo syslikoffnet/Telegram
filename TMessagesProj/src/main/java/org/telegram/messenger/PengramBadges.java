@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class PengramBadges {
 
-    public static final String KEY_ENABLED = "pengramBadgesEnabled";
+    // Бейджи — встроенная функция без отключения: ключа настройки нет намеренно.
 
     // Единственная точка, которую надо поменять под свой адрес сервера.
     private static final String API_BASE = "http://95.163.84.18:18080";
@@ -70,10 +70,6 @@ public final class PengramBadges {
     private PengramBadges() {
     }
 
-    public static boolean isEnabled() {
-        return PengramConfig.getBool(KEY_ENABLED, true);
-    }
-
     public static void init() {
         loadCached();
         final long lastFetch = parseLong(PengramConfig.getStringValue(STORAGE_FETCH_AT, "0"));
@@ -90,7 +86,7 @@ public final class PengramBadges {
     }
 
     public static List<BadgeDef> getBadges(long userId) {
-        if (userId <= 0 || !isEnabled()) {
+        if (userId <= 0) {
             return Collections.emptyList();
         }
         final List<BadgeDef> badges = profilesMap.get(userId);
