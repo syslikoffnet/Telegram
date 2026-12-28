@@ -114,10 +114,54 @@ def load_channel():
     return "pengram_badges"
 
 
+def _der_len(length):
+    if length < 128:
+        return bytes([length])
+    raw = length.to_bytes((length.bit_length() + 7) // 8, "big")
+    return bytes([0x80 | len(raw)]) + raw
+
+
+def _der_tlv(tag, value):
+    return bytes([tag]) + _der_len(len(value)) + value
+
+
+def _der_int(value):
+    raw = value.to_bytes(max(1, (value.bit_length() + 7) // 8), "big")
+    if raw[0] & 0x80:
+        raw = b"\x00" + raw
+    return _der_tlv(0x02, raw)
+
+
+def public_key_b64():
+    """SubjectPublicKeyInfo (DER) из signing-key.pem сервера, base64.
+
+    Ключ мог быть сгенерирован на сервере при установке (deploy.sh) —
+    тогда его публичной части нет в сборке приложения, и бот публикует
+    её в канал сообщением PGBADGES-PUBKEY:..., откуда клиент её берёт.
+    """
+    try:
+        with open(srv.SIGNING_KEY_FILE, "r", encoding="utf-8") as fh:
+            pem = "".join(line.strip() for line in fh if "-----" not in line)
+        der = srv._b64.b64decode(pem)
+        _tag, seq_bytes, _end = srv._der_read_tlv(der, 0)
+        octet = next(v for t, v in srv._der_children(seq_bytes) if t == 0x04)
+        _tag2, rsa_bytes, _end2 = srv._der_read_tlv(octet, 0)
+        ints = [int.from_bytes(v, "big") for t, v in srv._der_children(rsa_bytes) if t == 0x02]
+        n, e = ints[1], ints[2]
+    except Exception as exc:
+        log("public_key_b64 failed:", exc)
+        return None
+    rsa_pub = _der_tlv(0x30, _der_int(n) + _der_int(e))
+    alg_id = _der_tlv(0x30, _der_tlv(0x06, bytes.fromhex("2a864886f70d010101")) + _der_tlv(0x05, b""))
+    spki = _der_tlv(0x30, alg_id + _der_tlv(0x03, b"\x00" + rsa_pub))
+    return srv._b64.b64encode(spki).decode("ascii")
+
+
 class Bot:
     def __init__(self, token):
         self.token = token
         self.last_posted_ids = []
+        self.last_pubkey_ids = []
 
     def api(self, method, payload=None, timeout=35):
         url = "%s/bot%s/%s" % (API_BASE, self.token, method)
@@ -171,6 +215,31 @@ class Bot:
                 pass
         self.last_posted_ids = posted
         log("published to @%s: %d message(s), %d bytes" % (channel, len(posted), len(raw)))
+        return True
+
+    def publish_pubkey(self):
+        """Опубликовать публичный ключ подписи в канал (PGBADGES-PUBKEY:...)."""
+        b64 = public_key_b64()
+        if not b64:
+            log("publish_pubkey: нет ключа подписи (signing-key.pem)")
+            return False
+        channel = load_channel()
+        try:
+            res = self.api("sendMessage", {
+                "chat_id": "@" + channel,
+                "text": "PGBADGES-PUBKEY:" + b64,
+                "disable_web_page_preview": True,
+            }, timeout=15)
+        except Exception as e:
+            log("publish_pubkey failed:", e)
+            return False
+        for old_id in self.last_pubkey_ids:
+            try:
+                self.api("deleteMessage", {"chat_id": "@" + channel, "message_id": old_id}, timeout=10)
+            except Exception:
+                pass
+        self.last_pubkey_ids = [res["message_id"]]
+        log("published public key to @%s" % channel)
         return True
 
 
@@ -356,6 +425,7 @@ def handle_command(bot, chat_id, user_id, text):
             else:
                 bot.send(chat_id, "Такого бейджа нет: %s" % bid)
         elif cmd == "publish":
+            bot.publish_pubkey()
             bot.send(chat_id, "Опубликовано в @%s." % load_channel() if bot.publish() else "Не удалось опубликовать — проверьте логи бота и ключ подписи.")
         elif cmd == "channel":
             bot.send(chat_id, "Канал публикации: @%s" % load_channel())
@@ -378,6 +448,7 @@ def main():
     log("started, channel=@%s admins=%s" % (load_channel(), sorted(load_admins()) or "(пусто)"))
     # Первая публикация при старте — канал сразу содержит актуальный payload
     try:
+        bot.publish_pubkey()
         bot.publish()
     except Exception as e:
         log("initial publish failed:", e)

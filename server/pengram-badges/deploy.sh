@@ -42,11 +42,11 @@ if [ ! -f "$DEST/signing-key.pem" ]; then
     cp -f "$SRC_DIR/signing-key.pem" "$DEST/signing-key.pem"
     echo "    signing-key.pem скопирован из папки деплоя"
   else
-    echo "    ВНИМАНИЕ: signing-key.pem не найден рядом с server.py!"
-    echo "    Генерирую временную пару. Клиент примет подписи только"
-    echo "    после встраивания этого публичного ключа в сборку:"
+    echo "    signing-key.pem не найден — генерирую новую ключевую пару."
+    echo "    Публичную часть бот сам опубликует в канал"
+    echo "    (PGBADGES-PUBKEY), приложение подхватит её автоматически:"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$DEST/signing-key.pem"
-    echo "    Публичный ключ (base64 DER) — отправить разработчику:"
+    echo "    Публичный ключ (base64 DER), для справки:"
     openssl rsa -in "$DEST/signing-key.pem" -pubout -outform DER 2>/dev/null | base64 -w0
     echo
   fi
@@ -99,6 +99,9 @@ echo " Выдача бейджей: pengram-badge grant <userId> <badgeId> [badg
 echo " Или через Telegram-бота: /grant <userId> <badgeId> (см. README)"
 echo " (лежит в $DEST/admin.token — никому не отдавать!)"
 echo
-echo " Не забудьте в панели хостера добавить проброс NAT:"
-echo "   внешний порт $PORT  ->  внутренний порт $PORT (TCP)"
+echo " HTTP-доступ снаружи работает, только если в панели хостера"
+echo " есть проброс NAT на порт $PORT (есть не у всех хостеров)."
+echo " Без проброса всё равно работает основной путь — через"
+echo " Telegram-канал (бот публикует бейджи, приложение читает их"
+echo " через обычное соединение Telegram)."
 echo "================================================================"

@@ -147,5 +147,16 @@ assert 'bot.token' in gitignore and 'bot.admins' in gitignore
 assert not (server_dir / 'bot.token').exists()
 assert 'Telegram-бота' in readme
 
+# --- установка одной командой + ключ подписи из канала ----------------------------
+setup_sh = server_dir / 'setup.sh'
+assert setup_sh.exists()
+setup = setup_sh.read_text()
+assert 'git clone' in setup and 'deploy.sh' in setup
+assert 'BADGES_BOT_TOKEN' in setup and 'bot.admins' in setup
+assert 'PGBADGES-PUBKEY:' in bot_py and 'def publish_pubkey' in bot_py
+assert 'PGBADGES-PUBKEY:' in badges
+assert 'STORAGE_PUBLIC_KEY' in badges and 'verifySignatureWithKey' in badges
+assert 'одной командой' in readme
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

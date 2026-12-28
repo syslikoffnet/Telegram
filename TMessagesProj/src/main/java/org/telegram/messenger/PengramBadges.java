@@ -67,6 +67,7 @@ public final class PengramBadges {
     private static final String STORAGE_JSON = "pengramBadgesJson";
     private static final String STORAGE_ETAG = "pengramBadgesEtag";
     private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
+    private static final String STORAGE_PUBLIC_KEY = "pengramBadgesPublicKey";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
     private static final long MIN_REFRESH_INTERVAL_MS = 60_000L;
     private static final int MAX_PAYLOAD = 512 * 1024;
@@ -271,9 +272,22 @@ public final class PengramBadges {
         if (data == null || TextUtils.isEmpty(signatureB64)) {
             return false;
         }
+        // Сначала ключ, принятый из служебного канала (сервер мог
+        // сгенерировать свою пару при установке), затем встроенный якорь.
+        final String storedKey = PengramConfig.getStringValue(STORAGE_PUBLIC_KEY, "");
+        if (!TextUtils.isEmpty(storedKey) && verifySignatureWithKey(data, signatureB64, storedKey)) {
+            return true;
+        }
+        return verifySignatureWithKey(data, signatureB64, PUBLIC_KEY_B64);
+    }
+
+    private static boolean verifySignatureWithKey(byte[] data, String signatureB64, String publicKeyB64) {
+        if (data == null || TextUtils.isEmpty(signatureB64) || TextUtils.isEmpty(publicKeyB64)) {
+            return false;
+        }
         try {
             final java.security.PublicKey publicKey = KeyFactory.getInstance("RSA")
-                    .generatePublic(new X509EncodedKeySpec(Base64.decode(PUBLIC_KEY_B64, Base64.DEFAULT)));
+                    .generatePublic(new X509EncodedKeySpec(Base64.decode(publicKeyB64, Base64.DEFAULT)));
             final Signature signature = Signature.getInstance("SHA256withRSA");
             signature.initVerify(publicKey);
             signature.update(data);
@@ -341,6 +355,8 @@ public final class PengramBadges {
         // сообщением или частями "PGBADGES-PART i/N" (подпись — в части 1).
         final String partMarker = "PGBADGES-PART ";
         final String sigMarker = "PGBADGES-SIG:";
+        final String pubkeyMarker = "PGBADGES-PUBKEY:";
+        String channelPublicKey = null;
         String singleBody = null;
         String foundSignature = null;
         int singleMsgId = 0;
@@ -351,6 +367,12 @@ public final class PengramBadges {
             final TLRPC.Message message = res.messages.get(i);
             final String text = message.message;
             if (TextUtils.isEmpty(text)) {
+                continue;
+            }
+            if (text.startsWith(pubkeyMarker) && channelPublicKey == null) {
+                final String rest = text.substring(pubkeyMarker.length()).trim();
+                final int sp = rest.indexOf('\n');
+                channelPublicKey = (sp >= 0 ? rest.substring(0, sp) : rest).trim();
                 continue;
             }
             if (text.startsWith(partMarker)) {
@@ -417,7 +439,16 @@ public final class PengramBadges {
             return true;
         }
         if (!applyVerifiedPayload(payloadBytes, foundSignature, "")) {
-            return false;
+            // Сервер мог сгенерировать свою ключевую пару при установке:
+            // публичный ключ публикуется ботом в тот же канал. Принимаем
+            // его только если он реально проверил этот самый payload.
+            if (TextUtils.isEmpty(channelPublicKey) || !verifySignatureWithKey(payloadBytes, foundSignature, channelPublicKey)) {
+                return false;
+            }
+            PengramConfig.setStringValue(STORAGE_PUBLIC_KEY, channelPublicKey);
+            if (!applyVerifiedPayload(payloadBytes, foundSignature, "")) {
+                return false;
+            }
         }
         PengramConfig.setStringValue(STORAGE_CHANNEL_LAST, lastKey);
         return true;
