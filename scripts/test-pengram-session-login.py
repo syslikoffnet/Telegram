@@ -40,12 +40,17 @@ assert 'SQLiteDatabase.OPEN_READONLY' in formats
 assert 'openInputStream' not in formats
 assert 'sendRequest' not in formats            # разбор не ходит в сеть
 assert 'HttpURLConnection' not in formats and 'Socket' not in formats
-assert 'MAX_INPUT = 512L * 1024 * 1024' in formats
+assert 'MAX_INPUT = 2048L * 1024 * 1024' in formats
 assert 'MAX_RECORD = 1024 * 1024' in formats
 assert 'MAX_ENTRIES = 50000' in formats
 assert 'entry.getSize() > MAX_RECORD' in formats
 assert 'unsafe_archive' in formats
-assert 'ambiguous_session' in formats           # две строки — не «какая-нибудь»
+# Клиенты на ПК копят по строке на каждый DC (Telethon INSERT OR REPLACE):
+# несколько строк — норма, а не «неоднозначность». Раньше такой файл
+# отклонялся целиком; теперь каждая годная строка — отдельный выбор.
+assert 'ambiguous_session' not in formats
+assert 'FROM sessions LIMIT 64' in formats
+assert 'sawTest' in formats and 'sawBot' in formats   # тест/бот пропускаются, а не валят файл
 assert 'test_session' in formats and 'bot_session' in formats
 assert 'password_tdata' in formats
 assert 'Arrays.fill(authKey, (byte) 0)' in formats     # ключ затирается
@@ -55,8 +60,18 @@ for marker in ('KIND_TELETHON', 'KIND_PYROGRAM', 'KIND_TDESKTOP', 'KIND_STRING')
     assert marker in formats, marker
 assert '"SQLite format 3\\0".getBytes()' in formats
 assert 'PRAGMA table_info(sessions)' in formats
-assert "SELECT dc_id, auth_key FROM sessions LIMIT 2" in formats
-assert "SELECT dc_id, auth_key, test_mode, user_id, is_bot FROM sessions LIMIT 2" in formats
+assert "SELECT dc_id, auth_key FROM sessions LIMIT 64" in formats
+assert "SELECT dc_id, auth_key, test_mode, user_id, is_bot FROM sessions LIMIT 64" in formats
+# tdata: перебираем ВСЕ key_data-кандидатуры (метки времени в архивах с ПК
+# часто одинаковые — «самый новый» угадывается монеткой), а битый профиль
+# пропускаем, не хороня остальные (как сам Desktop).
+assert 'keyEntries.sort' in formats and 'sawPasscodeLock' in formats
+assert 'lastIndexFailure' in formats
+# Хвост после destroy-списка игнорируем, как Desktop, а не отклоняем файл.
+assert 'auth.remaining() != 0' not in formats
+# Экспорт tdata: раскладка минимального Desktop — key_datas + файл с s + папка.
+assert '"tdata/user_data/"' in formats
+assert 'putZipEntry(zip, account, accountFile)' not in formats
 assert '"TDF$"' not in formats  # сравнение посимвольно, без лишней строки
 for char in ("data[0] != 'T'", "data[1] != 'D'", "data[2] != 'F'", "data[3] != '$'"):
     assert char in formats, char

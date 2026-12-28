@@ -44,7 +44,7 @@ import javax.crypto.spec.SecretKeySpec;
 public final class PengramSessionFormats {
 
     /** предел на входной файл: больше в память не тянем */
-    public static final long MAX_INPUT = 512L * 1024 * 1024;
+    public static final long MAX_INPUT = 2048L * 1024 * 1024;
     /** предел на одну запись tdata */
     private static final int MAX_RECORD = 1024 * 1024;
     private static final int MAX_ENTRIES = 50000;
@@ -154,35 +154,50 @@ public final class PengramSessionFormats {
                 throw new Failure("unsupported_session");
             }
             final boolean pyrogram = columns.contains("user_id") && columns.contains("test_mode");
+            // Клиенты на ПК держат по строке на каждый DC, куда заходили
+            // (Telethon в set_dc делает INSERT OR REPLACE): строк бывает до
+            // пяти, и все — ключи одного аккаунта на своих DC. Отказывать
+            // файлу из-за этого нельзя: показываем каждую строку выбором,
+            // как несколько аккаунтов tdata. Строки без ключа (пустой слот
+            // Pyrogram при создании) и тестовые/ботовые пропускаем молча;
+            // ошибку называем только если не осталось ни одной годной.
             final String query = pyrogram
-                    ? "SELECT dc_id, auth_key, test_mode, user_id, is_bot FROM sessions LIMIT 2"
-                    : "SELECT dc_id, auth_key FROM sessions LIMIT 2";
+                    ? "SELECT dc_id, auth_key, test_mode, user_id, is_bot FROM sessions LIMIT 64"
+                    : "SELECT dc_id, auth_key FROM sessions LIMIT 64";
             cursor = database.rawQuery(query, null);
-            if (cursor.getCount() != 1) {
-                // Несколько строк — это не «одна сессия», а неоднозначность.
-                throw new Failure("ambiguous_session");
+            final ArrayList<Account> accounts = new ArrayList<>();
+            boolean sawTest = false;
+            boolean sawBot = false;
+            while (cursor.moveToNext()) {
+                final Account account = new Account();
+                account.kind = pyrogram ? KIND_PYROGRAM : KIND_TELETHON;
+                account.dcId = cursor.getInt(0);
+                account.authKey = cursor.getBlob(1);
+                if (pyrogram) {
+                    account.testMode = cursor.getInt(2) != 0;
+                    account.userId = cursor.getLong(3);
+                    if (account.testMode) {
+                        sawTest = true;
+                        continue;
+                    }
+                    if (cursor.getInt(4) != 0) {
+                        sawBot = true;
+                        continue;
+                    }
+                }
+                if (account.isUsable()) {
+                    accounts.add(account);
+                }
             }
-            cursor.moveToFirst();
-            final Account account = new Account();
-            account.kind = pyrogram ? KIND_PYROGRAM : KIND_TELETHON;
-            account.dcId = cursor.getInt(0);
-            account.authKey = cursor.getBlob(1);
-            if (pyrogram) {
-                account.testMode = cursor.getInt(2) != 0;
-                account.userId = cursor.getLong(3);
-                final boolean bot = cursor.getInt(4) != 0;
-                if (account.testMode) {
+            if (accounts.isEmpty()) {
+                if (sawTest) {
                     throw new Failure("test_session");
                 }
-                if (bot) {
+                if (sawBot) {
                     throw new Failure("bot_session");
                 }
-            }
-            if (!account.isUsable()) {
                 throw new Failure("invalid_key");
             }
-            final ArrayList<Account> accounts = new ArrayList<>();
-            accounts.add(account);
             return accounts;
         } catch (Failure failure) {
             throw failure;
@@ -235,54 +250,93 @@ public final class PengramSessionFormats {
             // самим tdata, так и «tdata.zip» с папкой tdata внутри, поэтому
             // корень вычисляем, а не угадываем. Из нескольких key_data (0/1 —
             // с паролем и без) берём самый свежий.
-            String prefix = null;
-            ZipEntry masterEntry = null;
+            // Ключей в архиве может быть несколько (key_datas актуальный,
+            // key_data0/key_data1 — прошлые): какой из них открывает папку,
+            // заранее не известно — метки времени в архивах с ПК часто
+            // одинаковые, и «самый новый» тогда угадывается монеткой.
+            // Пробуем всех кандидатов от свежего к старым, пока один не
+            // откроет список аккаунтов (info), как это делает Desktop.
+            final ArrayList<ZipEntry> keyEntries = new ArrayList<>();
             for (ZipEntry entry : entries.values()) {
-                final String name = entry.getName();
-                if (!isKeyDataStem(stemOf(name))) {
-                    continue;
-                }
-                if (masterEntry == null || entry.getTime() > masterEntry.getTime()) {
-                    masterEntry = entry;
-                    prefix = parentOf(name);
+                if (entry != null && isKeyDataStem(stemOf(entry.getName()))) {
+                    keyEntries.add(entry);
                 }
             }
-            if (masterEntry == null || prefix == null) {
+            if (keyEntries.isEmpty()) {
                 throw new Failure("tdata_not_found");
             }
+            keyEntries.sort((first, second) -> Long.compare(second.getTime(), first.getTime()));
 
-            final TdataReader reader = new TdataReader(zip, entries, prefix);
-            final byte[][] unwrapped = unwrapKey(reader.readEntry(masterEntry));
-            // masterKey расшифровывает и список аккаунтов, и сами файлы аккаунтов
-            final byte[] masterKey = unwrapped[0];
-            final byte[] infoPayload;
+            TdataReader reader = null;
+            byte[] masterKey = null;
+            byte[] infoPayload = null;
+            Failure lastFailure = null;
+            boolean sawPasscodeLock = false;
+            for (ZipEntry candidate : keyEntries) {
+                try {
+                    final TdataReader candidateReader = new TdataReader(zip, entries,
+                            parentOf(candidate.getName()));
+                    final byte[][] unwrapped = unwrapKey(candidateReader.readEntry(candidate));
+                    // masterKey расшифровывает и список аккаунтов, и сами файлы аккаунтов
+                    final byte[] candidateInfo;
+                    try {
+                        candidateInfo = decryptLocal(unwrapped[1], unwrapped[0]);
+                    } catch (Failure failure) {
+                        Arrays.fill(unwrapped[0], (byte) 0);
+                        // ключ из этого файла список его же папки не открыл —
+                        // пара не та; пробуем следующего кандидата
+                        sawPasscodeLock = true;
+                        lastFailure = failure;
+                        continue;
+                    }
+                    reader = candidateReader;
+                    masterKey = unwrapped[0];
+                    infoPayload = candidateInfo;
+                    break;
+                } catch (Failure failure) {
+                    if ("password_tdata".equals(failure.code)) {
+                        sawPasscodeLock = true;
+                    }
+                    lastFailure = failure;
+                }
+            }
+            if (reader == null || masterKey == null) {
+                if (sawPasscodeLock) {
+                    throw new Failure("password_tdata");
+                }
+                throw lastFailure != null ? lastFailure : new Failure("tdata_not_found");
+            }
+
             try {
-                infoPayload = decryptLocal(unwrapped[1], masterKey);
-            } catch (Failure failure) {
-                // ключ есть, но не подходит: файл закрыт паролем Desktop
-                throw new Failure("password_tdata");
-            }
-
-            final Reader info = new Reader(infoPayload);
-            final int count = info.i32();
-            if (count < 0 || count > 6) {
-                throw new Failure("invalid_file");
-            }
-            final int[] indices = new int[count];
-            for (int a = 0; a < count; ++a) {
-                indices[a] = info.i32();
-                if (indices[a] < 0 || indices[a] > 5) {
+                final Reader info = new Reader(infoPayload);
+                final int count = info.i32();
+                if (count < 0 || count > 6) {
                     throw new Failure("invalid_file");
                 }
+                final int[] indices = new int[count];
+                for (int a = 0; a < count; ++a) {
+                    indices[a] = info.i32();
+                    if (indices[a] < 0 || indices[a] > 5) {
+                        throw new Failure("invalid_file");
+                    }
+                }
+                Failure lastIndexFailure = null;
+                for (int index : indices) {
+                    try {
+                        accounts.add(readCopies(reader, index, masterKey));
+                    } catch (Failure failure) {
+                        // Один битый профиль не хоронит остальные: Desktop
+                        // пропускает непрочитанные аккаунты точно так же.
+                        lastIndexFailure = failure;
+                    }
+                }
+                if (accounts.isEmpty()) {
+                    throw lastIndexFailure != null ? lastIndexFailure : new Failure("tdata_not_found");
+                }
+                return accounts;
+            } finally {
+                Arrays.fill(masterKey, (byte) 0);
             }
-            for (int index : indices) {
-                accounts.add(readCopies(reader, index, masterKey));
-            }
-            Arrays.fill(masterKey, (byte) 0);
-            if (accounts.isEmpty()) {
-                throw new Failure("tdata_not_found");
-            }
-            return accounts;
         } catch (Failure failure) {
             for (Account account : accounts) {
                 account.clear();
@@ -358,9 +412,9 @@ public final class PengramSessionFormats {
             throw new Failure("invalid_file");
         }
         auth.read(destroy * 260);
-        if (auth.remaining() != 0) {
-            throw new Failure("invalid_file");
-        }
+        // Хвост после списка на уничтожение не читаем: Desktop останавливается
+        // здесь же, и лишние байты от других версий файлу не вредят.
+        // Требование «поток ровно в конце» раньше отклоняло валидные файлы.
         final byte[] authKey = keys.get(dcId);
         if (authKey == null || userId == 0 || dcId < 1 || dcId > 5) {
             throw new Failure("invalid_key");
@@ -913,11 +967,13 @@ public final class PengramSessionFormats {
             final java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes);
             // Внутри архива — готовая папка tdata: её достаточно распаковать
             // рядом с Telegram Desktop.
+            // Раскладка как у минимального tdata актуального Desktop:
+            // key_datas, файл аккаунта с суффиксом s и папка user_data —
+            // Desktop сам создаст внутри неё кэш и служебные файлы при
+            // первом открытии. Голый файл без суффикса Desktop не пишет.
             putZipEntry(zip, "tdata/key_datas", keyFile);
-            final String account = "tdata/" + accountFilename(0);
-            putZipEntry(zip, account, accountFile);
-            // прошлые версии Desktop читали только файл с суффиксом s
-            putZipEntry(zip, account + "s", accountFile);
+            putZipEntry(zip, "tdata/" + accountFilename(0) + "s", accountFile);
+            putZipEntry(zip, "tdata/user_data/", new byte[0]);
             zip.finish();
             zip.close();
             return bytes.toByteArray();
