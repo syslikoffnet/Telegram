@@ -182,19 +182,23 @@ profile_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileA
 assert 'shouldShowBadgesInfo' in profile_activity
 
 
-# --- тап по бейджам во всех поверхностях (профиль/диалоги/сообщения/шапка/контакты/поиск) ---
-assert 'handleBadgeZoneTouch' in badges and 'installSimpleTextBadgeTap' in badges
-assert 'UserIdSupplier' in badges
+# --- тап по бейджам ТОЛЬКО из профиля: в диалогах/сообщениях/шапке/контактах/
+#     поиске бейджи не кликабельны (жест целиком у ячейки), лист открывает
+#     лишь перехватчик в ProfileActivity поверх OriginalName.attach ---
+assert 'handleBadgeZoneTouch' not in badges and 'installSimpleTextBadgeTap' not in badges
+assert 'UserIdSupplier' not in badges and 'badgeTapConsumed' not in badges
 simple_text_view = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java').read_text()
 assert 'getRightDrawable2Bounds' in simple_text_view
 orig_name = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramOriginalName.java').read_text()
 assert 'interface TapHandler' in orig_name
 ui = root / 'TMessagesProj/src/main/java/org/telegram/ui'
 for rel in ('Cells/DialogCell.java', 'Cells/ChatMessageCell.java', 'Cells/ProfileSearchCell.java'):
-    assert 'handleBadgeZoneTouch' in (ui / rel).read_text(), rel
+    assert 'handleBadgeZoneTouch' not in (ui / rel).read_text(), rel
+    assert 'pengramBadgeLeft' not in (ui / rel).read_text(), rel
 for rel in ('Cells/UserCell.java', 'Components/ChatAvatarContainer.java'):
-    assert 'installSimpleTextBadgeTap' in (ui / rel).read_text(), rel
+    assert 'installSimpleTextBadgeTap' not in (ui / rel).read_text(), rel
 assert 'getRightDrawable2Bounds' in profile_activity
+assert 'showBadgesInfoSheet(ProfileActivity.this, badgeId)' in profile_activity
 # прежний баг: отдельный setOnTouchListener в updateProfileData затирал OriginalName.attach
 assert 'showBadgesInfoSheet(ProfileActivity.this, user.id)' not in profile_activity
 
@@ -216,7 +220,6 @@ assert 'pengramBadgeWidth = currentDialogId != 0 && currentDialogId != UserConfi
 assert 'createComposite(null, -chat.id, dp(20))' in profile_activity
 assert '-currentChat.id' in chat_activity
 
-assert 'installSimpleTextBadgeTap(nameTextView, () -> dialogId' in (ui / 'Cells/UserCell.java').read_text()
 
 # --- баланс листа: без заглушек, about вместо перечисления каталога ---
 assert 'Бейджей нет' not in badges

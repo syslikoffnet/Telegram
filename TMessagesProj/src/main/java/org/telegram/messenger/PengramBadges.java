@@ -16,7 +16,6 @@ import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -45,7 +44,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -557,59 +555,9 @@ public final class PengramBadges {
         sheet.show();
     }
 
-    // --- тап по бейджам в любых поверхностях -----------------------------------
-    // ВАЖНО: OnTouchListener обязан вернуть true уже на ACTION_DOWN, иначе
-    // Android не доставит ACTION_UP этому view (жест уйдёт родителю) — именно
-    // поэтому прежний обработчик в профиле молча не срабатывал.
-
-    public interface UserIdSupplier {
-        long getUserId();
-    }
-
-    private static final WeakHashMap<View, Boolean> badgeTapConsumed = new WeakHashMap<>();
-
-    /** Тап внутри зоны бейджей открывает лист бейджей; вне зоны — обычное поведение view. */
-    public static boolean handleBadgeZoneTouch(View view, MotionEvent event, long userId, Theme.ResourcesProvider provider, float left, float top, float right, float bottom) {
-        if (view == null || event == null) {
-            return false;
-        }
-        final int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            badgeTapConsumed.remove(view);
-            if (userId == 0 || left >= right || top >= bottom || !shouldShowBadgesInfo(userId)) {
-                return false;
-            }
-            final int slop = AndroidUtilities.dp(6);
-            final float x = event.getX();
-            final float y = event.getY();
-            if (x >= left - slop && x <= right + slop && y >= top - slop && y <= bottom + slop) {
-                badgeTapConsumed.put(view, Boolean.TRUE);
-                return true;
-            }
-            return false;
-        }
-        if (badgeTapConsumed.remove(view) != null) {
-            if (action == MotionEvent.ACTION_UP) {
-                showBadgesInfoSheet(view.getContext(), provider, userId);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** Вешает тап-обработчик на SimpleTextView с бейджами в правом слоте (rd2). */
-    public static void installSimpleTextBadgeTap(SimpleTextView view, UserIdSupplier userIdSupplier, Theme.ResourcesProvider provider) {
-        if (view == null || userIdSupplier == null) {
-            return;
-        }
-        view.setOnTouchListener((v, event) -> {
-            final Rect bounds = view.getRightDrawable2Bounds();
-            if (bounds == null) {
-                return false;
-            }
-            return handleBadgeZoneTouch(v, event, userIdSupplier.getUserId(), provider, bounds.left, bounds.top, bounds.right, bounds.bottom);
-        });
-    }
+    // Тап по бейджам открывает их лист ТОЛЬКО из профиля (ProfileActivity);
+    // в списках диалогов, сообщениях, шапке чата, контактах и поиске бейджи
+    // не кликабельны — жест целиком остаётся у ячейки.
 
     // --- сеть --------------------------------------------------------------
 

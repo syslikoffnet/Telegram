@@ -300,8 +300,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextView.setRightDrawableOutside(true);
         titleTextView.setPadding(0, dp(6), 0, dp(12));
         addView(titleTextView);
-        // [Pengram] тап по бейджам в заголовке чата открывает их лист
-        org.telegram.messenger.PengramBadges.installSimpleTextBadgeTap(titleTextView, () -> pengramBadgeUserId, resourcesProvider);
 
         if (useAnimatedSubtitle()) {
             animatedSubtitleTextView = new AnimatedTextView(context, true, true, true);
