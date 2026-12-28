@@ -65,8 +65,9 @@ check("12 voice + mix rendering to WAV", "public static void renderVoice(Session
       and "public static void renderMix(SessionInfo session, File outWav)" in REC)
 check("13 mix downloadable to Downloads", "public static String exportMix(Context context, SessionInfo session)" in REC
       and '"PengramCallRecordings"' in REC and "MediaStore.Downloads" in REC)
-check("14 voices shared only via explicit library actions", "ACTION_SEND" in LIB and "ACTION_SEND" not in REC
-      and "renderShareMix" in REC and "renderShareVoice" in REC and "shareRecording" in LIB)
+check("14 voices sent only via explicit library actions", "prepareSendingDocuments" in LIB and "ACTION_SEND" not in LIB
+      and "renderSendFile" in REC and "renderShareMix" not in REC and "renderShareVoice" not in REC
+      and "shareRecording" in LIB)
 check("15 library plays voices inside fork", "toggleVoice(session, voice)" in LIB
       and "PengramCallRecorder.renderVoice(session, voice, tmp)" in LIB
       and "new MediaPlayer()" in LIB)
@@ -149,8 +150,9 @@ check("44 self-stop latches in registry", "markSelfStopLimit" in REC and "stopFo
 check("45 long-press multi-select", "toggleSelected(session)" in LIB and "selectedIds" in LIB
       and "return true;" in LIB and "ROW_DELETE_SELECTED" in LIB)
 check("46 delete all + selected", "ROW_DELETE_ALL" in LIB and "confirmDeleteMany" in LIB)
-check("47 share mix and tracks", "shareRecording(session, false)" in LIB and "shareRecording(session, true)" in LIB
-      and "ACTION_SEND_MULTIPLE" in LIB and "renderShareVoice" in LIB)
+check("47 send mix and tracks to a chat", "shareRecording(session, false)" in LIB and "shareRecording(session, true)" in LIB
+      and "ACTION_SEND_MULTIPLE" not in LIB and "renderSendFile(context, session, voice, label)" in LIB
+      and "PengramCallRecordingSendAs" in LIB)
 for name in ["PengramCallRecordingShareMix", "PengramCallRecordingShareTracks", "PengramCallRecordingDeleteSelected",
              "PengramCallRecordingDeleteAll", "PengramCallRecordingSelected"]:
     check(f"48 string EN {name}", f'name="{name}"' in EN)
@@ -190,6 +192,44 @@ check("62 poll honours the master switch",
 check("63 auto-record is off by default",
       "getBool(KEY_CALL_RECORDING_AUTO, false)" in CFG
       and "getBool(KEY_CALL_RECORDING, false)" in CFG)
+
+# 12) Export format: codec-encoded single file (no WAV share), in-app send
+check("64 format setting key + values",
+      'KEY_CALL_RECORDING_FORMAT = "callRecordingFormat"' in CFG
+      and "CALL_RECORDING_FORMAT_OPUS = 0" in CFG and "CALL_RECORDING_FORMAT_AAC = 1" in CFG
+      and "getCallRecordingFormat()" in CFG and "setCallRecordingFormat(int format)" in CFG)
+check("65 codec encoder sink (opus/ogg + aac/mp4)",
+      "class CodecPcmSink" in REC and "MediaCodec.createEncoderByType(mime)" in REC
+      and "MUXER_OUTPUT_MPEG_4" in REC and "writeOggPacket" in REC
+      and "audio/opus" in REC and '"audio/mp4"' in REC)
+check("66 ogg muxing primitives",
+      "buildOggCrcTable" in REC and "0x04c11db7" in REC and "putLongLE(header, 6, granulePos)" in REC
+      and "minimalOpusTags" in REC and 'getByteBuffer("csd-0")' in REC)
+check("67 renderSendFile falls back codec->codec->wav",
+      "public static File renderSendFile(Context context, SessionInfo session, VoiceInfo voice, String label)" in REC
+      and "exportExtensionForFormat(attempt)" in REC and 'base + ".wav"' in REC)
+check("68 downloads save uses real mime",
+      "saveFileToDownloads(Context context, File source, String filename, String mime)" in REC
+      and "MediaStore.MediaColumns.MIME_TYPE, mime" in REC and "saveWavToDownloads" not in REC)
+check("69 in-app chat picker send",
+      "new DialogsActivity(args)" in LIB and "DIALOGS_TYPE_FORWARD" in LIB
+      and "SendMessagesHelper.prepareSendingDocuments" in LIB
+      and "exportMimeForExtension(ext)" in LIB and "presentFragment(fragment)" in LIB)
+check("70 no wav share intent left",
+      "ACTION_SEND" not in LIB and "audio/wav" not in LIB
+      and 'intent.setType("audio/wav")' not in LIB)
+for name in ["PengramCallRecordingFormat", "PengramCallRecordingFormatOpus",
+             "PengramCallRecordingFormatAac", "PengramCallRecordingSendAs",
+             "PengramCallRecordingSent", "PengramCallRecordingSendFailed"]:
+    check(f"71 string EN {name}", f'name="{name}"' in EN)
+    check(f"72 string RU {name}", f'name="{name}"' in RU)
+check("73 settings format row + search index",
+      "BTN_CALL_RECORDING_FORMAT" in SET
+      and "{R.string.PengramCallRecordingFormat, PengramSettingsActivity.SECTION_MEDIA" in IDX)
+check("74 pcm sink refactor keeps wav preview",
+      "interface PcmSink" in REC and "renderVoiceTo(SessionInfo session, VoiceInfo voice, PcmSink sink)" in REC
+      and "renderMixTo(SessionInfo session, PcmSink sink)" in REC
+      and "public static void renderVoice(SessionInfo session, VoiceInfo voice, File outWav)" in REC)
 
 print()
 if fails:

@@ -14470,9 +14470,15 @@
     <string name="PengramCallRecordingMenuStop">Stop quiet recording</string>
     <string name="PengramCallRecordingLive">Recording now</string>
     <string name="PengramCallRecordingShareMix">Forward common mix</string>
-    <string name="PengramCallRecordingShareMixSub">For everyone</string>
+    <string name="PengramCallRecordingShareMixSub">One file to any chat — plays right in Telegram</string>
     <string name="PengramCallRecordingShareTracks">Forward Pengram tracks</string>
-    <string name="PengramCallRecordingShareTracksSub">Mix + each voice separately</string>
+    <string name="PengramCallRecordingShareTracksSub">The mix or one participant\'s track</string>
+    <string name="PengramCallRecordingFormat">Recording export format</string>
+    <string name="PengramCallRecordingFormatOpus">Opus (.ogg) — compact, plays in Telegram</string>
+    <string name="PengramCallRecordingFormatAac">AAC (.m4a) — the most ordinary audio file</string>
+    <string name="PengramCallRecordingSendAs">Send as</string>
+    <string name="PengramCallRecordingSent">Recording sent</string>
+    <string name="PengramCallRecordingSendFailed">Could not send the recording</string>
     <string name="PengramCallRecordingShareTitle">Forward recording</string>
     <string name="PengramCallRecordingShareFailed">Could not prepare audio to forward.</string>
     <string name="PengramCallRecordingSelected">%1$d selected</string>

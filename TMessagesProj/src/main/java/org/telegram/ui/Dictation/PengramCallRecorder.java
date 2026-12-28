@@ -10,6 +10,10 @@ package org.telegram.ui.Dictation;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -40,6 +44,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1140,17 +1145,28 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     // ------------------------------------------------------------- rendering
 
     /** One participant's voice as a plain WAV (gaps kept as silence, lead trimmed). */
-    public static void renderVoice(SessionInfo session, VoiceInfo voice, File outWav) throws IOException {
+    /** PCM consumer for the renderers: WAV writer for in-app preview, codec for export. */
+    public interface PcmSink {
+        void write(byte[] pcm, int offset, int length) throws IOException;
+    }
+
+    private static void writeSilenceTo(PcmSink sink, long samples) throws IOException {
+        final byte[] zeros = new byte[3200];
+        while (samples > 0) {
+            final int bytes = (int) Math.min(samples * 2, zeros.length);
+            sink.write(zeros, 0, bytes);
+            samples -= bytes / 2;
+        }
+    }
+
+    private static void renderVoiceTo(SessionInfo session, VoiceInfo voice, PcmSink sink) throws IOException {
         if (voice == null || !voice.hasAudio()) {
             throw new IOException("no audio");
         }
         final long baseMs = voice.firstMs >= 0 ? voice.firstMs : 0;
         final ArrayList<TrackInfo> ts = new ArrayList<>(voice.tracks);
         ts.sort(Comparator.comparingLong((TrackInfo t) -> t.firstMs < 0 ? Long.MAX_VALUE : t.firstMs));
-        final WavWriter wav = new WavWriter(outWav);
-        boolean finished = false;
-        try {
-            long cursorSamples = 0;
+        long cursorSamples = 0;
             for (TrackInfo ti : ts) {
                 if (ti.file == null || !ti.file.isFile()) {
                     continue;
@@ -1162,13 +1178,13 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                         final long target = Math.max(0, (r.nextOffsetMs - baseMs) * (long) SAMPLES_PER_MS);
                         r.advance();
                         if (target > cursorSamples) {
-                            wav.writeSilence(target - cursorSamples);
+                            writeSilenceTo(sink, target - cursorSamples);
                             cursorSamples = target;
                         }
                         final long skipSamples = Math.max(0, cursorSamples - target);
                         final int skipBytes = (int) Math.min(pcm.length, skipSamples * 2);
                         if (skipBytes < pcm.length) {
-                            wav.write(pcm, skipBytes, pcm.length - skipBytes);
+                            sink.write(pcm, skipBytes, pcm.length - skipBytes);
                             cursorSamples += (pcm.length - skipBytes) / 2;
                         }
                     }
@@ -1176,6 +1192,13 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     r.close();
                 }
             }
+    }
+
+    public static void renderVoice(SessionInfo session, VoiceInfo voice, File outWav) throws IOException {
+        final WavWriter wav = new WavWriter(outWav);
+        boolean finished = false;
+        try {
+            renderVoiceTo(session, voice, wav);
             wav.finish();
             finished = true;
         } finally {
@@ -1185,8 +1208,8 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
     }
 
-    /** Everybody together, aligned on the session timeline, as a plain WAV. */
-    public static void renderMix(SessionInfo session, File outWav) throws IOException {
+    /** Everybody together, aligned on the session timeline. */
+    private static void renderMixTo(SessionInfo session, PcmSink sink) throws IOException {
         if (session == null || session.tracks.isEmpty()) {
             throw new IOException("no tracks");
         }
@@ -1209,10 +1232,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             if (readers.isEmpty()) {
                 throw new IOException("no readable tracks");
             }
-            final WavWriter wav = new WavWriter(outWav);
-            boolean finished = false;
-            try {
-                long cursor = 0;
+            long cursor = 0;
                 while (true) {
                     boolean any = false;
                     long nextBoundary = Long.MAX_VALUE;
@@ -1278,16 +1298,9 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                         }
                         putShortLE(out, i * 2, (short) v);
                     }
-                    wav.write(out, 0, out.length);
+                    sink.write(out, 0, out.length);
                     cursor = blockEnd;
                 }
-                wav.finish();
-                finished = true;
-            } finally {
-                if (!finished) {
-                    wav.closeQuietly();
-                }
-            }
         } finally {
             for (TrackReader r : readers) {
                 try {
@@ -1328,7 +1341,56 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         return sb.length() == 0 ? "voice" : sb.toString();
     }
 
-    public static File renderShareMix(Context context, SessionInfo session) throws IOException {
+    public static void renderMix(SessionInfo session, File outWav) throws IOException {
+        final WavWriter wav = new WavWriter(outWav);
+        boolean finished = false;
+        try {
+            renderMixTo(session, wav);
+            wav.finish();
+            finished = true;
+        } finally {
+            if (!finished) {
+                wav.closeQuietly();
+            }
+        }
+    }
+
+    public static String exportExtensionForFormat(int format) {
+        return format == PengramConfig.CALL_RECORDING_FORMAT_AAC ? "m4a" : "ogg";
+    }
+
+    public static String exportMimeForExtension(String ext) {
+        if ("m4a".equals(ext)) {
+            return "audio/mp4";
+        }
+        if ("wav".equals(ext)) {
+            return "audio/wav";
+        }
+        return "audio/ogg";
+    }
+
+    private static String extensionOf(String name) {
+        final int dot = name.lastIndexOf('.');
+        return dot >= 0 ? name.substring(dot + 1) : "ogg";
+    }
+
+    private static void renderToSink(SessionInfo session, VoiceInfo voice, PcmSink sink) throws IOException {
+        if (voice == null) {
+            renderMixTo(session, sink);
+        } else {
+            renderVoiceTo(session, voice, sink);
+        }
+    }
+
+    /**
+     * Renders one shareable audio file — the common mix when voice is null,
+     * otherwise that participant's single track — in the configured export
+     * format (Opus .ogg by default, AAC .m4a on request). Telegram shows
+     * both as in-app audio with a player, and any converter recognises
+     * them. WAV remains only as the last-resort fallback when the device
+     * has neither encoder.
+     */
+    public static File renderSendFile(Context context, SessionInfo session, VoiceInfo voice, String label) throws IOException {
         if (context == null || session == null) {
             return null;
         }
@@ -1336,33 +1398,301 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         if (dir == null) {
             return null;
         }
-        final File out = new File(dir, safeShareName(session.id) + "_mix.wav");
-        renderMix(session, out);
-        return out;
+        final String base = safeShareName(session.id) + (voice == null ? "_mix" : "_" + safeShareName(label));
+        final int preferred = PengramConfig.getCallRecordingFormat();
+        final int[] attempts = {preferred,
+                preferred == PengramConfig.CALL_RECORDING_FORMAT_AAC
+                        ? PengramConfig.CALL_RECORDING_FORMAT_OPUS
+                        : PengramConfig.CALL_RECORDING_FORMAT_AAC};
+        for (int attempt : attempts) {
+            final File out = new File(dir, base + "." + exportExtensionForFormat(attempt));
+            try {
+                final CodecPcmSink sink = new CodecPcmSink(
+                        attempt == PengramConfig.CALL_RECORDING_FORMAT_AAC ? "audio/mp4" : "audio/opus", out);
+                try {
+                    renderToSink(session, voice, sink);
+                } finally {
+                    sink.close();
+                }
+                if (out.isFile() && out.length() > 64) {
+                    return out;
+                }
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecorder encode", e);
+            }
+            try {
+                out.delete();
+            } catch (Exception ignore) {
+            }
+        }
+        final File wav = new File(dir, base + ".wav");
+        if (voice == null) {
+            renderMix(session, wav);
+        } else {
+            renderVoice(session, voice, wav);
+        }
+        return wav;
     }
 
-    public static File renderShareVoice(Context context, SessionInfo session, VoiceInfo voice, String label) throws IOException {
-        if (context == null || session == null || voice == null) {
-            return null;
+    // MediaCodec encoder sink: Opus into a hand-written Ogg stream (MediaMuxer
+    // cannot mux Ogg) or AAC into MP4 via MediaMuxer. Input is the recorders'
+    // 16 kHz mono PCM16 stream. One packet of delay is kept for Opus so each
+    // flushed page gets the NEXT packet's timestamp as its granule position
+    // (end-of-packet time), as the Ogg Opus mapping requires.
+    private static final class CodecPcmSink implements PcmSink, Closeable {
+        private static final int OGG_SERIAL = 0x50475231; // "PGR1"
+        private static final int[] OGG_CRC_TABLE = buildOggCrcTable();
+
+        private final MediaCodec codec;
+        private final boolean opus;
+        private final File file;
+        private MediaMuxer muxer;
+        private int trackIndex = -1;
+        private FileOutputStream oggOut;
+        private long oggSeq;
+        private long samplesFed;
+        private byte[] pendingPacket;
+        private boolean headersWritten;
+        private boolean finished;
+
+        CodecPcmSink(String mime, File file) throws IOException {
+            this.file = file;
+            opus = "audio/opus".equals(mime);
+            codec = MediaCodec.createEncoderByType(mime);
+            final MediaFormat format = MediaFormat.createAudioFormat(mime, SAMPLE_RATE, 1);
+            format.setInteger(MediaFormat.KEY_BIT_RATE, opus ? 48000 : 64000);
+            if (!opus) {
+                format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+            }
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            codec.start();
+            if (opus) {
+                oggOut = new FileOutputStream(file);
+            }
         }
-        final File dir = shareDir(context);
-        if (dir == null) {
-            return null;
+
+        @Override
+        public void write(byte[] pcm, int offset, int length) throws IOException {
+            int off = offset;
+            int remaining = length;
+            while (remaining > 0) {
+                final int index = codec.dequeueInputBuffer(10000);
+                if (index >= 0) {
+                    final ByteBuffer in = codec.getInputBuffer(index);
+                    in.clear();
+                    final int chunk = Math.min(remaining, in.remaining());
+                    in.put(pcm, off, chunk);
+                    codec.queueInputBuffer(index, 0, chunk, samplesFed * 1000000L / SAMPLE_RATE, 0);
+                    samplesFed += chunk / 2;
+                    off += chunk;
+                    remaining -= chunk;
+                }
+                drain(false);
+            }
         }
-        final File out = new File(dir, safeShareName(session.id) + "_" + safeShareName(label) + ".wav");
-        renderVoice(session, voice, out);
-        return out;
+
+        private void drain(boolean endOfStream) throws IOException {
+            final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            while (true) {
+                final int index = codec.dequeueOutputBuffer(info, endOfStream ? 10000 : 0);
+                if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    onOutputFormat(codec.getOutputFormat());
+                    continue;
+                }
+                if (index < 0) {
+                    break;
+                }
+                final ByteBuffer out = codec.getOutputBuffer(index);
+                if (out != null && info.size > 0) {
+                    out.position(info.offset);
+                    out.limit(info.offset + info.size);
+                    final byte[] packet = new byte[info.size];
+                    out.get(packet);
+                    onPacket(packet, info.presentationTimeUs);
+                }
+                final boolean eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                codec.releaseOutputBuffer(index, false);
+                if (eos) {
+                    break;
+                }
+            }
+        }
+
+        private void onOutputFormat(MediaFormat format) throws IOException {
+            if (headersWritten) {
+                return;
+            }
+            headersWritten = true;
+            if (opus) {
+                byte[] head = null;
+                byte[] tags = null;
+                final ByteBuffer csd0 = format.getByteBuffer("csd-0");
+                if (csd0 != null) {
+                    head = new byte[csd0.remaining()];
+                    csd0.get(head);
+                }
+                final ByteBuffer csd1 = format.getByteBuffer("csd-1");
+                if (csd1 != null) {
+                    tags = new byte[csd1.remaining()];
+                    csd1.get(tags);
+                }
+                if (head == null) {
+                    throw new IOException("opus csd-0 missing");
+                }
+                if (tags == null) {
+                    tags = minimalOpusTags();
+                }
+                writeOggPacket(head, 0, 0x02);
+                writeOggPacket(tags, 0, 0);
+            } else {
+                muxer = new MediaMuxer(file.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                trackIndex = muxer.addTrack(format);
+                muxer.start();
+            }
+        }
+
+        private static byte[] minimalOpusTags() {
+            final byte[] tags = new byte[19];
+            final byte[] magic = {'O', 'p', 'u', 's', 'T', 'a', 'g', 's'};
+            System.arraycopy(magic, 0, tags, 0, magic.length);
+            return tags;
+        }
+
+        private void onPacket(byte[] packet, long ptsUs) throws IOException {
+            if (!headersWritten) {
+                throw new IOException("packet before format");
+            }
+            if (opus) {
+                if (pendingPacket != null) {
+                    writeOggPacket(pendingPacket, ptsUs * 48 / 1000, 0);
+                }
+                pendingPacket = packet;
+            } else if (muxer != null && trackIndex >= 0) {
+                final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                info.set(0, packet.length, ptsUs, 0);
+                muxer.writeSampleData(trackIndex, ByteBuffer.wrap(packet), info);
+            }
+        }
+
+        private void writeOggPacket(byte[] packet, long granulePos, int typeFlags) throws IOException {
+            final int segments = packet.length / 255 + 1;
+            if (segments > 255) {
+                throw new IOException("ogg packet too large");
+            }
+            final byte[] header = new byte[27 + segments];
+            header[0] = 'O';
+            header[1] = 'g';
+            header[2] = 'g';
+            header[3] = 'S';
+            header[4] = 0;
+            header[5] = (byte) typeFlags;
+            putLongLE(header, 6, granulePos);
+            putIntLE(header, 14, OGG_SERIAL);
+            putIntLE(header, 18, (int) oggSeq++);
+            header[26] = (byte) segments;
+            int off = 27;
+            int remaining = packet.length;
+            while (remaining >= 255) {
+                header[off++] = (byte) 255;
+                remaining -= 255;
+            }
+            header[off] = (byte) remaining;
+            int crc = updateOggCrc(0, header, 0, header.length);
+            crc = updateOggCrc(crc, packet, 0, packet.length);
+            header[22] = (byte) crc;
+            header[23] = (byte) (crc >> 8);
+            header[24] = (byte) (crc >> 16);
+            header[25] = (byte) (crc >> 24);
+            oggOut.write(header);
+            oggOut.write(packet);
+        }
+
+        private static int[] buildOggCrcTable() {
+            final int[] table = new int[256];
+            for (int i = 0; i < 256; i++) {
+                int crc = i << 24;
+                for (int bit = 0; bit < 8; bit++) {
+                    crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
+                }
+                table[i] = crc;
+            }
+            return table;
+        }
+
+        private static int updateOggCrc(int crc, byte[] data, int offset, int length) {
+            for (int i = offset; i < offset + length; i++) {
+                crc = (crc << 8) ^ OGG_CRC_TABLE[((crc >>> 24) ^ data[i]) & 0xFF];
+            }
+            return crc;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            IOException failure = null;
+            try {
+                final int index = codec.dequeueInputBuffer(10000);
+                if (index >= 0) {
+                    codec.queueInputBuffer(index, 0, 0, samplesFed * 1000000L / SAMPLE_RATE,
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                }
+                drain(true);
+                if (opus && pendingPacket != null) {
+                    // Granule position is in 48 kHz samples: 16 kHz samples * 3.
+                    writeOggPacket(pendingPacket, samplesFed * 3, 0x04);
+                    pendingPacket = null;
+                }
+            } catch (IOException e) {
+                failure = e;
+            }
+            try {
+                codec.stop();
+            } catch (Exception ignore) {
+            }
+            try {
+                codec.release();
+            } catch (Exception ignore) {
+            }
+            if (muxer != null) {
+                try {
+                    muxer.stop();
+                } catch (Exception ignore) {
+                }
+                try {
+                    muxer.release();
+                } catch (Exception ignore) {
+                }
+            }
+            if (oggOut != null) {
+                try {
+                    oggOut.flush();
+                    oggOut.close();
+                } catch (IOException e) {
+                    if (failure == null) {
+                        failure = e;
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        }
     }
 
-    /** Renders the common mix and saves it to Downloads/PengramCallRecordings. */
+    /** Renders the common mix in the configured format and saves it to Downloads/PengramCallRecordings. */
     public static String exportMix(Context context, SessionInfo session) throws IOException {
         if (context == null || session == null) {
             throw new IOException("bad args");
         }
-        final File tmp = new File(context.getCacheDir(), "pengram_call_mix_" + session.id + ".wav");
-        renderMix(session, tmp);
-        final String filename = "call_" + session.id + "_mix.wav";
-        final boolean ok = saveWavToDownloads(context, tmp, filename);
+        final File tmp = renderSendFile(context, session, null, null);
+        if (tmp == null) {
+            throw new IOException("render failed");
+        }
+        final String filename = "call_" + session.id + "_mix." + extensionOf(tmp.getName());
+        final boolean ok = saveFileToDownloads(context, tmp, filename, exportMimeForExtension(extensionOf(tmp.getName())));
         try {
             tmp.delete();
         } catch (Exception ignore) {
@@ -1373,13 +1703,13 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         return filename;
     }
 
-    private static boolean saveWavToDownloads(Context context, File source, String filename) {
+    private static boolean saveFileToDownloads(Context context, File source, String filename, String mime) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 final Uri uriToInsert = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 final ContentValues cv = new ContentValues();
                 cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-                cv.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 cv.put(MediaStore.MediaColumns.RELATIVE_PATH,
                         Environment.DIRECTORY_DOWNLOADS + File.separator + "PengramCallRecordings" + File.separator);
                 cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
@@ -1434,6 +1764,11 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     }
 
     // --------------------------------------------------------------- formats
+
+    private static void putLongLE(byte[] b, int offset, long v) {
+        putIntLE(b, offset, (int) v);
+        putIntLE(b, offset + 4, (int) (v >> 32));
+    }
 
     private static void putIntLE(byte[] b, int offset, int v) {
         b[offset] = (byte) v;
@@ -1519,7 +1854,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
     }
 
-    private static final class WavWriter implements Closeable {
+    private static final class WavWriter implements Closeable, PcmSink {
         private final File file;
         private final FileOutputStream out;
         private long pcmBytes;
@@ -1531,7 +1866,8 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             out.write(headerBytes(0));
         }
 
-        void write(byte[] b, int offset, int length) throws IOException {
+        @Override
+        public void write(byte[] b, int offset, int length) throws IOException {
             out.write(b, offset, length);
             pcmBytes += length;
         }

@@ -7,15 +7,16 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.media.MediaPlayer;
-import android.net.Uri;
+import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.TextView;
 
+import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -660,83 +661,99 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     }
 
     private void shareRecording(PengramCallRecorder.SessionInfo session, boolean tracks) {
+        if (session == null || destroyed || getParentActivity() == null) {
+            return;
+        }
+        if (!tracks) {
+            sendRecording(session, null, null);
+            return;
+        }
+        // "Send tracks" lets the user pick the mix or ONE participant's track:
+        // the file then goes to a chat as a normal audio document (Telegram
+        // plays it in-app), never as a pile of WAVs through an external sheet.
+        final ArrayList<PengramCallRecorder.VoiceInfo> voices = new ArrayList<>();
+        for (PengramCallRecorder.VoiceInfo voice : session.voices()) {
+            if (voice.hasAudio()) {
+                voices.add(voice);
+            }
+        }
+        final CharSequence[] titles = new CharSequence[voices.size() + 1];
+        titles[0] = getString(R.string.PengramCallRecordingShareMix);
+        for (int i = 0; i < voices.size(); i++) {
+            titles[i + 1] = peerName(voices.get(i).peerId, session);
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PengramCallRecordingSendAs));
+        builder.setItems(titles, (dialog, which) -> {
+            if (which <= 0) {
+                sendRecording(session, null, null);
+            } else {
+                final PengramCallRecorder.VoiceInfo voice = voices.get(which - 1);
+                sendRecording(session, voice, peerName(voice.peerId, session));
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        builder.show();
+    }
+
+    private void sendRecording(PengramCallRecorder.SessionInfo session, PengramCallRecorder.VoiceInfo voice, String label) {
         final Context context = getContext();
-        final Activity activity = getParentActivity();
-        if (context == null || activity == null || session == null || destroyed) {
+        if (context == null || session == null || destroyed) {
             return;
         }
         final int request = ++shareRequest;
         showBulletin(R.string.PengramCallRecordingPreparing);
         executor.execute(() -> {
-            Intent intent = null;
+            File file = null;
             try {
-                if (tracks) {
-                    final ArrayList<File> wavFiles = new ArrayList<>();
-                    final File mix = PengramCallRecorder.renderShareMix(context, session);
-                    if (mix != null) {
-                        wavFiles.add(mix);
-                    }
-                    for (PengramCallRecorder.VoiceInfo voice : session.voices()) {
-                        if (!voice.hasAudio()) {
-                            continue;
-                        }
-                        final String label = peerName(voice.peerId, session);
-                        final File track = PengramCallRecorder.renderShareVoice(context, session, voice, label);
-                        if (track != null) {
-                            wavFiles.add(track);
-                        }
-                    }
-                    if (!wavFiles.isEmpty()) {
-                        final ArrayList<Uri> uris = new ArrayList<>();
-                        for (File wav : wavFiles) {
-                            final Uri uri = androidx.core.content.FileProvider.getUriForFile(context,
-                                    ApplicationLoader.getApplicationId() + ".provider", wav);
-                            if (uri != null) {
-                                uris.add(uri);
-                            }
-                        }
-                        if (!uris.isEmpty()) {
-                            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                            intent.setType("audio/wav");
-                            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-                            intent.putExtra(Intent.EXTRA_TEXT, sessionTitle(session));
-                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        }
-                    }
-                } else {
-                    final File mix = PengramCallRecorder.renderShareMix(context, session);
-                    if (mix != null) {
-                        final Uri uri = androidx.core.content.FileProvider.getUriForFile(context,
-                                ApplicationLoader.getApplicationId() + ".provider", mix);
-                        if (uri != null) {
-                            intent = new Intent(Intent.ACTION_SEND);
-                            intent.setType("audio/wav");
-                            intent.putExtra(Intent.EXTRA_STREAM, uri);
-                            intent.putExtra(Intent.EXTRA_TEXT, sessionTitle(session));
-                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        }
-                    }
-                }
+                file = PengramCallRecorder.renderSendFile(context, session, voice, label);
             } catch (Exception e) {
-                FileLog.e("PengramCallRecordings share", e);
+                FileLog.e("PengramCallRecordings send render", e);
             }
-            final Intent readyIntent = intent;
+            final File ready = file;
             AndroidUtilities.runOnUIThread(() -> {
                 if (destroyed || request != shareRequest) {
                     return;
                 }
-                if (readyIntent == null) {
-                    showBulletin(R.string.PengramCallRecordingShareFailed);
+                if (ready == null) {
+                    showBulletin(R.string.PengramCallRecordingSendFailed);
                     return;
                 }
-                try {
-                    getParentActivity().startActivity(Intent.createChooser(readyIntent, getString(R.string.PengramCallRecordingShareTitle)));
-                } catch (Exception e) {
-                    FileLog.e("PengramCallRecordings share chooser", e);
-                    showBulletin(R.string.PengramCallRecordingShareFailed);
-                }
+                openSendPicker(session, ready);
             });
         });
+    }
+
+    private void openSendPicker(PengramCallRecorder.SessionInfo session, File file) {
+        final Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        final DialogsActivity fragment = new DialogsActivity(args);
+        fragment.setCurrentAccount(currentAccount);
+        fragment.setDelegate((dialogsFragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            try {
+                final String name = file.getName();
+                final String ext = name.substring(name.lastIndexOf('.') + 1);
+                final ArrayList<String> files = new ArrayList<>();
+                files.add(file.getAbsolutePath());
+                for (int a = 0; a < dids.size(); a++) {
+                    SendMessagesHelper.prepareSendingDocuments(
+                            AccountInstance.getInstance(currentAccount), files, files, null,
+                            sessionTitle(session),
+                            PengramCallRecorder.exportMimeForExtension(ext),
+                            dids.get(a).dialogId,
+                            null, null, null, null, null,
+                            notify, scheduleDate, null, null, 0, false, 0);
+                }
+                showBulletin(R.string.PengramCallRecordingSent);
+                return true;
+            } catch (Throwable e) {
+                FileLog.e("PengramCallRecordings send", e);
+                showBulletin(R.string.PengramCallRecordingSendFailed);
+                return false;
+            }
+        });
+        presentFragment(fragment);
     }
 
     private void showBulletin(int stringResId) {

@@ -327,6 +327,7 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_RESET_ALL = 1499;
     private static final int BTN_CALL_RECORDING_LIMIT = 1503;
     private static final int BTN_CALL_RECORDINGS = 1504;
+    private static final int BTN_CALL_RECORDING_FORMAT = 1505;
     private static final int BTN_HIST_MAX = 407;
     /** строки выбора скина пингвина: BTN_SKIN_BASE + номер скина */
     private static final int BTN_SKIN_BASE = 1600;
@@ -4357,6 +4358,11 @@ public class PengramSettingsActivity extends UniversalFragment {
             items.add(UItem.asSettingsCell(BTN_CALL_RECORDING_LIMIT, R.drawable.msg_download,
                     getString(R.string.PengramCallRecordingLimit),
                     LocaleController.formatString(R.string.PengramCallRecordingLimitValue, String.valueOf(PengramConfig.getCallRecordingLimitMb()))));
+            items.add(UItem.asSettingsCell(BTN_CALL_RECORDING_FORMAT, R.drawable.msg_share,
+                    getString(R.string.PengramCallRecordingFormat),
+                    getString(PengramConfig.getCallRecordingFormat() == PengramConfig.CALL_RECORDING_FORMAT_AAC
+                            ? R.string.PengramCallRecordingFormatAac
+                            : R.string.PengramCallRecordingFormatOpus)));
         }
         items.add(UItem.asSettingsCell(BTN_CALL_RECORDINGS, R.drawable.msg_videocall,
                 getString(R.string.PengramCallRecordings), callRecordingsSummary()));
@@ -7030,6 +7036,17 @@ public class PengramSettingsActivity extends UniversalFragment {
                     PengramConfig.setCallRecordingLimitMb(PengramConfig.CALL_RECORDING_LIMITS_MB[value]);
                     if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 });
+                return;
+            }
+            case BTN_CALL_RECORDING_FORMAT: {
+                final CharSequence[] options = {
+                        getString(R.string.PengramCallRecordingFormatOpus),
+                        getString(R.string.PengramCallRecordingFormatAac)};
+                showChoicePicker(getString(R.string.PengramCallRecordingFormat), options,
+                        PengramConfig.getCallRecordingFormat(), value -> {
+                            PengramConfig.setCallRecordingFormat(value);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                        });
                 return;
             }
             case BTN_CALL_RECORDINGS: {

@@ -248,6 +248,7 @@ public final class PengramSearchIndex {
             {R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingButtonInfo},
             {R.string.PengramCallRecordingOwn, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
             {R.string.PengramCallRecordingLimit, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordingFormat, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
             {R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA, 0, 0, 0},
             {R.string.PengramPlayerLook, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerLookInfo},
             {R.string.PengramPlayerSeekStyle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
@@ -754,6 +755,7 @@ public final class PengramSearchIndex {
             0x1b8f078f, // PengramCallRecordingButton (SECTION_MEDIA)
             0x3ba74a0c, // PengramCallRecordingOwn (SECTION_MEDIA)
             0x1c1c808e, // PengramCallRecordingLimit (SECTION_MEDIA)
+            0x388ee1c7, // PengramCallRecordingFormat (SECTION_MEDIA)
             0x1f291b24, // PengramCallRecordings (SECTION_MEDIA)
             0x3c501d7f, // PengramPlayerLook (SECTION_PLAYER)
             0x19018469, // PengramPlayerSeekStyle (SECTION_PLAYER)

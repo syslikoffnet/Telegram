@@ -4419,7 +4419,7 @@ public class PengramConfig {
             "miniPlayerQueueBtn", "playerFavoritesEnabled", "playerFavShowFullPlayer",
             "playerFavShowMiniPlayer", "playerFavShowChatList", "playerFavShowNotification",
             "playerFavTargetMode", "playerFavRichCaption", "playerFavLikedSet", "smartTrackRecognition", "playerHeartSide",
-            "callRecording", "callRecordingOwn", "callRecordingLimitMb", "callRecordingAuto", "callRecordingButton"
+            "callRecording", "callRecordingOwn", "callRecordingLimitMb", "callRecordingAuto", "callRecordingButton", "callRecordingFormat"
     ));
 
     private static final java.util.HashSet<String> EXPORTABLE_AI_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -6403,7 +6403,13 @@ public class PengramConfig {
     public static final String KEY_CALL_RECORDING_BUTTON = "callRecordingButton";
     public static final String KEY_CALL_RECORDING_OWN = "callRecordingOwn";
     public static final String KEY_CALL_RECORDING_LIMIT_MB = "callRecordingLimitMb";
+    public static final String KEY_CALL_RECORDING_FORMAT = "callRecordingFormat";
     public static final int[] CALL_RECORDING_LIMITS_MB = {100, 250, 500, 1000, 2000};
+    // Формат экспорта записей: 0 = Opus в .ogg, 1 = AAC в .m4a. WAV не
+    // предлагается намеренно: Telegram не играет его инлайн, а конвертеры
+    // его не узнают. Оба формата Telegram показывает аудиофайлом с плеером.
+    public static final int CALL_RECORDING_FORMAT_OPUS = 0;
+    public static final int CALL_RECORDING_FORMAT_AAC = 1;
 
     public static boolean isCallRecordingEnabled() {
         return getBool(KEY_CALL_RECORDING, false);
@@ -6421,6 +6427,16 @@ public class PengramConfig {
 
     public static boolean isCallRecordingOwn() {
         return getBool(KEY_CALL_RECORDING_OWN, true);
+    }
+
+    public static int getCallRecordingFormat() {
+        final int value = getIntCached(KEY_CALL_RECORDING_FORMAT, CALL_RECORDING_FORMAT_OPUS);
+        return value == CALL_RECORDING_FORMAT_AAC ? CALL_RECORDING_FORMAT_AAC : CALL_RECORDING_FORMAT_OPUS;
+    }
+
+    public static void setCallRecordingFormat(int format) {
+        setIntValue(KEY_CALL_RECORDING_FORMAT,
+                format == CALL_RECORDING_FORMAT_AAC ? CALL_RECORDING_FORMAT_AAC : CALL_RECORDING_FORMAT_OPUS);
     }
 
     public static int getCallRecordingLimitMb() {

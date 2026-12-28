@@ -2656,7 +2656,7 @@
     <string name="PengramCallRecordingPlayFailed">Не удалось воспроизвести аудио.</string>
     <string name="PengramCallRecordingDelete">Удалить запись</string>
     <string name="PengramCallRecordingDeleteInfo">Запись и каждый отдельный голос будут удалены с этого устройства.</string>
-    <string name="PengramCallRecordingLibraryInfo">Отдельные голоса остаются только внутри Pengram и не отправляются наружу. Наружу сохраняется только общий микс выше.</string>
+    <string name="PengramCallRecordingLibraryInfo">Отправка идёт одним файлом в выбранный чат: общий микс или дорожка одного участника, в формате из настроек. Telegram показывает запись аудиофайлом с плеером внутри приложения.</string>
     <string name="PengramCallRecordingAuto">Записывать автоматически</string>
     <string name="PengramCallRecordingAutoInfo">Каждый групповой звонок начинает запись сам. Когда выключено — запись стартует только кнопкой в меню звонка.</string>
     <string name="PengramCallRecordingButton">Кнопка записи в меню звонка</string>
@@ -2667,7 +2667,13 @@
     <string name="PengramCallRecordingShareMix">Переслать общий микс</string>
     <string name="PengramCallRecordingShareMixSub">Для всех пользователей</string>
     <string name="PengramCallRecordingShareTracks">Переслать дорожки Pengram</string>
-    <string name="PengramCallRecordingShareTracksSub">Микс + каждый голос отдельно</string>
+    <string name="PengramCallRecordingShareTracksSub">Микс или дорожка одного участника</string>
+    <string name="PengramCallRecordingFormat">Формат отправки записей</string>
+    <string name="PengramCallRecordingFormatOpus">Opus (.ogg) — компактно, играет в Telegram</string>
+    <string name="PengramCallRecordingFormatAac">AAC (.m4a) — самый обычный аудиофайл</string>
+    <string name="PengramCallRecordingSendAs">Отправить как</string>
+    <string name="PengramCallRecordingSent">Запись отправлена</string>
+    <string name="PengramCallRecordingSendFailed">Не удалось отправить запись</string>
     <string name="PengramCallRecordingShareTitle">Переслать запись</string>
     <string name="PengramCallRecordingShareFailed">Не удалось подготовить аудио для пересылки.</string>
     <string name="PengramCallRecordingSelected">Выбрано: %1$d</string>
