@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -118,7 +119,7 @@ public class PengramDeleteEffectActivity extends BaseFragment {
         }
         list.removeAllViews();
         for (int effect = 0; effect < PengramConfig.DELETE_EFFECT_COUNT; ++effect) {
-            list.addView(createRow(effect), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 60));
+            list.addView(createRow(effect), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
         final TextView info = new TextView(getContext());
         info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -144,20 +145,37 @@ public class PengramDeleteEffectActivity extends BaseFragment {
         };
         row.setWillNotDraw(false);
         row.setBackground(Theme.getSelectorDrawable(false));
+        row.setMinimumHeight(dp(58));
+
+        // Тексты живут в настоящем вертикальном контейнере, и ряд тянется
+        // под них сам. Раньше название и описание висели на фиксированных
+        // отступах в строке 60dp — длинное описание переносилось второй
+        // строкой поверх соседней. Теперь обе строки в одну, с обрезкой
+        // хвоста; правый резерв 56dp держит текст подальше от точки выбора.
+        final LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setGravity(Gravity.CENTER_VERTICAL);
+        texts.setPaddingRelative(dp(21), dp(9), dp(56), dp(9));
 
         final TextView title = new TextView(context);
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setGravity(Gravity.START);
         title.setText(getString(PengramConfig.getDeleteEffectName(effect)));
-        row.addView(title, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
-                Gravity.LEFT | Gravity.TOP, 21, 10, 60, 0));
+        texts.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextView subtitle = new TextView(context);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        subtitle.setSingleLine(true);
+        subtitle.setEllipsize(TextUtils.TruncateAt.END);
+        subtitle.setGravity(Gravity.START);
         subtitle.setText(getString(PengramConfig.getDeleteEffectInfo(effect)));
-        row.addView(subtitle, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
-                Gravity.LEFT | Gravity.TOP, 21, 31, 60, 0));
+        texts.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 2, 0, 0));
+
+        row.addView(texts, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
 
         final View check = new View(context) {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -181,8 +199,8 @@ public class PengramDeleteEffectActivity extends BaseFragment {
                 for (int a = 0; a < list.getChildCount(); ++a) {
                     final View child = list.getChildAt(a);
                     child.invalidate();
-                    if (child instanceof FrameLayout && ((FrameLayout) child).getChildCount() > 2) {
-                        ((FrameLayout) child).getChildAt(2).invalidate();
+                    if (child instanceof FrameLayout && ((FrameLayout) child).getChildCount() > 1) {
+                        ((FrameLayout) child).getChildAt(1).invalidate();
                     }
                 }
             }

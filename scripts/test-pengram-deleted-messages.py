@@ -93,6 +93,29 @@ def main():
                   'PengramHistory.isMarkedDeleted(currentAccount, objectDialogId, object.getId())',
                   'PengramHistory.isMarkedDeleted(currentAccount, mergeDialogId, object.getId())'):
         assert token in eff_body, f'pengramPlayDeleteEffect: нет гарда «{token}»'
+    # B2. Экран анимации удаления: 17 эффектов без почти-дублей, миграция
+    # старой нумерации, строки в одну линию без перелива за ряд.
+    cfg = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
+    for token in ('DELETE_EFFECT_COUNT = 17', 'mapOldDeleteEffect', 'deleteEffectMigrated',
+                  'case 3: return DELETE_EFFECT_SHARDS', 'case 5: return DELETE_EFFECT_DUST',
+                  'case 7: return DELETE_EFFECT_PORTAL'):
+        assert token in cfg, f'delete-effect миграция/нумерация: нет «{token}»'
+    for token in ('DELETE_EFFECT_SHATTER', 'DELETE_EFFECT_DISSOLVE', 'DELETE_EFFECT_IMPLODE'):
+        assert token not in cfg, f'убранный эффект ещё в конфиге: {token}'
+    dview = read('TMessagesProj/src/main/java/org/telegram/ui/Components/PengramDeleteEffectView.java')
+    for token in ('DELETE_EFFECT_SHATTER', 'DELETE_EFFECT_DISSOLVE', 'DELETE_EFFECT_IMPLODE', 'drawImplode'):
+        assert token not in dview, f'убранный эффект ещё в рендерере: {token}'
+    for token in ('DELETE_EFFECT_SHARDS', 'DELETE_EFFECT_PORTAL_GUN', 'drawVoronoi', 'drawGlitch'):
+        assert token in dview, f'рендерер потерял эффект: {token}'
+    dact = read('TMessagesProj/src/main/java/org/telegram/ui/PengramDeleteEffectActivity.java')
+    for token in ('setSingleLine(true)', 'setEllipsize(TextUtils.TruncateAt.END)',
+                  'setPaddingRelative(dp(21), dp(9), dp(56), dp(9))', 'WRAP_CONTENT, Gravity.CENTER_VERTICAL'):
+        assert token in dact, f'экран эффектов: нет «{token}»'
+    assert 'Gravity.LEFT | Gravity.TOP, 21, 10' not in dact, 'старая плавающая вёрстка строки вернулась'
+    for loc in ('values/strings.xml', 'values-ru/strings.xml'):
+        sx = read(f'TMessagesProj/src/main/res/{loc}')
+        for dead in ('PengramDeleteEffectShatter', 'PengramDeleteEffectDissolve', 'PengramDeleteEffectImplode'):
+            assert dead not in sx, f'{loc}: строка убранного эффекта «{dead}» осталась'
     assert 'pengramApplyDeletedState' in chat, 'нет переживания состояния при перерисовке'
     assert 'PengramHistory.marksLoaded(currentAccount, dialog_id)' in chat, \
         'недогруженные метки не должны обнулять прозрачность'

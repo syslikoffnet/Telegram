@@ -58,14 +58,11 @@ public class PengramDeleteEffectView extends View {
             new android.graphics.PorterDuffColorFilter(0xFF4DF2FF, android.graphics.PorterDuff.Mode.MULTIPLY);
 
     /** dp считаются один раз: в цикле по клеткам это были сотни вызовов за кадр */
-    private final float dp6 = AndroidUtilities.dp(6);
     private final float dp16 = AndroidUtilities.dp(16);
     private final float dp18 = AndroidUtilities.dp(18);
     private final float dp34 = AndroidUtilities.dp(34);
-    private final float dp60 = AndroidUtilities.dp(60);
     private final float dp70 = AndroidUtilities.dp(70);
     private final float dp80 = AndroidUtilities.dp(80);
-    private final float dp90 = AndroidUtilities.dp(90);
     private final float dp110 = AndroidUtilities.dp(110);
 
     private final float[] cellSeed;
@@ -169,12 +166,8 @@ public class PengramDeleteEffectView extends View {
                 case PengramConfig.DELETE_EFFECT_BURN:
                     cellDelay[a] = (1f - cy / (float) GRID_Y) * 0.55f + cellSeed[a] * 0.08f;
                     break;
-                case PengramConfig.DELETE_EFFECT_DISSOLVE:
                 case PengramConfig.DELETE_EFFECT_PIXELATE:
                     cellDelay[a] = cellSeed[a] * 0.55f;
-                    break;
-                case PengramConfig.DELETE_EFFECT_SHATTER:
-                    cellDelay[a] = cellSeed[a] * 0.12f;
                     break;
                 case PengramConfig.DELETE_EFFECT_TNT: {
                     // волна идёт от центра: ближние куски срывает первыми
@@ -721,10 +714,8 @@ public class PengramDeleteEffectView extends View {
     private static long durationOf(int effect) {
         switch (effect) {
             case PengramConfig.DELETE_EFFECT_BURN: return 900;
-            case PengramConfig.DELETE_EFFECT_SHATTER: return 850;
             case PengramConfig.DELETE_EFFECT_COLLAPSE: return 520;
             case PengramConfig.DELETE_EFFECT_SLIDE: return 480;
-            case PengramConfig.DELETE_EFFECT_IMPLODE: return 620;
             case PengramConfig.DELETE_EFFECT_PIXELATE: return 700;
             case PengramConfig.DELETE_EFFECT_PUZZLE: return 950;
             case PengramConfig.DELETE_EFFECT_SHARDS: return 900;
@@ -792,7 +783,6 @@ public class PengramDeleteEffectView extends View {
         switch (effect) {
             case PengramConfig.DELETE_EFFECT_COLLAPSE: drawCollapse(canvas, t); break;
             case PengramConfig.DELETE_EFFECT_SLIDE: drawSlide(canvas, t); break;
-            case PengramConfig.DELETE_EFFECT_IMPLODE: drawImplode(canvas, t); break;
             case PengramConfig.DELETE_EFFECT_PUZZLE: drawPuzzle(canvas, t); break;
             case PengramConfig.DELETE_EFFECT_SHARDS: drawShards(canvas, t); break;
             case PengramConfig.DELETE_EFFECT_GHOST: drawGhost(canvas, t); break;
@@ -832,16 +822,6 @@ public class PengramDeleteEffectView extends View {
         canvas.translate(bmpW * e * 0.55f, 0);
         canvas.rotate(6f * e, bmpW / 2f, bmpH / 2f);
         paint.setAlpha((int) (255 * (1f - e)));
-        canvas.drawBitmap(bitmap, 0, 0, paint);
-        canvas.restore();
-    }
-
-    private void drawImplode(Canvas canvas, float t) {
-        final float e = CubicBezierInterpolator.EASE_IN.getInterpolation(t);
-        canvas.save();
-        canvas.rotate(28f * e, bmpW / 2f, bmpH / 2f);
-        canvas.scale(Math.max(0.001f, 1f - e), Math.max(0.001f, 1f - e), bmpW / 2f, bmpH / 2f);
-        paint.setAlpha((int) (255 * (1f - e * e)));
         canvas.drawBitmap(bitmap, 0, 0, paint);
         canvas.restore();
     }
@@ -1078,16 +1058,6 @@ public class PengramDeleteEffectView extends View {
                     alpha = 1f - e;
                     break;
                 }
-                case PengramConfig.DELETE_EFFECT_SHATTER: {
-                    final float e = local * local;
-                    final float dirX = (cx + 0.5f) / GRID_X - 0.5f;
-                    final float dirY = (cy + 0.5f) / GRID_Y - 0.5f;
-                    x += dirX * dp90 * e * cellSpeed[a];
-                    y += (dirY * dp70 + dp60 * e) * e * cellSpeed[a];
-                    rotate = cellAngle[a] * 90f * e;
-                    alpha = 1f - e;
-                    break;
-                }
                 case PengramConfig.DELETE_EFFECT_TNT: {
                     final float e = local;
                     final float dirX = (cx + 0.5f) / GRID_X - 0.5f;
@@ -1121,12 +1091,6 @@ public class PengramDeleteEffectView extends View {
                     scale = 1f;
                     rotate = 0f;
                     alpha = local < .88f ? 1f : clamp01((1f - local) / .12f);
-                    break;
-                }
-                case PengramConfig.DELETE_EFFECT_DISSOLVE: {
-                    scale = 1f - 0.2f * local;
-                    alpha = 1f - local;
-                    y -= local * dp6;
                     break;
                 }
                 case PengramConfig.DELETE_EFFECT_PIXELATE: {

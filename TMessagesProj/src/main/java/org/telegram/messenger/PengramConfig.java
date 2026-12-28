@@ -1304,31 +1304,64 @@ public class PengramConfig {
     /** подгонять таймкоды под реальную длительность трека (ускоренные версии) */
     // ------------------------------------------------------- эффекты удаления
 
+    // 17 пунктов включая NONE: убраны почти-дубли Shatter (=Осколки),
+    // Dissolve (бледная копия Dust) и Implode (=Портал по ощущению).
     public static final int DELETE_EFFECT_NONE = 0;
     public static final int DELETE_EFFECT_DUST = 1;
     public static final int DELETE_EFFECT_BURN = 2;
-    public static final int DELETE_EFFECT_SHATTER = 3;
-    public static final int DELETE_EFFECT_COLLAPSE = 4;
-    public static final int DELETE_EFFECT_DISSOLVE = 5;
-    public static final int DELETE_EFFECT_SLIDE = 6;
-    public static final int DELETE_EFFECT_IMPLODE = 7;
-    public static final int DELETE_EFFECT_PIXELATE = 8;
-    public static final int DELETE_EFFECT_PUZZLE = 9;
-    public static final int DELETE_EFFECT_SHARDS = 10;
-    public static final int DELETE_EFFECT_TNT = 11;
-    public static final int DELETE_EFFECT_PORTAL = 12;
-    public static final int DELETE_EFFECT_GHOST = 13;
-    public static final int DELETE_EFFECT_GLITCH = 14;
-    public static final int DELETE_EFFECT_SWEEP = 15;
-    public static final int DELETE_EFFECT_PORTAL_BLOCKS = 16;
-    public static final int DELETE_EFFECT_VOXELS = 17;
-    public static final int DELETE_EFFECT_PORTAL_GUN = 18;
-    public static final int DELETE_EFFECT_VORONOI = 19;
-    public static final int DELETE_EFFECT_COUNT = 20;
+    public static final int DELETE_EFFECT_COLLAPSE = 3;
+    public static final int DELETE_EFFECT_SLIDE = 4;
+    public static final int DELETE_EFFECT_PIXELATE = 5;
+    public static final int DELETE_EFFECT_PUZZLE = 6;
+    public static final int DELETE_EFFECT_SHARDS = 7;
+    public static final int DELETE_EFFECT_TNT = 8;
+    public static final int DELETE_EFFECT_PORTAL = 9;
+    public static final int DELETE_EFFECT_GHOST = 10;
+    public static final int DELETE_EFFECT_GLITCH = 11;
+    public static final int DELETE_EFFECT_SWEEP = 12;
+    public static final int DELETE_EFFECT_PORTAL_BLOCKS = 13;
+    public static final int DELETE_EFFECT_VOXELS = 14;
+    public static final int DELETE_EFFECT_PORTAL_GUN = 15;
+    public static final int DELETE_EFFECT_VORONOI = 16;
+    public static final int DELETE_EFFECT_COUNT = 17;
 
     public static int getDeleteEffect() {
+        // Одноразовая миграция со старой нумерации (было 20 эффектов):
+        // выбор пользователя уезжает к ближайшему оставшемуся эффекту —
+        // Shatter в Осколки, Dissolve в Пыль, Implode в Портал, — а
+        // остальные сдвигаются следом за убранными. Без флага миграция
+        // применилась бы повторно уже к новым значениям.
+        if (!getBool("deleteEffectMigrated", false)) {
+            final int old = getIntCached("deleteEffect", DELETE_EFFECT_DUST);
+            putInt("deleteEffect", mapOldDeleteEffect(old));
+            putBoolean("deleteEffectMigrated", true);
+        }
         final int value = getIntCached("deleteEffect", DELETE_EFFECT_DUST);
         return value < 0 || value >= DELETE_EFFECT_COUNT ? DELETE_EFFECT_DUST : value;
+    }
+
+    private static int mapOldDeleteEffect(int old) {
+        switch (old) {
+            case 3: return DELETE_EFFECT_SHARDS;          // Shatter -> Осколки
+            case 4: return DELETE_EFFECT_COLLAPSE;
+            case 5: return DELETE_EFFECT_DUST;            // Dissolve -> Пыль
+            case 6: return DELETE_EFFECT_SLIDE;
+            case 7: return DELETE_EFFECT_PORTAL;          // Implode -> Портал
+            case 8: return DELETE_EFFECT_PIXELATE;
+            case 9: return DELETE_EFFECT_PUZZLE;
+            case 10: return DELETE_EFFECT_SHARDS;
+            case 11: return DELETE_EFFECT_TNT;
+            case 12: return DELETE_EFFECT_PORTAL;
+            case 13: return DELETE_EFFECT_GHOST;
+            case 14: return DELETE_EFFECT_GLITCH;
+            case 15: return DELETE_EFFECT_SWEEP;
+            case 16: return DELETE_EFFECT_PORTAL_BLOCKS;
+            case 17: return DELETE_EFFECT_VOXELS;
+            case 18: return DELETE_EFFECT_PORTAL_GUN;
+            case 19: return DELETE_EFFECT_VORONOI;
+            default:
+                return old >= 0 && old < DELETE_EFFECT_COUNT ? old : DELETE_EFFECT_DUST;
+        }
     }
 
     public static void setDeleteEffect(int value) {
@@ -1344,11 +1377,8 @@ public class PengramConfig {
         switch (value) {
             case DELETE_EFFECT_DUST: return org.telegram.messenger.R.string.PengramDeleteEffectDust;
             case DELETE_EFFECT_BURN: return org.telegram.messenger.R.string.PengramDeleteEffectBurn;
-            case DELETE_EFFECT_SHATTER: return org.telegram.messenger.R.string.PengramDeleteEffectShatter;
             case DELETE_EFFECT_COLLAPSE: return org.telegram.messenger.R.string.PengramDeleteEffectCollapse;
-            case DELETE_EFFECT_DISSOLVE: return org.telegram.messenger.R.string.PengramDeleteEffectDissolve;
             case DELETE_EFFECT_SLIDE: return org.telegram.messenger.R.string.PengramDeleteEffectSlide;
-            case DELETE_EFFECT_IMPLODE: return org.telegram.messenger.R.string.PengramDeleteEffectImplode;
             case DELETE_EFFECT_PIXELATE: return org.telegram.messenger.R.string.PengramDeleteEffectPixelate;
             case DELETE_EFFECT_PUZZLE: return org.telegram.messenger.R.string.PengramDeleteEffectPuzzle;
             case DELETE_EFFECT_SHARDS: return org.telegram.messenger.R.string.PengramDeleteEffectShards;
@@ -1369,11 +1399,8 @@ public class PengramConfig {
         switch (value) {
             case DELETE_EFFECT_DUST: return org.telegram.messenger.R.string.PengramDeleteEffectDustInfo;
             case DELETE_EFFECT_BURN: return org.telegram.messenger.R.string.PengramDeleteEffectBurnInfo;
-            case DELETE_EFFECT_SHATTER: return org.telegram.messenger.R.string.PengramDeleteEffectShatterInfo;
             case DELETE_EFFECT_COLLAPSE: return org.telegram.messenger.R.string.PengramDeleteEffectCollapseInfo;
-            case DELETE_EFFECT_DISSOLVE: return org.telegram.messenger.R.string.PengramDeleteEffectDissolveInfo;
             case DELETE_EFFECT_SLIDE: return org.telegram.messenger.R.string.PengramDeleteEffectSlideInfo;
-            case DELETE_EFFECT_IMPLODE: return org.telegram.messenger.R.string.PengramDeleteEffectImplodeInfo;
             case DELETE_EFFECT_PIXELATE: return org.telegram.messenger.R.string.PengramDeleteEffectPixelateInfo;
             case DELETE_EFFECT_PUZZLE: return org.telegram.messenger.R.string.PengramDeleteEffectPuzzleInfo;
             case DELETE_EFFECT_SHARDS: return org.telegram.messenger.R.string.PengramDeleteEffectShardsInfo;
