@@ -28,7 +28,9 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.PengramConfig;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.TLRPC;
 
@@ -61,6 +63,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
 
@@ -192,6 +197,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         public long totalBytes;
         public final ArrayList<TrackInfo> tracks = new ArrayList<>();
         public final ArrayList<Long> seenPeers = new ArrayList<>();
+        public final HashMap<Long, String> peerNames = new HashMap<>();
 
         public long durationMs() {
             long end = endMs > startMs ? endMs : startMs;

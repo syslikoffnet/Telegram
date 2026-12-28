@@ -34,6 +34,9 @@ import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Dictation.PengramCallRecorder;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
