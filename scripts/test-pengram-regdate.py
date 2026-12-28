@@ -49,5 +49,6 @@ assert 'PengramRegDate.noteExactMonth(info.user != null ? info.user.id : info.id
 # 4. earliest profile photo is an upper bound (earliest message one already existed)
 assert 'PengramRegDate.noteNotLaterThan(dialogId, photo.date)' in controller
 assert 'public static void noteNotLaterThan(long userId, long unixtime)' in reg
+assert 'exactMonths.size() > 8192' in reg and 'known.size() > 8192' in reg  # caches capped, not unbounded
 
 print('Pengram registration date (anchors, monotonic table, exact server month, bounds): OK')

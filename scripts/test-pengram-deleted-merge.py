@@ -83,6 +83,8 @@ rn = region(C, "private void pengramRefreshMarkedCellsNow", "private final Runna
 check("28 refreshMarkedCellsNow per-cell guarded", "catch (Throwable e)" in rn and "forceResetMessageObject()" in rn)
 check("29 deleted-view scroll clamped", "Math.max(0, firstVisible + items.size() - oldSize)" in PH)
 check("30 loader newest-first (time-box keeps fresh ghosts)", "ORDER BY message_id DESC" in H)
+check("31 guard reads honour TTL", "System.currentTimeMillis() - ts <= GUARD_TTL" in H and "System.currentTimeMillis() - ts <= SAVE_TTL" in H)
+check("32 guard getters off containsKey", "userDeletedGuard.containsKey(guardKey(account, dialogId, messageId))" not in H)
 
 print()
 if fails:

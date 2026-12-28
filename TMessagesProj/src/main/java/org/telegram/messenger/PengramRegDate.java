@@ -256,6 +256,9 @@ public class PengramRegDate {
         if (value.equals(exactMonths.get(userId))) {
             return;
         }
+        if (exactMonths.size() > 8192) {
+            exactMonths.clear();
+        }
         exactMonths.put(userId, value);
         estimateCache.remove(userId);
         mergedDirty = true; // точная пара — новый якорь калибровки для всех остальных
@@ -320,6 +323,9 @@ public class PengramRegDate {
         }
         final Long old = known.get(userId);
         if (old == null || unixtime < old) {
+            if (known.size() > 8192) {
+                known.clear();
+            }
             known.put(userId, unixtime);
             estimateCache.remove(userId);
         }

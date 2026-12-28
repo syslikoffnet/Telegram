@@ -2115,13 +2115,15 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     public static boolean isUserDeleted(int account, long dialogId, int messageId) {
         synchronized (userDeletedGuard) {
-            return userDeletedGuard.containsKey(guardKey(account, dialogId, messageId));
+            final Long ts = userDeletedGuard.get(guardKey(account, dialogId, messageId));
+            return ts != null && System.currentTimeMillis() - ts <= GUARD_TTL;
         }
     }
 
     public static boolean isSaveForMyself(int account, long dialogId, int messageId) {
         synchronized (userDeletedGuard) {
-            return saveForMyself.containsKey(guardKey(account, dialogId, messageId));
+            final Long ts = saveForMyself.get(guardKey(account, dialogId, messageId));
+            return ts != null && System.currentTimeMillis() - ts <= SAVE_TTL;
         }
     }
 
