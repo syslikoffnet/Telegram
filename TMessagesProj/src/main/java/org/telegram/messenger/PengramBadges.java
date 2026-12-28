@@ -609,16 +609,9 @@ public final class PengramBadges {
             return PixelFormat.TRANSLUCENT;
         }
 
-        @Override
-        public void setCallback(Drawable.Callback callback) {
-            super.setCallback(callback);
-            if (base != null) {
-                base.setCallback(this);
-            }
-            for (Drawable chip : chips) {
-                chip.setCallback(this);
-            }
-        }
+        // setCallback в Drawable финальный: дети указывают колбэком этот
+        // композит (см. конструктор), а композит получает колбэк владельца
+        // сам, когда его ставят в SimpleTextView — цепочка цела и без override.
 
         @Override
         public void invalidateDrawable(Drawable who) {
