@@ -28,6 +28,7 @@ PROV = read("TMessagesProj/src/main/res/xml/provider_paths.xml")
 EN = read("TMessagesProj/src/main/res/values/strings.xml")
 RU = read("TMessagesProj/src/main/res/values-ru/strings.xml")
 SMH = read("TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java")
+CHAT = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
 
 fails = []
 def check(name, cond):
@@ -104,7 +105,7 @@ check("26 search index rows", "{R.string.PengramCallRecording, PengramSettingsAc
 check("27 wav header offsets in-bounds", "new byte[44]" in REC
       and "putShortLE(h, 34, (short) 16)" in REC and "putShortLE(h, 32, (short) 2)" in REC
       and "putIntLE(h, 40, (int) pcmBytes)" in REC)
-check("28 broken fmt array gone", "new byte[16]" not in REC and "putShortLE(fmt" not in REC)
+check("28 broken fmt array gone", "byte[] fmt = new byte[16]" not in REC and "putShortLE(fmt" not in REC)
 
 # 7) Recording survives minimizing: static owner + call poll in recorder
 check("29 recorder owns the call lifecycle", "public static PengramCallRecorder startForCall" in REC
@@ -241,6 +242,55 @@ check("75 share-file exemption predicate",
 check("76 send helper exempts share files",
       "!org.telegram.ui.Dictation.PengramCallRecorder.isShareFile(path)" in SMH
       and "!PengramProfileHistory.isCloudAvatarFile(path)" in SMH)
+
+# 14) Bulletproofing: name snapshots, encoder hardening, playable validation,
+#     render cache, and the lossless Pengram-to-Pengram bundle round-trip.
+check("77 peer name snapshots in meta",
+      "snapshotPeerNameLocked(peerId)" in REC
+      and "peerNames.put(peerId, name)" in REC
+      and 'o.put("names", names)' in REC
+      and 'o.optJSONObject("names")' in REC
+      and "s.peerNames.put(Long.parseLong(key)" in REC)
+m_peer = re.search(r"private String peerName\(long peerId, PengramCallRecorder.SessionInfo session\) \{.*?\n    private static String formatDate", LIB, re.S)
+check("78 library prefers snapshots over live resolution",
+      m_peer is not None and "session.peerNames.get(peerId)" in m_peer.group(0)
+      and m_peer.group(0).index("session.peerNames.get(peerId)") < m_peer.group(0).index("MessagesController.getInstance(currentAccount)"))
+check("79 ogg granules monotonic + config buffers skipped",
+      "lastGranule" in REC and "BUFFER_FLAG_CODEC_CONFIG" in REC
+      and "new byte[16]" in REC)
+check("80 playable validation gates every send file",
+      "private static boolean isPlayableAudio(File file)" in REC
+      and "MediaMetadataRetriever.METADATA_KEY_DURATION" in REC
+      and REC.count("isPlayableAudio(out)") >= 2)
+check("81 bundle export is one lossless zip",
+      "public static File renderBundleFile(Context context, SessionInfo session)" in REC
+      and 'BUNDLE_MARKER = "pengram-call-bundle"' in REC
+      and 'zip.putNextEntry(new ZipEntry("bundle.json"))' in REC
+      and 'zip.putNextEntry(new ZipEntry("meta.json"))' in REC
+      and "new ZipEntry(t.fileName)" in REC)
+check("82 bundle import validates and cleans up",
+      "public static SessionInfo importBundle(File bundle, int account)" in REC
+      and "BUNDLE_MARKER.equals(marker.optString" in REC
+      and 'name.contains("..")' in REC
+      and "deleteRecursive(targetDir)" in REC
+      and "BUNDLE_MAX_BYTES" in REC)
+check("83 library bundle send + manual import",
+      "ROW_SHARE_BUNDLE" in LIB and "sendBundle(session)" in LIB
+      and "renderBundleFile(context, session)" in LIB
+      and "ROW_IMPORT_BUNDLE" in LIB and "pickBundleFile()" in LIB
+      and "onActivityResultFragment" in LIB
+      and "PengramCallRecorder.importBundle(tmp, currentAccount)" in LIB)
+check("84 chat tap imports bundle with warning",
+      'endsWith("." + org.telegram.ui.Dictation.PengramCallRecorder.BUNDLE_EXTENSION)' in CHAT
+      and "showPengramBundleImportDialog(locFile)" in CHAT
+      and "private void showPengramBundleImportDialog(final File bundleFile)" in CHAT
+      and "PengramCallRecorder.importBundle(bundleFile, currentAccount)" in CHAT)
+for name in ["PengramCallRecordingShareBundle", "PengramCallRecordingShareBundleSub",
+             "PengramCallRecordingImportBundle", "PengramCallRecordingImportBundleSub",
+             "PengramCallRecordingBundleImportTitle", "PengramCallRecordingBundleImportInfo",
+             "PengramCallRecordingBundleImported", "PengramCallRecordingBundleImportFailed"]:
+    check(f"85 string EN {name}", f'name="{name}"' in EN)
+    check(f"86 string RU {name}", f'name="{name}"' in RU)
 
 print()
 if fails:

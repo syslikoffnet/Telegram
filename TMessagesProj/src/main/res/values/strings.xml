@@ -14479,6 +14479,14 @@
     <string name="PengramCallRecordingSendAs">Send as</string>
     <string name="PengramCallRecordingSent">Recording sent</string>
     <string name="PengramCallRecordingSendFailed">Could not send the recording</string>
+    <string name="PengramCallRecordingShareBundle">Send everything — for Pengram</string>
+    <string name="PengramCallRecordingShareBundleSub">One file with every track, lossless</string>
+    <string name="PengramCallRecordingImportBundle">Import a recording file</string>
+    <string name="PengramCallRecordingImportBundleSub">A .pgramcall file from another Pengram user</string>
+    <string name="PengramCallRecordingBundleImportTitle">Import this call recording?</string>
+    <string name="PengramCallRecordingBundleImportInfo">This is a group-call recording from a Pengram user: every participant\'s voice exactly as recorded, no transcoding. After importing it lands in your call recordings, where each participant can be played separately.</string>
+    <string name="PengramCallRecordingBundleImported">Recording imported</string>
+    <string name="PengramCallRecordingBundleImportFailed">Could not import the recording</string>
     <string name="PengramCallRecordingShareTitle">Forward recording</string>
     <string name="PengramCallRecordingShareFailed">Could not prepare audio to forward.</string>
     <string name="PengramCallRecordingSelected">%1$d selected</string>

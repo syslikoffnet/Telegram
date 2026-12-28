@@ -42528,6 +42528,35 @@ public class ChatActivity extends BaseFragment implements
         getConnectionsManager().sendRequest(req, null);
     }
 
+    private void showPengramBundleImportDialog(final File bundleFile) {
+        if (getParentActivity() == null || bundleFile == null || !bundleFile.isFile()) {
+            return;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.PengramCallRecordingBundleImportTitle));
+        builder.setMessage(LocaleController.getString(R.string.PengramCallRecordingBundleImportInfo));
+        builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
+            Utilities.globalQueue.postRunnable(() -> {
+                final org.telegram.ui.Dictation.PengramCallRecorder.SessionInfo imported =
+                        org.telegram.ui.Dictation.PengramCallRecorder.importBundle(bundleFile, currentAccount);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (imported != null) {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                                LocaleController.getString(R.string.PengramCallRecordingBundleImported)).show();
+                        final PengramCallRecordingsActivity recordings = new PengramCallRecordingsActivity();
+                        recordings.setCurrentAccount(currentAccount);
+                        presentFragment(recordings);
+                    } else {
+                        BulletinFactory.of(this).createErrorBulletin(
+                                LocaleController.getString(R.string.PengramCallRecordingBundleImportFailed)).show();
+                    }
+                });
+            });
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create(), true, null);
+    }
+
     private void didPressMessageUrl(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
         if (url == null || getParentActivity() == null) {
             return;
@@ -47872,6 +47901,25 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     } else {
                         scrollToPositionOnRecreate = -1;
+                    }
+                }
+                if (message.getDocumentName() != null && message.getDocumentName().toLowerCase().endsWith("." + org.telegram.ui.Dictation.PengramCallRecorder.BUNDLE_EXTENSION)) {
+                    File locFile = null;
+                    if (message.messageOwner.attachPath != null && message.messageOwner.attachPath.length() != 0) {
+                        File f = new File(message.messageOwner.attachPath);
+                        if (f.exists()) {
+                            locFile = f;
+                        }
+                    }
+                    if (locFile == null) {
+                        File f = getFileLoader().getPathToMessage(message.messageOwner);
+                        if (f.exists()) {
+                            locFile = f;
+                        }
+                    }
+                    if (locFile != null) {
+                        showPengramBundleImportDialog(locFile);
+                        return;
                     }
                 }
                 boolean handled = false;

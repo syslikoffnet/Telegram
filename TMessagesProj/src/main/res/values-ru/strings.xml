@@ -2674,6 +2674,14 @@
     <string name="PengramCallRecordingSendAs">Отправить как</string>
     <string name="PengramCallRecordingSent">Запись отправлена</string>
     <string name="PengramCallRecordingSendFailed">Не удалось отправить запись</string>
+    <string name="PengramCallRecordingShareBundle">Отправить всё — для Pengram</string>
+    <string name="PengramCallRecordingShareBundleSub">Один файл со всеми дорожками, без потерь</string>
+    <string name="PengramCallRecordingImportBundle">Импортировать файл записи</string>
+    <string name="PengramCallRecordingImportBundleSub">Файл .pgramcall от другого пользователя Pengram</string>
+    <string name="PengramCallRecordingBundleImportTitle">Импортировать запись звонка?</string>
+    <string name="PengramCallRecordingBundleImportInfo">Это запись группового звонка от пользователя Pengram: все голоса участников как есть, без перекодирования. После импорта она появится в ваших записях звонков — можно слушать каждого участника по отдельности.</string>
+    <string name="PengramCallRecordingBundleImported">Запись импортирована</string>
+    <string name="PengramCallRecordingBundleImportFailed">Не удалось импортировать запись</string>
     <string name="PengramCallRecordingShareTitle">Переслать запись</string>
     <string name="PengramCallRecordingShareFailed">Не удалось подготовить аудио для пересылки.</string>
     <string name="PengramCallRecordingSelected">Выбрано: %1$d</string>

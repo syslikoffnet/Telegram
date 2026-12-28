@@ -13,6 +13,7 @@ import android.content.Context;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Build;
@@ -51,10 +52,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -71,6 +75,10 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private final ArrayList<Track> tracks = new ArrayList<>();
     private final HashMap<Integer, Long> pendingPeers = new HashMap<>();
     private final LinkedHashSet<Long> seenPeers = new LinkedHashSet<>();
+    // Name snapshots taken while the participant is in the call: resolving
+    // names at display time glitches once users leave or cache entries are
+    // evicted. Written to meta and shipped inside bundles.
+    private final HashMap<Long, String> peerNames = new HashMap<>();
 
     private volatile boolean recording;
     private int account;
@@ -269,6 +277,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             tracks.clear();
             pendingPeers.clear();
             seenPeers.clear();
+            peerNames.clear();
             if (selfPeerId != 0) {
                 pendingPeers.put(LiveCaptions.SSRC_SELF, selfPeerId);
                 if (recordOwn) {
@@ -646,6 +655,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             }
             pendingPeers.put(ssrc, peerId);
             seenPeers.add(peerId);
+            snapshotPeerNameLocked(peerId);
             Track t = currentBySsrc.get(ssrc);
             if (t != null && !t.closed && t.peerId == 0) {
                 t.peerId = peerId;
@@ -669,8 +679,44 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             for (Long peerId : peerIds) {
                 if (peerId != null && peerId != 0 && (recordOwn || peerId != selfPeerId)) {
                     seenPeers.add(peerId);
+                    snapshotPeerNameLocked(peerId);
                 }
             }
+        }
+    }
+
+    /**
+     * Resolves and stores a participant's display name while they are in the
+     * call. Retried on every sighting until it resolves (user/chat objects
+     * may land in cache late); once set it never changes for this session.
+     */
+    private void snapshotPeerNameLocked(long peerId) {
+        if (peerId == 0 || peerId == selfPeerId) {
+            return;
+        }
+        final String existing = peerNames.get(peerId);
+        if (existing != null && !existing.isEmpty()) {
+            return;
+        }
+        String name = null;
+        try {
+            final MessagesController controller = MessagesController.getInstance(account);
+            if (peerId > 0) {
+                final TLRPC.User user = controller.getUser(peerId);
+                if (user != null) {
+                    name = UserObject.getUserName(user);
+                }
+            } else {
+                final TLRPC.Chat chat = controller.getChat(-peerId);
+                if (chat != null) {
+                    name = chat.title;
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e("PengramCallRecorder peer name", e);
+        }
+        if (name != null && !name.isEmpty()) {
+            peerNames.put(peerId, name);
         }
     }
 
@@ -885,6 +931,11 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             seen.put(peerId.longValue());
         }
         o.put("seenPeers", seen);
+        final JSONObject names = new JSONObject();
+        for (Map.Entry<Long, String> e : peerNames.entrySet()) {
+            names.put(String.valueOf(e.getKey()), e.getValue());
+        }
+        o.put("names", names);
         final JSONArray arr = new JSONArray();
         for (Track t : tracks) {
             final JSONObject ti = new JSONObject();
@@ -986,6 +1037,17 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 s.selfPeerId = o.optLong("selfPeerId", 0);
                 s.startMs = o.optLong("startMs", s.startMs);
                 s.endMs = o.optLong("endMs", 0);
+                final JSONObject names = o.optJSONObject("names");
+                if (names != null) {
+                    final Iterator<String> keys = names.keys();
+                    while (keys.hasNext()) {
+                        final String key = keys.next();
+                        try {
+                            s.peerNames.put(Long.parseLong(key), names.optString(key, ""));
+                        } catch (NumberFormatException ignore) {
+                        }
+                    }
+                }
                 final JSONArray seen = o.optJSONArray("seenPeers");
                 if (seen != null) {
                     for (int i = 0; i < seen.length(); i++) {
@@ -1387,6 +1449,9 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         if ("wav".equals(ext)) {
             return "audio/wav";
         }
+        if ("pgramcall".equals(ext)) {
+            return "application/octet-stream";
+        }
         return "audio/ogg";
     }
 
@@ -1428,6 +1493,11 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         for (int attempt : attempts) {
             final File out = new File(dir, base + "." + exportExtensionForFormat(attempt));
             try {
+                // Finished sessions are immutable: reuse a previous render
+                // instead of re-encoding the whole call on every send.
+                if (out.isFile() && out.length() > 64 && isPlayableAudio(out)) {
+                    return out;
+                }
                 final CodecPcmSink sink = new CodecPcmSink(
                         attempt == PengramConfig.CALL_RECORDING_FORMAT_AAC ? "audio/mp4" : "audio/opus", out);
                 try {
@@ -1435,7 +1505,10 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                 } finally {
                     sink.close();
                 }
-                if (out.isFile() && out.length() > 64) {
+                // Never hand out a file the framework itself cannot play:
+                // OEM encoders/muxers occasionally produce broken streams
+                // (0:00 duration, silent player). Validate, else fall back.
+                if (out.isFile() && out.length() > 64 && isPlayableAudio(out)) {
                     return out;
                 }
             } catch (Exception e) {
@@ -1452,7 +1525,198 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         } else {
             renderVoice(session, voice, wav);
         }
+        if (!isPlayableAudio(wav)) {
+            throw new IOException("rendered wav invalid");
+        }
         return wav;
+    }
+
+    private static boolean isPlayableAudio(File file) {
+        if (file == null || !file.isFile() || file.length() <= 64) {
+            return false;
+        }
+        MediaMetadataRetriever retriever = null;
+        try {
+            retriever = new MediaMetadataRetriever();
+            retriever.setDataSource(file.getAbsolutePath());
+            final String duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            return duration != null && Long.parseLong(duration) > 0;
+        } catch (Throwable e) {
+            return false;
+        } finally {
+            if (retriever != null) {
+                try {
+                    retriever.release();
+                } catch (Throwable ignore) {
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------- Pengram bundle
+    // One .pgramcall file carries the whole session bit-exact (meta.json with
+    // name snapshots + every track file). Tapping it in a chat offers to
+    // import it into the receiving account's Recordings library, where all
+    // per-voice tracks play back exactly as recorded — no codec, no loss.
+
+    public static final String BUNDLE_EXTENSION = "pgramcall";
+    private static final String BUNDLE_MARKER = "pengram-call-bundle";
+    private static final long BUNDLE_MAX_BYTES = 1500L * 1024 * 1024;
+
+    public static File renderBundleFile(Context context, SessionInfo session) throws IOException {
+        if (context == null || session == null || session.dir == null) {
+            return null;
+        }
+        final File dir = shareDir(context);
+        if (dir == null) {
+            return null;
+        }
+        final File out = new File(dir, safeShareName(session.id) + "." + BUNDLE_EXTENSION);
+        if (out.isFile() && out.length() > 0) {
+            return out;
+        }
+        final JSONObject marker = new JSONObject();
+        try {
+            marker.put("format", BUNDLE_MARKER);
+            marker.put("version", 1);
+            marker.put("sessionId", session.id);
+            marker.put("startMs", session.startMs);
+            marker.put("chatId", session.chatId);
+        } catch (JSONException e) {
+            FileLog.e("PengramCallRecorder bundle marker", e);
+        }
+        try {
+            try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(out)))) {
+                zip.setLevel(1);
+                zip.putNextEntry(new ZipEntry("bundle.json"));
+                zip.write(marker.toString().getBytes("UTF-8"));
+                zip.closeEntry();
+                final File meta = new File(session.dir, "meta.json");
+                if (!meta.isFile()) {
+                    throw new IOException("meta.json missing");
+                }
+                zip.putNextEntry(new ZipEntry("meta.json"));
+                try (InputStream in = new FileInputStream(meta)) {
+                    copyStream(in, zip);
+                }
+                zip.closeEntry();
+                for (TrackInfo t : session.tracks) {
+                    if (t.file == null || !t.file.isFile() || t.fileName == null || t.fileName.isEmpty()) {
+                        continue;
+                    }
+                    zip.putNextEntry(new ZipEntry(t.fileName));
+                    try (InputStream in = new FileInputStream(t.file)) {
+                        copyStream(in, zip);
+                    }
+                    zip.closeEntry();
+                }
+            }
+        } catch (IOException e) {
+            try {
+                out.delete();
+            } catch (Exception ignore) {
+            }
+            throw e;
+        }
+        return out;
+    }
+
+    /**
+     * Imports a .pgramcall bundle into the account's recordings. Returns the
+     * imported session, or null (cleaning up the partial directory) when the
+     * file is not a valid Pengram bundle.
+     */
+    public static SessionInfo importBundle(File bundle, int account) {
+        if (bundle == null || !bundle.isFile() || bundle.length() == 0 || bundle.length() > BUNDLE_MAX_BYTES) {
+            return null;
+        }
+        File targetDir = null;
+        boolean ok = false;
+        try (ZipFile zip = new ZipFile(bundle)) {
+            final ZipEntry markerEntry = zip.getEntry("bundle.json");
+            final ZipEntry metaEntry = zip.getEntry("meta.json");
+            if (markerEntry == null || metaEntry == null) {
+                return null;
+            }
+            final JSONObject marker = new JSONObject(readZipText(zip, markerEntry));
+            if (!BUNDLE_MARKER.equals(marker.optString("format", ""))) {
+                return null;
+            }
+            final JSONObject meta = new JSONObject(readZipText(zip, metaEntry));
+            final long startMs = meta.optLong("startMs", marker.optLong("startMs", System.currentTimeMillis()));
+            final long chatId = meta.optLong("chatId", marker.optLong("chatId", 0));
+            long totalBytes = 0;
+            final ArrayList<ZipEntry> entries = new ArrayList<>();
+            final Enumeration<? extends ZipEntry> enumeration = zip.entries();
+            while (enumeration.hasMoreElements()) {
+                final ZipEntry entry = enumeration.nextElement();
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                final String name = entry.getName();
+                // Bundles only ever contain flat file names; anything else
+                // (paths, traversal) means this is not one of ours.
+                if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\") || name.contains("..")) {
+                    return null;
+                }
+                totalBytes += Math.max(0, entry.getSize());
+                if (totalBytes > BUNDLE_MAX_BYTES) {
+                    return null;
+                }
+                entries.add(entry);
+            }
+            targetDir = newSessionDir(account, startMs, chatId);
+            if (targetDir == null) {
+                return null;
+            }
+            for (ZipEntry entry : entries) {
+                final File dest = new File(targetDir, entry.getName());
+                try (InputStream in = zip.getInputStream(entry);
+                     OutputStream out = new FileOutputStream(dest)) {
+                    copyStream(in, out);
+                }
+            }
+            try {
+                meta.put("account", account);
+                try (OutputStream out = new FileOutputStream(new File(targetDir, "meta.json"))) {
+                    out.write(meta.toString().getBytes("UTF-8"));
+                }
+            } catch (Exception ignore) {
+            }
+            final SessionInfo imported = readSession(targetDir, account);
+            if (imported != null && !imported.tracks.isEmpty()) {
+                ok = true;
+                return imported;
+            }
+            return null;
+        } catch (Exception e) {
+            FileLog.e("PengramCallRecorder import bundle", e);
+            return null;
+        } finally {
+            if (!ok && targetDir != null) {
+                deleteRecursive(targetDir);
+            }
+        }
+    }
+
+    private static String readZipText(ZipFile zip, ZipEntry entry) throws IOException {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = zip.getInputStream(entry)) {
+            copyStream(in, out);
+        }
+        return out.toString("UTF-8");
+    }
+
+    private static long copyStream(InputStream in, OutputStream out) throws IOException {
+        final byte[] buf = new byte[32768];
+        long total = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            total += n;
+        }
+        out.flush();
+        return total;
     }
 
     // MediaCodec encoder sink: Opus into a hand-written Ogg stream (MediaMuxer
@@ -1473,6 +1737,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         private long oggSeq;
         private long samplesFed;
         private byte[] pendingPacket;
+        private long lastGranule;
         private boolean headersWritten;
         private boolean finished;
 
@@ -1524,7 +1789,12 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     break;
                 }
                 final ByteBuffer out = codec.getOutputBuffer(index);
-                if (out != null && info.size > 0) {
+                final boolean isConfig = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                if (out != null && info.size > 0 && !isConfig) {
+                    // Some OEM encoders also emit the codec-config (csd) as a
+                    // buffer; writing it as an audio packet corrupts the
+                    // stream for strict players — headers come from the
+                    // output format instead.
                     out.position(info.offset);
                     out.limit(info.offset + info.size);
                     final byte[] packet = new byte[info.size];
@@ -1573,7 +1843,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
 
         private static byte[] minimalOpusTags() {
-            final byte[] tags = new byte[19];
+            final byte[] tags = new byte[16];
             final byte[] magic = {'O', 'p', 'u', 's', 'T', 'a', 'g', 's'};
             System.arraycopy(magic, 0, tags, 0, magic.length);
             return tags;
@@ -1585,7 +1855,14 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
             }
             if (opus) {
                 if (pendingPacket != null) {
-                    writeOggPacket(pendingPacket, ptsUs * 48 / 1000, 0);
+                    // Granule positions must be monotonic; OEM encoders may
+                    // emit odd timestamps, so never let one go backwards.
+                    long granule = ptsUs > 0 ? ptsUs * 48 / 1000 : lastGranule;
+                    if (granule < lastGranule) {
+                        granule = lastGranule;
+                    }
+                    lastGranule = granule;
+                    writeOggPacket(pendingPacket, granule, 0);
                 }
                 pendingPacket = packet;
             } else if (muxer != null && trackIndex >= 0) {

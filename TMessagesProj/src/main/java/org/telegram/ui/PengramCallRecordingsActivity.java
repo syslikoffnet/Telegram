@@ -7,7 +7,9 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.media.MediaPlayer;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -253,6 +255,12 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             shareTracks.intValue = ROW_SHARE_TRACKS;
             items.add(shareTracks);
 
+            final UItem shareBundle = UItem.asSettingsCell(id++, R.drawable.msg_share,
+                    getString(R.string.PengramCallRecordingShareBundle), getString(R.string.PengramCallRecordingShareBundleSub));
+            shareBundle.object = session;
+            shareBundle.intValue = ROW_SHARE_BUNDLE;
+            items.add(shareBundle);
+
             final UItem delete = UItem.asSettingsCell(id++, R.drawable.msg_delete,
                     getString(R.string.PengramCallRecordingDelete), null);
             delete.object = session;
@@ -266,6 +274,10 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         }
         if (!selecting) {
             items.add(UItem.asShadow(null));
+            final UItem importBundle = UItem.asSettingsCell(id++, R.drawable.msg_download,
+                    getString(R.string.PengramCallRecordingImportBundle), getString(R.string.PengramCallRecordingImportBundleSub));
+            importBundle.intValue = ROW_IMPORT_BUNDLE;
+            items.add(importBundle);
             final UItem deleteAll = UItem.asButton(id++, R.drawable.msg_delete, getString(R.string.PengramCallRecordingDeleteAll));
             deleteAll.intValue = ROW_DELETE_ALL;
             items.add(deleteAll);
@@ -328,6 +340,17 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
                 if (session != null) {
                     shareRecording(session, true);
                 }
+                break;
+            }
+            case ROW_SHARE_BUNDLE: {
+                final PengramCallRecorder.SessionInfo session = (PengramCallRecorder.SessionInfo) item.object;
+                if (session != null) {
+                    sendBundle(session);
+                }
+                break;
+            }
+            case ROW_IMPORT_BUNDLE: {
+                pickBundleFile();
                 break;
             }
             case ROW_DELETE_SELECTED: {
@@ -724,6 +747,97 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         });
     }
 
+    private void sendBundle(PengramCallRecorder.SessionInfo session) {
+        final Context context = getContext();
+        if (context == null || session == null || destroyed) {
+            return;
+        }
+        final int request = ++shareRequest;
+        showBulletin(R.string.PengramCallRecordingPreparing);
+        executor.execute(() -> {
+            File file = null;
+            try {
+                file = PengramCallRecorder.renderBundleFile(context, session);
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings bundle render", e);
+            }
+            final File ready = file;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || request != shareRequest) {
+                    return;
+                }
+                if (ready == null) {
+                    showBulletin(R.string.PengramCallRecordingSendFailed);
+                    return;
+                }
+                openSendPicker(session, ready);
+            });
+        });
+    }
+
+    private void pickBundleFile() {
+        try {
+            final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.setType("*/*");
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_IMPORT_BUNDLE);
+        } catch (Throwable e) {
+            FileLog.e("PengramCallRecordings pick bundle", e);
+            showBulletin(R.string.PengramCallRecordingBundleImportFailed);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT_BUNDLE || resultCode != Activity.RESULT_OK
+                || data == null || data.getData() == null || destroyed) {
+            return;
+        }
+        final Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        showBulletin(R.string.PengramCallRecordingPreparing);
+        executor.execute(() -> {
+            boolean ok = false;
+            File tmp = null;
+            try {
+                tmp = new File(context.getCacheDir(), "pengram_import_" + System.currentTimeMillis() + ".pgramcall");
+                try (InputStream in = context.getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(tmp)) {
+                    final byte[] buf = new byte[32768];
+                    int n;
+                    while (in != null && (n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                }
+                ok = PengramCallRecorder.importBundle(tmp, currentAccount) != null;
+            } catch (Exception e) {
+                FileLog.e("PengramCallRecordings import bundle", e);
+            } finally {
+                if (tmp != null) {
+                    try {
+                        tmp.delete();
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+            final boolean success = ok;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed) {
+                    return;
+                }
+                showBulletin(success ? R.string.PengramCallRecordingBundleImported : R.string.PengramCallRecordingBundleImportFailed);
+                if (success) {
+                    reload();
+                }
+            });
+        });
+    }
+
     private void openSendPicker(PengramCallRecorder.SessionInfo session, File file) {
         final Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
@@ -802,6 +916,14 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         }
         if (session != null && peerId == session.selfPeerId) {
             return getString(R.string.PengramCallRecordingYou);
+        }
+        // Snapshot taken during the call (or shipped inside a bundle) wins:
+        // live resolution glitches after participants leave or caches evict.
+        if (session != null) {
+            final String snapshot = session.peerNames.get(peerId);
+            if (!TextUtils.isEmpty(snapshot)) {
+                return snapshot;
+            }
         }
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         if (peerId > 0) {
