@@ -177,9 +177,14 @@ public final class PengramSessionLogin {
         // первый же запрос ушёл бы «чужим» ключом. Чистим до импорта.
         manager.cleanup(true);
         manager.importAuthorization(session.dcId, session.authKey, authKeyId(session.authKey));
-        // userId до проверки не ставим: если ключ не подойдёт, аккаунт выглядел
-        // бы наполовину вошедшим. Проверочный запрос идёт без логина, а
-        // настоящий id ставит onAuthSuccess обычным путём.
+        // Если формат сессии знает владельца ключа (Pyrogram/tdata), сразу
+        // сообщаем id нативному слою: проверочный запрос тогда идёт
+        // авторизованным путём, а не в очереди «без логина», которая на
+        // чистом слоте может долго ждать handshake. Это не вход: настоящий
+        // вход по-прежнему ставит onAuthSuccess, а при неудаче id сбрасываем.
+        if (session.userId > 0) {
+            manager.setUserId(session.userId);
+        }
 
         final TLRPC.TL_users_getFullUser request = new TLRPC.TL_users_getFullUser();
         request.id = new TLRPC.TL_inputUserSelf();
@@ -196,8 +201,19 @@ public final class PengramSessionLogin {
                     user = full.users.get(0);
                 }
             }
+            if (user != null && session.userId > 0 && user.id != session.userId) {
+                // Файл называет одного владельца ключа, сервер отвечает
+                // другим: пара «ключ + id» не сходится — такой вход не делаем,
+                // а ключ из слота убираем, чтобы он не остался наполовину
+                // вошедшим. Повтор тут не нужен: сервер ответил уверенно.
+                manager.setUserId(0);
+                manager.cleanup(true);
+                fail(flow, "invalid_key");
+                return;
+            }
             if (user == null) {
                 // Ключ не подошёл — не оставляем его в слоте аккаунта.
+                manager.setUserId(0);
                 manager.cleanup(true);
                 final String code = mapError(error);
                 // Повторяем ровно один раз и только то, что может быть
