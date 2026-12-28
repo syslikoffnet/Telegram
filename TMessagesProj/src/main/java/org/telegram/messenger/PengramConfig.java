@@ -509,131 +509,7 @@ public class PengramConfig {
     /** сами настройки открываем один раз, а не на каждый getBool */
     private static volatile SharedPreferences prefsCache;
 
-    /** Isolated, in-memory layout changes. Only keys used by the visual editor
-     * are deferred; unrelated app settings continue to work normally. */
-    public static final class VisualDraft {
-        private final java.util.LinkedHashMap<String, Object> changes = new java.util.LinkedHashMap<>();
-        private boolean finished;
-
-        private VisualDraft() { }
-
-        /** Return false without discarding the draft if preferences cannot be saved. */
-        public boolean save() {
-            if (finished || visualDraft != this) return false;
-            SharedPreferences p = prefs();
-            if (p == null) return false;
-            SharedPreferences.Editor editor = p.edit();
-            for (java.util.Map.Entry<String, Object> entry : changes.entrySet()) {
-                Object value = entry.getValue();
-                if (value instanceof Boolean) editor.putBoolean(entry.getKey(), (Boolean) value);
-                else if (value instanceof Integer) editor.putInt(entry.getKey(), (Integer) value);
-                else if (value instanceof String) editor.putString(entry.getKey(), (String) value);
-            }
-            // Never close the editor or update live fields when storage failed.
-            if (!editor.commit()) return false;
-            finished = true;
-            visualDraft = null;
-            // Only now expose staged layout fields to the live Telegram UI.
-            final boolean fontChanged = changes.containsKey("appFont");
-            for (java.util.Map.Entry<String, Object> entry : changes.entrySet()) {
-                String key = entry.getKey();
-                Object value = entry.getValue();
-                if (key.equals("titleMode")) titleMode = (Integer) value;
-                else if (key.equals("titleCustom")) titleCustom = (String) value;
-                else if (key.equals("deletedMark")) deletedMark = (Integer) value;
-                else if (key.equals("appFont")) appFont = (Integer) value;
-                else if (key.equals("chatMenuPosition")) chatMenuPosition = (Integer) value;
-                else if (key.equals("chatMenuEnabled")) chatMenuEnabled = (Boolean) value;
-                else if (key.equals("hideMenuTheme")) hideMenuTheme = (Boolean) value;
-                else if (key.equals("hideMenuNewGroup")) hideMenuNewGroup = (Boolean) value;
-                else if (key.equals("hideMenuSavedMessages")) hideMenuSavedMessages = (Boolean) value;
-                else if (key.equals("hideMenuSettings")) hideMenuSettings = (Boolean) value;
-                boolCache.remove(key);
-                intCache.remove(key);
-            }
-            if (fontChanged) {
-                PengramFontRuntime.onFontChanged();
-            }
-            for (java.util.Map.Entry<String, Object> entry : changes.entrySet()) {
-                notifyConfigChanged(entry.getKey());
-            }
-            return true;
-        }
-
-        public void discard() {
-            if (finished || visualDraft != this) return;
-            finished = true;
-            visualDraft = null;
-            // No global fields or SharedPreferences were changed by staged edits.
-        }
-    }
-
-    private static VisualDraft visualDraft;
-
-    public static VisualDraft beginVisualDraft() {
-        init();
-        if (visualDraft != null) return visualDraft;
-        return visualDraft = new VisualDraft();
-    }
-
-    private static boolean visualKey(String key) {
-        return key.startsWith("md3") || key.startsWith("hideTab")
-                || key.startsWith("settingsHidden_") || key.startsWith("chatItemHidden_")
-                || key.startsWith("chatItemPlace_") || key.startsWith("hideMenu")
-                || key.equals("hideWriteButton") || key.equals("hideStories")
-                || key.equals("dialogSenderAvatars") || key.equals("dialogSenderAvatarPosition")
-                || key.equals("quoteShowName") || key.equals("quoteShowAvatar")
-                || key.equals("titleCenter") || key.equals("titleMode")
-                || key.equals("titleCustom") || key.equals("deletedMark")
-                || key.equals("groupAvatarPos") || key.equals("dialogAvatarShape")
-                || key.equals("playerStyle") || key.equals("playerBg")
-                || key.equals("coverShape") || key.equals("appFont")
-                || key.equals("chatMenuEnabled") || key.equals("chatMenuPosition")
-                || key.equals("settingsOrder") || key.equals("settingsOrderVersion")
-                || key.equals("chatItemsOrder") || key.equals("menuOrder");
-    }
-
-    private static boolean stageVisual(String key, Object value) {
-        if (visualDraft == null || !visualKey(key)
-                || android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return false;
-        visualDraft.changes.put(key, value);
-        return true;
-    }
-
-    // Draft reads must be opt-in. The live Telegram UI shares the main thread
-    // with the editor; checking only Looper would leak unsaved edits into chats.
-    private static int visualPreviewDepth;
-
-    public static void beginVisualPreviewRead() {
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) visualPreviewDepth++;
-    }
-
-    public static void endVisualPreviewRead() {
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            visualPreviewDepth = Math.max(0, visualPreviewDepth - 1);
-        }
-    }
-
-    public static void withVisualPreview(Runnable render) {
-        beginVisualPreviewRead();
-        try { render.run(); } finally { endVisualPreviewRead(); }
-    }
-
-    /** True only inside the sample editor's scoped draw/measure callbacks. */
-    public static boolean isVisualPreviewRead() {
-        return visualDraft != null && visualPreviewDepth > 0
-                && android.os.Looper.myLooper() == android.os.Looper.getMainLooper();
-    }
-
-    private static Object pendingVisual(String key) {
-        return visualDraft != null && visualPreviewDepth > 0
-                && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
-                ? visualDraft.changes.get(key) : null;
-    }
-
-    private static String visualString(String key) {
-        Object value = pendingVisual(key);
-        if (value instanceof String) return (String) value;
+    private static String prefsString(String key) {
         SharedPreferences p = prefs();
         return p == null ? "" : p.getString(key, "");
     }
@@ -644,8 +520,6 @@ public class PengramConfig {
      */
     public static int getIntCached(String key, int def) {
         init();
-        Object pending = pendingVisual(key);
-        if (pending instanceof Integer) return (Integer) pending;
         final Integer cached = intCache.get(key);
         if (cached != null) {
             return cached;
@@ -658,8 +532,6 @@ public class PengramConfig {
 
     public static boolean getBool(String key, boolean def) {
         init();
-        Object pending = pendingVisual(key);
-        if (pending instanceof Boolean) return (Boolean) pending;
         final Boolean cached = boolCache.get(key);
         if (cached != null) {
             return cached;
@@ -753,9 +625,7 @@ public class PengramConfig {
 
     /** единая форма аватарок по всему приложению */
     public static int getAvatarShape() {
-        Object draft = pendingVisual(KEY_AVATAR_SHAPE);
-        final int value = draft instanceof Number ? ((Number) draft).intValue()
-                : getIntCached(KEY_AVATAR_SHAPE, AVATAR_SHAPE_CIRCLE);
+        final int value = getIntCached(KEY_AVATAR_SHAPE, AVATAR_SHAPE_CIRCLE);
         return value < 0 || value >= AVATAR_SHAPE_COUNT ? AVATAR_SHAPE_CIRCLE : value;
     }
 
@@ -1175,7 +1045,7 @@ public class PengramConfig {
         if (!isWebSearchHistoryEnabled()) {
             return out;
         }
-        final String raw = visualString(KEY_WEB_SEARCH_RECENT);
+        final String raw = prefsString(KEY_WEB_SEARCH_RECENT);
         if (raw == null || raw.isEmpty()) {
             return out;
         }
@@ -1812,7 +1682,6 @@ public class PengramConfig {
 
     public static void setDeletedMark(int mark) {
         init();
-        if (stageVisual("deletedMark", mark)) return;
         deletedMark = mark;
         putInt("deletedMark", mark);
     }
@@ -1827,7 +1696,6 @@ public class PengramConfig {
         if (mark < MARK_EDIT_NONE || mark > MARK_EDIT_HIDDEN) {
             mark = MARK_EDIT_PENCIL;
         }
-        if (stageVisual("editedMark", mark)) return;
         editedMark = mark;
         putInt("editedMark", mark);
         final boolean hideWord = mark != MARK_EDIT_NONE;
@@ -2040,7 +1908,6 @@ public class PengramConfig {
     }
 
     private static void putBoolean(String key, boolean value) {
-        if (stageVisual(key, value)) return;
         // Прямые писатели (setGhostMode, MENU_ITEM_*, setSpyOption и пр.) идут
         // мимо setBool: кэш ОБЯЗАН следовать за каждой реальной записью — иначе
         // getBool отдаёт устаревшее значение, список настроек пересобирается со
@@ -2074,7 +1941,6 @@ public class PengramConfig {
     }
 
     private static void putString(String key, String value) {
-        if (stageVisual(key, value)) return;
         SharedPreferences p = prefs();
         final String old = p != null ? p.getString(key, null) : null;
         if (p != null) p.edit().putString(key, value).apply();
@@ -2094,7 +1960,6 @@ public class PengramConfig {
     }
 
     private static void putInt(String key, int value) {
-        if (stageVisual(key, value)) return;
         final Integer old = intCache.get(key);
         intCache.put(key, value);
         SharedPreferences p = prefs();
@@ -2450,18 +2315,16 @@ public class PengramConfig {
         }
     }
 
-    public static int getTitleMode() { init(); Object pending = pendingVisual("titleMode"); return pending instanceof Integer ? (Integer) pending : titleMode; }
+    public static int getTitleMode() { init(); return titleMode; }
     public static void setTitleMode(int mode) {
         init();
         int value = Math.max(TITLE_MODE_DEFAULT, Math.min(TITLE_MODE_CUSTOM, mode));
-        if (stageVisual("titleMode", value)) return;
         titleMode = value;
         putInt("titleMode", value);
     }
     public static String getTitleCustom() {
         init();
-        Object pending = pendingVisual("titleCustom");
-        return pending instanceof String ? (String) pending : titleCustom == null ? "" : titleCustom;
+        return titleCustom == null ? "" : titleCustom;
     }
 
     /** Единый источник бренда для шапок, диалогов, уведомлений и accessibility. */
@@ -2498,7 +2361,6 @@ public class PengramConfig {
     public static void setTitleCustom(String text) {
         init();
         String value = text == null ? "" : text;
-        if (stageVisual("titleCustom", value)) return;
         titleCustom = value;
         putString("titleCustom", value);
     }
@@ -2727,7 +2589,7 @@ public class PengramConfig {
             putString("settingsOrder", "");
             putInt("settingsOrderVersion", SETTINGS_ORDER_VERSION);
         }
-        final String saved = visualString("settingsOrder");
+        final String saved = prefsString("settingsOrder");
         if (saved != null && saved.length() > 0) {
             for (String part : saved.split(",")) {
                 try {
@@ -3016,7 +2878,7 @@ public class PengramConfig {
     public static java.util.ArrayList<Integer> getChatItemsOrder() {
         init();
         final java.util.ArrayList<Integer> result = new java.util.ArrayList<>();
-        final String saved = visualString("chatItemsOrder");
+        final String saved = prefsString("chatItemsOrder");
         if (saved != null && !saved.isEmpty()) {
             for (String part : saved.split(",")) {
                 try {
@@ -3344,7 +3206,7 @@ public class PengramConfig {
     public static java.util.ArrayList<Integer> getMessageIslandOrder() {
         init();
         final java.util.ArrayList<Integer> result = new java.util.ArrayList<>();
-        final String saved = visualString("messageIslandOrder");
+        final String saved = prefsString("messageIslandOrder");
         if (saved != null && !saved.isEmpty()) {
             for (String part : saved.split(",")) {
                 try {
@@ -3515,10 +3377,10 @@ public class PengramConfig {
      */
     public static java.util.ArrayList<Integer> getRecentSearchIds() {
         final java.util.ArrayList<Integer> result = new java.util.ArrayList<>();
-        if (!visualString(KEY_SEARCH_HISTORY_LEGACY).isEmpty()) {
+        if (!prefsString(KEY_SEARCH_HISTORY_LEGACY).isEmpty()) {
             putString(KEY_SEARCH_HISTORY_LEGACY, "");
         }
-        final String saved = visualString(KEY_SEARCH_RECENT);
+        final String saved = prefsString(KEY_SEARCH_RECENT);
         if (saved == null || saved.isEmpty()) {
             return result;
         }
@@ -3570,7 +3432,7 @@ public class PengramConfig {
             sb.append(id.intValue());
         }
         putString(KEY_SEARCH_RECENT, sb.toString());
-        if (!visualString(KEY_SEARCH_HISTORY_LEGACY).isEmpty()) {
+        if (!prefsString(KEY_SEARCH_HISTORY_LEGACY).isEmpty()) {
             putString(KEY_SEARCH_HISTORY_LEGACY, "");
         }
     }
@@ -3664,7 +3526,7 @@ public class PengramConfig {
     /** порядок пунктов меню, с добавлением новых в конец */
     public static int[] getMenuOrder() {
         init();
-        final String saved = visualString("menuOrder");
+        final String saved = prefsString("menuOrder");
         final java.util.ArrayList<Integer> result = new java.util.ArrayList<>();
         if (saved != null && !saved.isEmpty()) {
             for (String part : saved.split(",")) {
@@ -3753,8 +3615,6 @@ public class PengramConfig {
     public static boolean isMenuItemHidden(int id) {
         final String key = menuItemKey(id);
         final boolean def = menuItemHiddenDefault(id);
-        Object draftValue = pendingVisual(key);
-        if (draftValue instanceof Boolean) return (Boolean) draftValue;
         switch (id) {
             case MENU_ITEM_THEME: init(); return hideMenuTheme;
             case MENU_ITEM_NEW_GROUP: init(); return hideMenuNewGroup;
@@ -3766,7 +3626,6 @@ public class PengramConfig {
 
     public static void setMenuItemHidden(int id, boolean hidden) {
         String key = menuItemKey(id);
-        if (stageVisual(key, hidden)) return;
         switch (id) {
             case MENU_ITEM_THEME: init(); hideMenuTheme = hidden; putBoolean("hideMenuTheme", hidden); break;
             case MENU_ITEM_NEW_GROUP: init(); hideMenuNewGroup = hidden; putBoolean("hideMenuNewGroup", hidden); break;
@@ -3830,10 +3689,6 @@ public class PengramConfig {
     public static boolean isMenuCopyMessageId() { return getBool(KEY_MENU_COPY_MESSAGE_ID, true); }
     public static boolean isMenuSaveToSaved() { return getBool(KEY_MENU_SAVE_TO_SAVED, true); }
     public static boolean isHidingEditedLabel() {
-        Object draft = pendingVisual("editedMark");
-        if (draft instanceof Integer) {
-            return ((Integer) draft) != MARK_EDIT_NONE;
-        }
         final SharedPreferences p = prefs();
         if (p != null && p.contains("editedMark")) {
             return getEditedMark() != MARK_EDIT_NONE;
@@ -4026,19 +3881,16 @@ public class PengramConfig {
     public static void toggleChatMenu() {
         init();
         boolean enabled = !isChatMenuEnabled();
-        if (stageVisual("chatMenuEnabled", enabled)) return;
         chatMenuEnabled = enabled;
         putBoolean("chatMenuEnabled", enabled);
     }
     public static void setChatMenuPosition(int pos) {
         init();
-        if (stageVisual("chatMenuPosition", pos)) return;
         chatMenuPosition = pos;
         putInt("chatMenuPosition", pos);
     }
     public static void setAppFont(int font) {
         init();
-        if (stageVisual("appFont", font)) return;
         if (font < PengramFonts.DEFAULT || font > PengramFonts.PIXEL) {
             font = PengramFonts.DEFAULT;
         }
@@ -4176,13 +4028,11 @@ public class PengramConfig {
     public static boolean isLocalPremium() { init(); return localPremium; }
     public static int getChatMenuPosition() {
         init();
-        Object pending = pendingVisual("chatMenuPosition");
-        return pending instanceof Integer ? (Integer) pending : chatMenuPosition;
+        return chatMenuPosition;
     }
     public static boolean isChatMenuEnabled() {
         init();
-        Object pending = pendingVisual("chatMenuEnabled");
-        return pending instanceof Boolean ? (Boolean) pending : chatMenuEnabled;
+        return chatMenuEnabled;
     }
     public static boolean isValidQuickUrl(String value) { return value != null && value.trim().matches("(?i)^(?:https://)?t\\.me/[A-Za-z0-9_]+/[0-9]+/?(?:\\?.*)?$"); }
 
@@ -4216,8 +4066,7 @@ public class PengramConfig {
     }
     public static int getAppFont() {
         init();
-        Object pending = pendingVisual("appFont");
-        return pending instanceof Integer ? (Integer) pending : appFont;
+        return appFont;
     }
 
     public static void toggleSaveDeletedMedia() { init(); saveDeletedMedia = !saveDeletedMedia; putBoolean("saveDeletedMedia", saveDeletedMedia); }

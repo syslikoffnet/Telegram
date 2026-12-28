@@ -34,8 +34,8 @@ def main():
 
     print("== PengramConfig: кэш всегда следует за записью")
     body = cfg.split("private static void putBoolean(String key, boolean value)", 1)[1].split("}", 1)[0]
-    check("putBoolean: boolCache.put после stage-гарда",
-          "if (stageVisual(key, value)) return;" in body and "boolCache.put(key, value);" in body)
+    check("putBoolean: boolCache.put всегда следует за записью",
+          "boolCache.put(key, value);" in body)
     check("putInt: intCache.put (симметрия — эталон дизайна)",
           "private static void putInt(String key, int value)" in cfg
           and cfg.split("private static void putInt", 1)[1].split("}", 1)[0].count("intCache.put(key, value);") == 1)
