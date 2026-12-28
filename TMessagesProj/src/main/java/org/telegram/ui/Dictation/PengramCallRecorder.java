@@ -1311,6 +1311,27 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
     }
 
+    /**
+     * Rendered send files live in the app-private cache, and
+     * SendMessagesHelper refuses internal URIs as documents
+     * (ERROR_TYPE_UNSUPPORTED — «Вложение не поддерживается»). This mirrors
+     * PengramProfileHistory.isCloudAvatarFile: files directly inside the
+     * share dir that exist and are non-empty are deliberately sendable.
+     */
+    public static boolean isShareFile(String path) {
+        if (path == null || path.isEmpty()) {
+            return false;
+        }
+        try {
+            final File file = new File(path).getCanonicalFile();
+            final File parent = file.getParentFile();
+            return parent != null && "pengram_call_share".equals(parent.getName())
+                    && file.isFile() && file.length() > 0;
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
     private static File shareDir(Context context) {
         try {
             final File cache = new File(context.getCacheDir(), "pengram_call_share");

@@ -13,6 +13,7 @@ def read(p):
 CR = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramCrashReport.java")
 C = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
 H = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramHistory.java")
+MO = read("TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java")
 
 fails = []
 def check(name, cond):
@@ -65,6 +66,18 @@ check("16 tag merge start/end", '"встраивание удалённых со
       and '"встраивание удалённых сообщений: готово, вставлено "' in C
       and "остальное довстроится при следующих партиях" in C)
 check("17 tag corrupt snapshot", '"битый снимок сообщения "' in H and "PengramCrashReport.logEvent(" in H)
+
+# 6) Read-more truncation + block subSequence bounds (device crash 28.12:
+#    StringIndexOutOfBounds, end 8 > length 6, in pengramGenerateLayout).
+#    Layout offsets can outlive a shrunk/sanitized text — clamp everywhere.
+check("18 read-more offset clamped to text",
+      "int offset = Math.min(end, text.length());" in MO
+      and "offset = Math.max(0, Math.min(offset, text.length()));" in MO
+      and "offset >= start && offset < text.length()" in MO)
+check("19 block subSequence clamped",
+      "final int blockStart = Math.max(0, Math.min(range.start, text.length()));" in MO
+      and "text.subSequence(blockStart, blockEnd)" in MO
+      and "text.subSequence(range.start, range.end)" not in MO)
 
 print()
 if fails:

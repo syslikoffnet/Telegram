@@ -27,6 +27,7 @@ IDX = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java"
 PROV = read("TMessagesProj/src/main/res/xml/provider_paths.xml")
 EN = read("TMessagesProj/src/main/res/values/strings.xml")
 RU = read("TMessagesProj/src/main/res/values-ru/strings.xml")
+SMH = read("TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java")
 
 fails = []
 def check(name, cond):
@@ -230,6 +231,16 @@ check("74 pcm sink refactor keeps wav preview",
       "interface PcmSink" in REC and "renderVoiceTo(SessionInfo session, VoiceInfo voice, PcmSink sink)" in REC
       and "renderMixTo(SessionInfo session, PcmSink sink)" in REC
       and "public static void renderVoice(SessionInfo session, VoiceInfo voice, File outWav)" in REC)
+
+# 13) Internal-URI exemption: cache renders must be sendable as documents
+#     (device: «Вложение не поддерживается» on every recording forward).
+check("75 share-file exemption predicate",
+      "public static boolean isShareFile(String path)" in REC
+      and '"pengram_call_share".equals(parent.getName())' in REC
+      and "file.length() > 0" in REC)
+check("76 send helper exempts share files",
+      "!org.telegram.ui.Dictation.PengramCallRecorder.isShareFile(path)" in SMH
+      and "!PengramProfileHistory.isCloudAvatarFile(path)" in SMH)
 
 print()
 if fails:

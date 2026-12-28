@@ -9276,17 +9276,21 @@ public class MessageObject {
 
                 int start = textLayout.getLineStart(maxLines - 1);
                 int end = textLayout.getLineEnd(maxLines - 1) - 1;
-                int offset = end;
+                // Layout offsets can outlive the text they were measured on
+                // (entities sanitized/shrunk since): clamp before any use,
+                // otherwise subSequence/charAt throw StringIndexOutOfBounds.
+                int offset = Math.min(end, text.length());
                 for (; offset >= start; --offset) {
                     if (textLayout.getPrimaryHorizontal(offset) < maxRight - readMoreWidth) {
                         break;
                     }
                 }
-                for (; offset >= start; --offset) {
+                for (; offset >= start && offset < text.length(); --offset) {
                     if (Character.isWhitespace(text.charAt(offset))) {
                         break;
                     }
                 }
+                offset = Math.max(0, Math.min(offset, text.length()));
                 text = new SpannableStringBuilder(text.subSequence(0, offset)).append("… ").append(readMore);
                 ((SpannableStringBuilder) text).setSpan(new CharacterStyle() {
                     @Override
@@ -9418,7 +9422,9 @@ public class MessageObject {
                 }
             }
 
-            CharSequence blockText = text.subSequence(range.start, range.end);
+            final int blockStart = Math.max(0, Math.min(range.start, text.length()));
+            final int blockEnd = Math.max(blockStart, Math.min(range.end, text.length()));
+            CharSequence blockText = text.subSequence(blockStart, blockEnd);
             int blockMaxWidth = maxWidth;
             if (block.quote) {
                 blockMaxWidth -= dp(24);
@@ -9900,10 +9906,12 @@ public class MessageObject {
                 if (blocksCount == 1) {
                     if (block.code && !block.quote && textLayout.getText() instanceof Spannable) {
                         SpannableString sb;
+                        final int rangeStart = Math.max(0, Math.min(range.start, text.length()));
+                        final int rangeEnd = Math.max(rangeStart, Math.min(range.end, text.length()));
                         if (!TextUtils.isEmpty(range.language)) {
-                            sb = CodeHighlighting.getHighlighted(text.subSequence(range.start, range.end).toString(), range.language);
+                            sb = CodeHighlighting.getHighlighted(text.subSequence(rangeStart, rangeEnd).toString(), range.language);
                         } else {
-                            sb = new SpannableString(text.subSequence(range.start, range.end));
+                            sb = new SpannableString(text.subSequence(rangeStart, rangeEnd));
                         }
                         block.originalWidth = textLayoutOriginalWidth = blockMaxWidth;
                         textLayout = makeStaticLayout(sb, layoutPaint, blockMaxWidth, 1f, 0f, false);

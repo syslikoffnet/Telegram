@@ -9653,7 +9653,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return ERROR_TYPE_UNSUPPORTED;
         }
         if (path != null && AndroidUtilities.isInternalUri(Uri.fromFile(new File(path)))
-                && !PengramProfileHistory.isCloudAvatarFile(path)) {
+                && !PengramProfileHistory.isCloudAvatarFile(path)
+                && !org.telegram.ui.Dictation.PengramCallRecorder.isShareFile(path)) {
             return ERROR_TYPE_UNSUPPORTED;
         }
         MimeTypeMap myMime = MimeTypeMap.getSingleton();
