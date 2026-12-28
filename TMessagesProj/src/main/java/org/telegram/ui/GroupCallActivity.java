@@ -10455,8 +10455,13 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         final int account = accountInstance.getCurrentAccount();
         final long chatAbs = pengramRecordChatAbs();
         final long gid = pengramRecordGroupId();
-        if (pengramCallRecorder == null) {
-            pengramCallRecorder = PengramCallRecorder.getActiveForCall(account, chatAbs, call);
+        // Всегда сверяемся с реестром рекордера, а не только со своим полем:
+        // инстанс активности мог создаться заново (свёрнутый звонок, PiP),
+        // и тогда поле пусто при идущей записи — без этого update заново
+        // стартовал запись с нуля поверх живой.
+        final PengramCallRecorder active = PengramCallRecorder.getActiveForCall(account, chatAbs, call);
+        if (active != null) {
+            pengramCallRecorder = active;
         }
         boolean recordingNow = pengramCallRecorder != null && pengramCallRecorder.isRecording();
         boolean want = false;
@@ -10482,9 +10487,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 // e.g. storage budget already used up: don't retry on every menu refresh
                 PengramCallRecorder.setManualState(account, chatAbs, gid, false);
             }
-        } else if (!want && recordingNow) {
-            stopPengramCallRecording();
         }
+        // UI живую запись не останавливает — осознанно: транзиентные состояния
+        // (call ещё не загружен, сменился инстанс активности) раньше давали
+        // want=false при идущей записи, и она стопилась, а следующим же
+        // обновлением стартовала с нуля. Остановка — только кнопка
+        // пользователя, конец звонка (poll самого рекордера) и лимит диска.
         if (pengramCallRecorder != null && pengramCallRecorder.isRecording()) {
             pengramScheduleRecordItemTick();
         }

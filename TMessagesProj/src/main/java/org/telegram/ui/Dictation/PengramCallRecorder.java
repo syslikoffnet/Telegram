@@ -343,7 +343,11 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     }
 
     private static boolean sameSessionParts(int a1, long c1, long g1, int a2, long c2, long g2) {
-        return a1 == a2 && c1 == c2 && (g1 == 0 || g2 == 0 || g1 == g2);
+        // Ноль в любой части — «неизвестно», а не «другой звонок»: старт записи
+        // мог случиться до того, как UI узнал чат (call.chatId у VoIPService
+        // равен 0), и тогда жёсткое равенство chatAbs навсегда не сходилось —
+        // живой рекордер считался чужим и останавливался с перезапуском с нуля.
+        return a1 == a2 && (c1 == 0 || c2 == 0 || c1 == c2) && (g1 == 0 || g2 == 0 || g1 == g2);
     }
 
     /**
@@ -362,6 +366,9 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     && sameSessionParts(activeAccount, activeChatAbs, activeGroupId, accountNum, chat, gid)) {
                 if (activeGroupId == 0 && gid != 0) {
                     activeGroupId = gid;
+                }
+                if (activeChatAbs == 0 && chat != 0) {
+                    activeChatAbs = chat;
                 }
                 return activeRecorder;
             }
@@ -487,13 +494,18 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         if (existing != null && existing.isRecording()) {
             if (sameSession) {
-                if (gid != 0) {
+                if (gid != 0 || chatAbs != 0) {
                     synchronized (PengramCallRecorder.class) {
-                        if (activeGroupId == 0) {
+                        if (activeGroupId == 0 && gid != 0) {
                             activeGroupId = gid;
                         }
+                        if (activeChatAbs == 0 && chatAbs != 0) {
+                            activeChatAbs = chatAbs;
+                        }
                     }
-                    existing.groupId = gid;
+                    if (gid != 0) {
+                        existing.groupId = gid;
+                    }
                 }
                 existing.snapshotCall(call);
                 existing.startPolling(call);
@@ -574,6 +586,12 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
     private void pollCallParticipants() {
         if (!recording) {
             pollRunnable = null;
+            return;
+        }
+        if (!PengramConfig.isCallRecordingEnabled()) {
+            // Мастер-выключатель выключили прямо посреди звонка: завершаем
+            // сессию штатно (как конец звонка), а не держим запись живой.
+            stopForCallEnd();
             return;
         }
         final VoIPService service = VoIPService.getSharedInstance();

@@ -6410,7 +6410,9 @@ public class PengramConfig {
     }
 
     public static boolean isCallRecordingAuto() {
-        return getBool(KEY_CALL_RECORDING_AUTO, true);
+        // По умолчанию запись выключена полностью: старт — только кнопкой
+        // в меню звонка (или явным включением авторежима в настройках).
+        return getBool(KEY_CALL_RECORDING_AUTO, false);
     }
 
     public static boolean isCallRecordingButtonShown() {

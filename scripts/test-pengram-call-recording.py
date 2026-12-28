@@ -122,7 +122,7 @@ check("34 manual/auto per-call state", "isManualOff(account, chatAbs, gid)" in G
       and "isManualOff" in REC and "isCallRecordingAuto()" in GCA)
 check("35 config auto/button keys+defaults", 'KEY_CALL_RECORDING_AUTO = "callRecordingAuto"' in CFG
       and 'KEY_CALL_RECORDING_BUTTON = "callRecordingButton"' in CFG
-      and "getBool(KEY_CALL_RECORDING_AUTO, true)" in CFG
+      and "getBool(KEY_CALL_RECORDING_AUTO, false)" in CFG
       and "getBool(KEY_CALL_RECORDING_BUTTON, true)" in CFG)
 check("36 settings rows auto/button", "PengramConfig.KEY_CALL_RECORDING_AUTO" in SET
       and "PengramConfig.KEY_CALL_RECORDING_BUTTON" in SET)
@@ -169,6 +169,27 @@ check("55 selection chrome animation", "animateSelectionChrome" in LIB)
 check("56 string EN PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in EN)
 check("56 string RU PengramCallRecordingLive", 'name="PengramCallRecordingLive"' in RU)
 check("57 tap rejects negative frame length", "length < 0 || length > b.remaining()" in TAP)
+
+# 11) Lifecycle ownership (menu-open restart fix): UI never stops the recorder,
+#     chatAbs is a wildcard while unknown + backfilled on adoption, the
+#     recorder's poll honours the master switch, auto is off by default.
+check("58 chatAbs wildcard in identity",
+      "(c1 == 0 || c2 == 0 || c1 == c2)" in REC)
+check("59 chatAbs backfilled on adoption",
+      "if (activeChatAbs == 0 && chat != 0)" in REC
+      and "if (activeChatAbs == 0 && chatAbs != 0)" in REC)
+m_upd = re.search(r"private void updatePengramCallRecording\(\) \{(.*?)\n    private void togglePengramCallRecording", GCA, re.S)
+check("60 UI update never stops the recorder",
+      m_upd is not None and "stopPengramCallRecording" not in m_upd.group(1))
+check("61 UI always re-reads the registry",
+      "final PengramCallRecorder active = PengramCallRecorder.getActiveForCall(account, chatAbs, call);" in GCA)
+m_poll = re.search(r"private void pollCallParticipants\(\) \{(.*?)\n    private", REC, re.S)
+check("62 poll honours the master switch",
+      m_poll is not None and "!PengramConfig.isCallRecordingEnabled()" in m_poll.group(1)
+      and "stopForCallEnd()" in m_poll.group(1))
+check("63 auto-record is off by default",
+      "getBool(KEY_CALL_RECORDING_AUTO, false)" in CFG
+      and "getBool(KEY_CALL_RECORDING, false)" in CFG)
 
 print()
 if fails:
