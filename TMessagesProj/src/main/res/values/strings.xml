@@ -13440,7 +13440,7 @@
     <string name="PengramLinkFailedNoSend">Couldn\'t fetch media — link kept in message box</string>
     <string name="PengramLinkTooLongNoSend">Video is longer than 10 minutes — link kept in message box</string>
     <string name="PengramLinkSectionDesc">TikTok &amp; YouTube videos, photos and slideshows</string>
-    <string name="PengramLinkRowSubOn">Enabled · detailed options</string>
+    <string name="PengramLinkRowSubOn">Enabled</string>
     <string name="PengramLinkRowSubOff">Disabled</string>
     <string name="PengramLinkHeaderGeneral">GENERAL</string>
     <string name="PengramLinkEnableSwitch">Suggest sending media</string>

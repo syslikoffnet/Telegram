@@ -2157,7 +2157,7 @@
     <string name="PengramLinkFailedNoSend">Не удалось загрузить медиа — ссылка оставлена в поле ввода</string>
     <string name="PengramLinkTooLongNoSend">Видео длиннее 10 минут — ссылка оставлена в поле ввода</string>
     <string name="PengramLinkSectionDesc">Видео, фото и слайд-шоу TikTok / YouTube</string>
-    <string name="PengramLinkRowSubOn">Включён · подробные настройки</string>
+    <string name="PengramLinkRowSubOn">Включён</string>
     <string name="PengramLinkRowSubOff">Выключен</string>
     <string name="PengramLinkHeaderGeneral">ОСНОВНОЕ</string>
     <string name="PengramLinkEnableSwitch">Предлагать отправку медиа</string>

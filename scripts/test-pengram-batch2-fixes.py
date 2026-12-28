@@ -142,4 +142,18 @@ check("8c animated styles keep invalidating", "pengramProgressStyle == 7 || peng
 check("8c seek style names RU+EN", "PengramPlayerSeekStyleWave" in config
       and "PengramPlayerSeekStyleBubble" in config and "PengramPlayerSeekStyleRainbow" in config)
 
+# 10 settings rows: a long right-side value must not starve the title into
+# a mid-word break («Помо/щник») — SettingCell caps the value at 55% of
+# the row and ellipsizes it; the link-assistant summary stays short.
+sa_src = read("TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java")
+check("10 settingcell value capped + ellipsized",
+      "width * 0.55f" in sa_src
+      and "valueView.setSingleLine(true)" in sa_src
+      and "valueView.setEllipsize(TextUtils.TruncateAt.END)" in sa_src)
+sru = read("TMessagesProj/src/main/res/values-ru/strings.xml")
+sen = read("TMessagesProj/src/main/res/values/strings.xml")
+check("10 link row sub values short",
+      '<string name="PengramLinkRowSubOn">Включён</string>' in sru
+      and '<string name="PengramLinkRowSubOn">Enabled</string>' in sen)
+
 print("\nALL BATCH-2 CHECKS PASSED")
