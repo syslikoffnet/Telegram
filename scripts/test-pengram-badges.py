@@ -168,5 +168,16 @@ assert 'PGBADGES-SIG:' in (server_dir / 'github-setup/badges/sign.py').read_text
 assert 'github-signing-key.pem' in gitignore
 assert not (server_dir / 'github-signing-key.pem').exists() or 'github-signing-key.pem' in gitignore
 
+# --- payload v2: типы бейджей, титул, verified, управление из приложения ------------
+assert 'showBadgesInfoSheet' in badges and 'VerifiedSealDrawable' in badges
+assert 'isText()' in badges and 'rowDrawables' in badges
+assert 'isBadgeManager' in badges and 'shouldShowBadgesInfo' in badges
+assert '"admins"' in server_py and '"title"' in server_py and '"verified"' in server_py
+assert 'deftext' in bot_py and 'badge_grant_' in bot_py and 'badge_revoke_' in bot_py
+badge_tool = (server_dir / 'badge-tool.sh').read_text()
+assert 'deftext' in badge_tool and 'verified)' in badge_tool
+profile_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java').read_text()
+assert 'shouldShowBadgesInfo' in profile_activity
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

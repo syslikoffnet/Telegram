@@ -8,6 +8,9 @@
 #   pengram-badge show   <userId>                          что у пользователя
 #   pengram-badge list                                     весь список
 #   pengram-badge def    <badgeId> <icon> <#RRGGBB> <#RRGGBB>  новое определение
+#   pengram-badge deftext <badgeId> <TEXT> <#RRGGBB> [#RRGGBB] текстовый бейдж
+#   pengram-badge title  <userId> <текст|-> [#RRGGBB] [#RRGGBB] титул у имени
+#   pengram-badge verified <userId> on|off                 verified-печать
 #   pengram-badge drop-def <badgeId>                       удалить определение
 #
 # Иконки: spark gem shield crown bolt
@@ -63,13 +66,34 @@ case "$cmd" in
     api -X PUT -d "{\"icon\":\"$icon\",\"color\":\"$c1\",\"color2\":\"$c2\"}" "$BASE/admin/badges/$bid"
     echo
     ;;
+  deftext)
+    bid="${2:?нужен badgeId}"; text="${3:?нужна подпись}"; c1="${4:-#7C5CFF}"; c2="${5:-$c1}"
+    json="$(python3 -c 'import json,sys; print(json.dumps({"type":"text","text":sys.argv[1],"color":sys.argv[2],"color2":sys.argv[3]}))' "$text" "$c1" "$c2")"
+    api -X PUT -d "$json" "$BASE/admin/badges/$bid"
+    echo
+    ;;
+  title)
+    uid="${2:?нужен userId}"; text="${3:?нужен текст титула или - для сброса}"; c1="${4:-}"; c2="${5:-}"
+    [ "$text" = "-" ] && text=""
+    badges_json="$(current_badges "$uid" | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
+    json="$(python3 -c 'import json,sys; d={"badges":json.loads(sys.argv[1]),"title":sys.argv[2]}; d.update({"titleColor":sys.argv[3]} if sys.argv[3] else {}); d.update({"titleColor2":sys.argv[4]} if sys.argv[4] else {}); print(json.dumps(d))' "$badges_json" "$text" "$c1" "$c2")"
+    api -X PUT -d "$json" "$BASE/admin/profiles/$uid"
+    echo
+    ;;
+  verified)
+    uid="${2:?нужен userId}"; state="${3:?нужно on или off}"
+    badges_json="$(current_badges "$uid" | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
+    json="$(python3 -c 'import json,sys; print(json.dumps({"badges":json.loads(sys.argv[1]),"verified":sys.argv[2]=="on"}))' "$badges_json" "$state")"
+    api -X PUT -d "$json" "$BASE/admin/profiles/$uid"
+    echo
+    ;;
   drop-def)
     bid="${2:?нужен badgeId}"
     api -X DELETE "$BASE/admin/badges/$bid"
     echo
     ;;
   *)
-    echo "использование: pengram-badge grant|set|revoke|show|list|def|drop-def ..." >&2
+    echo "использование: pengram-badge grant|set|revoke|show|list|def|deftext|title|verified|drop-def ..." >&2
     exit 1
     ;;
 esac

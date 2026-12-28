@@ -12942,6 +12942,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(null, user.id, dp(20)));
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
+                // [Pengram] тап по имени с бейджами/титулом открывает подробности (менеджерам — управление)
+                nameTextView.setOnTouchListener((v, event) -> {
+                    if (event.getAction() == MotionEvent.ACTION_UP && user != null && org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(user.id)) {
+                        org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, user.id);
+                        return true;
+                    }
+                    return false;
+                });
                 if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(emojiStatus, true, true));

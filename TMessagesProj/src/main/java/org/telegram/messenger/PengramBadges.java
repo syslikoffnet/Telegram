@@ -1,5 +1,7 @@
 package org.telegram.messenger;
 
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -8,12 +10,22 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.Theme;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -84,18 +96,57 @@ public final class PengramBadges {
     public static class BadgeDef {
         public final String id;
         public final String icon;
+        /** "icon" (глиф-картинка) или "text" (градиентная плашка с подписью). */
+        public final String type;
+        /** Подпись текстового бейджа/титула (для type=text). */
+        public final String text;
+        /** Человекочитаемое имя для каталога и подробностей. */
+        public final String name;
+        /** Описание для подробностей (может быть пустым). */
+        public final String desc;
         public final int color;
         public final int color2;
 
-        BadgeDef(String id, String icon, int color, int color2) {
+        BadgeDef(String id, String icon, String type, String text, String name, String desc, int color, int color2) {
             this.id = id;
             this.icon = icon;
+            this.type = type;
+            this.text = text;
+            this.name = name;
+            this.desc = desc;
             this.color = color;
             this.color2 = color2;
+        }
+
+        public boolean isText() {
+            return "text".equals(type) && !TextUtils.isEmpty(text);
+        }
+
+        public String displayName() {
+            return !TextUtils.isEmpty(name) ? name : id;
+        }
+    }
+
+    /** Расширение профиля: кастомный титул и verified-печать (как в exteraGram profiles). */
+    private static class ProfileExtra {
+        final boolean verified;
+        final BadgeDef titleDef;
+        final String title;
+
+        ProfileExtra(boolean verified, BadgeDef titleDef) {
+            this.verified = verified;
+            this.titleDef = titleDef;
+            this.title = titleDef != null ? titleDef.text : null;
         }
     }
 
     private static volatile Map<Long, List<BadgeDef>> profilesMap = Collections.emptyMap();
+    private static volatile Map<Long, ProfileExtra> profilesExtra = Collections.emptyMap();
+    private static volatile Map<String, BadgeDef> catalogMap = Collections.emptyMap();
+    /** Менеджеры бейджей из payload (userId): им доступно управление в приложении. */
+    private static volatile List<Long> managersList = Collections.emptyList();
+    /** Username бота управления из payload (без @), "" если не задан. */
+    private static volatile String botUsername = "";
     private static final AtomicBoolean fetching = new AtomicBoolean(false);
     private static final Map<String, Drawable> chipCache = new HashMap<>();
 
@@ -139,17 +190,58 @@ public final class PengramBadges {
         return badges != null ? badges : Collections.emptyList();
     }
 
-    public static boolean hasBadges(long userId) {
-        return !getBadges(userId).isEmpty();
+    /** Ряд после имени: титул → бейджи → verified-печать (порядок как в профилях экстры). */
+    private static ArrayList<Drawable> rowDrawables(long userId, int heightPx) {
+        final ArrayList<Drawable> out = new ArrayList<>(4);
+        final ProfileExtra extra = profilesExtra.get(userId);
+        if (extra != null && extra.titleDef != null) {
+            out.add(createChip(extra.titleDef, heightPx));
+        }
+        for (BadgeDef def : getBadges(userId)) {
+            out.add(createChip(def, heightPx));
+        }
+        if (extra != null && extra.verified) {
+            out.add(createVerifiedSeal(heightPx));
+        }
+        return out;
     }
 
-    /** Полная ширина ряда бейджей в px (0, если бейджей нет). */
+    public static boolean hasBadges(long userId) {
+        return !getBadges(userId).isEmpty() || profilesExtra.containsKey(userId);
+    }
+
+    /** Менеджер бейджей из payload ("admins"): ему доступно управление в приложении. */
+    public static boolean isBadgeManager(long userId) {
+        return userId > 0 && managersList.contains(userId);
+    }
+
+    /** Username бота управления из payload (без @), "" если не задан. */
+    public static String botUsername() {
+        return botUsername;
+    }
+
+    /** Тап по имени в профиле открывает подробности, если есть что показать или кем управлять. */
+    public static boolean shouldShowBadgesInfo(long userId) {
+        return hasBadges(userId) || isBadgeManager(UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId());
+    }
+
+    /** Полная ширина ряда бейджей в px (0, если показывать нечего). */
     public static int getWidthPx(long userId, int heightPx) {
-        final int count = getBadges(userId).size();
-        if (count == 0 || heightPx <= 0) {
+        if (heightPx <= 0) {
             return 0;
         }
-        return count * heightPx + (count - 1) * AndroidUtilities.dp(3);
+        final ArrayList<Drawable> row = rowDrawables(userId, heightPx);
+        if (row.isEmpty()) {
+            return 0;
+        }
+        int width = 0;
+        for (int i = 0; i < row.size(); i++) {
+            if (i > 0) {
+                width += AndroidUtilities.dp(3);
+            }
+            width += Math.max(0, row.get(i).getIntrinsicWidth());
+        }
+        return width;
     }
 
     /**
@@ -159,13 +251,9 @@ public final class PengramBadges {
      * только к базе: фирменные цвета бейджей не тонируются.
      */
     public static Drawable createComposite(Drawable base, long userId, int heightPx) {
-        final List<BadgeDef> badges = getBadges(userId);
-        if (badges.isEmpty()) {
+        final ArrayList<Drawable> chips = rowDrawables(userId, heightPx);
+        if (chips.isEmpty()) {
             return base;
-        }
-        final ArrayList<Drawable> chips = new ArrayList<>(badges.size());
-        for (BadgeDef def : badges) {
-            chips.add(createChip(def, heightPx));
         }
         return new CompositeDrawable(base, chips, AndroidUtilities.dp(3));
     }
@@ -180,16 +268,18 @@ public final class PengramBadges {
 
     /** Рисует ряд бейджей слева направо от (x, y) — для мест с ручной отрисовкой. */
     public static int drawBadges(Canvas canvas, long userId, float x, float y, int heightPx) {
-        final List<BadgeDef> badges = getBadges(userId);
+        final ArrayList<Drawable> row = rowDrawables(userId, heightPx);
         int consumed = 0;
-        for (int i = 0; i < badges.size(); i++) {
+        for (int i = 0; i < row.size(); i++) {
             if (i > 0) {
                 consumed += AndroidUtilities.dp(3);
             }
-            final Drawable chip = createChip(badges.get(i), heightPx);
-            chip.setBounds((int) (x + consumed), (int) y, (int) (x + consumed + heightPx), (int) (y + heightPx));
+            final Drawable chip = row.get(i);
+            final int chipW = Math.max(0, chip.getIntrinsicWidth());
+            final int chipH = Math.max(0, chip.getIntrinsicHeight());
+            chip.setBounds((int) (x + consumed), (int) y, (int) (x + consumed + chipW), (int) (y + chipH));
             chip.draw(canvas);
-            consumed += heightPx;
+            consumed += chipW;
         }
         return consumed;
     }
@@ -204,6 +294,157 @@ public final class PengramBadges {
             }
             return chip;
         }
+    }
+
+    private static Drawable createVerifiedSeal(int heightPx) {
+        final String key = "verified@" + heightPx;
+        synchronized (chipCache) {
+            Drawable seal = chipCache.get(key);
+            if (seal == null) {
+                seal = new VerifiedSealDrawable(heightPx);
+                chipCache.put(key, seal);
+            }
+            return seal;
+        }
+    }
+
+    // --- подробности и управление бейджами (тап по имени в профиле) ----------
+
+    private static void openBadgeBotCommand(Context context, long userId, String badgeId, boolean grant) {
+        try {
+            final String url = "https://t.me/" + botUsername + "?start=" + (grant ? "badge_grant_" : "badge_revoke_") + userId + "_" + badgeId;
+            final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static TextView sheetText(Context context, BaseFragment fragment, String text, int sizeSp, int colorKey, boolean bold) {
+        final TextView view = new TextView(context);
+        view.setText(text);
+        view.setTextSize(sizeSp);
+        if (bold) {
+            view.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        view.setTextColor(Theme.getColor(colorKey, fragment.getResourceProvider()));
+        return view;
+    }
+
+    private static LinearLayout badgeRow(Context context, BaseFragment fragment, BadgeDef def, String name, String subtitle, boolean granted, boolean clickable, Runnable onClick) {
+        final LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, AndroidUtilities.dp(7), 0, AndroidUtilities.dp(7));
+        if (clickable) {
+            final android.util.TypedValue out = new android.util.TypedValue();
+            if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, out, true)) {
+                row.setBackgroundResource(out.resourceId);
+            }
+            row.setOnClickListener(v -> onClick.run());
+        }
+        final ImageView icon = new ImageView(context);
+        icon.setImageDrawable(createChip(def, AndroidUtilities.dp(25)));
+        final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(25));
+        iconParams.setMargins(0, 0, AndroidUtilities.dp(12), 0);
+        row.addView(icon, iconParams);
+
+        final LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(sheetText(context, fragment, name, 16, Theme.key_windowBackgroundWhiteBlackText, false));
+        if (!TextUtils.isEmpty(subtitle)) {
+            texts.addView(sheetText(context, fragment, subtitle, 13, Theme.key_windowBackgroundWhiteGrayText2, false));
+        }
+        final LinearLayout.LayoutParams textsParams = new LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(texts, textsParams);
+
+        if (clickable) {
+            final TextView state = sheetText(context, fragment, granted ? "✓" : "+",
+                    20, Theme.key_windowBackgroundWhiteGrayText2, true);
+            state.setTextColor(granted ? 0xFF2ECC71 : state.getCurrentTextColor());
+            row.addView(state);
+        }
+        return row;
+    }
+
+    /**
+     * Лист бейджей пользователя: титул и бейджи с описаниями. Менеджеру
+     * (payload "admins") вместо просмотра — переключатели каталога:
+     * действие уходит боту диплинком ?start=badge_grant_.../badge_revoke_...
+     * (бот сам проверяет, что отправитель — админ).
+     */
+    public static void showBadgesInfoSheet(BaseFragment fragment, long targetUserId) {
+        final Context context = fragment.getContext();
+        if (context == null) {
+            return;
+        }
+        final long viewerId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        final boolean manageable = isBadgeManager(viewerId) && targetUserId != viewerId && !TextUtils.isEmpty(botUsername);
+        final boolean own = targetUserId == viewerId;
+
+        final LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        final int pad = AndroidUtilities.dp(20);
+        root.setPadding(pad, AndroidUtilities.dp(18), pad, AndroidUtilities.dp(14));
+
+        final TextView header = sheetText(context, fragment,
+                manageable ? "Управление бейджами" : (own ? "Мои бейджи" : "Бейджи пользователя"),
+                18, Theme.key_windowBackgroundWhiteBlackText, true);
+        root.addView(header);
+        if (manageable) {
+            final TextView hint = sheetText(context, fragment,
+                    "Нажмите, чтобы выдать или снять бейдж — выполнит бот @" + botUsername,
+                    13, Theme.key_windowBackgroundWhiteGrayText2, false);
+            hint.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(6));
+            root.addView(hint);
+        }
+
+        final BottomSheet[] sheetHolder = new BottomSheet[1];
+
+        final ProfileExtra extra = profilesExtra.get(targetUserId);
+        if (extra != null && extra.titleDef != null) {
+            root.addView(badgeRow(context, fragment, extra.titleDef, extra.title, "Кастомный титул", true, false, () -> {}));
+        }
+        final List<BadgeDef> ownBadges = getBadges(targetUserId);
+        final ArrayList<BadgeDef> catalog = new ArrayList<>(catalogMap.values());
+        catalog.sort((a, b) -> a.id.compareTo(b.id));
+
+        if (manageable) {
+            for (final BadgeDef def : catalog) {
+                final boolean granted = ownBadges.contains(def);
+                root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, granted, true, () -> {
+                    if (sheetHolder[0] != null) {
+                        sheetHolder[0].dismiss();
+                    }
+                    openBadgeBotCommand(context, targetUserId, def.id, !granted);
+                }));
+            }
+        } else {
+            for (final BadgeDef def : ownBadges) {
+                root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, true, false, () -> {}));
+            }
+            if (ownBadges.isEmpty() && extra == null) {
+                root.addView(sheetText(context, fragment, "Бейджей нет.", 14, Theme.key_windowBackgroundWhiteGrayText2, false));
+            }
+            if (own && !catalog.isEmpty()) {
+                final TextView allHeader = sheetText(context, fragment, "Все бейджи каталога",
+                        14, Theme.key_windowBackgroundWhiteGrayText2, true);
+                allHeader.setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(2));
+                root.addView(allHeader);
+                for (final BadgeDef def : catalog) {
+                    root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, ownBadges.contains(def), false, () -> {}));
+                }
+            }
+        }
+
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, fragment.getResourceProvider());
+        builder.setCustomView(root);
+        final BottomSheet sheet = builder.create();
+        sheetHolder[0] = sheet;
+        sheet.show();
     }
 
     // --- сеть --------------------------------------------------------------
@@ -550,12 +791,17 @@ public final class PengramBadges {
                     }
                     final String icon = def.optString("icon", id);
                     catalog.put(id, new BadgeDef(id, icon,
+                            def.optString("type", "icon"),
+                            def.optString("text", ""),
+                            def.optString("name", ""),
+                            def.optString("desc", ""),
                             parseColor(def.optString("color", ""), icon, false),
                             parseColor(def.optString("color2", ""), icon, true)));
                 }
             }
             final JSONArray profiles = root.optJSONArray("profiles");
             final Map<Long, List<BadgeDef>> map = new HashMap<>();
+            final Map<Long, ProfileExtra> extraMap = new HashMap<>();
             if (profiles != null) {
                 for (int i = 0; i < profiles.length(); i++) {
                     final JSONObject entry = profiles.optJSONObject(i);
@@ -585,9 +831,46 @@ public final class PengramBadges {
                     if (!defs.isEmpty()) {
                         map.put(userId, Collections.unmodifiableList(defs));
                     }
+                    final String title = entry.optString("title", "");
+                    final boolean verified = entry.optBoolean("verified", false);
+                    if (!TextUtils.isEmpty(title) || verified) {
+                        BadgeDef titleDef = null;
+                        if (!TextUtils.isEmpty(title)) {
+                            final String titleColor = entry.optString("titleColor", "");
+                            final String titleColor2 = entry.optString("titleColor2", "");
+                            final int c1;
+                            final int c2;
+                            if (!TextUtils.isEmpty(titleColor) || !TextUtils.isEmpty(titleColor2)) {
+                                c1 = parseColor(titleColor, "", false);
+                                c2 = parseColor(titleColor2, "", true);
+                            } else if (!defs.isEmpty()) {
+                                c1 = defs.get(0).color;
+                                c2 = defs.get(0).color2;
+                            } else {
+                                c1 = 0xFF64748B;
+                                c2 = 0xFF334155;
+                            }
+                            titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", c1, c2);
+                        }
+                        extraMap.put(userId, new ProfileExtra(verified, titleDef));
+                    }
                 }
             }
             profilesMap = Collections.unmodifiableMap(map);
+            profilesExtra = Collections.unmodifiableMap(extraMap);
+            catalogMap = Collections.unmodifiableMap(catalog);
+            final JSONArray admins = root.optJSONArray("admins");
+            final ArrayList<Long> mgrs = new ArrayList<>();
+            if (admins != null) {
+                for (int i = 0; i < admins.length(); i++) {
+                    final long managerId = admins.optLong(i, 0);
+                    if (managerId > 0) {
+                        mgrs.add(managerId);
+                    }
+                }
+            }
+            managersList = Collections.unmodifiableList(mgrs);
+            botUsername = root.optString("bot", "").replace("@", "").trim();
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -716,7 +999,10 @@ public final class PengramBadges {
         private final Paint glyphShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint facetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint facetFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float textWidthPx;
+        private final float textBaselineOffset;
         private LinearGradient gradient;
         private LinearGradient glossGradient;
         private LinearGradient shadeGradient;
@@ -741,6 +1027,20 @@ public final class PengramBadges {
             // (crown и т.п.) растворяется, тёмная держит силуэт везде.
             strokePaint.setStyle(Paint.Style.STROKE);
             strokePaint.setColor(0x2E000000);
+            if (def.isText()) {
+                textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+                textPaint.setTextSize(heightPx * 0.44f);
+                textPaint.setLetterSpacing(0.06f);
+                textPaint.setShadowLayer(Math.max(1f, heightPx * 0.08f), 0f, heightPx * 0.06f, 0x40000000);
+                textPaint.setColor(0xFFFFFFFF);
+                textPaint.setTextAlign(Paint.Align.CENTER);
+                textWidthPx = textPaint.measureText(def.text);
+                final Paint.FontMetrics fm = textPaint.getFontMetrics();
+                textBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+            } else {
+                textWidthPx = 0f;
+                textBaselineOffset = 0f;
+            }
         }
 
         @Override
@@ -760,11 +1060,12 @@ public final class PengramBadges {
                 glossGradient = new LinearGradient(0, 0, 0, h * 0.55f, 0x3DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
                 shadeGradient = new LinearGradient(0, h * 0.45f, 0, h, 0x00000000, 0x33000000, Shader.TileMode.CLAMP);
                 clipPath.reset();
-                clipPath.addRoundRect(0, 0, w, h, h * 0.30f, h * 0.30f, Path.Direction.CW);
+                final float clipRadius = def.isText() ? h * 0.5f : h * 0.30f;
+                clipPath.addRoundRect(0, 0, w, h, clipRadius, clipRadius, Path.Direction.CW);
                 gradientW = w;
                 gradientH = h;
             }
-            final float radius = h * 0.30f;
+            final float radius = def.isText() ? h * 0.5f : h * 0.30f;
             canvas.save();
             canvas.translate(bounds.left, bounds.top);
             // Мягкая падающая тень двумя проходами (без blur — он не везде
@@ -788,6 +1089,11 @@ public final class PengramBadges {
             strokePaint.setStrokeWidth(Math.max(1f, h * 0.06f));
             final float inset = strokePaint.getStrokeWidth() / 2f;
             canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset, radius, radius, strokePaint);
+
+            if (def.isText()) {
+                canvas.drawText(def.text, bounds.left + w / 2f, bounds.top + h / 2f + textBaselineOffset, textPaint);
+                return;
+            }
 
             final float glyphBox = h * 0.74f;
             final float scale = glyphBox / 24f;
@@ -834,6 +1140,7 @@ public final class PengramBadges {
             glyphShadowPaint.setAlpha(alpha);
             facetPaint.setAlpha(alpha);
             facetFillPaint.setAlpha(alpha);
+            textPaint.setAlpha(alpha);
             strokePaint.setAlpha(alpha);
         }
 
@@ -847,7 +1154,102 @@ public final class PengramBadges {
             glyphShadowPaint.setColorFilter(colorFilter);
             facetPaint.setColorFilter(colorFilter);
             facetFillPaint.setColorFilter(colorFilter);
+            textPaint.setColorFilter(colorFilter);
             strokePaint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            // Текстовый бейдж — плашка по ширине подписи, иконка — квадрат.
+            return def.isText() ? (int) Math.ceil(textWidthPx + heightPx * 0.84f) : heightPx;
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return heightPx;
+        }
+
+        @Override
+        public Drawable mutate() {
+            return this;
+        }
+    }
+
+    /** Verified-печать профиля (свой градиент и галочка, поле 24x24). */
+    private static class VerifiedSealDrawable extends Drawable {
+        private static final LinearGradient GRADIENT = new LinearGradient(0, 0, 24, 24, 0xFF3FB3F2, 0xFF1777D4, Shader.TileMode.CLAMP);
+        private final int heightPx;
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path sealPath = new Path();
+        private final Path checkPath = new Path();
+
+        VerifiedSealDrawable(int heightPx) {
+            this.heightPx = heightPx;
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setShader(GRADIENT);
+            shadowPaint.setStyle(Paint.Style.FILL);
+            shadowPaint.setColor(0x33000000);
+            checkPaint.setStyle(Paint.Style.STROKE);
+            checkPaint.setStrokeWidth(2.2f);
+            checkPaint.setStrokeCap(Paint.Cap.ROUND);
+            checkPaint.setStrokeJoin(Paint.Join.ROUND);
+            checkPaint.setColor(0xFFFFFFFF);
+            for (int i = 0; i < 24; i++) {
+                final double angle = Math.PI * 2 * i / 24 - Math.PI / 2;
+                final double r = (i % 2 == 0) ? 11.1 : 9.7;
+                final float x = 12f + (float) (Math.cos(angle) * r);
+                final float y = 12f + (float) (Math.sin(angle) * r);
+                if (i == 0) {
+                    sealPath.moveTo(x, y);
+                } else {
+                    sealPath.lineTo(x, y);
+                }
+            }
+            sealPath.close();
+            checkPath.moveTo(8.4f, 12.5f);
+            checkPath.lineTo(11f, 15.1f);
+            checkPath.lineTo(15.9f, 9.7f);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            final Rect bounds = getBounds();
+            final int w = bounds.width();
+            final int h = bounds.height();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            canvas.scale(w / 24f, h / 24f);
+            canvas.save();
+            canvas.translate(0f, 0.8f);
+            canvas.drawPath(sealPath, shadowPaint);
+            canvas.restore();
+            canvas.drawPath(sealPath, fillPaint);
+            canvas.drawPath(checkPath, checkPaint);
+            canvas.restore();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            fillPaint.setAlpha(alpha);
+            shadowPaint.setAlpha(alpha);
+            checkPaint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+            fillPaint.setColorFilter(colorFilter);
+            shadowPaint.setColorFilter(colorFilter);
+            checkPaint.setColorFilter(colorFilter);
         }
 
         @Override

@@ -293,6 +293,7 @@ HELP_TEXT = (
     "/show <userId> — бейджи пользователя\n"
     "/list — весь список\n"
     "/def <badgeId> <icon> <#RRGGBB> [#RRGGBB] — определение бейджа\n"
+    "/deftext <badgeId> <TEXT> <#RRGGBB> [#RRGGBB] — текстовый бейдж\n"
     "/dropdef <badgeId> — удалить определение\n"
     "/publish — переопубликовать в канал\n"
     "/channel — канал публикации\n"
@@ -310,6 +311,51 @@ def handle_command(bot, chat_id, user_id, text):
     is_admin = user_id in load_admins()
 
     if cmd in ("start", "help"):
+        # Диплинк из приложения: badge_grant_<uid>_<badge> / badge_revoke_...
+        if args and args[0].startswith("badge_"):
+            parts = args[0].split("_")
+            if len(parts) >= 4 and parts[1] in ("grant", "revoke"):
+                if not is_admin:
+                    bot.send(chat_id, "Нет доступа. Ваш id: %d" % user_id)
+                    return
+                try:
+                    target_uid = int(parts[2])
+                except ValueError:
+                    bot.send(chat_id, "Битый userId в команде.")
+                    return
+                badge_id = "_".join(parts[3:])
+                action = ""
+                with srv._lock:
+                    data = srv.load_data_locked()
+                    if badge_id not in data.get("badges", {}):
+                        bot.send(chat_id, "Нет такого бейджа: %s" % badge_id)
+                        return
+                    profiles = data.setdefault("profiles", [])
+                    prof = next((p for p in profiles if p.get("userId") == target_uid), None)
+                    if parts[1] == "grant":
+                        if prof is None:
+                            prof = {"userId": target_uid, "badges": [], "updatedAt": srv.now_ms()}
+                            profiles.append(prof)
+                        if badge_id not in prof.get("badges", []) and len(prof.get("badges", [])) < srv.MAX_BADGES_PER_USER:
+                            prof.setdefault("badges", []).append(badge_id)
+                        prof["updatedAt"] = srv.now_ms()
+                        data["deleted"] = [d for d in data.get("deleted", []) if d.get("userId") != target_uid]
+                        srv.save_data_locked(data)
+                        action = "выдан"
+                    else:
+                        if prof is None:
+                            bot.send(chat_id, "У userId=%d нет бейджей." % target_uid)
+                            return
+                        prof["badges"] = [b for b in prof.get("badges", []) if b != badge_id]
+                        prof["updatedAt"] = srv.now_ms()
+                        if not prof["badges"] and not prof.get("title") and not prof.get("verified"):
+                            profiles.remove(prof)
+                            data.setdefault("deleted", []).append({"userId": target_uid, "updatedAt": srv.now_ms()})
+                        srv.save_data_locked(data)
+                        action = "снял"
+                published = bot.publish()
+                bot.send(chat_id, "OK: бейдж '%s' %s пользователю %d%s" % (badge_id, action, target_uid, "" if published else "\n(не опубликовано в канал!)"))
+                return
         if is_admin:
             bot.send(chat_id, HELP_TEXT)
         else:
@@ -407,6 +453,22 @@ def handle_command(bot, chat_id, user_id, text):
                 srv.save_data_locked(data)
             published = bot.publish()
             bot.send(chat_id, "OK: бейдж '%s' определён (%s %s/%s)%s" % (bid, icon, color, color2, "" if published else "\n(не опубликовано в канал!)"))
+        elif cmd == "deftext" and len(args) >= 2:
+            bid, textlbl = args[0], args[1].upper()
+            color = args[2] if len(args) > 2 else "#7C5CFF"
+            color2 = args[3] if len(args) > 3 else color
+            if not (1 <= len(textlbl) <= 24):
+                bot.send(chat_id, "Подпись текстового бейджа: 1..24 символа.")
+                return
+            if not srv.valid_color(color) or not srv.valid_color(color2):
+                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
+                return
+            with srv._lock:
+                data = srv.load_data_locked()
+                data.setdefault("badges", {})[bid] = {"type": "text", "text": textlbl, "color": color, "color2": color2}
+                srv.save_data_locked(data)
+            published = bot.publish()
+            bot.send(chat_id, "OK: текстовый бейдж '%s' (%s %s/%s)%s" % (bid, textlbl, color, color2, "" if published else "\n(не опубликовано в канал!)"))
         elif cmd == "dropdef" and len(args) >= 1:
             bid = args[0]
             with srv._lock:

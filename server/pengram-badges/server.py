@@ -104,16 +104,27 @@ def save_data_locked(data):
 
 
 def public_payload(data):
-    profiles = [
-        {"userId": p["userId"], "badges": list(p.get("badges", []))}
-        for p in data.get("profiles", [])
-        if p.get("badges")
-    ]
+    profiles = []
+    for p in data.get("profiles", []):
+        if not (p.get("badges") or p.get("title") or p.get("verified")):
+            continue
+        entry = {"userId": p["userId"], "badges": list(p.get("badges", []))}
+        if p.get("title"):
+            entry["title"] = p["title"]
+            if p.get("titleColor"):
+                entry["titleColor"] = p["titleColor"]
+            if p.get("titleColor2"):
+                entry["titleColor2"] = p["titleColor2"]
+        if p.get("verified"):
+            entry["verified"] = True
+        profiles.append(entry)
     return {
         "version": data.get("version", 1),
         "updatedAt": data.get("updatedAt", 0),
         "badges": data.get("badges", {}),
         "profiles": profiles,
+        "admins": [int(x) for x in data.get("admins", [])],
+        "bot": data.get("bot", "") or "",
     }
 
 
@@ -441,31 +452,72 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "bad userId"})
                 return
             body = self.read_json_body()
-            if not isinstance(body, dict) or not isinstance(body.get("badges"), list):
+            if not isinstance(body, dict):
+                self.send_json(400, {"error": "expected profile object"})
+                return
+            # Патч титула/verified можно прислать без списка бейджей:
+            # тогда текущий список профиля сохраняется как есть.
+            has_patch = any(k in body for k in ("title", "titleColor", "titleColor2", "verified"))
+            if "badges" not in body and not has_patch:
                 self.send_json(400, {"error": "expected {\"badges\": [..]}"})
                 return
-            badges = body["badges"]
-            if len(badges) > MAX_BADGES_PER_USER or not all(isinstance(b, str) and 0 < len(b) <= 64 for b in badges):
-                self.send_json(400, {"error": "badges must be list of strings, max %d" % MAX_BADGES_PER_USER})
+            if "title" in body and (not isinstance(body["title"], str) or len(body["title"]) > 32):
+                self.send_json(400, {"error": "title must be string <= 32 chars"})
+                return
+            for _ck in ("titleColor", "titleColor2"):
+                if _ck in body and body[_ck] not in (None, "") and not valid_color(body[_ck]):
+                    self.send_json(400, {"error": "%s must be #RRGGBB" % _ck})
+                    return
+            if "verified" in body and not isinstance(body["verified"], bool):
+                self.send_json(400, {"error": "verified must be bool"})
                 return
             with _lock:
                 data = load_data_locked()
+                profiles = data.setdefault("profiles", [])
+                prof = next((p for p in profiles if p.get("userId") == uid), None)
+                badges = body.get("badges")
+                if badges is None:
+                    badges = list(prof.get("badges", [])) if prof else []
+                if len(badges) > MAX_BADGES_PER_USER or not all(isinstance(b, str) and 0 < len(b) <= 64 for b in badges):
+                    self.send_json(400, {"error": "badges must be list of strings, max %d" % MAX_BADGES_PER_USER})
+                    return
                 unknown = [b for b in badges if b not in data.get("badges", {})]
                 if unknown:
                     self.send_json(400, {"error": "unknown badge ids", "unknown": unknown})
                     return
                 ts = now_ms()
-                profiles = data.setdefault("profiles", [])
-                prof = next((p for p in profiles if p.get("userId") == uid), None)
                 if prof is None:
                     prof = {"userId": uid, "badges": badges, "updatedAt": ts}
                     profiles.append(prof)
                 else:
                     prof["badges"] = badges
                     prof["updatedAt"] = ts
+                if "title" in body:
+                    if body["title"]:
+                        prof["title"] = body["title"]
+                    else:
+                        prof.pop("title", None)
+                        prof.pop("titleColor", None)
+                        prof.pop("titleColor2", None)
+                if "titleColor" in body:
+                    if body["titleColor"]:
+                        prof["titleColor"] = body["titleColor"]
+                    else:
+                        prof.pop("titleColor", None)
+                if "titleColor2" in body:
+                    if body["titleColor2"]:
+                        prof["titleColor2"] = body["titleColor2"]
+                    else:
+                        prof.pop("titleColor2", None)
+                if "verified" in body:
+                    if body["verified"]:
+                        prof["verified"] = True
+                    else:
+                        prof.pop("verified", None)
                 data["deleted"] = [d for d in data.get("deleted", []) if d.get("userId") != uid]
                 save_data_locked(data)
-            self.send_json(200, {"ok": True, "userId": uid, "badges": badges})
+            self.send_json(200, {"ok": True, "userId": uid, "badges": badges,
+                                 "title": prof.get("title", ""), "verified": bool(prof.get("verified"))})
             return
 
         m = re.match(r"^/admin/badges/([A-Za-z0-9_-]+)$", path)
@@ -478,13 +530,31 @@ class Handler(BaseHTTPRequestHandler):
             icon = body.get("icon", "")
             color = body.get("color", "")
             color2 = body.get("color2", color)
-            if icon not in ICONS:
+            btype = body.get("type", "icon")
+            text = body.get("text", "")
+            if btype == "text":
+                if not isinstance(text, str) or not (1 <= len(text) <= 24):
+                    self.send_json(400, {"error": "text badge needs text 1..24 chars"})
+                    return
+            elif icon not in ICONS:
                 self.send_json(400, {"error": "unknown icon", "icon": icon, "known": sorted(ICONS)})
                 return
             if not valid_color(color) or not valid_color(color2):
                 self.send_json(400, {"error": "color/color2 must be #RRGGBB"})
                 return
-            definition = {"icon": icon, "color": color, "color2": color2}
+            name = body.get("name", "")
+            desc = body.get("desc", "")
+            if not isinstance(name, str) or len(name) > 40 or not isinstance(desc, str) or len(desc) > 200:
+                self.send_json(400, {"error": "name <= 40 chars, desc <= 200 chars"})
+                return
+            if btype == "text":
+                definition = {"type": "text", "text": text, "color": color, "color2": color2}
+            else:
+                definition = {"icon": icon, "color": color, "color2": color2}
+            if name:
+                definition["name"] = name
+            if desc:
+                definition["desc"] = desc
             with _lock:
                 data = load_data_locked()
                 data.setdefault("badges", {})[badge_id] = definition

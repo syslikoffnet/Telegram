@@ -27,16 +27,27 @@ _SHA256_DIGESTINFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
 
 def public_payload(data):
-    profiles = [
-        {"userId": p["userId"], "badges": list(p.get("badges", []))}
-        for p in data.get("profiles", [])
-        if p.get("badges")
-    ]
+    profiles = []
+    for p in data.get("profiles", []):
+        if not (p.get("badges") or p.get("title") or p.get("verified")):
+            continue
+        entry = {"userId": p["userId"], "badges": list(p.get("badges", []))}
+        if p.get("title"):
+            entry["title"] = p["title"]
+            if p.get("titleColor"):
+                entry["titleColor"] = p["titleColor"]
+            if p.get("titleColor2"):
+                entry["titleColor2"] = p["titleColor2"]
+        if p.get("verified"):
+            entry["verified"] = True
+        profiles.append(entry)
     return {
         "version": data.get("version", 1),
         "updatedAt": data.get("updatedAt", 0),
         "badges": data.get("badges", {}),
         "profiles": profiles,
+        "admins": [int(x) for x in data.get("admins", [])],
+        "bot": data.get("bot", "") or "",
     }
 
 
