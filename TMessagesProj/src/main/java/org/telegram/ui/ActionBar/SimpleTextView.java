@@ -704,6 +704,15 @@ public class SimpleTextView extends View implements Drawable.Callback {
         return rightDrawable2;
     }
 
+    /** [Pengram] фактические границы rightDrawable2 из последнего onDraw (null, если не нарисован). */
+    public Rect getRightDrawable2Bounds() {
+        if (rightDrawable2 == null) {
+            return null;
+        }
+        Rect bounds = rightDrawable2.getBounds();
+        return bounds == null || bounds.isEmpty() ? null : new Rect(bounds);
+    }
+
     public void setRightDrawableScale(float scale) {
         rightDrawableScale = scale;
     }

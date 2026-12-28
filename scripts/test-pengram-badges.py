@@ -179,5 +179,22 @@ assert 'deftext' in badge_tool and 'verified)' in badge_tool
 profile_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java').read_text()
 assert 'shouldShowBadgesInfo' in profile_activity
 
+
+# --- тап по бейджам во всех поверхностях (профиль/диалоги/сообщения/шапка/контакты/поиск) ---
+assert 'handleBadgeZoneTouch' in badges and 'installSimpleTextBadgeTap' in badges
+assert 'UserIdSupplier' in badges
+simple_text_view = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java').read_text()
+assert 'getRightDrawable2Bounds' in simple_text_view
+orig_name = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramOriginalName.java').read_text()
+assert 'interface TapHandler' in orig_name
+ui = root / 'TMessagesProj/src/main/java/org/telegram/ui'
+for rel in ('Cells/DialogCell.java', 'Cells/ChatMessageCell.java', 'Cells/ProfileSearchCell.java'):
+    assert 'handleBadgeZoneTouch' in (ui / rel).read_text(), rel
+for rel in ('Cells/UserCell.java', 'Components/ChatAvatarContainer.java'):
+    assert 'installSimpleTextBadgeTap' in (ui / rel).read_text(), rel
+assert 'getRightDrawable2Bounds' in profile_activity
+# прежний баг: отдельный setOnTouchListener в updateProfileData затирал OriginalName.attach
+assert 'showBadgesInfoSheet(ProfileActivity.this, user.id)' not in profile_activity
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

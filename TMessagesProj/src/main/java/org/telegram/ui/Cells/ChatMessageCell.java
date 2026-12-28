@@ -1947,6 +1947,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     OldVideoPlayerRewinder videoPlayerRewinder;
 
     Theme.ResourcesProvider resourcesProvider;
+
+    // [Pengram] зона бейджей отправителя из последнего onDraw — для тапа по бейджам в сообщениях
+    private float pengramBadgeLeft = -1;
+    private float pengramBadgeTop = -1;
+    private float pengramBadgeRight = -1;
+    private float pengramBadgeBottom = -1;
     private final boolean canDrawBackgroundInParent;
     ChatMessageSharedResources sharedResources;
 
@@ -1970,6 +1976,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         setClipChildren(false);
         setClipToPadding(false);
+        // [Pengram] тап по бейджам отправителя открывает их лист (вне зоны — штатная логика)
+        setOnTouchListener((v, event) -> org.telegram.messenger.PengramBadges.handleBadgeZoneTouch(v, event, currentUser != null ? currentUser.id : 0, resourcesProvider, pengramBadgeLeft, pengramBadgeTop, pengramBadgeRight, pengramBadgeBottom));
 
         backgroundDrawable = new MessageBackgroundDrawable(this);
         avatarImage = new ImageReceiver();
@@ -19452,11 +19460,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             // [Pengram] серверные бейджи отправителя — после статус-иконки имени
             if (currentUser != null && (viaNameWidth <= 0 || currentNameStatusDrawable != null)) {
                 final int badgeHeight = dp(16);
+                pengramBadgeLeft = -1;
+                pengramBadgeRight = -1;
                 if (org.telegram.messenger.PengramBadges.hasBadges(currentUser.id)) {
                     final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
                     final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
                     final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
-                    org.telegram.messenger.PengramBadges.drawBadges(canvas, currentUser.id, badgeX, badgeY, badgeHeight);
+                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadges(canvas, currentUser.id, badgeX, badgeY, badgeHeight);
+                    pengramBadgeLeft = badgeX;
+                    pengramBadgeTop = badgeY;
+                    pengramBadgeRight = badgeX + badgeWidth;
+                    pengramBadgeBottom = badgeY + badgeHeight;
                 }
             }
 

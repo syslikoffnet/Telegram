@@ -6099,7 +6099,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setFocusable(true);
         nameTextView.setEllipsizeByGradient(true);
         // Pengram: жест по имени показывает настоящее имя контакта в Telegram
-        org.telegram.messenger.PengramOriginalName.attach(nameTextView, this::pengramToggleOriginalName);
+        org.telegram.messenger.PengramOriginalName.attach(nameTextView, this::pengramToggleOriginalName, (v, event) -> {
+            // [Pengram] тап именно по бейджам открывает их лист; тап по тексту
+            // имени и свайп по-прежнему переключают оригинальное имя
+            final Rect bounds = nameTextView.getRightDrawable2Bounds();
+            if (userId <= 0 || bounds == null || !org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(userId)) {
+                return false;
+            }
+            final float x = event.getX();
+            final float y = event.getY();
+            if (x < bounds.left - dp(6) || x > bounds.right + dp(6) || y < bounds.top - dp(6) || y > bounds.bottom + dp(6)) {
+                return false;
+            }
+            org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, userId);
+            return true;
+        });
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
         onlineTextView = new AnimatedClickableSmallTextView(context) {
@@ -12942,14 +12956,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(null, user.id, dp(20)));
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
-                // [Pengram] тап по имени с бейджами/титулом открывает подробности (менеджерам — управление)
-                nameTextView.setOnTouchListener((v, event) -> {
-                    if (event.getAction() == MotionEvent.ACTION_UP && user != null && org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(user.id)) {
-                        org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, user.id);
-                        return true;
-                    }
-                    return false;
-                });
+                // [Pengram] тап по бейджам обрабатывает PengramOriginalName.attach при создании шапки:
+                // отдельный setOnTouchListener здесь затирал бы жесты оригинального имени
                 if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(emojiStatus, true, true));

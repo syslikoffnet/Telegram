@@ -562,6 +562,11 @@ public final class PengramOriginalName {
         }
     }
 
+    /** Перехватчик одиночного тапа: вернуть true — тап обработан, toggle не выполняется. */
+    public interface TapHandler {
+        boolean onTap(View view, MotionEvent event);
+    }
+
     /**
      * Повесить жест (нажатие и/или горизонтальный свайп) на имя в профиле.
      *
@@ -569,7 +574,12 @@ public final class PengramOriginalName {
      * выключена, касание пропускается дальше. Правый значок эмодзи-статуса
      * {@code SimpleTextView} продолжает обрабатываться штатно.
      */
+
     public static void attach(View view, Runnable onToggle) {
+        attach(view, onToggle, null);
+    }
+
+    public static void attach(View view, Runnable onToggle, final TapHandler tapHandler) {
         if (view == null || onToggle == null) {
             return;
         }
@@ -584,6 +594,9 @@ public final class PengramOriginalName {
 
             @Override
             public boolean onSingleTapUp(MotionEvent e) {
+                if (tapHandler != null && tapHandler.onTap(view, e)) {
+                    return true;
+                }
                 if (!tapEnabled() || state[0]) {
                     return false;
                 }
@@ -611,7 +624,7 @@ public final class PengramOriginalName {
         });
         detector.setIsLongpressEnabled(false);
         view.setOnTouchListener((v, event) -> {
-            if (!enabled() || v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.15f) {
+            if ((tapHandler == null && !enabled()) || v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.15f) {
                 return false;
             }
             final int action = event.getActionMasked();

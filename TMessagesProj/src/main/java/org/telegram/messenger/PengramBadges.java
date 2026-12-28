@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -26,6 +27,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.SimpleTextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -43,6 +45,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -321,18 +324,18 @@ public final class PengramBadges {
         }
     }
 
-    private static TextView sheetText(Context context, BaseFragment fragment, String text, int sizeSp, int colorKey, boolean bold) {
+    private static TextView sheetText(Context context, Theme.ResourcesProvider provider, String text, int sizeSp, int colorKey, boolean bold) {
         final TextView view = new TextView(context);
         view.setText(text);
         view.setTextSize(sizeSp);
         if (bold) {
             view.setTypeface(Typeface.DEFAULT_BOLD);
         }
-        view.setTextColor(Theme.getColor(colorKey, fragment.getResourceProvider()));
+        view.setTextColor(Theme.getColor(colorKey, provider));
         return view;
     }
 
-    private static LinearLayout badgeRow(Context context, BaseFragment fragment, BadgeDef def, String name, String subtitle, boolean granted, boolean clickable, Runnable onClick) {
+    private static LinearLayout badgeRow(Context context, Theme.ResourcesProvider provider, BadgeDef def, String name, String subtitle, boolean granted, boolean clickable, Runnable onClick) {
         final LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -353,16 +356,16 @@ public final class PengramBadges {
 
         final LinearLayout texts = new LinearLayout(context);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(sheetText(context, fragment, name, 16, Theme.key_windowBackgroundWhiteBlackText, false));
+        texts.addView(sheetText(context, provider, name, 16, Theme.key_windowBackgroundWhiteBlackText, false));
         if (!TextUtils.isEmpty(subtitle)) {
-            texts.addView(sheetText(context, fragment, subtitle, 13, Theme.key_windowBackgroundWhiteGrayText2, false));
+            texts.addView(sheetText(context, provider, subtitle, 13, Theme.key_windowBackgroundWhiteGrayText2, false));
         }
         final LinearLayout.LayoutParams textsParams = new LinearLayout.LayoutParams(
                 0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         row.addView(texts, textsParams);
 
         if (clickable) {
-            final TextView state = sheetText(context, fragment, granted ? "✓" : "+",
+            final TextView state = sheetText(context, provider, granted ? "✓" : "+",
                     20, Theme.key_windowBackgroundWhiteGrayText2, true);
             state.setTextColor(granted ? 0xFF2ECC71 : state.getCurrentTextColor());
             row.addView(state);
@@ -377,7 +380,10 @@ public final class PengramBadges {
      * (бот сам проверяет, что отправитель — админ).
      */
     public static void showBadgesInfoSheet(BaseFragment fragment, long targetUserId) {
-        final Context context = fragment.getContext();
+        showBadgesInfoSheet(fragment.getContext(), fragment.getResourceProvider(), targetUserId);
+    }
+
+    public static void showBadgesInfoSheet(Context context, Theme.ResourcesProvider provider, long targetUserId) {
         if (context == null) {
             return;
         }
@@ -390,12 +396,12 @@ public final class PengramBadges {
         final int pad = AndroidUtilities.dp(20);
         root.setPadding(pad, AndroidUtilities.dp(18), pad, AndroidUtilities.dp(14));
 
-        final TextView header = sheetText(context, fragment,
+        final TextView header = sheetText(context, provider,
                 manageable ? "Управление бейджами" : (own ? "Мои бейджи" : "Бейджи пользователя"),
                 18, Theme.key_windowBackgroundWhiteBlackText, true);
         root.addView(header);
         if (manageable) {
-            final TextView hint = sheetText(context, fragment,
+            final TextView hint = sheetText(context, provider,
                     "Нажмите, чтобы выдать или снять бейдж — выполнит бот @" + botUsername,
                     13, Theme.key_windowBackgroundWhiteGrayText2, false);
             hint.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(6));
@@ -406,7 +412,7 @@ public final class PengramBadges {
 
         final ProfileExtra extra = profilesExtra.get(targetUserId);
         if (extra != null && extra.titleDef != null) {
-            root.addView(badgeRow(context, fragment, extra.titleDef, extra.title, "Кастомный титул", true, false, () -> {}));
+            root.addView(badgeRow(context, provider, extra.titleDef, extra.title, "Кастомный титул", true, false, () -> {}));
         }
         final List<BadgeDef> ownBadges = getBadges(targetUserId);
         final ArrayList<BadgeDef> catalog = new ArrayList<>(catalogMap.values());
@@ -415,7 +421,7 @@ public final class PengramBadges {
         if (manageable) {
             for (final BadgeDef def : catalog) {
                 final boolean granted = ownBadges.contains(def);
-                root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, granted, true, () -> {
+                root.addView(badgeRow(context, provider, def, def.displayName(), def.desc, granted, true, () -> {
                     if (sheetHolder[0] != null) {
                         sheetHolder[0].dismiss();
                     }
@@ -424,27 +430,81 @@ public final class PengramBadges {
             }
         } else {
             for (final BadgeDef def : ownBadges) {
-                root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, true, false, () -> {}));
+                root.addView(badgeRow(context, provider, def, def.displayName(), def.desc, true, false, () -> {}));
             }
             if (ownBadges.isEmpty() && extra == null) {
-                root.addView(sheetText(context, fragment, "Бейджей нет.", 14, Theme.key_windowBackgroundWhiteGrayText2, false));
+                root.addView(sheetText(context, provider, "Бейджей нет.", 14, Theme.key_windowBackgroundWhiteGrayText2, false));
             }
             if (own && !catalog.isEmpty()) {
-                final TextView allHeader = sheetText(context, fragment, "Все бейджи каталога",
+                final TextView allHeader = sheetText(context, provider, "Все бейджи каталога",
                         14, Theme.key_windowBackgroundWhiteGrayText2, true);
                 allHeader.setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(2));
                 root.addView(allHeader);
                 for (final BadgeDef def : catalog) {
-                    root.addView(badgeRow(context, fragment, def, def.displayName(), def.desc, ownBadges.contains(def), false, () -> {}));
+                    root.addView(badgeRow(context, provider, def, def.displayName(), def.desc, ownBadges.contains(def), false, () -> {}));
                 }
             }
         }
 
-        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, fragment.getResourceProvider());
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, provider);
         builder.setCustomView(root);
         final BottomSheet sheet = builder.create();
         sheetHolder[0] = sheet;
         sheet.show();
+    }
+
+    // --- тап по бейджам в любых поверхностях -----------------------------------
+    // ВАЖНО: OnTouchListener обязан вернуть true уже на ACTION_DOWN, иначе
+    // Android не доставит ACTION_UP этому view (жест уйдёт родителю) — именно
+    // поэтому прежний обработчик в профиле молча не срабатывал.
+
+    public interface UserIdSupplier {
+        long getUserId();
+    }
+
+    private static final WeakHashMap<View, Boolean> badgeTapConsumed = new WeakHashMap<>();
+
+    /** Тап внутри зоны бейджей открывает лист бейджей; вне зоны — обычное поведение view. */
+    public static boolean handleBadgeZoneTouch(View view, MotionEvent event, long userId, Theme.ResourcesProvider provider, float left, float top, float right, float bottom) {
+        if (view == null || event == null) {
+            return false;
+        }
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            badgeTapConsumed.remove(view);
+            if (userId <= 0 || left >= right || top >= bottom || !shouldShowBadgesInfo(userId)) {
+                return false;
+            }
+            final int slop = AndroidUtilities.dp(6);
+            final float x = event.getX();
+            final float y = event.getY();
+            if (x >= left - slop && x <= right + slop && y >= top - slop && y <= bottom + slop) {
+                badgeTapConsumed.put(view, Boolean.TRUE);
+                return true;
+            }
+            return false;
+        }
+        if (badgeTapConsumed.remove(view) != null) {
+            if (action == MotionEvent.ACTION_UP) {
+                showBadgesInfoSheet(view.getContext(), provider, userId);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Вешает тап-обработчик на SimpleTextView с бейджами в правом слоте (rd2). */
+    public static void installSimpleTextBadgeTap(SimpleTextView view, UserIdSupplier userIdSupplier, Theme.ResourcesProvider provider) {
+        if (view == null || userIdSupplier == null) {
+            return;
+        }
+        view.setOnTouchListener((v, event) -> {
+            final Rect bounds = view.getRightDrawable2Bounds();
+            if (bounds == null) {
+                return false;
+            }
+            return handleBadgeZoneTouch(v, event, userIdSupplier.getUserId(), provider, bounds.left, bounds.top, bounds.right, bounds.bottom);
+        });
     }
 
     // --- сеть --------------------------------------------------------------

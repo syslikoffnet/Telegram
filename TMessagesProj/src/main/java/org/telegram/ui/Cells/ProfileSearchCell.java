@@ -85,6 +85,12 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
     private AvatarDrawable avatarDrawable;
     private CharSequence subLabel;
     private Theme.ResourcesProvider resourcesProvider;
+
+    // [Pengram] зона бейджей из последнего onDraw — для тапа по бейджам в поиске профилей
+    private float pengramBadgeLeft = -1;
+    private float pengramBadgeTop = -1;
+    private float pengramBadgeRight = -1;
+    private float pengramBadgeBottom = -1;
     private TLRPC.TL_sponsoredPeer ad;
 
     private TLRPC.User user;
@@ -175,6 +181,8 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
 
         statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, dp(20));
         statusDrawable.setCallback(this);
+        // [Pengram] тап по бейджам открывает их лист (вне зоны — штатная логика ячейки)
+        setOnTouchListener((v, event) -> org.telegram.messenger.PengramBadges.handleBadgeZoneTouch(v, event, user != null ? user.id : 0, resourcesProvider, pengramBadgeLeft, pengramBadgeTop, pengramBadgeRight, pengramBadgeBottom));
     }
 
     private boolean allowBotOpenButton;
@@ -1047,6 +1055,8 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             if (user != null) {
                 final int badgeHeight = dp(16);
                 final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(user.id, badgeHeight);
+                pengramBadgeLeft = -1;
+                pengramBadgeRight = -1;
                 if (badgesWidth > 0) {
                     final float badgeY = nameTop + (nameLayout.getHeight() - badgeHeight) / 2f;
                     final float badgeX;
@@ -1061,6 +1071,10 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                                 : (statusDrawable.isEmpty() ? 0 : statusDrawable.getIntrinsicWidth());
                         badgeX = x + slotWidth + dp(4);
                     }
+                    pengramBadgeLeft = badgeX;
+                    pengramBadgeTop = badgeY;
+                    pengramBadgeRight = badgeX + badgesWidth;
+                    pengramBadgeBottom = badgeY + badgeHeight;
                     org.telegram.messenger.PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight);
                 }
             }

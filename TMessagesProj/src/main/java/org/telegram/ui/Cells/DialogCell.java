@@ -752,6 +752,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private final Theme.ResourcesProvider resourcesProvider;
 
+    // [Pengram] зона бейджей из последнего onDraw — для тапа по бейджам в списке диалогов
+    private float pengramBadgeLeft = -1;
+    private float pengramBadgeTop = -1;
+    private float pengramBadgeRight = -1;
+    private float pengramBadgeBottom = -1;
+
     public DialogCell(DialogsActivity fragment, Context context, boolean needCheck, boolean forceThreeLines, int account, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         storyParams.allowLongress = true;
@@ -781,6 +787,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         emojiStatus = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(emojiStatusView, dp(22));
         botVerification = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, dp(17));
         avatarImage.setAllowLoadingOnAttachedOnly(true);
+        // [Pengram] тап по бейджам открывает их лист (вне зоны — штатная логика ячейки)
+        setOnTouchListener((v, event) -> org.telegram.messenger.PengramBadges.handleBadgeZoneTouch(v, event, currentDialogId, resourcesProvider, pengramBadgeLeft, pengramBadgeTop, pengramBadgeRight, pengramBadgeBottom));
     }
 
     @Override
@@ -4737,6 +4745,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (currentDialogId > 0) {
                 final int badgeHeight = dp(16);
                 final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, badgeHeight);
+                pengramBadgeLeft = -1;
+                pengramBadgeRight = -1;
                 if (badgesWidth > 0) {
                     final float badgeY = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 13.5f : 16.5f)
                             - (((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) ? dp(9) : 0)
@@ -4757,6 +4767,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     } else {
                         badgeX = nameMuteLeft + Theme.dialogs_muteDrawable.getIntrinsicWidth() + dp(6);
                     }
+                    pengramBadgeLeft = badgeX;
+                    pengramBadgeTop = badgeY;
+                    pengramBadgeRight = badgeX + badgesWidth;
+                    pengramBadgeBottom = badgeY + badgeHeight;
                     org.telegram.messenger.PengramBadges.drawBadges(canvas, currentDialogId, badgeX, badgeY, badgeHeight);
                 }
             }
