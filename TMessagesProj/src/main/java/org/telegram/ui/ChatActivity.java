@@ -32926,7 +32926,12 @@ public class ChatActivity extends BaseFragment implements
         boolean showSuggestButton = false;
         boolean showSearchButton = chatMode == MODE_DEFAULT && ChatObject.isChannelOrGiga(currentChat);
         boolean showGigaGroupButton = false;
-        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, getDialogId())) {
+        // [Pengram] мёртвую офлайн-плашку показываем только для отозванной сессии
+        // и недоступных групп: обычные "вышел/кикнули" чаты идут штатной веткой
+        // с кнопкой вступления — иначе комментарии под постами канала после
+        // выхода из дискуссионной группы упираются в тупик без возврата.
+        if (org.telegram.messenger.PengramLocalKeep.isOfflineCopyDialog(currentAccount, getDialogId())
+                && (org.telegram.messenger.PengramLocalKeep.isLocalOnly(currentAccount) || org.telegram.messenger.PengramLocalKeep.isUnavailableDialog(currentAccount, getDialogId()))) {
             // Revoked account: keep the conversation read-only and never queue sends.
             if (bottomOverlayStartButton != null) {
                 bottomOverlayStartButton.setVisibility(View.INVISIBLE);
@@ -35128,6 +35133,8 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.PengramCrashReport.logEvent("открыт диалог " + dialog_id);
         org.telegram.ui.Components.PengramGlassSkin.register(pengramGlassRefresh);
         super.onResume();
+        // [Pengram] бейджи: лёгкая проверка свежести при входе в чат
+        org.telegram.messenger.PengramBadges.maybeRefresh();
         checkShowBlur(false);
         pengramCheckMarksSettings();
         pengramCheckChatMenuSettings();

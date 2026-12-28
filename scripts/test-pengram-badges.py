@@ -196,5 +196,14 @@ assert 'getRightDrawable2Bounds' in profile_activity
 # прежний баг: отдельный setOnTouchListener в updateProfileData затирал OriginalName.attach
 assert 'showBadgesInfoSheet(ProfileActivity.this, user.id)' not in profile_activity
 
+
+# --- бейджи: GitHub первым (канал не блокирует свежий файл), watchdog фетча ---
+assert 'if (!fetchFromGitHub() && !fetchFromChannel())' in badges
+assert 'FETCH_STUCK_MS' in badges
+chat_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text()
+assert 'PengramBadges.maybeRefresh()' in chat_activity
+# офлайн-копия: мёртвая плашка только для localOnly/unavailable, "вышел" — штатный Join
+assert 'isLocalOnly(currentAccount) || org.telegram.messenger.PengramLocalKeep.isUnavailableDialog' in chat_activity
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

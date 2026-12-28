@@ -94,6 +94,7 @@ public final class PengramBadges {
     private static final String STORAGE_PUBLIC_KEY = "pengramBadgesPublicKey";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
     private static final long MIN_REFRESH_INTERVAL_MS = 60_000L;
+    private static final long FETCH_STUCK_MS = 45_000L;
     private static final int MAX_PAYLOAD = 512 * 1024;
 
     public static class BadgeDef {
@@ -151,6 +152,7 @@ public final class PengramBadges {
     /** Username бота управления из payload (без @), "" если не задан. */
     private static volatile String botUsername = "";
     private static final AtomicBoolean fetching = new AtomicBoolean(false);
+    private static volatile long fetchStartedAt;
     private static final Map<String, Drawable> chipCache = new HashMap<>();
 
     private PengramBadges() {
@@ -510,12 +512,24 @@ public final class PengramBadges {
     // --- сеть --------------------------------------------------------------
 
     public static void refreshAsync() {
+        final long now = System.currentTimeMillis();
         if (!fetching.compareAndSet(false, true)) {
-            return;
+            if (now - fetchStartedAt < FETCH_STUCK_MS) {
+                return;
+            }
+            // Предыдущий фетч завис дольше разумного (канал может не отвечать
+            // минутами): не даём одному плохому запуску убить обновления
+            // бейджей до полного рестарта приложения.
+            fetchStartedAt = now;
+        } else {
+            fetchStartedAt = now;
         }
         final Thread thread = new Thread(() -> {
             try {
-                if (!fetchFromChannel() && !fetchFromGitHub()) {
+                // GitHub — живой транспорт, пробуем первым. Канал идёт только
+                // запасным: его старый payload (от бота) совпадает по lastKey
+                // и навсегда отвечает "актуально", блокируя свежий файл.
+                if (!fetchFromGitHub() && !fetchFromChannel()) {
                     fetchFromHttp();
                 }
             } catch (Exception e) {
