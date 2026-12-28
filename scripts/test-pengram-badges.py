@@ -216,5 +216,9 @@ assert '-currentChat.id' in chat_activity
 
 assert 'installSimpleTextBadgeTap(nameTextView, () -> dialogId' in (ui / 'Cells/UserCell.java').read_text()
 
+# --- баланс листа: без заглушек, about вместо перечисления каталога ---
+assert 'Бейджей нет' not in badges
+assert 'extra.about' in badges and '"about"' in server_py
+
 print('pengram badges: server profiles API + client chips in dialogs/messages/'
       'header/profile/members/search: OK')

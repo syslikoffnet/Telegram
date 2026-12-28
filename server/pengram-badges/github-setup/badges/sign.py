@@ -31,7 +31,7 @@ def public_payload(data):
     admin_ids = {int(x) for x in data.get("admins", [])}
     profiles = []
     for p in data.get("profiles", []):
-        if not (p.get("badges") or p.get("title") or p.get("verified")):
+        if not (p.get("badges") or p.get("title") or p.get("verified") or p.get("about")):
             continue
         entry = {"userId": p["userId"], "badges": list(p.get("badges", []))}
         if p.get("title"):
@@ -42,6 +42,8 @@ def public_payload(data):
                 entry["titleColor2"] = p["titleColor2"]
         if p.get("verified") and int(p.get("userId", 0)) in admin_ids:
             entry["verified"] = True
+        if p.get("about"):
+            entry["about"] = p["about"]
         profiles.append(entry)
     return {
         "version": data.get("version", 1),

@@ -136,11 +136,13 @@ public final class PengramBadges {
         final boolean verified;
         final BadgeDef titleDef;
         final String title;
+        final String about;
 
-        ProfileExtra(boolean verified, BadgeDef titleDef) {
+        ProfileExtra(boolean verified, BadgeDef titleDef, String about) {
             this.verified = verified;
             this.titleDef = titleDef;
             this.title = titleDef != null ? titleDef.text : null;
+            this.about = about;
         }
     }
 
@@ -392,6 +394,14 @@ public final class PengramBadges {
         final long viewerId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         final boolean manageable = isBadgeManager(viewerId) && targetUserId != viewerId && !TextUtils.isEmpty(botUsername);
         final boolean own = targetUserId == viewerId;
+        final ProfileExtra extra = profilesExtra.get(targetUserId);
+        final List<BadgeDef> ownBadges = getBadges(targetUserId);
+        final boolean hasAbout = extra != null && !TextUtils.isEmpty(extra.about);
+        final boolean hasAnything = !ownBadges.isEmpty() || (extra != null && (extra.titleDef != null || extra.verified || hasAbout));
+        if (!manageable && !own && !hasAnything) {
+            // Нечего показывать — лист не открываем вовсе (без заглушки "бейджей нет")
+            return;
+        }
 
         final LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -412,11 +422,14 @@ public final class PengramBadges {
 
         final BottomSheet[] sheetHolder = new BottomSheet[1];
 
-        final ProfileExtra extra = profilesExtra.get(targetUserId);
+        if (hasAbout) {
+            final TextView about = sheetText(context, provider, extra.about, 14, Theme.key_windowBackgroundWhiteGrayText2, false);
+            about.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(8));
+            root.addView(about);
+        }
         if (extra != null && extra.titleDef != null) {
             root.addView(badgeRow(context, provider, extra.titleDef, extra.title, "Кастомный титул", true, false, () -> {}));
         }
-        final List<BadgeDef> ownBadges = getBadges(targetUserId);
         final ArrayList<BadgeDef> catalog = new ArrayList<>(catalogMap.values());
         catalog.sort((a, b) -> a.id.compareTo(b.id));
 
@@ -434,10 +447,8 @@ public final class PengramBadges {
             for (final BadgeDef def : ownBadges) {
                 root.addView(badgeRow(context, provider, def, def.displayName(), def.desc, true, false, () -> {}));
             }
-            if (ownBadges.isEmpty() && extra == null) {
-                root.addView(sheetText(context, provider, "Бейджей нет.", 14, Theme.key_windowBackgroundWhiteGrayText2, false));
-            }
-            if (own && !catalog.isEmpty()) {
+            // Свой профиль с описанием (about) каталог целиком не перечисляем — он там не нужен
+            if (own && !catalog.isEmpty() && !hasAbout) {
                 final TextView allHeader = sheetText(context, provider, "Все бейджи каталога",
                         14, Theme.key_windowBackgroundWhiteGrayText2, true);
                 allHeader.setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(2));
@@ -918,9 +929,10 @@ public final class PengramBadges {
                         map.put(userId, Collections.unmodifiableList(defs));
                     }
                     final String title = entry.optString("title", "");
+                    final String about = entry.optString("about", "");
                     // [Pengram] verified-печать — только админам payload: престиж одного человека
                     final boolean verified = entry.optBoolean("verified", false) && mgrs.contains(userId);
-                    if (!TextUtils.isEmpty(title) || verified) {
+                    if (!TextUtils.isEmpty(title) || verified || !TextUtils.isEmpty(about)) {
                         BadgeDef titleDef = null;
                         if (!TextUtils.isEmpty(title)) {
                             final String titleColor = entry.optString("titleColor", "");
@@ -939,7 +951,7 @@ public final class PengramBadges {
                             }
                             titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", c1, c2);
                         }
-                        extraMap.put(userId, new ProfileExtra(verified, titleDef));
+                        extraMap.put(userId, new ProfileExtra(verified, titleDef, about));
                     }
                 }
             }
