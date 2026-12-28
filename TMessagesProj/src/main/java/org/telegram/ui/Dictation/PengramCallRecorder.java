@@ -1518,13 +1518,16 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
                     return out;
                 }
             } catch (Exception e) {
-                FileLog.e("PengramCallRecorder encode", e);
+                FileLog.e("PengramCallRecorder encode fmt=" + attempt, e);
             }
             try {
                 out.delete();
             } catch (Exception ignore) {
             }
         }
+        // Оба кодека не дали валидный файл на этом устройстве — WAV лишь
+        // последний резерв; причина видна в логе выше (fmt=...).
+        FileLog.e("PengramCallRecorder: WAV fallback for " + base);
         final File wav = new File(dir, base + ".wav");
         if (voice == null) {
             renderMix(session, wav);
@@ -1537,9 +1540,35 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         return wav;
     }
 
+    private static boolean hasKnownAudioHeader(File file) {
+        // RIFF/WAVE, OggS или MP4 ftyp в начале файла: свои же кодеры пишут
+        // эти сигнатуры — им доверяем даже там, где MediaMetadataRetriever
+        // конкретного устройства Ogg/Opus не разбирает (частая причина
+        // ложного отбраковывания валидного Opus и ската в WAV-фолбэк).
+        try (InputStream in = new FileInputStream(file)) {
+            final byte[] h = new byte[12];
+            if (in.read(h) < 8) {
+                return false;
+            }
+            if (h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+                    && h[8] == 'W' && h[9] == 'A' && h[10] == 'V' && h[11] == 'E') {
+                return true;
+            }
+            if (h[0] == 'O' && h[1] == 'g' && h[2] == 'g' && h[3] == 'S') {
+                return true;
+            }
+            return h[4] == 'f' && h[5] == 't' && h[6] == 'y' && h[7] == 'p';
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
     private static boolean isPlayableAudio(File file) {
         if (file == null || !file.isFile() || file.length() <= 64) {
             return false;
+        }
+        if (hasKnownAudioHeader(file)) {
+            return true;
         }
         MediaMetadataRetriever retriever = null;
         try {

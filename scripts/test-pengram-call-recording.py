@@ -261,6 +261,7 @@ check("79 ogg granules monotonic + config buffers skipped",
 check("80 playable validation gates every send file",
       "private static boolean isPlayableAudio(File file)" in REC
       and "MediaMetadataRetriever.METADATA_KEY_DURATION" in REC
+      and "hasKnownAudioHeader" in REC
       and REC.count("isPlayableAudio(out)") >= 2)
 check("81 bundle export is one lossless zip",
       "public static File renderBundleFile(Context context, SessionInfo session)" in REC
