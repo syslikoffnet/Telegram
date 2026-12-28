@@ -12,6 +12,8 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.Base64;
 
+import org.telegram.tgnet.TLRPC;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
