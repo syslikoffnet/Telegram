@@ -707,7 +707,8 @@ public class PengramHistory extends SQLiteOpenHelper {
             // Pengram: свой хвост с attachPath. Штатный readAttachPath для входящих
             // сообщений путь не читает вообще — без хвоста снапшот терял файл.
             buffer.writeString(message.attachPath == null ? "" : message.attachPath);
-            final byte[] bytes = new byte[buffer.limit()];
+            final int writtenLength = buffer.position();
+            final byte[] bytes = new byte[writtenLength];
             buffer.position(0);
             buffer.readBytes(bytes, false);
             buffer.reuse();
@@ -724,7 +725,186 @@ public class PengramHistory extends SQLiteOpenHelper {
 
     /** Deserialise against the specified account, even if the user switches accounts mid-export. */
     public static TLRPC.Message deserialize(byte[] stored, int account) {
-        return deserializeUnpacked(unpack(stored), account);
+        try {
+            return deserializeUnpacked(unpack(stored), account);
+        } catch (CorruptSnapshotException e) {
+            return null;
+        }
+    }
+
+    /** Битый снимок: чтение вышло за конец буфера. Штатный NativeByteBuffer с
+     *  exception=false на ошибке возвращает 0/"" и СБРАСЫВАЕТ позицию назад —
+     *  любой цикл поверх таких чтений крутится вечно на одном месте. */
+    private static final class CorruptSnapshotException extends RuntimeException {
+        CorruptSnapshotException(String message) {
+            super(message);
+        }
+        CorruptSnapshotException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** Строгий буфер для снапшотов: любое чтение за границей — CorruptSnapshotException. */
+    private static final class GuardedNativeByteBuffer extends org.telegram.tgnet.NativeByteBuffer {
+        GuardedNativeByteBuffer(int size) throws Exception {
+            super(size);
+        }
+
+        private void requireRemaining(int count) {
+            if (count < 0 || remaining() < count) {
+                throw new CorruptSnapshotException("read past end: need " + count + " have " + remaining());
+            }
+        }
+
+        @Override
+        public byte readByte(boolean exception) {
+            requireRemaining(1);
+            return super.readByte(true);
+        }
+
+        @Override
+        public int readInt32(boolean exception) {
+            requireRemaining(4);
+            return super.readInt32(true);
+        }
+
+        @Override
+        public long readInt64(boolean exception) {
+            requireRemaining(8);
+            return super.readInt64(true);
+        }
+
+        @Override
+        public float readFloat(boolean exception) {
+            requireRemaining(4);
+            return super.readFloat(true);
+        }
+
+        @Override
+        public boolean readBool(boolean exception) {
+            final int constructor = readInt32(true);
+            if (constructor == 0x997275b5) {
+                return true;
+            } else if (constructor == 0xbc799737) {
+                return false;
+            }
+            throw new CorruptSnapshotException("not a bool: " + constructor);
+        }
+
+        @Override
+        public double readDouble(boolean exception) {
+            requireRemaining(8);
+            return super.readDouble(true);
+        }
+
+        @Override
+        public void readBytes(byte[] b, boolean exception) {
+            requireRemaining(b.length);
+            super.readBytes(b, true);
+        }
+
+        @Override
+        public void readBytes(byte[] b, int offset, int count, boolean exception) {
+            requireRemaining(count);
+            super.readBytes(b, offset, count, true);
+        }
+
+        @Override
+        public byte[] readData(int count, boolean exception) {
+            requireRemaining(count);
+            return super.readData(count, true);
+        }
+
+        @Override
+        public String readString(boolean exception) {
+            return new String(readStringBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+
+        @Override
+        public byte[] readByteArray(boolean exception) {
+            return readStringBytes();
+        }
+
+        @Override
+        public org.telegram.tgnet.NativeByteBuffer readByteBuffer(boolean exception) {
+            final byte[] bytes = readStringBytes();
+            try {
+                final org.telegram.tgnet.NativeByteBuffer b = new org.telegram.tgnet.NativeByteBuffer(bytes.length);
+                if (bytes.length > 0) {
+                    b.writeBytes(bytes);
+                }
+                b.position(0);
+                return b;
+            } catch (Exception e) {
+                throw new CorruptSnapshotException("bytebuffer", e);
+            }
+        }
+
+        @Override
+        public void skip(int count) {
+            requireRemaining(count);
+            position(getPosition() + count);
+        }
+
+        private byte[] readStringBytes() {
+            requireRemaining(1);
+            int sl = 1;
+            int l = super.readByte(true) & 0xff;
+            if (l >= 254) {
+                requireRemaining(3);
+                l = (super.readByte(true) & 0xff)
+                        | ((super.readByte(true) & 0xff) << 8)
+                        | ((super.readByte(true) & 0xff) << 16);
+                sl = 4;
+            }
+            if (l < 0 || l > remaining()) {
+                throw new CorruptSnapshotException("string size " + l + " remaining " + remaining());
+            }
+            final byte[] b = new byte[l];
+            if (l > 0) {
+                super.readBytes(b, true);
+            }
+            final int pad = (4 - ((l + sl) % 4)) % 4;
+            if (pad > 0) {
+                requireRemaining(pad);
+                for (int i = 0; i < pad; i++) {
+                    super.readByte(true);
+                }
+            }
+            return b;
+        }
+    }
+
+    /** Снимки, признанные битыми в этом процессе: повторный разбор не нужен. */
+    private static final java.util.Set<String> badSnapshots =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** Битый blob не воскрешаем повторно: обнуляем data (текстовая строка для
+     *  экрана удалёнок остаётся), чтобы вход в чат больше на нём не зависал. */
+    private static void quarantineCorruptSnapshot(int account, long dialogId, int messageId, int length) {
+        try {
+            if (!badSnapshots.add(pendingKey(account, dialogId, messageId))) {
+                return;
+            }
+        } catch (Throwable ignore) {
+            return;
+        }
+        try {
+            PengramCrashReport.breadcrumb("snapshot corrupt quarantined dialog=" + dialogId
+                    + " msg=" + messageId + " len=" + length);
+        } catch (Throwable ignore) {
+        }
+        executor.execute(() -> {
+            try {
+                final PengramHistory history = getInstance();
+                if (history != null) {
+                    history.getWritableDatabase().execSQL(
+                            "UPDATE " + TABLE + " SET data = NULL WHERE account = ? AND dialog_id = ? AND message_id = ?",
+                            new Object[]{account, dialogId, messageId});
+                }
+            } catch (Throwable ignore) {
+            }
+        });
     }
 
     private static TLRPC.Message deserializeUnpacked(byte[] data, int account) {
@@ -733,7 +913,7 @@ public class PengramHistory extends SQLiteOpenHelper {
         }
         org.telegram.tgnet.NativeByteBuffer buffer = null;
         try {
-            buffer = new org.telegram.tgnet.NativeByteBuffer(data.length);
+            buffer = new GuardedNativeByteBuffer(data.length);
             buffer.writeBytes(data);
             buffer.position(0);
             TLRPC.Message message = TLRPC.Message.TLdeserialize(buffer, buffer.readInt32(false), false);
@@ -745,7 +925,13 @@ public class PengramHistory extends SQLiteOpenHelper {
                 // настоящим путём файла, хуже от неё не станет.
                 try {
                     String savedAttach = null;
+                    int pengramTailPos = -1;
                     while (buffer.remaining() > 0) {
+                        final int pengramPos = buffer.getPosition();
+                        if (pengramPos == pengramTailPos) {
+                            break;
+                        }
+                        pengramTailPos = pengramPos;
                         final String candidate = buffer.readString(false);
                         if (candidate != null && candidate.startsWith("/")) {
                             savedAttach = candidate;
@@ -757,6 +943,8 @@ public class PengramHistory extends SQLiteOpenHelper {
                 } catch (Throwable ignore) {}
             }
             return message;
+        } catch (CorruptSnapshotException e) {
+            throw e;
         } catch (Throwable e) {
             FileLog.e(e);
             return null;
@@ -782,6 +970,9 @@ public class PengramHistory extends SQLiteOpenHelper {
         if (stored == null || stored.length == 0) {
             return null;
         }
+        if (badSnapshots.contains(pendingKey(account, dialogId, messageId))) {
+            return null;
+        }
         final String key = account + ":" + dialogId + ":" + messageId + ":" + stored.length + ":" + java.util.Arrays.hashCode(stored);
         byte[] data;
         synchronized (snapshotBytesCache) {
@@ -801,7 +992,18 @@ public class PengramHistory extends SQLiteOpenHelper {
                 }
             }
         }
-        return deserializeUnpacked(data, account);
+        try {
+            return deserializeUnpacked(data, account);
+        } catch (CorruptSnapshotException e) {
+            synchronized (snapshotBytesCache) {
+                final byte[] removed = snapshotBytesCache.remove(key);
+                if (removed != null) {
+                    snapshotBytesCacheSize -= removed.length;
+                }
+            }
+            quarantineCorruptSnapshot(account, dialogId, messageId, stored.length);
+            return null;
+        }
     }
 
     // ------------------------------------------------- сжатие записей
