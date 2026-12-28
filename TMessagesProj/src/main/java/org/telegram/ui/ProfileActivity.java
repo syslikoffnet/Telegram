@@ -12929,14 +12929,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
                 nameTextView.setRightDrawableOutside(false);
+                // [Pengram] серверные бейджи профиля следом за scam/verified
                 if (user.scam || user.fake) {
-                    nameTextView.setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(getScamDrawable(user.scam ? 0 : 1), user.id, dp(20)));
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
                 } else if (user.verified) {
-                    nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(getVerifiedCrossfadeDrawable(), user.id, dp(20)));
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
                 } else {
-                    nameTextView.setRightDrawable2(null);
+                    nameTextView.setRightDrawable2(org.telegram.messenger.PengramBadges.createComposite(null, user.id, dp(20)));
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
                 if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {

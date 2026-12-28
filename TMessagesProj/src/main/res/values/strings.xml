@@ -12217,6 +12217,9 @@
     <string name="PengramLocalKeepLeftChatsInfo">After a kick or leaving, the chat stays in the list and opens read-only with everything already downloaded. A full copy is also saved to Pengram\'s own storage, so the history survives even a Telegram cache clear. Turn off if you want removed chats to disappear as usual.</string>
     <string name="PengramLocalKeepUnavailableChats">Unavailable groups stay openable</string>
     <string name="PengramLocalKeepUnavailableChatsInfo">Groups Telegram marks unavailable (“this group is no longer accessible”, rules violation) stay in the list and open read-only from the local cache instead of showing the dead-end alert. Turn off for the stock behaviour.</string>
+    <string name="PengramBadgesHeader">Profile badges</string>
+    <string name="PengramBadges">Show server badges next to names</string>
+    <string name="PengramBadgesInfo">Badges assigned on the Pengram server are drawn next to the user\'s name in the chat list, messages, chat header, profiles and search. The list is fetched in the background and cached on the device; nothing is sent to the server except the fetch itself.</string>
     <string name="PengramOfflineCopy">Offline copy · read only</string>
     <string name="PengramMentionsHeader">Mentions</string>
     <string name="PengramMentionName">Mention by name on long press</string>

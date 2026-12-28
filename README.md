@@ -580,9 +580,10 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
 
 - **Ядро и настройки**: `PengramConfig` — все настройки и ключи; `PengramSettingsActivity` —
   экран настроек с разделами и превью; `PengramSearchIndex`/`PengramSearchMetadata` —
-  поисковый индекс настроек (502 пункта, генерируется `scripts/gen-search-index.py`);
+  поисковый индекс настроек (506 пунктов, генерируется `scripts/gen-search-index.py`);
   `PengramVersion` — версия сборки; `PengramBackup`/`PengramBackupOpener` — бэкап `.pen`;
-  `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится.
+  `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится;
+  `PengramBadges` — серверные бейджи профиля: список с API (`server/pengram-badges/`, Python stdlib) кэшируется с ETag, бейджи рисуются своими векторными чипсами в списке чатов, сообщениях, заголовке, профиле, участниках и поиске.
 - **Профиль и история**: `PengramHistory` — база удалёнок/изменёнок и сохранение медиа;
   `PengramHistoryActivity` и `PengramHistoryChatActivity` — просмотр списком и «как чат»;
   `PengramSpyAccountStripView` — «уголок» аккаунтов; `PengramProfileHistory`,

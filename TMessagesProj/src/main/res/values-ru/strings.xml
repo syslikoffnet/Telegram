@@ -934,6 +934,9 @@
     <string name="PengramLocalKeepLeftChatsInfo">После кика или ухода чат остаётся в списке и открывается только на чтение — со всем, что уже было скачано. Полная копия дополнительно сохраняется в собственное хранилище Pengram, поэтому история переживёт даже очистку кэша Telegram. Отключите, если хотите, чтобы удалённые чаты исчезали как обычно.</string>
     <string name="PengramLocalKeepUnavailableChats">Недоступные группы остаются открываемыми</string>
     <string name="PengramLocalKeepUnavailableChatsInfo">Группы, которые Telegram объявляет недоступными («эта группа недоступна, так как нарушила правила Telegram»), остаются в списке и открываются только на чтение из локального кэша вместо тупикового алерта. Отключите для стандартного поведения.</string>
+    <string name="PengramBadgesHeader">Бейджи профиля</string>
+    <string name="PengramBadges">Показывать серверные бейджи у имён</string>
+    <string name="PengramBadgesInfo">Бейджи, назначенные на сервере Pengram, рисуются рядом с именем пользователя в списке чатов, сообщениях, заголовке чата, профиле и поиске. Список подгружается в фоне и кэшируется на устройстве; на сервер уходит только сам запрос списка.</string>
     <string name="PengramOfflineCopy">Офлайн-копия · только чтение</string>
     <string name="PengramMentionsHeader">Упоминания</string>
     <string name="PengramMentionName">Упоминать по имени долгим нажатием</string>

@@ -125,6 +125,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public boolean premiumIconHiddable = false;
 
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatusDrawable;
+
+    // [Pengram] серверные бейджи профиля в заголовке чата
+    private long pengramBadgeUserId;
+
+    public void pengramSetBadgeUserId(long userId) {
+        pengramBadgeUserId = userId;
+    }
+
+    private Drawable pengramWrapTopBadge(Drawable drawable) {
+        return org.telegram.messenger.PengramBadges.createComposite(drawable, pengramBadgeUserId, AndroidUtilities.dp(18));
+    }
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerificationDrawable;
 
     protected boolean useAnimatedSubtitle() {
@@ -990,7 +1001,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else {
                 rightDrawable2ContentDescription = null;
             }
-            titleTextView.setRightDrawable2(mutedIcon);
+            titleTextView.setRightDrawable2(pengramWrapTopBadge(mutedIcon));
         }
         checkActionBar(true);
     }
@@ -1022,10 +1033,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (scam || fake || spam) {
             rightDrawableIsScam = true;
             final int type = scam ? ScamDrawable.TYPE_SCAM : fake ? ScamDrawable.TYPE_FAKE : ScamDrawable.TYPE_SPAM;
-            if (!(titleTextView.getRightDrawable2() instanceof ScamDrawable) || ((ScamDrawable) titleTextView.getRightDrawable2()).getType() != type) {
+            final Drawable pengramCurrentTop2 = org.telegram.messenger.PengramBadges.unwrapBase(titleTextView.getRightDrawable2());
+            if (!(pengramCurrentTop2 instanceof ScamDrawable) || ((ScamDrawable) pengramCurrentTop2).getType() != type) {
                 ScamDrawable drawable = new ScamDrawable(11, type);
                 drawable.setColor(getThemedColor(type == ScamDrawable.TYPE_SPAM ? Theme.key_text_RedRegular : Theme.key_actionBarDefaultSubtitle));
-                titleTextView.setRightDrawable2(drawable);
+                titleTextView.setRightDrawable2(pengramWrapTopBadge(drawable));
 //                titleTextView.setRightPadding(0);
                 rightDrawable2ContentDescription = getString(type == ScamDrawable.TYPE_SPAM ? R.string.SpamBadge : R.string.ScamMessage);
                 rightDrawableIsScamOrVerified = true;
@@ -1036,11 +1048,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             verifiedCheck = getResources().getDrawable(R.drawable.verified_check).mutate();
             ThemeBind.drawableColorFilter(this, verifiedCheck, Theme.key_profile_verifiedCheck, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             Drawable verifiedDrawable = new CombinedDrawable(verifiedBackground, verifiedCheck);
-            titleTextView.setRightDrawable2(verifiedDrawable);
+            titleTextView.setRightDrawable2(pengramWrapTopBadge(verifiedDrawable));
             rightDrawableIsScamOrVerified = true;
             rightDrawable2ContentDescription = getString(R.string.AccDescrVerified);
-        } else if (titleTextView.getRightDrawable2() instanceof ScamDrawable) {
-            titleTextView.setRightDrawable2(null);
+        } else {
+            // [Pengram] без scam/verified второй слот — только серверные бейджи
+            titleTextView.setRightDrawable2(pengramWrapTopBadge(null));
             rightDrawableIsScamOrVerified = false;
             rightDrawable2ContentDescription = null;
         }

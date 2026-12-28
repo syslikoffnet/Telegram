@@ -252,6 +252,8 @@ public class ApplicationLoader extends Application {
         }
 
         PengramConfig.init();
+        // Pengram: серверные бейджи — кэш из конфига сразу, сеть в фоне
+        org.telegram.messenger.PengramBadges.init();
         // Pengram: открыть базу архива в фоне на старте — вход в чат и экран
         // удалёнок не должны платить за открытие/миграции на главном потоке
         PengramHistory.warmUp();

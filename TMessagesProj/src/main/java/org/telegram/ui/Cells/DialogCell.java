@@ -2465,6 +2465,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (drawBotVerified) {
             nameWidth -= dp(21);
         }
+        // [Pengram] серверные бейджи профиля: резерв ширины после статус-слота
+        final int pengramBadgeWidth = currentDialogId > 0 ? org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, dp(16)) : 0;
+        if (pengramBadgeWidth > 0) {
+            final int pengramBadgeReserve = pengramBadgeWidth + dp(6);
+            nameWidth -= pengramBadgeReserve;
+            nameAdditionalsForChannelSubscriber += pengramBadgeReserve;
+            if (LocaleController.isRTL) {
+                nameLeft += pengramBadgeReserve;
+            }
+        }
         if (namePaddingEnd > 0) {
             nameWidth -= namePaddingEnd;
             if (LocaleController.isRTL) {
@@ -4721,6 +4731,34 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final ScamDrawable scamDrawable = getScamDrawable(drawScam);
                 setDrawableBounds(scamDrawable, nameMuteLeft, y);
                 scamDrawable.draw(canvas);
+            }
+
+            // [Pengram] серверные бейджи профиля — сразу после статус-слота
+            if (currentDialogId > 0) {
+                final int badgeHeight = dp(16);
+                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, badgeHeight);
+                if (badgesWidth > 0) {
+                    final float badgeY = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 13.5f : 16.5f)
+                            - (((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) ? dp(9) : 0)
+                            + dp(2);
+                    final float badgeX;
+                    if (LocaleController.isRTL) {
+                        int rtlAnchor = nameMuteLeft;
+                        if ((dialogMuted || drawUnmute || dialogMutedProgress > 0) && (drawPremium || drawScam == DRAW_SCAM_SPAM)) {
+                            rtlAnchor = nameMutedIconLeft;
+                        }
+                        badgeX = rtlAnchor - dp(6) - badgesWidth;
+                    } else if (drawVerified) {
+                        badgeX = nameMuteLeft + Theme.dialogs_verifiedDrawable.getIntrinsicWidth() + dp(6);
+                    } else if (drawPremium) {
+                        badgeX = nameMuteLeft + dp(24) + dp(6);
+                    } else if (drawScam != 0) {
+                        badgeX = nameMuteLeft + getScamDrawable(drawScam).getIntrinsicWidth() + dp(6);
+                    } else {
+                        badgeX = nameMuteLeft + Theme.dialogs_muteDrawable.getIntrinsicWidth() + dp(6);
+                    }
+                    org.telegram.messenger.PengramBadges.drawBadges(canvas, currentDialogId, badgeX, badgeY, badgeHeight);
+                }
             }
 
             if (drawReorder || reorderIconProgress != 0) {

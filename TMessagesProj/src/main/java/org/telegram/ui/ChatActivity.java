@@ -23137,6 +23137,8 @@ public class ChatActivity extends BaseFragment implements
         if (avatarContainer == null) {
             return;
         }
+        // [Pengram] серверные бейджи в заголовке — для пользователя диалога
+        avatarContainer.pengramSetBadgeUserId(currentUser != null ? currentUser.id : 0);
         if (chatMode == MODE_SUGGESTIONS && currentChat != null) {
             if (isSubscriberSuggestions) {
                 avatarContainer.setTitle(ForumUtilities.getMonoForumTitle(currentAccount, currentChat), currentChat.scam, currentChat.fake, currentChat.verified, false, null, animated);
@@ -23151,6 +23153,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 } else if (threadMessageId > 0) {
                     final TLRPC.User user = getMessagesController().getUser(threadMessageId);
+                    avatarContainer.pengramSetBadgeUserId(user != null ? user.id : 0);
                     avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))), user.scam, user.fake, user.verified, user.premium, user.emoji_status, animated);
                 } else {
                     TLRPC.Chat chat = getMessagesController().getChat(-threadMessageId);

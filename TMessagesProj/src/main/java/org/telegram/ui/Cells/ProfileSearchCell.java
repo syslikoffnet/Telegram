@@ -637,6 +637,15 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                 nameWidth -= statusDrawable.getIntrinsicWidth();
             }
         }
+        // [Pengram] серверные бейджи профиля в результатах поиска
+        final int pengramBadgeWidth = user != null ? org.telegram.messenger.PengramBadges.getWidthPx(user.id, dp(16)) : 0;
+        if (pengramBadgeWidth > 0) {
+            if (LocaleController.isRTL) {
+                nameLeft += pengramBadgeWidth + dp(4);
+            } else {
+                nameWidth -= pengramBadgeWidth + dp(4);
+            }
+        }
         if (drawSpam) {
             final int w = dp(6) + Theme.dialogs_spamDrawable.getIntrinsicWidth();
             nameWidth -= w;
@@ -1033,6 +1042,27 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                 }
                 setDrawableBounds(spamDrawable, x, nameTop + (nameLayout.getHeight() - spamDrawable.getIntrinsicHeight()) / 2f);
                 spamDrawable.draw(canvas);
+            }
+            // [Pengram] серверные бейджи профиля после статус/спам-маркера
+            if (user != null) {
+                final int badgeHeight = dp(16);
+                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(user.id, badgeHeight);
+                if (badgesWidth > 0) {
+                    final float badgeY = nameTop + (nameLayout.getHeight() - badgeHeight) / 2f;
+                    final float badgeX;
+                    if (LocaleController.isRTL) {
+                        float bx = x - dp(4) - badgesWidth;
+                        if (!drawSpam && statusDrawable.isEmpty()) {
+                            bx += statusDrawable.getIntrinsicWidth();
+                        }
+                        badgeX = bx;
+                    } else {
+                        final int slotWidth = drawSpam ? Theme.dialogs_spamDrawable.getIntrinsicWidth()
+                                : (statusDrawable.isEmpty() ? 0 : statusDrawable.getIntrinsicWidth());
+                        badgeX = x + slotWidth + dp(4);
+                    }
+                    org.telegram.messenger.PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight);
+                }
             }
         }
 

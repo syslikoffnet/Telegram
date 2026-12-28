@@ -1695,6 +1695,11 @@ public class PengramSettingsActivity extends UniversalFragment {
             org.telegram.messenger.NotificationCenter.getGlobalInstance()
                     .postNotificationName(org.telegram.messenger.NotificationCenter.dialogsNeedReload, true);
         }
+        if (org.telegram.messenger.PengramBadges.KEY_ENABLED.equals(key)) {
+            org.telegram.messenger.PengramBadges.refreshAsync();
+            org.telegram.messenger.NotificationCenter.getGlobalInstance()
+                    .postNotificationName(org.telegram.messenger.NotificationCenter.dialogsNeedReload, true);
+        }
         if (key.startsWith("md3")) {
             org.telegram.messenger.PengramMD3.notifyChanged();
             if (key.startsWith("md3Monet")) {
@@ -3450,6 +3455,11 @@ public class PengramSettingsActivity extends UniversalFragment {
                 getString(R.string.PengramLocalKeepLeftChats), getString(R.string.PengramLocalKeepLeftChatsInfo)));
         items.add(checkInfo(org.telegram.messenger.PengramLocalKeep.KEY_UNAVAILABLE_CHATS, true,
                 getString(R.string.PengramLocalKeepUnavailableChats), getString(R.string.PengramLocalKeepUnavailableChatsInfo)));
+
+        // --- серверные бейджи профиля ---------------------------------------
+        items.add(UItem.asHeader(getString(R.string.PengramBadgesHeader)));
+        items.add(checkInfo(org.telegram.messenger.PengramBadges.KEY_ENABLED, true,
+                getString(R.string.PengramBadges), getString(R.string.PengramBadgesInfo)));
 
         items.add(moreButton(GROUP_SPY_ADVANCED, getString(R.string.PengramSpyMore)));
         if (expanded(GROUP_SPY_ADVANCED)) fillHistoryAdvanced(items);

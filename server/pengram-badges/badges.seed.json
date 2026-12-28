@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "updatedAt": 1735689600000,
+  "badges": {
+    "spark":  { "icon": "spark",  "color": "#7C5CFF", "color2": "#38BDF8" },
+    "gem":    { "icon": "gem",    "color": "#22D3EE", "color2": "#818CF8" },
+    "shield": { "icon": "shield", "color": "#34D399", "color2": "#10B981" },
+    "crown":  { "icon": "crown",  "color": "#FACC15", "color2": "#F59E0B" },
+    "bolt":   { "icon": "bolt",   "color": "#FB923C", "color2": "#EF4444" }
+  },
+  "profiles": [],
+  "deleted": []
+}
