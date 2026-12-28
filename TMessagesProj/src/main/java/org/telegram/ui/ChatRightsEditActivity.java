@@ -130,6 +130,7 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
     private String currentBannedRights = "";
     private String currentRank;
     private String initialRank;
+    private TLRPC.TL_chatAdminRights initialAdminRights;
     private boolean currentUserIsBotGuard;
 
     private int rowCount;
@@ -334,6 +335,10 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
                     asAdminT = asAdmin ? 1 : 0;
                     initialIsSet = false;
                 }
+            }
+
+            if (initialAsAdmin && adminRights != null) {
+                initialAdminRights = copyAdminRights(adminRights);
             }
 
             if (currentChat != null) {
@@ -551,6 +556,58 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
         return adminRights;
     }
 
+    private static TLRPC.TL_chatAdminRights copyAdminRights(TLRPC.TL_chatAdminRights src) {
+        TLRPC.TL_chatAdminRights copy = new TLRPC.TL_chatAdminRights();
+        copy.change_info = src.change_info;
+        copy.post_messages = src.post_messages;
+        copy.edit_messages = src.edit_messages;
+        copy.delete_messages = src.delete_messages;
+        copy.ban_users = src.ban_users;
+        copy.invite_users = src.invite_users;
+        copy.pin_messages = src.pin_messages;
+        copy.add_admins = src.add_admins;
+        copy.anonymous = src.anonymous;
+        copy.manage_call = src.manage_call;
+        copy.other = src.other;
+        copy.manage_topics = src.manage_topics;
+        copy.post_stories = src.post_stories;
+        copy.edit_stories = src.edit_stories;
+        copy.delete_stories = src.delete_stories;
+        copy.manage_direct_messages = src.manage_direct_messages;
+        copy.manage_ranks = src.manage_ranks;
+        copy.manage_linked_peers = src.manage_linked_peers;
+        copy.manage_welcome_messages = src.manage_welcome_messages;
+        return copy;
+    }
+
+    private static boolean adminRightsEqual(TLRPC.TL_chatAdminRights a, TLRPC.TL_chatAdminRights b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        // `other` is derived at save time, so it is excluded from the comparison.
+        return a.change_info == b.change_info &&
+                a.post_messages == b.post_messages &&
+                a.edit_messages == b.edit_messages &&
+                a.delete_messages == b.delete_messages &&
+                a.ban_users == b.ban_users &&
+                a.invite_users == b.invite_users &&
+                a.pin_messages == b.pin_messages &&
+                a.add_admins == b.add_admins &&
+                a.anonymous == b.anonymous &&
+                a.manage_call == b.manage_call &&
+                a.manage_topics == b.manage_topics &&
+                a.post_stories == b.post_stories &&
+                a.edit_stories == b.edit_stories &&
+                a.delete_stories == b.delete_stories &&
+                a.manage_direct_messages == b.manage_direct_messages &&
+                a.manage_ranks == b.manage_ranks &&
+                a.manage_linked_peers == b.manage_linked_peers &&
+                a.manage_welcome_messages == b.manage_welcome_messages;
+    }
+
     @Override
     protected boolean useSimpleActionBar() {
         return true;
@@ -583,7 +640,7 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
             }
         });
 
-        if (canEdit || !isChannel && currentChat.creator && UserObject.isUserSelf(currentUser)) {
+        if (canEdit || !isChannel && currentChat.creator && UserObject.isUserSelf(currentUser) || !isChannel && currentType == TYPE_ADMIN && myAdminRights != null && myAdminRights.manage_ranks) {
             doneButton = simpleActionBar.createDoneButton(done_button, LocaleController.getString(R.string.Save));
         }
 
@@ -1497,11 +1554,11 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
             }
         } else {
             if (currentType == TYPE_ADMIN) {
-                if (!isChannel && (!currentRank.isEmpty() || currentChat.creator && UserObject.isUserSelf(currentUser))) {
+                if (!isChannel && (!currentRank.isEmpty() || currentChat.creator && UserObject.isUserSelf(currentUser) || myAdminRights != null && myAdminRights.manage_ranks)) {
                     rightsShadowRow = rowCount++;
 //                    rankHeaderRow = rowCount++;
                     rankRow = rowCount++;
-                    if (currentChat.creator && UserObject.isUserSelf(currentUser)) {
+                    if (currentChat.creator && UserObject.isUserSelf(currentUser) || myAdminRights != null && myAdminRights.manage_ranks) {
                         rankInfoRow = rowCount++;
                     } else {
                         cantEditInfoRow = rowCount++;
@@ -1584,6 +1641,41 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
         }
         boolean finishFragment = true;
         if (currentType == TYPE_ADMIN) {
+            final String newRank = currentRank == null ? "" : currentRank;
+            final String oldRank = initialRank == null ? "" : initialRank;
+            final boolean rankChanged = rankRow >= 0 && !newRank.equals(oldRank);
+            final boolean rightsChanged = hasGuardBotToSet || initialAdminRights == null || !adminRightsEqual(adminRights, initialAdminRights);
+            if (rankChanged && !rightsChanged) {
+                // Rank-only edit: route through editChatParticipantRank. Bundling the rank into
+                // channels.editAdmin makes the server validate the whole rights bundle, which fails
+                // with CHAT_CREATOR_REQUIRED for admins who may manage ranks but cannot grant every
+                // right the target currently holds (e.g. add_admins).
+                finishFragment = false;
+                setLoading(true);
+                final TLRPC.TL_messages_editChatParticipantRank req = new TLRPC.TL_messages_editChatParticipantRank();
+                req.peer = MessagesController.getInputPeer(currentChat);
+                req.participant = MessagesController.getInputPeer(currentUser);
+                req.rank = newRank;
+                ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
+                    setLoading(false);
+                    if (res != null) {
+                        MessagesController.getInstance(currentAccount).updateRank(chatId, currentUser.id, req.rank);
+                        MessagesController.getInstance(currentAccount).processUpdates(res, false);
+                        if (delegate != null) {
+                            delegate.didSetRights(1, adminRights, bannedRights, currentRank);
+                        }
+                        finishFragment();
+                    } else if (err != null) {
+                        AlertsCreator.processError(currentAccount, err, this, req);
+                    }
+                });
+            } else if (!rightsChanged && !rankChanged) {
+                finishFragment = false;
+                if (delegate != null) {
+                    delegate.didSetRights(1, adminRights, bannedRights, currentRank);
+                }
+                finishFragment();
+            } else {
             finishFragment = delegate == null;
             setLoading(true);
             MessagesController.getInstance(currentAccount).setUserAdminRole(chatId, currentUser, adminRights, currentRank, isChannel, this, isAddingNew && !isCommunity, false, null, () -> {
@@ -1614,6 +1706,7 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
                 }
                 return true;
             });
+            }
         } else if (currentType == TYPE_BANNED) {
             if (rankRow >= 0) {
                 final TLRPC.TL_messages_editChatParticipantRank req = new TLRPC.TL_messages_editChatParticipantRank();
