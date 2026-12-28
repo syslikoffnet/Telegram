@@ -57,6 +57,9 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
     private static final int ROW_DELETE_SELECTED = 8;
     private static final int ROW_CANCEL_SELECT = 9;
     private static final int ROW_DELETE_ALL = 10;
+    private static final int ROW_SHARE_BUNDLE = 11;
+    private static final int ROW_IMPORT_BUNDLE = 12;
+    private static final int REQUEST_IMPORT_BUNDLE = 4717;
     private static final int ID_BASE = 700000;
 
     private final ArrayList<PengramCallRecorder.SessionInfo> sessions = new ArrayList<>();
