@@ -646,7 +646,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             }
         }
         // [Pengram] серверные бейджи профиля в результатах поиска
-        final int pengramBadgeWidth = user != null ? org.telegram.messenger.PengramBadges.getWidthPx(user.id, dp(16)) : 0;
+        final int pengramBadgeWidth = user != null ? org.telegram.messenger.PengramBadges.getWidthPxCapped(user.id, dp(16), dp(120)) : 0;
         if (pengramBadgeWidth > 0) {
             if (LocaleController.isRTL) {
                 nameLeft += pengramBadgeWidth + dp(4);
@@ -1054,7 +1054,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             // [Pengram] серверные бейджи профиля после статус/спам-маркера
             if (user != null) {
                 final int badgeHeight = dp(16);
-                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(user.id, badgeHeight);
+                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(user.id, badgeHeight, dp(120));
                 pengramBadgeLeft = -1;
                 pengramBadgeRight = -1;
                 if (badgesWidth > 0) {
@@ -1071,11 +1071,11 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                                 : (statusDrawable.isEmpty() ? 0 : statusDrawable.getIntrinsicWidth());
                         badgeX = x + slotWidth + dp(4);
                     }
+                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, user.id, badgeX, badgeY, badgeHeight, dp(120));
                     pengramBadgeLeft = badgeX;
                     pengramBadgeTop = badgeY;
-                    pengramBadgeRight = badgeX + badgesWidth;
+                    pengramBadgeRight = badgeX + drawnBadges;
                     pengramBadgeBottom = badgeY + badgeHeight;
-                    org.telegram.messenger.PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight);
                 }
             }
         }

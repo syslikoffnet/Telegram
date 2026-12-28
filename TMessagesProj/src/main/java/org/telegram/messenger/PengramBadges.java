@@ -291,6 +291,97 @@ public final class PengramBadges {
         return consumed;
     }
 
+    // --- сжатый ряд для ников вне профиля ---------------------------------------
+    // В диалогах/сообщениях имя делит строку с премиум-статусом, verified и
+    // прочими иконками: ряд бейджей ограничиваем по ширине, лишние честно
+    // сворачиваем в серую плашку "+N". Verified-печать не сворачивается.
+
+    private static ArrayList<Drawable> rowDrawablesCapped(long userId, int heightPx, int maxWidthPx) {
+        final ArrayList<Drawable> full = rowDrawables(userId, heightPx);
+        if (maxWidthPx <= 0 || full.isEmpty()) {
+            return full;
+        }
+        final int gap = AndroidUtilities.dp(3);
+        int total = 0;
+        for (int i = 0; i < full.size(); i++) {
+            if (i > 0) {
+                total += gap;
+            }
+            total += Math.max(0, full.get(i).getIntrinsicWidth());
+        }
+        if (total <= maxWidthPx) {
+            return full;
+        }
+        Drawable seal = null;
+        ArrayList<Drawable> items = full;
+        if (!full.isEmpty() && full.get(full.size() - 1) instanceof VerifiedSealDrawable) {
+            seal = full.get(full.size() - 1);
+            items = new ArrayList<>(full.subList(0, full.size() - 1));
+        }
+        final int sealW = seal != null ? Math.max(0, seal.getIntrinsicWidth()) + gap : 0;
+        final ArrayList<Drawable> out = new ArrayList<>();
+        int used = 0;
+        int skipped = 0;
+        for (int i = 0; i < items.size(); i++) {
+            final int w = Math.max(0, items.get(i).getIntrinsicWidth());
+            final int add = (out.isEmpty() ? 0 : gap) + w;
+            if (used + add + sealW <= maxWidthPx) {
+                out.add(items.get(i));
+                used += add;
+            } else {
+                skipped++;
+            }
+        }
+        if (skipped > 0) {
+            final BadgeDef more = new BadgeDef("__more_" + skipped, "", "text", "+" + skipped, "", "", 0xFF64748B, 0xFF334155);
+            out.add(createChip(more, heightPx));
+        }
+        if (seal != null) {
+            out.add(seal);
+        }
+        return out;
+    }
+
+    /** Ширина сжатого ряда (для раскладки ников вне профиля). */
+    public static int getWidthPxCapped(long userId, int heightPx, int maxWidthPx) {
+        final ArrayList<Drawable> row = rowDrawablesCapped(userId, heightPx, maxWidthPx);
+        int width = 0;
+        for (int i = 0; i < row.size(); i++) {
+            if (i > 0) {
+                width += AndroidUtilities.dp(3);
+            }
+            width += Math.max(0, row.get(i).getIntrinsicWidth());
+        }
+        return width;
+    }
+
+    /** Композит с базовым drawable и сжатым рядом бейджей (ники вне профиля). */
+    public static Drawable createCompositeCapped(Drawable base, long userId, int heightPx, int maxWidthPx) {
+        final ArrayList<Drawable> chips = rowDrawablesCapped(userId, heightPx, maxWidthPx);
+        if (chips.isEmpty()) {
+            return base;
+        }
+        return new CompositeDrawable(base, chips, AndroidUtilities.dp(3));
+    }
+
+    /** Рисует сжатый ряд бейджей; возвращает нарисованную ширину. */
+    public static int drawBadgesCapped(Canvas canvas, long userId, float x, float y, int heightPx, int maxWidthPx) {
+        final ArrayList<Drawable> row = rowDrawablesCapped(userId, heightPx, maxWidthPx);
+        int consumed = 0;
+        for (int i = 0; i < row.size(); i++) {
+            if (i > 0) {
+                consumed += AndroidUtilities.dp(3);
+            }
+            final Drawable chip = row.get(i);
+            final int chipW = Math.max(0, chip.getIntrinsicWidth());
+            final int chipH = Math.max(0, chip.getIntrinsicHeight());
+            chip.setBounds((int) (x + consumed), (int) y, (int) (x + consumed + chipW), (int) (y + chipH));
+            chip.draw(canvas);
+            consumed += chipW;
+        }
+        return consumed;
+    }
+
     private static Drawable createChip(BadgeDef def, int heightPx) {
         final String key = def.id + '@' + heightPx;
         synchronized (chipCache) {

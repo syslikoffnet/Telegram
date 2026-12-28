@@ -2474,7 +2474,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             nameWidth -= dp(21);
         }
         // [Pengram] серверные бейджи профиля: резерв ширины после статус-слота
-        final int pengramBadgeWidth = currentDialogId != 0 ? org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, dp(16)) : 0;
+        final int pengramBadgeWidth = currentDialogId != 0 ? org.telegram.messenger.PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148)) : 0;
         if (pengramBadgeWidth > 0) {
             final int pengramBadgeReserve = pengramBadgeWidth + dp(6);
             nameWidth -= pengramBadgeReserve;
@@ -4744,7 +4744,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             // [Pengram] серверные бейджи профиля — сразу после статус-слота
             if (currentDialogId != 0) {
                 final int badgeHeight = dp(16);
-                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentDialogId, badgeHeight);
+                final int badgesWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(currentDialogId, badgeHeight, dp(148));
                 pengramBadgeLeft = -1;
                 pengramBadgeRight = -1;
                 if (badgesWidth > 0) {
@@ -4767,11 +4767,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     } else {
                         badgeX = nameMuteLeft + Theme.dialogs_muteDrawable.getIntrinsicWidth() + dp(6);
                     }
+                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148));
                     pengramBadgeLeft = badgeX;
                     pengramBadgeTop = badgeY;
-                    pengramBadgeRight = badgeX + badgesWidth;
+                    pengramBadgeRight = badgeX + drawnBadges;
                     pengramBadgeBottom = badgeY + badgeHeight;
-                    org.telegram.messenger.PengramBadges.drawBadges(canvas, currentDialogId, badgeX, badgeY, badgeHeight);
                 }
             }
 

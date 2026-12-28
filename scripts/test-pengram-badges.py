@@ -49,6 +49,8 @@ assert 'public static Drawable createComposite(Drawable base, long userId, int h
 assert 'public static Drawable unwrapBase(Drawable drawable)' in badges
 assert 'public static int getWidthPx(long userId, int heightPx)' in badges
 assert 'public static int drawBadges(Canvas canvas, long userId, float x, float y, int heightPx)' in badges
+assert 'public static int drawBadgesCapped(Canvas canvas, long userId, float x, float y, int heightPx, int maxWidthPx)' in badges
+assert 'rowDrawablesCapped' in badges
 for icon in ('"spark"', '"gem"', '"shield"', '"crown"', '"bolt"'):
     assert icon in badges, icon
 assert 'class CompositeDrawable extends Drawable implements Drawable.Callback' in badges
@@ -57,10 +59,10 @@ assert 'LinearGradient' in badges
 assert 'org.telegram.messenger.PengramBadges.init();' in loader
 
 # --- клиент: шесть точек отрисовки -------------------------------------------
-assert 'PengramBadges.getWidthPx(currentDialogId, dp(16))' in dialog_cell
-assert 'PengramBadges.drawBadges(canvas, currentDialogId, badgeX, badgeY, badgeHeight)' in dialog_cell
-assert 'PengramBadges.getWidthPx(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16))' in message_cell
-assert 'PengramBadges.drawBadges(canvas, pengramSenderId, badgeX, badgeY, badgeHeight)' in message_cell
+assert 'PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148))' in dialog_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148))' in dialog_cell
+assert 'PengramBadges.getWidthPxCapped(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16), dp(120))' in message_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120))' in message_cell
 assert 'PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)' in message_cell
 assert 'pengramWrapTopBadge(verifiedDrawable)' in avatar_container
 assert 'pengramWrapTopBadge(drawable)' in avatar_container
@@ -68,10 +70,10 @@ assert 'pengramWrapTopBadge(null)' in avatar_container
 assert 'PengramBadges.unwrapBase(titleTextView.getRightDrawable2())' in avatar_container
 assert 'public void pengramSetBadgeUserId(long userId)' in avatar_container
 assert chat_activity.count('avatarContainer.pengramSetBadgeUserId(') == 3
-assert 'PengramBadges.createComposite(null, currentUser.id, dp(16))' in user_cell
+assert 'PengramBadges.createCompositeCapped(null, currentUser.id, dp(16), dp(148))' in user_cell
 assert 'nameTextView.setRightDrawable2(currentUser != null' in user_cell
-assert 'PengramBadges.getWidthPx(user.id, dp(16))' in search_cell
-assert 'PengramBadges.drawBadges(canvas, user.id, badgeX, badgeY, badgeHeight)' in search_cell
+assert 'PengramBadges.getWidthPxCapped(user.id, dp(16), dp(120))' in search_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, user.id, badgeX, badgeY, badgeHeight, dp(120))' in search_cell
 assert profile_activity.count('PengramBadges.createComposite(') == 6
 
 # --- настройки и строки: тумблера нет в принципе --------------------------------

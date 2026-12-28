@@ -16867,7 +16867,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 // [Pengram] серверные бейджи отправителя расширяют пузырь
                 if ((!viaBot || currentNameStatus != null) && (currentUser != null || messageObject.getSenderId() < 0)) {
-                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPx(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16));
+                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16), dp(120));
                     if (pengramBadgeWidth > 0) {
                         nameWidth += pengramBadgeWidth + dp(4);
                     }
@@ -19467,7 +19467,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
                     final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
                     final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
-                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadges(canvas, pengramSenderId, badgeX, badgeY, badgeHeight);
+                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
                     pengramBadgeLeft = badgeX;
                     pengramBadgeTop = badgeY;
                     pengramBadgeRight = badgeX + badgeWidth;
