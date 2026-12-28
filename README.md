@@ -604,8 +604,8 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
 - **Оформление**: `PengramMD3`, `PengramMonet` и стеклянная тема (`PengramGlassSkin`,
   `PengramGlassSheen`, `PengramGlassTintView`, `PengramSurfaceGlass`, `PengramTabBarGlass`);
   `PengramFonts`, `PengramFontRuntime`, `PengramFontPreviewView`; `PengramAvatarShape`,
-  `PengramAvatarPlacementView`; `PengramScreenMockView`, `PengramLayoutEditorActivity`,
-  `PengramConstructorActivity`, `PengramInteractivePreviewView`, `PengramMD3PreviewView`,
+  `PengramAvatarPlacementView`; `PengramScreenMockView`,
+  `PengramConstructorActivity`, `PengramMD3PreviewView`,
   `PengramDialogPreviewView`, `PengramMessagePreviewView`, `PengramSectionHero`,
   `PengramTabsMockView` — превью и конструктор.
 - **Меню, островок и кнопки**: `PengramChatMenuWrapper` — остров в меню чата (нативная попап-страница, «Назад» как у штатных «Уведомлений»);

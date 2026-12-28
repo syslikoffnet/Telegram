@@ -56,11 +56,9 @@ tabs = read("TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsVi
 check("3 pill fixed alpha", "selectedTabContainer(resourcesProvider)" in tabs
       and "selectorDrawable.setAlpha(md3Pill ? 255 : 31)" in tabs)
 
-inter = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramInteractivePreviewView.java")
 md3p = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramMD3PreviewView.java")
 mock = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramScreenMockView.java")
-check("4 previews use avatar shape", inter.count("dialogAvatarRadius(") >= 4
-      and "dialogAvatarRadius(dp(13))" in md3p
+check("4 previews use avatar shape", "dialogAvatarRadius(dp(13))" in md3p
       and "dialogAvatarRadius((int) radius)" in mock)
 
 dialogs = read("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java")

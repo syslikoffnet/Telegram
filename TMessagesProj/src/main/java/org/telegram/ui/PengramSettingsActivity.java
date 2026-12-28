@@ -302,7 +302,6 @@ public class PengramSettingsActivity extends UniversalFragment {
     private static final int BTN_GLASS_JUICY_PRESET = 1454;
     private static final int BTN_CHAT_LOOK = 1432;
     private static final int BTN_CONSTRUCTOR = 1433;
-    private static final int BTN_VISUAL_EDITOR = 1502;
     private static final int BTN_HEADER_LYRICS_ANIM = 1434;
     private static final int BTN_HEADER_ISLAND_STYLE = 1436;
     private static final int BTN_TRACKLIST_VARIANT_MINI = 1520;
@@ -2351,8 +2350,6 @@ public class PengramSettingsActivity extends UniversalFragment {
                 getString(R.string.PengramSectionFreedom), bypassStateName()));
         items.add(sectionRow(BTN_SECTION_GENERAL, IconBackgroundColors.GRAY, R.drawable.msg_settings,
                 getString(R.string.PengramSectionGeneral), null));
-        items.add(sectionRow(BTN_VISUAL_EDITOR, IconBackgroundColors.BLUE_DEEP, R.drawable.msg_customize,
-                getString(R.string.PengramEditor), getString(R.string.PengramEditorPreviewEntry)));
         items.add(sectionRow(BTN_SECTION_ABOUT, IconBackgroundColors.BLUE_LIGHT, R.drawable.msg_info,
                 getString(R.string.PengramAbout), org.telegram.messenger.PengramVersion.shortLine()));
         items.add(UItem.asShadow(getString(R.string.PengramSectionsInfo)));
@@ -7065,9 +7062,6 @@ public class PengramSettingsActivity extends UniversalFragment {
             case BTN_CHAT_LOOK:
             case BTN_AVATAR_POS:
                 presentFragment(new PengramChatLookActivity());
-                return;
-            case BTN_VISUAL_EDITOR:
-                presentFragment(new PengramLayoutEditorActivity());
                 return;
             case BTN_CONSTRUCTOR:
                 presentFragment(new PengramConstructorActivity());

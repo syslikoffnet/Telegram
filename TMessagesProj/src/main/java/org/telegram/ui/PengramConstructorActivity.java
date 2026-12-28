@@ -76,10 +76,6 @@ public class PengramConstructorActivity extends BaseFragment {
         hint.setPadding(dp(20), dp(14), dp(20), dp(4));
         content.addView(hint);
 
-        // ——— главный редактор: целый экран Telegram, который можно перестраивать ———
-        addCard(content, KIND_CHAT_BUTTONS, R.string.PengramConstructorEditor, R.string.PengramConstructorEditorInfo,
-                () -> presentFragment(new PengramLayoutEditorActivity()));
-
         addCard(content, KIND_CHAT_BUTTONS, R.string.PengramDeleteEffectHeader, R.string.PengramDeleteEffectPreview,
                 () -> presentFragment(new PengramDeleteEffectActivity()));
 

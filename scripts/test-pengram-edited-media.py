@@ -11,8 +11,6 @@ storage = (java / 'messenger/MessagesStorage.java').read_text()
 controller = (java / 'messenger/MessagesController.java').read_text()
 config = (java / 'messenger/PengramConfig.java').read_text()
 screen = (java / 'ui/PengramHistoryChatActivity.java').read_text()
-editor = (java / 'ui/PengramLayoutEditorActivity.java').read_text()
-preview = (java / 'ui/Components/PengramInteractivePreviewView.java').read_text()
 chat = (java / 'ui/ChatActivity.java').read_text()
 
 assert 'DB_VERSION = 9' in history and 'if (oldVersion < 6)' in history and 'if (oldVersion < 7)' in history and 'if (oldVersion < 8)' in history and 'if (oldVersion < 9)' in history
@@ -37,9 +35,6 @@ assert 'MARK_EDIT_HIDDEN' in settings_text and 'PengramMarkEditStandard' in sett
 assert 'KEY_EDIT_HISTORY_MARK' not in settings_text and 'KEY_EDIT_HISTORY_MENU' not in settings_text
 assert 'public static boolean isEditHistoryMarkEnabled() { return true; }' in config
 assert 'public static boolean isEditHistoryMenuEnabled() { return true; }' in config
-assert 'ItemOptions.makeOptions(this, actionBar)' in editor
-assert 'visualDraft.save()' in editor and 'visualDraft.discard()' in editor
-assert 'openSampleMenuItem(int id)' in preview
 for locale in ('values', 'values-ru'):
     names = {e.get('name') for e in ET.parse(root / f'TMessagesProj/src/main/res/{locale}/strings.xml').iter('string')}
     for name in ('PengramHistoryOpenMethod', 'PengramHistoryOpenPencil',

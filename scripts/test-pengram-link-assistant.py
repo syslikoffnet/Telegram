@@ -102,7 +102,6 @@ chat_act = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
 config = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
 search_meta = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchMetadata.java")
-preview_view = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramInteractivePreviewView.java")
 strings_en = read("TMessagesProj/src/main/res/values/strings.xml")
 strings_ru = read("TMessagesProj/src/main/res/values-ru/strings.xml")
 
@@ -300,9 +299,8 @@ check("fillChats" not in settings and "SECTION_CUSTOM" not in settings
       and "SECTION_CHATS" not in settings,
       "settings: хаб «Чаты» и секция «Кастомизация» удалены — дубли переходов убраны, "
       "вспомогательные блоки живут в SECTION_APPEARANCE")
-check("SECTION_CHATS" not in search_meta and "SECTION_CUSTOM" not in search_meta
-      and "SECTION_CHATS" not in preview_view,
-      "settings: поиск и превью не ссылаются на удалённые разделы")
+check("SECTION_CHATS" not in search_meta and "SECTION_CUSTOM" not in search_meta,
+      "settings: поиск не ссылается на удалённые разделы")
 
 # --- 9b. LRU-кэш последних 3 запросов TikTok + фоновые сессии по чатам + вёрстка ---
 check("MAX_TIKTOK_CACHE_ENTRIES = 3" in assistant

@@ -7,8 +7,8 @@ Checks:
   delete-for-peer default, menu order, island trash in DMs).
 - Every Pengram*.java file in the tree is named in the README "Исходники"
   section — new files must be documented in the same commit.
-- Settings-search inventory counts in docs/pengram-search-coverage.md and
-  docs/pengram-visual-editor-coverage.md match the generated
+- Settings-search inventory count in docs/pengram-search-coverage.md
+  matches the generated
   PengramSearchIndex (regenerate: python3 scripts/gen-search-index.py).
 - docs/ROADMAP.md and docs/EXTERA-MATRIX.md record the December 2026 batches.
 """
@@ -58,7 +58,7 @@ check("all Pengram*.java documented in README", not missing,
 index = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
 rows = len(re.findall(r"\{R\.string\.\w+,\s*PengramSettingsActivity\.SECTION_\w+", index))
 check("search index rows counted", rows > 0, f"rows={rows}")
-for doc in ["docs/pengram-search-coverage.md", "docs/pengram-visual-editor-coverage.md"]:
+for doc in ["docs/pengram-search-coverage.md"]:
     check(f"{doc} count in sync ({rows})", str(rows) in read(doc))
 
 roadmap = read("docs/ROADMAP.md")

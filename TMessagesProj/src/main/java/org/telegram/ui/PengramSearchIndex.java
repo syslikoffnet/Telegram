@@ -41,7 +41,6 @@ public final class PengramSearchIndex {
             {R.string.PengramSectionMedia, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupMedia, 0, 0},
             {R.string.PengramSectionFreedom, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramSectionGeneral, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
-            {R.string.PengramEditor, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramAbout, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramNoRounding, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramNoRoundingInfo},
             {R.string.PengramTimeSeconds, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramTimeSecondsInfo},
@@ -550,7 +549,6 @@ public final class PengramSearchIndex {
             0x11dfdae4, // PengramSectionMedia (SECTION_ROOT)
             0x3174c262, // PengramSectionFreedom (SECTION_ROOT)
             0x39be20f4, // PengramSectionGeneral (SECTION_ROOT)
-            0x3647191f, // PengramEditor (SECTION_ROOT)
             0x10dd5dc7, // PengramAbout (SECTION_ROOT)
             0x33f7fc2c, // PengramNoRounding (SECTION_GENERAL)
             0x34c56b47, // PengramTimeSeconds (SECTION_GENERAL)
