@@ -25,6 +25,7 @@ def read(rel):
 
 cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+smh = read("TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java")
 
 # --- ghost: every sub-toggle is gated by the master switch ---
 check("public static boolean ghostMode;" in cfg, "ghost master switch field")
@@ -68,6 +69,16 @@ check("SECTION_HISTORY = 3" in settings, "history/spy settings section exists")
 # --- the two halves stay connected: saving gates quote-restore of deleted text ---
 check("(isSavingDeleted() || PengramLocalKeep.keepDeletedMessages())" in cfg,
       "deleted-quote path honours the spy switch")
+
+# --- scheduled-send delay follows the AyuGram policy (12s / 17s voice, proxy +20%) ---
+check("pengramGhostScheduleDate(boolean voiceOrRound)" in smh, "ghost schedule helper exists")
+check("voiceOrRound ? 17 : 12" in smh, "delay 17s voice / 12s default (AyuGram)")
+check("(delay * 6 + 4) / 5" in smh and "SharedConfig.isProxyEnabled()" in smh, "proxy stretches the delay")
+check('params.containsKey("query_id")' in smh and "ttl != 0" in smh, "bot/ephemeral sends are not scheduled")
+check("pengramHasEphemeral" in smh and "pengramM.isEphemeral()" in smh, "forward skips ephemeral batches")
+check("photo != null || document != null || location != null ? 30 : 20" not in smh, "old 20/30 delay computation removed")
+check("pengramGhostScheduleDate(pengramVoiceOrRound)" in smh and "pengramGhostScheduleDate(false)" in smh,
+      "both send paths use the helper")
 
 print()
 if failures:

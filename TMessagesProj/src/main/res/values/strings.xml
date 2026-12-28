@@ -11957,7 +11957,7 @@
     <string name="PengramLocalTranscribeInfo">Voice and round-video messages are transcribed by the built-in engine, not Telegram\'s server one: no Premium needed, the language is picked per message (closely related languages are tried together, a result in the wrong script is retried). The speech model downloads once when you turn this on.</string>
     <string name="PengramGhostStoriesWarnInfo">Before opening stories you will be offered to enable ghost mode so the author doesn\'t see your view.</string>
     <string name="PengramGhostSendDelay">Use send delay</string>
-    <string name="PengramGhostSendDelayInfo">Messages go out as scheduled: the server delivers them itself in ~20 seconds (longer with media), so you never flash online. They appear as scheduled in the chat.</string>
+    <string name="PengramGhostSendDelayInfo">Messages go out as scheduled: the server delivers them itself in about 12 seconds (17 for voice messages and video notes, longer via proxy), so you never flash online. They appear as scheduled in the chat.</string>
     <string name="PengramLocalPremiumStatus">Show the star</string>
     <string name="PengramGhostStoriesAlert">The author will see that you viewed the story. Enable ghost mode so your view is not sent?</string>
     <string name="PengramGhostStoriesEnable">Enable ghost</string>

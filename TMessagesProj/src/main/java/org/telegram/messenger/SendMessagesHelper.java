@@ -2316,10 +2316,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         // Pengram: та же «отложка» для пересылок — доставит сервер в срок.
         // Эффективная дата — в final-локал: параметр scheduleDate захватывают
         // лямбды ниже по методу, переприсваивать его нельзя (сборка #642).
+        boolean pengramHasEphemeral = false;
+        for (int pengramI = 0; pengramI < messages.size(); pengramI++) {
+            final MessageObject pengramM = messages.get(pengramI);
+            if (pengramM != null && pengramM.isEphemeral()) {
+                pengramHasEphemeral = true;
+                break;
+            }
+        }
         final int scheduleDate = (scheduleDateArg == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
-                && monoForumPeerId == 0 && suggestionParams == null && payStars == 0
+                && monoForumPeerId == 0 && payStars == 0 && suggestionParams == null && !pengramHasEphemeral
                 && !DialogObject.isEncryptedDialog(peer))
-                ? (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 30) : scheduleDateArg;
+                ? pengramGhostScheduleDate(false) : scheduleDateArg;
         // Pengram: то, что сервер переслать не даст (защищённые чаты, секретные,
         // удалёнки, одноразовые медиа), отправляем копией от своего лица
         if (PengramCopySender.shouldCopy(messages, peer)) {
@@ -4565,6 +4573,16 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         });
     }
 
+    // Pengram: «отложка» призрака по политике AyuGram (AyuGhostPolicy.computeScheduleDate):
+    // 12 c обычным сообщениям, 17 c голосовым/кружкам; через прокси — на 20% дольше.
+    private int pengramGhostScheduleDate(boolean voiceOrRound) {
+        int delay = voiceOrRound ? 17 : 12;
+        if (SharedConfig.isProxyEnabled()) {
+            delay = (delay * 6 + 4) / 5;
+        }
+        return (int) ConnectionsManager.getInstance(currentAccount).getCurrentTime() + Math.max(1, delay);
+    }
+
     public void sendMessage(SendMessageParams sendMessageParams) {
         // Pengram: ответ на удалённое в личке уходит с цитатой — иначе собеседнику
         // отвечают на сообщение, которого у него уже нет
@@ -4618,17 +4636,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         // сервер доставит сообщение сам в срок, клиент ничего не «шлёт» —
         // в паре с призраком ваш онлайн почти не появляется. Эффективная дата
         // в final-локал: scheduleDate захватывают лямбды ниже по методу.
+        // Политика дат и пропусков — AyuGram (AyuGhostController.adjustScheduleDate).
+        final boolean pengramVoiceOrRound = (document != null
+                && (MessageObject.isVoiceDocument(document) || MessageObject.isRoundVideoDocument(document)))
+                || (videoEditedInfo != null && videoEditedInfo.roundVideo);
+        final boolean pengramSkipSchedule = quick_reply_shortcut != null || quick_reply_shortcut_id != 0
+                || sendMessageChatArguments.welcomeMessageChatId != 0
+                || sendMessageParams.ephemeralReceiverBotId != 0
+                || ttl != 0
+                || sendMessageParams.suggestionParams != null
+                || (params != null && params.containsKey("query_id"));
         final int scheduleDate = (scheduleDateArg == 0 && scheduleRepeatPeriod == 0 && PengramConfig.isGhostSendDelay()
-                && retryMessageObject == null && quick_reply_shortcut == null && quick_reply_shortcut_id == 0
-                && sendingStory == null && replyToStoryItem == null
-                && invoice == null && poll == null && todo == null && game == null
-                && sendMessageParams.monoForumPeer == 0 && sendMessageParams.ephemeralReceiverBotId == 0
-                && sendMessageParams.dice_stake == 0 && sendMessageParams.payStars == 0 && sendMessageParams.stars == 0
-                && sendMessageParams.richMessage == null && sendMessageParams.suggestionParams == null
-                && sendMessageChatArguments.welcomeMessageChatId == 0
+                && retryMessageObject == null && sendingStory == null && !pengramSkipSchedule
                 && !DialogObject.isEncryptedDialog(peer))
-                ? (int) (ConnectionsManager.getInstance(currentAccount).getCurrentTime()
-                        + (photo != null || document != null || location != null ? 30 : 20))
+                ? pengramGhostScheduleDate(pengramVoiceOrRound)
                 : scheduleDateArg;
         if (scheduleDate != scheduleDateArg) {
             sendMessageParams.scheduleDate = scheduleDate;
