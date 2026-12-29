@@ -544,10 +544,10 @@ public abstract class PengramSectionActivity extends UniversalFragment {
                 listView.adapter.update(true);
             }
             return true;
+        }
         if (item.id >= BTN_GENERIC_BASE && onGenericClick(item, view)) {
             onGenericToggled(item, view);
             return true;
-        }
         }
         return false;
     }
@@ -2251,5 +2251,63 @@ public abstract class PengramSectionActivity extends UniversalFragment {
                 }
             }
         } catch (Throwable ignore) {}
+    }
+
+    protected CharSequence quickTileName(int tile) {
+        switch (tile) {
+            case PengramConfig.QUICK_TILE_DELETED: return getString(R.string.PengramQuickSpy);
+            case PengramConfig.QUICK_TILE_ADS: return getString(R.string.PengramQuickAds);
+            case PengramConfig.QUICK_TILE_PREMIUM: return getString(R.string.PengramQuickPremium);
+            case PengramConfig.QUICK_TILE_GHOST:
+            default: return getString(R.string.PengramQuickGhost);
+        }
+    }
+
+    /** выбор плиток: несколько галочек в одном листе, применяем по кнопке */
+    protected void showQuickTilesPicker() {
+        final Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        final org.telegram.ui.ActionBar.BottomSheet.Builder builder =
+                new org.telegram.ui.ActionBar.BottomSheet.Builder(context, false, getResourceProvider());
+        builder.setTitle(getString(R.string.PengramQuickTiles), true);
+
+        final LinearLayout linearLayout = new LinearLayout(context);
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
+        final boolean[] checks = new boolean[PengramConfig.QUICK_TILE_COUNT];
+        for (int a = 0; a < PengramConfig.QUICK_TILE_COUNT; ++a) {
+            final int index = a;
+            checks[a] = PengramConfig.isQuickTileOn(a);
+            final org.telegram.ui.Cells.CheckBoxCell cell =
+                    new org.telegram.ui.Cells.CheckBoxCell(context, 1, getResourceProvider());
+            cell.setBackground(Theme.getSelectorDrawable(false));
+            cell.setText(quickTileName(a), "", checks[a], false);
+            cell.setPadding(dp(LocaleController.isRTL ? 16 : 8), 0, dp(LocaleController.isRTL ? 8 : 16), 0);
+            cell.setOnClickListener(v -> {
+                // применяем сразу: список под листом перестраивается на глазах,
+                // и видно, как ряд появляется или исчезает
+                checks[index] = !checks[index];
+                ((org.telegram.ui.Cells.CheckBoxCell) v).setChecked(checks[index], true);
+                PengramConfig.setQuickTileOn(index, checks[index]);
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+            });
+            linearLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+        }
+        builder.setCustomView(linearLayout);
+        showDialog(builder.create());
+    }
+
+    /** короткое состояние обхода для строки настроек */
+    protected CharSequence bypassStateName() {
+        switch (org.telegram.messenger.PengramBypass.getStatus()) {
+            case org.telegram.messenger.PengramBypass.STATUS_PROXY: return getString(R.string.PengramBypassStateProxy);
+            case org.telegram.messenger.PengramBypass.STATUS_SEARCHING: return getString(R.string.PengramBypassStateSearching);
+            case org.telegram.messenger.PengramBypass.STATUS_FAILED: return getString(R.string.PengramBypassStateFailed);
+            case org.telegram.messenger.PengramBypass.STATUS_DIRECT: return getString(R.string.PengramBypassStateDirect);
+            default: return getString(R.string.PengramBypassStateOff);
+        }
     }
 }

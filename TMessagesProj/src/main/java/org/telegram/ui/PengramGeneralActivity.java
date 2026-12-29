@@ -1032,16 +1032,6 @@ public class PengramGeneralActivity extends PengramSectionActivity {
         showDialog(builder.create());
     }
 
-    /** короткое состояние обхода для строки настроек */
-    private CharSequence bypassStateName() {
-        switch (org.telegram.messenger.PengramBypass.getStatus()) {
-            case org.telegram.messenger.PengramBypass.STATUS_PROXY: return getString(R.string.PengramBypassStateProxy);
-            case org.telegram.messenger.PengramBypass.STATUS_SEARCHING: return getString(R.string.PengramBypassStateSearching);
-            case org.telegram.messenger.PengramBypass.STATUS_FAILED: return getString(R.string.PengramBypassStateFailed);
-            case org.telegram.messenger.PengramBypass.STATUS_DIRECT: return getString(R.string.PengramBypassStateDirect);
-            default: return getString(R.string.PengramBypassStateOff);
-        }
-    }
 
     private void fillFreedom(ArrayList<UItem> items) {
         items.add(UItem.asHeader(getString(R.string.PengramBypass)));

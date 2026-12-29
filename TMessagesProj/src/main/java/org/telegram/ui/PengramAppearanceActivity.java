@@ -279,15 +279,6 @@ public class PengramAppearanceActivity extends PengramSectionActivity {
             }
     }
 
-    private CharSequence quickTileName(int tile) {
-        switch (tile) {
-            case PengramConfig.QUICK_TILE_DELETED: return getString(R.string.PengramQuickSpy);
-            case PengramConfig.QUICK_TILE_ADS: return getString(R.string.PengramQuickAds);
-            case PengramConfig.QUICK_TILE_PREMIUM: return getString(R.string.PengramQuickPremium);
-            case PengramConfig.QUICK_TILE_GHOST:
-            default: return getString(R.string.PengramQuickGhost);
-        }
-    }
 
     /** подпись строки «Плитки на главном»: сколько выбрано */
     private CharSequence quickTilesValue() {
@@ -296,42 +287,6 @@ public class PengramAppearanceActivity extends PengramSectionActivity {
                 : LocaleController.formatString(R.string.PengramQuickTilesCount, count, PengramConfig.QUICK_TILE_COUNT);
     }
 
-    /** выбор плиток: несколько галочек в одном листе, применяем по кнопке */
-    private void showQuickTilesPicker() {
-        final Context context = getContext();
-        if (context == null) {
-            return;
-        }
-        final org.telegram.ui.ActionBar.BottomSheet.Builder builder =
-                new org.telegram.ui.ActionBar.BottomSheet.Builder(context, false, getResourceProvider());
-        builder.setTitle(getString(R.string.PengramQuickTiles), true);
-
-        final LinearLayout linearLayout = new LinearLayout(context);
-        linearLayout.setOrientation(LinearLayout.VERTICAL);
-        final boolean[] checks = new boolean[PengramConfig.QUICK_TILE_COUNT];
-        for (int a = 0; a < PengramConfig.QUICK_TILE_COUNT; ++a) {
-            final int index = a;
-            checks[a] = PengramConfig.isQuickTileOn(a);
-            final org.telegram.ui.Cells.CheckBoxCell cell =
-                    new org.telegram.ui.Cells.CheckBoxCell(context, 1, getResourceProvider());
-            cell.setBackground(Theme.getSelectorDrawable(false));
-            cell.setText(quickTileName(a), "", checks[a], false);
-            cell.setPadding(dp(LocaleController.isRTL ? 16 : 8), 0, dp(LocaleController.isRTL ? 8 : 16), 0);
-            cell.setOnClickListener(v -> {
-                // применяем сразу: список под листом перестраивается на глазах,
-                // и видно, как ряд появляется или исчезает
-                checks[index] = !checks[index];
-                ((org.telegram.ui.Cells.CheckBoxCell) v).setChecked(checks[index], true);
-                PengramConfig.setQuickTileOn(index, checks[index]);
-                if (listView != null && listView.adapter != null) {
-                    listView.adapter.update(true);
-                }
-            });
-            linearLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
-        }
-        builder.setCustomView(linearLayout);
-        showDialog(builder.create());
-    }
 
     /** применить размер шрифта сообщений */
     private void applyFontSize(int size) {

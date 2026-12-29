@@ -990,4 +990,71 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
     private interface AccountScopeCallback {
         void onAccountSelected(int account);
     }
+
+    private android.view.View accountScopeRow(android.content.Context context, Integer account,
+                                              String title, String subtitle, boolean allAccounts,
+                                              boolean selected, Runnable onClick) {
+        final android.widget.LinearLayout row = new android.widget.LinearLayout(context);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), 0, dp(12), 0);
+        row.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+        row.setBackground(Theme.getSelectorDrawable(false));
+
+        if (allAccounts) {
+            final android.widget.FrameLayout iconBox = new android.widget.FrameLayout(context);
+            final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+            iconBox.setBackground(circle);
+            iconBox.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(40), dp(40)));
+            final android.widget.ImageView icon = new android.widget.ImageView(context);
+            icon.setImageResource(R.drawable.msg_contacts);
+            icon.setColorFilter(0xFFFFFFFF);
+            icon.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                    dp(22), dp(22), android.view.Gravity.CENTER));
+            iconBox.addView(icon);
+            row.addView(iconBox);
+        } else {
+            final android.widget.ImageView avatar = new android.widget.ImageView(context);
+            final AvatarDrawable drawable = new AvatarDrawable();
+            drawable.setInfo(account, UserConfig.getInstance(account).getCurrentUser());
+            avatar.setImageDrawable(drawable);
+            avatar.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(40), dp(40)));
+            row.addView(avatar);
+        }
+
+        final android.widget.LinearLayout texts = new android.widget.LinearLayout(context);
+        texts.setOrientation(android.widget.LinearLayout.VERTICAL);
+        texts.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        texts.setPadding(dp(12), 0, 0, 0);
+        final android.widget.TextView nameView = new android.widget.TextView(context);
+        nameView.setText(title);
+        nameView.setTextSize(16);
+        nameView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(nameView);
+        if (!TextUtils.isEmpty(subtitle)) {
+            final android.widget.TextView subView = new android.widget.TextView(context);
+            subView.setText(subtitle);
+            subView.setTextSize(13);
+            subView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+            subView.setSingleLine(true);
+            texts.addView(subView);
+        }
+        row.addView(texts);
+
+        if (selected) {
+            final android.widget.ImageView check = new android.widget.ImageView(context);
+            check.setImageResource(R.drawable.account_check);
+            check.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
+            check.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(22), dp(22)));
+            row.addView(check);
+        }
+        row.setOnClickListener(v -> onClick.run());
+        return row;
+    }
 }
