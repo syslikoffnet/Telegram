@@ -115,7 +115,7 @@ public class PengramAiActivity extends PengramSectionActivity {
     }
 
     @Override
-    protected int onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item, View view) {
         return 0;
     }
 
@@ -602,7 +602,7 @@ public class PengramAiActivity extends PengramSectionActivity {
 
             @Override
             public void onDone(String text) {
-                BulletinFactory.of(PengramSettingsActivity.this)
+                BulletinFactory.of(PengramAiActivity.this)
                         .createSimpleBulletin(R.raw.done, getString(R.string.PengramAICheckOk)).show();
                 if (!org.telegram.messenger.PengramAIAutoReply.enabled()
                         && !TextUtils.isEmpty(org.telegram.messenger.PengramAIAutoReply.style())
@@ -613,7 +613,7 @@ public class PengramAiActivity extends PengramSectionActivity {
 
             @Override
             public void onError(String message) {
-                BulletinFactory.of(PengramSettingsActivity.this)
+                BulletinFactory.of(PengramAiActivity.this)
                         .createSimpleBulletin(R.raw.error, message).show();
             }
         });

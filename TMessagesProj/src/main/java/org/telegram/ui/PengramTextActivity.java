@@ -104,7 +104,7 @@ public class PengramTextActivity extends PengramSectionActivity {
     }
 
     @Override
-    protected int onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item, View view) {
         boolean updateAll = false;
         switch (item.id) {
             case BTN_TYPING_JUICY_PRESET: {
@@ -190,7 +190,7 @@ public class PengramTextActivity extends PengramSectionActivity {
                     if (listView != null && listView.adapter != null) {
                         listView.adapter.update(true);
                     }
-                    BulletinFactory.of(PengramSettingsActivity.this)
+                    BulletinFactory.of(PengramTextActivity.this)
                             .createSimpleBulletin(
                                     ok ? R.raw.ic_download : R.raw.error,
                                     getString(ok ? R.string.PengramCalcRatesUpdatedToast : R.string.PengramCalcRatesFailedToast))

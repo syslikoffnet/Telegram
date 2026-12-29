@@ -136,7 +136,7 @@ public class PengramMediaActivity extends PengramSectionActivity {
     }
 
     @Override
-    protected int onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item, View view) {
         boolean updateAll = false;
         switch (item.id) {
             case BTN_VOICE_GAIN_MAXIMUM: {

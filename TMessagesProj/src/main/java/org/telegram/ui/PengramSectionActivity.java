@@ -450,7 +450,7 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         if (handleResetRows(item)) {
             return;
         }
-        final int switchResult = onSectionSwitch(item);
+        final int switchResult = onSectionSwitch(item, view);
         if (switchResult < 0) {
             return;
         }
@@ -475,7 +475,7 @@ public abstract class PengramSectionActivity extends UniversalFragment {
      * 0 — просто выход из свитча, -1 — кейс завершился return'ом: хвост клика
      * (обновление превью и refresh) пропускается, как в исходном onClick.
      */
-    protected abstract int onSectionSwitch(UItem item);
+    protected abstract int onSectionSwitch(UItem item, View view);
 
     /** Действия сразу после переключения generic-строки (вкладки, залго, локальная копия...). */
     protected void onGenericToggled(UItem item, View view) {
@@ -2236,5 +2236,20 @@ public abstract class PengramSectionActivity extends UniversalFragment {
             return LocaleController.formatString(R.string.PengramHeaderVersion, version, code);
         }
         return LocaleController.formatString(R.string.PengramHeaderVersionShort, version);
+    }
+
+    protected void applyTabsNow() {
+        try {
+            if (getParentLayout() == null) {
+                return;
+            }
+            final java.util.List<org.telegram.ui.ActionBar.BaseFragment> stack = getParentLayout().getFragmentStack();
+            for (int a = 0; a < stack.size(); ++a) {
+                final org.telegram.ui.ActionBar.BaseFragment fragment = stack.get(a);
+                if (fragment instanceof MainTabsActivity) {
+                    ((MainTabsActivity) fragment).checkPengramTabsVisibility();
+                }
+            }
+        } catch (Throwable ignore) {}
     }
 }

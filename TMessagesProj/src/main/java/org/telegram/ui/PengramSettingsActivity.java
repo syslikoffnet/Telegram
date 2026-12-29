@@ -499,28 +499,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
 
 
 
-    /** системные эмодзи вместо телеграмных */
-    private void toggleSystemEmoji() {
-        SharedConfig.useSystemEmoji = !SharedConfig.useSystemEmoji;
-        try {
-            ApplicationLoader.applicationContext
-                    .getSharedPreferences("mainconfig", Context.MODE_PRIVATE)
-                    .edit().putBoolean("useSystemEmoji", SharedConfig.useSystemEmoji).apply();
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-    }
 
-    /** плавные анимации интерфейса */
-    private void toggleInterfaceAnimations() {
-        final boolean enabled = SharedConfig.animationsEnabled();
-        SharedConfig.setAnimationsEnabled(!enabled);
-        try {
-            MessagesController.getGlobalMainSettings().edit().putBoolean("view_animations", !enabled).apply();
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-    }
 
 
 
@@ -938,7 +917,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
 
 
     @Override
-    protected int onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item, View view) {
         boolean updateAll = false;
         switch (item.id) {
             case BTN_SECTION_PROFILE:

@@ -101,7 +101,7 @@ public class PengramAppearanceActivity extends PengramSectionActivity {
     }
 
     @Override
-    protected int onSectionSwitch(UItem item) {
+    protected int onSectionSwitch(UItem item, View view) {
         boolean updateAll = false;
         switch (item.id) {
             case BTN_CYLINDER_JUICY_PRESET: {
@@ -534,20 +534,6 @@ public class PengramAppearanceActivity extends PengramSectionActivity {
         });
     }
 
-    private void applyTabsNow() {
-        try {
-            if (getParentLayout() == null) {
-                return;
-            }
-            final java.util.List<org.telegram.ui.ActionBar.BaseFragment> stack = getParentLayout().getFragmentStack();
-            for (int a = 0; a < stack.size(); ++a) {
-                final org.telegram.ui.ActionBar.BaseFragment fragment = stack.get(a);
-                if (fragment instanceof MainTabsActivity) {
-                    ((MainTabsActivity) fragment).checkPengramTabsVisibility();
-                }
-            }
-        } catch (Throwable ignore) {}
-    }
 
     /** Pengram: размер панели поменялся — пересобираем экран целиком */
     private void applyTabsSizeNow() {
@@ -868,4 +854,26 @@ public class PengramAppearanceActivity extends PengramSectionActivity {
                 getString(R.string.PengramParticleSolarCross)};
     }
 
+    /** системные эмодзи вместо телеграмных */
+    private void toggleSystemEmoji() {
+        SharedConfig.useSystemEmoji = !SharedConfig.useSystemEmoji;
+        try {
+            ApplicationLoader.applicationContext
+                    .getSharedPreferences("mainconfig", Context.MODE_PRIVATE)
+                    .edit().putBoolean("useSystemEmoji", SharedConfig.useSystemEmoji).apply();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** плавные анимации интерфейса */
+    private void toggleInterfaceAnimations() {
+        final boolean enabled = SharedConfig.animationsEnabled();
+        SharedConfig.setAnimationsEnabled(!enabled);
+        try {
+            MessagesController.getGlobalMainSettings().edit().putBoolean("view_animations", !enabled).apply();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
 }
