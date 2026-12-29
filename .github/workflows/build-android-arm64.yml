@@ -54,6 +54,7 @@ env:
   CMAKE_VERSION: "3.22.1"
   # ccache ускоряет повторную нативную сборку в разы
   CCACHE_DIR: /home/runner/.ccache
+  CCACHE_BASEDIR: ${{ github.workspace }}
   CCACHE_MAXSIZE: "5G"
   CCACHE_COMPILERCHECK: content
   CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime,file_macro,pch_defines
@@ -200,17 +201,28 @@ jobs:
             gradle-${{ env.ABI }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ env.ABI }}-
 
-      # Кэш нативной сборки (CMake/NDK) — главное ускорение повторных запусков
+      # Кэш нативной сборки (CMake/NDK) — главное ускорение повторных запусков.
+      # Ключ хэширует ВСЕ входы натива (jni/** целиком + gradle + версии
+      # тулчейна + тип сборки): точное попадание = исходники не менялись.
       - name: Native build cache
+        id: native-cache
         uses: actions/cache@v4
         with:
           path: |
             TMessagesProj/.cxx
             TMessagesProj/build/intermediates/cxx
-          key: cxx-${{ env.ABI }}-${{ hashFiles('TMessagesProj/jni/**/CMakeLists.txt', '.gitmodules') }}-${{ github.sha }}
+          key: cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-${{ env.NDK_VERSION }}-${{ env.CMAKE_VERSION }}-${{ hashFiles('TMessagesProj/jni/**', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties') }}-${{ github.sha }}
           restore-keys: |
-            cxx-${{ env.ABI }}-${{ hashFiles('TMessagesProj/jni/**/CMakeLists.txt', '.gitmodules') }}-
+            cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-
             cxx-${{ env.ABI }}-
+      # Точное попадание ключа: нативные входы байт-в-байт те же. Трогаем
+      # восстановленные артефакты, чтобы ninja честно ничего не пересобирал,
+      # когда менялся только Java-код. При промахе ключа шаг не выполняется:
+      # ninja пересобирает по обычным mtime, устаревшего .so быть не может.
+      - name: Touch restored native outputs on exact cache hit
+        if: steps.native-cache.outputs.cache-hit == 'true'
+        run: |
+          find TMessagesProj/.cxx TMessagesProj/build/intermediates/cxx -type f -exec touch {} + 2>/dev/null || true
 
       # Keystore. По умолчанию — ключ из репозитория (пароли android/android).
       # Свой ключ: секреты KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
@@ -368,8 +380,16 @@ jobs:
       - name: ccache stats
         if: always()
         run: |
-          ccache --show-stats || true
-          { echo "### ccache"; echo '```'; ccache --show-stats || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ccache --show-stats > ccache-stats.txt 2>&1 || true
+          { echo "### ccache"; echo '```'; cat ccache-stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ccache stats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccache-stats-${{ github.run_id }}
+          path: ccache-stats.txt
+          if-no-files-found: ignore
 
       - name: Collect APK
         run: |
