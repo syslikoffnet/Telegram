@@ -1434,6 +1434,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             // хвоста, иначе длинная сводка переносится и душит заголовок.
             valueView.setSingleLine(true);
             valueView.setEllipsize(TextUtils.TruncateAt.END);
+            // Pengram: текст значения прижат к левому краю своей колонки,
+            // чтобы начала всех правых значений стояли на одной вертикали.
+            valueView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
             if (LocaleController.isRTL) {
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
@@ -1490,15 +1493,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
-            // Pengram: длинное значение справа не должно душить заголовок
-            // до переноса посреди слова («Помо/щник»): значение не шире
-            // 55% строки — остальное заголовку гарантировано, а хвост
-            // значения обрежется многоточием (singleLine + ellipsize).
+            // Pengram: правый текст — одна фиксированная колонка на 45%
+            // ширины строки с текстом у левого края: начала значений на
+            // всех строках выстроены в один столб, заголовку гарантировано
+            // больше половины строки, длинный хвост обрежется многоточием
+            // (singleLine + ellipsize END). Раньше ширина колонки была по
+            // тексту — каждое значение начиналось в своём месте.
             if (valueView.getVisibility() == VISIBLE && width > 0) {
-                valueView.measure(
-                    MeasureSpec.makeMeasureSpec((int) (width * 0.55f), MeasureSpec.AT_MOST),
-                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                ((LayoutParams) valueView.getLayoutParams()).width = valueView.getMeasuredWidth();
+                ((LayoutParams) valueView.getLayoutParams()).width = (int) (width * 0.45f);
             }
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),

@@ -910,6 +910,14 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_ABOUT));
                 return -1;
             case BTN_SECTION_PLAYER:
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_PLAYER));
+                return -1;
+            case BTN_SECTION_LYRICS:
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_LYRICS));
+                return -1;
+            case BTN_SECTION_AI:
+                presentFragment(PengramSettingsActivity.fragmentForSection(SECTION_AI));
+                return -1;
         }
         return updateAll ? 1 : 0;
     }
