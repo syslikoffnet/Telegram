@@ -987,5 +987,7 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         }, "PengramSpeechPrefetch").start();
     }
 
-
+    private interface AccountScopeCallback {
+        void onAccountSelected(int account);
+    }
 }

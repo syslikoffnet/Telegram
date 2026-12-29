@@ -1166,4 +1166,127 @@ public class PengramMediaActivity extends PengramSectionActivity {
         }
     }
 
+    /**
+     * Живое превью: так карточка профиля будет выглядеть с текущими настройками.
+     */
+    /** «Островок» с живой волной: наглядно показывает выбранный эффект голоса */
+    private class VoicePreviewView extends View {
+
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint subtitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final float[] seeds = new float[48];
+
+        private String title = "";
+        private String subtitle = "";
+        private float pitch = 1f;
+        private long startTime = android.os.SystemClock.elapsedRealtime();
+        /** градиент карточки пересобирается только при смене размера или цвета */
+        private LinearGradient cardShader;
+        private int shaderWidth;
+        private int shaderHeight;
+        private int shaderAccent;
+
+        public VoicePreviewView(Context context) {
+            super(context);
+            titlePaint.setTextSize(dp(17));
+            titlePaint.setTypeface(AndroidUtilities.bold());
+            subtitlePaint.setTextSize(dp(13));
+            final java.util.Random random = new java.util.Random(42);
+            for (int i = 0; i < seeds.length; ++i) {
+                seeds[i] = 0.25f + random.nextFloat() * 0.75f;
+            }
+        }
+
+        public void update() {
+            final int mode = PengramConfig.getVoiceChangerMode();
+            title = PengramVoiceChanger.getModeName(mode);
+            pitch = PengramVoiceChanger.getPitchFactor();
+            if (mode == PengramVoiceChanger.MODE_OFF) {
+                subtitle = getString(R.string.PengramVoicePreviewOff);
+            } else if (mode == PengramVoiceChanger.MODE_ASSISTANT) {
+                subtitle = getString(R.string.PengramVoiceAssistantPreview);
+            } else if (mode == PengramVoiceChanger.MODE_ARMOR) {
+                subtitle = getString(R.string.PengramVoiceArmorPreview);
+            } else if (mode == PengramVoiceChanger.MODE_TROLLING) {
+                subtitle = getString(R.string.PengramVoiceTrollingPreview);
+            } else if (mode == PengramVoiceChanger.MODE_BARRIER) {
+                subtitle = getString(R.string.PengramVoiceBarrierPreview);
+            } else if (mode == PengramVoiceChanger.MODE_CUSTOM) {
+                subtitle = getString(R.string.PengramVoiceStudioPreview);
+            } else {
+                final int semitones = Math.round((float) (12.0 * Math.log(pitch) / Math.log(2.0)));
+                subtitle = LocaleController.formatString(R.string.PengramVoicePreviewOn,
+                        (semitones > 0 ? "+" : "") + semitones);
+            }
+            startTime = android.os.SystemClock.elapsedRealtime();
+            cardShader = null;
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(132), MeasureSpec.EXACTLY));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            final int width = getWidth();
+            final int height = getHeight();
+            if (width <= 0) {
+                return;
+            }
+            final boolean enabled = PengramConfig.getVoiceChangerMode() != PengramVoiceChanger.MODE_OFF;
+            final int accent = Theme.getColor(enabled ? Theme.key_switch2TrackChecked : Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+
+            rect.set(dp(14), dp(10), width - dp(14), height - dp(10));
+            if (cardShader == null || shaderWidth != width || shaderHeight != height || shaderAccent != accent) {
+                cardShader = new LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
+                        new int[]{
+                                Theme.blendOver(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()), Theme.multAlpha(accent, 0.14f)),
+                                Theme.blendOver(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()), Theme.multAlpha(accent, 0.04f))
+                        }, null, Shader.TileMode.CLAMP);
+                shaderWidth = width;
+                shaderHeight = height;
+                shaderAccent = accent;
+                cardPaint.setShader(cardShader);
+            }
+            canvas.drawRoundRect(rect, dp(16), dp(16), cardPaint);
+
+            titlePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, getResourceProvider()));
+            subtitlePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, getResourceProvider()));
+            canvas.drawText(title, rect.left + dp(16), rect.top + dp(26), titlePaint);
+            canvas.drawText(subtitle, rect.left + dp(16), rect.top + dp(46), subtitlePaint);
+
+            // волна: чем выше питч — тем чаще и «звонче» столбики
+            final float time = (android.os.SystemClock.elapsedRealtime() - startTime) / 1000f;
+            final float left = rect.left + dp(16);
+            final float right = rect.right - dp(16);
+            final float centerY = rect.bottom - dp(30);
+            final float barWidth = dp(3);
+            final float gap = dp(3);
+            final int count = (int) ((right - left) / (barWidth + gap));
+            barPaint.setColor(accent);
+            for (int i = 0; i < count; ++i) {
+                final float seed = seeds[i % seeds.length];
+                final double wave = Math.sin(i * 0.45f * pitch + time * 3.2f * pitch);
+                float amplitude = (float) (0.35f + 0.65f * Math.abs(wave)) * seed;
+                if (!enabled) {
+                    amplitude *= 0.5f;
+                }
+                final float h = dp(6) + amplitude * dp(26);
+                final float x = left + i * (barWidth + gap);
+                rect.set(x, centerY - h / 2f, x + barWidth, centerY + h / 2f);
+                barPaint.setAlpha((int) (255 * (enabled ? 0.9f : 0.45f)));
+                canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, barPaint);
+            }
+            // крутим волну только когда эффект включён и экран виден —
+            // иначе вьюшка жгла бы батарею вхолостую
+            if (enabled && isAttachedToWindow() && getVisibility() == VISIBLE) {
+                postInvalidateOnAnimation();
+            }
+        }
+    }
 }

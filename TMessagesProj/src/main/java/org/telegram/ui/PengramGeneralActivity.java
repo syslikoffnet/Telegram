@@ -1170,33 +1170,6 @@ public class PengramGeneralActivity extends PengramSectionActivity {
         }
     }
 
-    /** версия приложения — показывается под пингвином */
-    private static String getAppVersion() {
-        // В шапке — своя версия форка: именно её называют в баг-репортах.
-        return "Pengram " + org.telegram.messenger.PengramVersion.shortLine();
-    }
 
-    @SuppressWarnings("unused")
-    private static String getTelegramVersion() {
-        String version = org.telegram.messenger.BuildVars.BUILD_VERSION_STRING;
-        int code = 0;
-        try {
-            final android.content.pm.PackageInfo info = ApplicationLoader.applicationContext
-                    .getPackageManager()
-                    .getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            if (info != null) {
-                if (info.versionName != null) {
-                    version = info.versionName;
-                }
-                if (info.versionCode > 0) {
-                    code = info.versionCode;
-                }
-            }
-        } catch (Throwable ignore) {}
-        if (code > 0) {
-            return LocaleController.formatString(R.string.PengramHeaderVersion, version, code);
-        }
-        return LocaleController.formatString(R.string.PengramHeaderVersionShort, version);
-    }
 
 }

@@ -12,7 +12,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 java = root / 'TMessagesProj/src/main/java'
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
 view = (java / 'org/telegram/ui/Components/PengramPenguinView.java').read_text()
 
 # --- строка списка обнимает шапку -------------------------------------------
