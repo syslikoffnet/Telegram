@@ -165,11 +165,11 @@ public class PengramSettingsActivity extends PengramSectionActivity {
      * своими активностями разделов. Точка входа для поиска, диплинков и
      * внешних переходов, чтобы вызывающим не знать про внутреннее деление.
      */
-    public static org.telegram.ui.BaseFragment fragmentForSection(int section) {
+    public static org.telegram.ui.ActionBar.BaseFragment fragmentForSection(int section) {
         return fragmentForSection(section, 0, 0);
     }
 
-    public static org.telegram.ui.BaseFragment fragmentForSection(int section, int highlightRes, int groupRes) {
+    public static org.telegram.ui.ActionBar.BaseFragment fragmentForSection(int section, int highlightRes, int groupRes) {
         if (section == SECTION_ROOT) {
             return new PengramSettingsActivity(SECTION_ROOT, highlightRes, groupRes);
         }
@@ -400,8 +400,6 @@ public class PengramSettingsActivity extends PengramSectionActivity {
         }
     }
 
-    /** локализованный заголовок → его строковый ресурс: точный прыжок к строке */
-    private java.util.HashMap<String, Integer> searchTitleRes;
 
 
 

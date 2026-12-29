@@ -388,6 +388,8 @@ public abstract class PengramSectionActivity extends UniversalFragment {
     protected org.telegram.ui.Components.PengramSectionHero heroView;
     /** текст в строке поиска; null — поиск закрыт */
     protected String searchQuery;
+    /** локализованный заголовок → его строковый ресурс: точный прыжок к строке */
+    protected java.util.HashMap<String, Integer> searchTitleRes;
     /** что сейчас показано в выдаче: разделы по номерам строк */
     protected final ArrayList<int[]> searchResults = new ArrayList<>();
     /** недавние переходы, показанные при пустом поле поиска */
@@ -1543,9 +1545,9 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         }
         final String username;
         if (item.id == BTN_LINK_CHANNEL) {
-            username = LINK_CHANNEL;
+            username = PengramSettingsActivity.LINK_CHANNEL;
         } else if (item.id == BTN_LINK_AUTHOR) {
-            username = LINK_AUTHOR;
+            username = PengramSettingsActivity.LINK_AUTHOR;
         } else {
             return false;
         }
@@ -1808,9 +1810,9 @@ public abstract class PengramSectionActivity extends UniversalFragment {
             links.setOrientation(HORIZONTAL);
             links.setGravity(Gravity.CENTER_HORIZONTAL);
             links.addView(linkChip(context, R.drawable.msg_channel, getString(R.string.PengramLinkChannel),
-                    () -> openLink(LINK_CHANNEL)), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, chipHeight, 0, 0, 4, 0));
+                    () -> openLink(PengramSettingsActivity.LINK_CHANNEL)), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, chipHeight, 0, 0, 4, 0));
             links.addView(linkChip(context, R.drawable.msg_openprofile, getString(R.string.PengramLinkAuthor),
-                    () -> openLink(LINK_AUTHOR)), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, chipHeight, 4, 0, 0, 0));
+                    () -> openLink(PengramSettingsActivity.LINK_AUTHOR)), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, chipHeight, 4, 0, 0, 0));
             return links;
         }
 

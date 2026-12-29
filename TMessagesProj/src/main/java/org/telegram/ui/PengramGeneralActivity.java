@@ -211,10 +211,10 @@ public class PengramGeneralActivity extends PengramSectionActivity {
                 showAntiCrashLog();
                 return -1;
             case BTN_LINK_CHANNEL:
-                openLink(LINK_CHANNEL);
+                openLink(PengramSettingsActivity.LINK_CHANNEL);
                 return -1;
             case BTN_LINK_AUTHOR:
-                openLink(LINK_AUTHOR);
+                openLink(PengramSettingsActivity.LINK_AUTHOR);
                 return -1;
             case BTN_HIDE_MENU_NEW_GROUP:
             case BTN_HIDE_MENU_SAVED:
