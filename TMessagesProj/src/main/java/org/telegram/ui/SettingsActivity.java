@@ -1398,6 +1398,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         private final TextView valueView;
         private final boolean mini;
         private boolean hasBackground = true;
+        // Pengram: строки Pengram помечаются PENGRAM_VALUE_COLUMN — их правое
+        // значение живёт в общей колонке (начала текстов на одной вертикали).
+        // Стоковые строки флаг не получают и выглядят как раньше.
+        public static final Object PENGRAM_VALUE_COLUMN = new Object();
+        private final int defaultValueGravity;
+        private boolean valueColumn;
 
         public SettingCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             this(context, resourcesProvider, false);
@@ -1443,6 +1449,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
             }
+            defaultValueGravity = valueView.getGravity();
             updateColors();
         }
 
@@ -1487,6 +1494,18 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             valueView.setText(value);
         }
 
+        // Pengram: режим колонки значений (только строки Pengram, маркер
+        // PENGRAM_VALUE_COLUMN выставляет Factory.bindView по item.object).
+        // Значение прижато к левому краю слота фиксированной ширины — начала
+        // правого текста на всех строках Pengram на одной вертикали; заголовок
+        // при этом обрезается многоточием, а не переносится в обрезанную строку.
+        public void setValueColumn(boolean valueColumn) {
+            this.valueColumn = valueColumn;
+            valueView.setGravity(valueColumn ? Gravity.START | Gravity.CENTER_VERTICAL : defaultValueGravity);
+            titleView.setSingleLine(!valueColumn);
+            titleView.setEllipsize(valueColumn ? TextUtils.TruncateAt.END : null);
+        }
+
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
@@ -1495,10 +1514,20 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             // 55% строки — остальное заголовку гарантировано, а хвост
             // значения обрежется многоточием (singleLine + ellipsize).
             if (valueView.getVisibility() == VISIBLE && width > 0) {
-                valueView.measure(
-                    MeasureSpec.makeMeasureSpec((int) (width * 0.55f), MeasureSpec.AT_MOST),
-                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                ((LayoutParams) valueView.getLayoutParams()).width = valueView.getMeasuredWidth();
+                if (valueColumn) {
+                    // Pengram-колонка: слот не уже 34% строки (начала коротких
+                    // значений на одной вертикали) и не шире 45% (заголовку —
+                    // больше половины строки), текст у левого края слота.
+                    valueView.measure(
+                        MeasureSpec.makeMeasureSpec((int) (width * 0.45f), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                    ((LayoutParams) valueView.getLayoutParams()).width = Math.max(valueView.getMeasuredWidth(), (int) (width * 0.34f));
+                } else {
+                    valueView.measure(
+                        MeasureSpec.makeMeasureSpec((int) (width * 0.55f), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                    ((LayoutParams) valueView.getLayoutParams()).width = valueView.getMeasuredWidth();
+                }
             }
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
@@ -1574,6 +1603,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     item.subtext,
                     item.textValue
                 );
+                ((SettingCell) view).setValueColumn(item.object == SettingCell.PENGRAM_VALUE_COLUMN);
             }
 
             public static UItem of(int id, int iconColorTop, int iconColorBottom, int icon, CharSequence title) {

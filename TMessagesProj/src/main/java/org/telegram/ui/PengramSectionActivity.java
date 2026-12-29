@@ -1421,12 +1421,17 @@ public abstract class PengramSectionActivity extends UniversalFragment {
 
     /** строка раздела с цветной иконкой */
     protected UItem sectionRow(int id, IconBackgroundColors colors, int icon, CharSequence title, CharSequence value) {
+        final UItem item;
         // Pengram: в Material 3 иконка раздела — ровный тональный кружок без градиента
         if (org.telegram.messenger.PengramMD3.settingsScreen()) {
             final int container = org.telegram.messenger.PengramMD3.surface(getResourceProvider(), 0.75f);
-            return SettingsActivity.SettingCell.Factory.of(id, container, container, icon, title, null, value);
+            item = SettingsActivity.SettingCell.Factory.of(id, container, container, icon, title, null, value);
+        } else {
+            item = SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, icon, title, null, value);
         }
-        return SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, icon, title, null, value);
+        // Pengram: правое значение этих строк — общей колонкой (SettingCell)
+        item.object = SettingsActivity.SettingCell.PENGRAM_VALUE_COLUMN;
+        return item;
     }
 
     /** переодеть оба пингвина: шапку корня и большое превью раздела */
