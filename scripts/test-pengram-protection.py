@@ -27,7 +27,7 @@ wrapper = (JNI / 'TgNetWrapper.cpp').read_text()
 guard_java = (JAVA / 'org/telegram/messenger/PengramGuard.java').read_text()
 loader = (JAVA / 'org/telegram/messenger/ApplicationLoader.java').read_text()
 connections = (JAVA / 'org/telegram/tgnet/ConnectionsManager.java').read_text()
-settings = (JAVA / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (JAVA / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (JAVA / 'org/telegram/ui/PengramGeneralActivity.java').read_text()
 index = (JAVA / 'org/telegram/ui/PengramSearchIndex.java').read_text()
 
 # --- отпечаток попадает в нативную часть, а не в DEX --------------------------

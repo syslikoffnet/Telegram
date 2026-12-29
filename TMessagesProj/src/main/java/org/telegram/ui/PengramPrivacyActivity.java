@@ -987,10 +987,5 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         }, "PengramSpeechPrefetch").start();
     }
 
-    private void openHistoryChat(int mode) {
-        PengramHistoryChatActivity archive = new PengramHistoryChatActivity(0, mode);
-        archive.setCurrentAccount(currentAccount);
-        presentFragment(archive);
-    }
 
 }

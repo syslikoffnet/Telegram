@@ -445,6 +445,9 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         if (handleCommonRanges(item, view)) {
             return;
         }
+        if (handleResetRows(item)) {
+            return;
+        }
         final int switchResult = onSectionSwitch(item);
         if (switchResult < 0) {
             return;
@@ -1422,5 +1425,143 @@ public abstract class PengramSectionActivity extends UniversalFragment {
             return SettingsActivity.SettingCell.Factory.of(id, container, container, icon, title, null, value);
         }
         return SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, icon, title, null, value);
+    }
+
+    /** переодеть оба пингвина: шапку корня и большое превью раздела */
+    protected void applyPenguinSkinToHeaders() {
+        if (headerView != null) {
+            headerView.applySkin();
+        }
+        if (headerViewCompact != null) {
+            headerViewCompact.applySkin();
+        }
+    }
+
+    /** после сброса настроек перерисовываем всё, до чего дотягиваемся */
+    protected void rebuildAfterReset() {
+        applyPenguinSkinToHeaders();
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+        // общий хвост с импортом бэкапа: перезапуск сервисов, премиум-статус, бюллетень
+        afterSettingsReplaced(getString(R.string.PengramResetDone));
+    }
+
+    protected void resetSettings() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PengramBackupReset));
+        builder.setMessage(getString(R.string.PengramBackupResetConfirm));
+        builder.setPositiveButton(getString(R.string.Reset), (d, w) -> {
+            PengramConfig.resetAll();
+            afterSettingsReplaced(getString(R.string.PengramBackupResetDone));
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    /** после импорта/сброса: подтянуть всё, что кэшируется в других местах */
+    protected void afterSettingsReplaced(CharSequence text) {
+        org.telegram.messenger.PengramMD3.notifyChanged();
+        try {
+            getUserConfig().pengramApplyLocalPremiumStatus();
+            PengramVoiceChanger.reset();
+            org.telegram.messenger.PengramBackgroundService.update(getContext());
+        } catch (Throwable ignore) {}
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, text).show();
+    }
+
+    protected void openHistoryChat(int mode) {
+        PengramHistoryChatActivity archive = new PengramHistoryChatActivity(0, mode);
+        archive.setCurrentAccount(currentAccount);
+        presentFragment(archive);
+    }
+
+    protected boolean handleResetRows(UItem item) {
+        if (item.id == BTN_RESET_SECTION) {
+            final String[] keys = PengramSettingsActivity.sectionKeys(section);
+            if (keys == null || getParentActivity() == null) {
+                return true;
+            }
+            final AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
+            b.setTitle(getString(R.string.PengramResetSection));
+            b.setMessage(LocaleController.formatString(R.string.PengramResetSectionAsk, PengramSettingsActivity.sectionTitle(section)));
+            b.setPositiveButton(getString(R.string.PengramResetButton), (d, w) -> {
+                PengramConfig.resetKeys(keys);
+                if (section == PengramSettingsActivity.SECTION_QUOTES && getContext() != null)
+                    org.telegram.ui.Components.PengramQuoteMaker.logoFile(getContext()).delete();
+                rebuildAfterReset();
+            });
+            b.setNegativeButton(getString(R.string.Cancel), null);
+            showDialog(b.create());
+            return true;
+        }
+
+        if (item.id == BTN_RESET_ALL) {
+            if (getParentActivity() == null) {
+                return true;
+            }
+            final AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
+            b.setTitle(getString(R.string.PengramResetAll));
+            b.setMessage(getString(R.string.PengramResetAllAsk));
+            b.setPositiveButton(getString(R.string.PengramResetButton), (d, w) -> {
+                PengramConfig.resetAll();
+                if (getContext() != null) org.telegram.ui.Components.PengramQuoteMaker.logoFile(getContext()).delete();
+                rebuildAfterReset();
+            });
+            b.setNegativeButton(getString(R.string.Cancel), null);
+            showDialog(b.create());
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        if (item.id >= BTN_SEARCH_HISTORY_BASE && item.id < BTN_SEARCH_HISTORY_BASE + SEARCH_HISTORY_LIMIT) {
+            final int index = item.id - BTN_SEARCH_HISTORY_BASE;
+            if (index >= 0 && index < recentSearchEntries.size()) {
+                final int[] entry = recentSearchEntries.get(index);
+                ItemOptions.makeOptions(this, view)
+                        .add(R.drawable.msg_delete, getString(R.string.PengramSearchRemoveRecent), true, () -> {
+                            PengramSearchMetadata.removeRecentEntry(entry);
+                            updateList();
+                        })
+                        .add(R.drawable.msg_clear_recent, getString(R.string.PengramSearchHistoryClear), this::confirmClearSearchHistory)
+                        .setGravity(android.view.Gravity.RIGHT)
+                        .show();
+                return true;
+            }
+        }
+        // Долгое нажатие на строку модели — сразу ввод своего значения, без
+        // пролистывания списка пресетов.
+        if (onDeviceModelRow(item)) {
+            return true;
+        }
+        final String username;
+        if (item.id == BTN_LINK_CHANNEL) {
+            username = LINK_CHANNEL;
+        } else if (item.id == BTN_LINK_AUTHOR) {
+            username = LINK_AUTHOR;
+        } else {
+            return false;
+        }
+        final String url = "https://t.me/" + username;
+        ItemOptions.makeOptions(this, view)
+                .add(R.drawable.msg_copy, getString(R.string.PengramCopyLink), () -> {
+                    AndroidUtilities.addToClipboard(url);
+                    BulletinFactory.of(this).createCopyLinkBulletin().show();
+                })
+                .add(R.drawable.msg_share, getString(R.string.PengramShareLink), () -> shareLink(url))
+                .setGravity(android.view.Gravity.RIGHT)
+                .show();
+        return true;
+    }
+
+    protected boolean onDeviceModelRow(UItem item) {
+        return false;
     }
 }

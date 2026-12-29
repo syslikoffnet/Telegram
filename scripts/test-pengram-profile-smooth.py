@@ -17,7 +17,7 @@ java = root / 'TMessagesProj/src/main/java'
 
 profile = (java / 'org/telegram/ui/ProfileActivity.java').read_text()
 regdate = (java / 'org/telegram/messenger/PengramRegDate.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text()
 penguin = (java / 'org/telegram/ui/Components/PengramPenguinView.java').read_text()
 
 # --- фон кнопки кэшируется по цвету и стилю ---------------------------------

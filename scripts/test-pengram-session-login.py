@@ -264,7 +264,7 @@ assert 'getDatacenterWithId(DEFAULT_DATACENTER_ID)' in native_manager
 # Выгрузка живёт в экране выхода и включается переключателем в настройках
 # Pengram: раздела «Защита» больше нет.
 logout = (java / 'org/telegram/ui/LogoutActivity.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text()
 assert 'PengramSessionExport.show(LogoutActivity.this, currentAccount)' in logout
 assert 'PengramSessionExport.show(this, currentAccount)' not in settings
 assert 'SECTION_SECURITY' not in settings

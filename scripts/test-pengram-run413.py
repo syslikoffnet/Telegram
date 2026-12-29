@@ -23,7 +23,7 @@ notifs = (java / 'messenger/NotificationsController.java').read_text()
 icon = (root / 'TMessagesProj/src/main/res/drawable/pengram_notify_keepalive.xml').read_text()
 config = (java / 'messenger/PengramConfig.java').read_text()
 lite = (java / 'messenger/LiteMode.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text() + (java / 'ui/PengramGeneralActivity.java').read_text()
 
 # --- 4: остров — гарантированный контраст пунктов ---------------------------
 # цвет каждого пункта (назад, пункты меню, быстрые действия) считается

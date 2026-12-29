@@ -15,14 +15,6 @@ public final class PengramSearchIndex {
 
     /** {строка, раздел, группа, внешний экран (0=нет), собственное описание (0=нет)} */
     public static final int[][] ITEMS = {
-            {R.string.PengramAboutVersion, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
-            {R.string.PengramAboutBase, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
-            {R.string.PengramAboutPackage, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
-            {R.string.PengramAboutDevice, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
-            {R.string.PengramAboutSystem, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
-            {R.string.PengramAboutAbi, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
-            {R.string.PengramAboutCopy, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, R.string.PengramAboutCopyInfo},
-            {R.string.PengramResetAll, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramResetHeader, 0, R.string.PengramResetAllInfo},
             {R.string.PengramSectionAppearance, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupLook, 0, 0},
             {R.string.PengramSectionGhost, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
             {R.string.PengramSectionSpy, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupPrivacy, 0, 0},
@@ -42,44 +34,6 @@ public final class PengramSearchIndex {
             {R.string.PengramSectionFreedom, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramSectionGeneral, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
             {R.string.PengramAbout, PengramSettingsActivity.SECTION_ROOT, R.string.PengramGroupExtra, 0, 0},
-            {R.string.PengramNoRounding, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramNoRoundingInfo},
-            {R.string.PengramTimeSeconds, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramTimeSecondsInfo},
-            {R.string.PengramVibration, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramVibrationInfo},
-            {R.string.PengramShowAccountsSettings, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramShowAccountsSettingsInfo},
-            {R.string.PengramHideSponsored, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramHideSponsoredInfo},
-            {R.string.PengramDeviceSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceSpoofInfo},
-            {R.string.PengramDeviceModel, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
-            {R.string.PengramDeviceVersion, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceVersionInfo},
-            {R.string.PengramDeviceVersionSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
-            {R.string.PengramDeviceRandom, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
-            {R.string.PengramDeviceApply, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
-            {R.string.DirectShare, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, R.string.DirectShareInfo},
-            {R.string.PengramSortContacts, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, 0},
-            {R.string.PengramStickerOrder, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, 0},
-            {R.string.PengramOpenById, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramToolsHeader, 0, R.string.PengramOpenByIdInfo},
-            {R.string.PengramExportChatSetting, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
-            {R.string.PengramBackupExport, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
-            {R.string.PengramBackupImport, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
-            {R.string.PengramBackupReset, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
-            {R.string.PengramSessionExportSetting, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramLogoutHeader, 0, R.string.PengramSessionExportSettingInfo},
-            {R.string.PengramBypass, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramBypassInfo},
-            {R.string.PengramAllowScreenshots, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
-            {R.string.PengramNoScreenshotNotify, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
-            {R.string.PengramAllowForwards, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
-            {R.string.PengramKeepOnce, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
-            {R.string.PengramAntiCrash, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, R.string.PengramAntiCrashInfo},
-            {R.string.PengramAntiCrashMark, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
-            {R.string.PengramAntiCrashJournalEnabled, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
-            {R.string.PengramAntiCrashStats, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
-            {R.string.PengramAntiCrashLog, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
-            {R.string.PengramCrashAutoCopy, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramCrashReports, 0, 0},
-            {R.string.PengramCrashReports, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramCrashReportsInfo},
-            {R.string.PengramHideAds, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAdsHeader, 0, 0},
-            {R.string.PengramLocalPremium, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
-            {R.string.PengramLocalPremiumStatus, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
-            {R.string.PengramNotificationIcon, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
-            {R.string.PengramBackgroundMode, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
-            {R.string.PengramBackgroundSilent, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
@@ -505,6 +459,52 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
+            {R.string.PengramAboutVersion, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
+            {R.string.PengramAboutBase, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
+            {R.string.PengramAboutPackage, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutBuildHeader, 0, 0},
+            {R.string.PengramAboutDevice, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
+            {R.string.PengramAboutSystem, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
+            {R.string.PengramAboutAbi, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, 0},
+            {R.string.PengramAboutCopy, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramAboutDeviceHeader, 0, R.string.PengramAboutCopyInfo},
+            {R.string.PengramResetAll, PengramSettingsActivity.SECTION_ABOUT, R.string.PengramResetHeader, 0, R.string.PengramResetAllInfo},
+            {R.string.PengramNoRounding, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramNoRoundingInfo},
+            {R.string.PengramTimeSeconds, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramTimeSecondsInfo},
+            {R.string.PengramVibration, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramVibrationInfo},
+            {R.string.PengramShowAccountsSettings, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramShowAccountsSettingsInfo},
+            {R.string.PengramHideSponsored, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramGeneralHeader, 0, R.string.PengramHideSponsoredInfo},
+            {R.string.PengramDeviceSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceSpoofInfo},
+            {R.string.PengramDeviceModel, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
+            {R.string.PengramDeviceVersion, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, R.string.PengramDeviceVersionInfo},
+            {R.string.PengramDeviceVersionSpoof, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
+            {R.string.PengramDeviceRandom, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
+            {R.string.PengramDeviceApply, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramDeviceHeader, 0, 0},
+            {R.string.DirectShare, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, R.string.DirectShareInfo},
+            {R.string.PengramSortContacts, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, 0},
+            {R.string.PengramStickerOrder, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramSystemHeader, 0, 0},
+            {R.string.PengramOpenById, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramToolsHeader, 0, R.string.PengramOpenByIdInfo},
+            {R.string.PengramExportChatSetting, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
+            {R.string.PengramBackupExport, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
+            {R.string.PengramBackupImport, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
+            {R.string.PengramBackupReset, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramBackupHeader, 0, 0},
+            {R.string.PengramSessionExportSetting, PengramSettingsActivity.SECTION_GENERAL, R.string.PengramLogoutHeader, 0, R.string.PengramSessionExportSettingInfo},
+            {R.string.PengramBypass, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramBypassInfo},
+            {R.string.PengramAllowScreenshots, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
+            {R.string.PengramNoScreenshotNotify, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
+            {R.string.PengramAllowForwards, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
+            {R.string.PengramKeepOnce, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
+            {R.string.PengramAntiCrash, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, R.string.PengramAntiCrashInfo},
+            {R.string.PengramAntiCrashMark, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
+            {R.string.PengramAntiCrashJournalEnabled, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
+            {R.string.PengramAntiCrashStats, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
+            {R.string.PengramAntiCrashLog, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAntiCrashHeader, 0, 0},
+            {R.string.PengramCrashAutoCopy, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramCrashReports, 0, 0},
+            {R.string.PengramCrashReports, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramCrashReportsInfo},
+            {R.string.PengramHideAds, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramAdsHeader, 0, 0},
+            {R.string.PengramLocalPremium, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
+            {R.string.PengramLocalPremiumStatus, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramPremiumHeader, 0, 0},
+            {R.string.PengramNotificationIcon, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
+            {R.string.PengramBackgroundMode, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
+            {R.string.PengramBackgroundSilent, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramVoiceTrolling, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, R.string.PengramVoiceTrollingInfo},
             {R.string.PengramAvatarPos, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramAvatarPosInfo},
             {R.string.PengramDialogAvatars, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramDialogAvatarsInfo},
@@ -523,14 +523,6 @@ public final class PengramSearchIndex {
 
     /** Стабильные идентификаторы переходов (не зависят от aapt2 R.string и порядка строк). */
     public static final int[] IDS = {
-            0x3fa21dca, // PengramAboutVersion (SECTION_ABOUT)
-            0x3357070f, // PengramAboutBase (SECTION_ABOUT)
-            0x1c90b7c6, // PengramAboutPackage (SECTION_ABOUT)
-            0x38a61dee, // PengramAboutDevice (SECTION_ABOUT)
-            0x3fe8feff, // PengramAboutSystem (SECTION_ABOUT)
-            0x3f024fd2, // PengramAboutAbi (SECTION_ABOUT)
-            0x3a820691, // PengramAboutCopy (SECTION_ABOUT)
-            0x14bc12c1, // PengramResetAll (SECTION_ABOUT)
             0x3b05b958, // PengramSectionAppearance (SECTION_ROOT)
             0x35353c27, // PengramSectionGhost (SECTION_ROOT)
             0x1e271456, // PengramSectionSpy (SECTION_ROOT)
@@ -550,44 +542,6 @@ public final class PengramSearchIndex {
             0x3174c262, // PengramSectionFreedom (SECTION_ROOT)
             0x39be20f4, // PengramSectionGeneral (SECTION_ROOT)
             0x10dd5dc7, // PengramAbout (SECTION_ROOT)
-            0x33f7fc2c, // PengramNoRounding (SECTION_GENERAL)
-            0x34c56b47, // PengramTimeSeconds (SECTION_GENERAL)
-            0x3475249b, // PengramVibration (SECTION_GENERAL)
-            0x33368650, // PengramShowAccountsSettings (SECTION_GENERAL)
-            0x178f5431, // PengramHideSponsored (SECTION_GENERAL)
-            0x37090e91, // PengramDeviceSpoof (SECTION_GENERAL)
-            0x1a89db5f, // PengramDeviceModel (SECTION_GENERAL)
-            0x1fe75ef8, // PengramDeviceVersion (SECTION_GENERAL)
-            0x1f13754e, // PengramDeviceVersionSpoof (SECTION_GENERAL)
-            0x1febbb8f, // PengramDeviceRandom (SECTION_GENERAL)
-            0x336826f8, // PengramDeviceApply (SECTION_GENERAL)
-            0x15cf2389, // DirectShare (SECTION_GENERAL)
-            0x14bfc8df, // PengramSortContacts (SECTION_GENERAL)
-            0x3d3d4c4e, // PengramStickerOrder (SECTION_GENERAL)
-            0x1e5358d5, // PengramOpenById (SECTION_GENERAL)
-            0x3fb96f41, // PengramExportChatSetting (SECTION_GENERAL)
-            0x30bbd7f8, // PengramBackupExport (SECTION_GENERAL)
-            0x11edb812, // PengramBackupImport (SECTION_GENERAL)
-            0x35c9a07e, // PengramBackupReset (SECTION_GENERAL)
-            0x11b4b2e1, // PengramSessionExportSetting (SECTION_GENERAL)
-            0x31d2d593, // PengramBypass (SECTION_FREEDOM)
-            0x1c6fe946, // PengramAllowScreenshots (SECTION_FREEDOM)
-            0x1c10f4a1, // PengramNoScreenshotNotify (SECTION_FREEDOM)
-            0x1a77c5c2, // PengramAllowForwards (SECTION_FREEDOM)
-            0x399ab634, // PengramKeepOnce (SECTION_FREEDOM)
-            0x1d4005fa, // PengramAntiCrash (SECTION_FREEDOM)
-            0x11d7ced7, // PengramAntiCrashMark (SECTION_FREEDOM)
-            0x1b5e5a07, // PengramAntiCrashJournalEnabled (SECTION_FREEDOM)
-            0x1ab8810d, // PengramAntiCrashStats (SECTION_FREEDOM)
-            0x3603fc19, // PengramAntiCrashLog (SECTION_FREEDOM)
-            0x195a167d, // PengramCrashAutoCopy (SECTION_FREEDOM)
-            0x39a919a1, // PengramCrashReports (SECTION_FREEDOM)
-            0x3e0605f2, // PengramHideAds (SECTION_FREEDOM)
-            0x1f5b49c6, // PengramLocalPremium (SECTION_FREEDOM)
-            0x1c115119, // PengramLocalPremiumStatus (SECTION_FREEDOM)
-            0x1947584c, // PengramNotificationIcon (SECTION_FREEDOM)
-            0x192df4e4, // PengramBackgroundMode (SECTION_FREEDOM)
-            0x39cd751b, // PengramBackgroundSilent (SECTION_FREEDOM)
             0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
             0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
             0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
@@ -1013,6 +967,52 @@ public final class PengramSearchIndex {
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
+            0x3fa21dca, // PengramAboutVersion (SECTION_ABOUT)
+            0x3357070f, // PengramAboutBase (SECTION_ABOUT)
+            0x1c90b7c6, // PengramAboutPackage (SECTION_ABOUT)
+            0x38a61dee, // PengramAboutDevice (SECTION_ABOUT)
+            0x3fe8feff, // PengramAboutSystem (SECTION_ABOUT)
+            0x3f024fd2, // PengramAboutAbi (SECTION_ABOUT)
+            0x3a820691, // PengramAboutCopy (SECTION_ABOUT)
+            0x14bc12c1, // PengramResetAll (SECTION_ABOUT)
+            0x33f7fc2c, // PengramNoRounding (SECTION_GENERAL)
+            0x34c56b47, // PengramTimeSeconds (SECTION_GENERAL)
+            0x3475249b, // PengramVibration (SECTION_GENERAL)
+            0x33368650, // PengramShowAccountsSettings (SECTION_GENERAL)
+            0x178f5431, // PengramHideSponsored (SECTION_GENERAL)
+            0x37090e91, // PengramDeviceSpoof (SECTION_GENERAL)
+            0x1a89db5f, // PengramDeviceModel (SECTION_GENERAL)
+            0x1fe75ef8, // PengramDeviceVersion (SECTION_GENERAL)
+            0x1f13754e, // PengramDeviceVersionSpoof (SECTION_GENERAL)
+            0x1febbb8f, // PengramDeviceRandom (SECTION_GENERAL)
+            0x336826f8, // PengramDeviceApply (SECTION_GENERAL)
+            0x15cf2389, // DirectShare (SECTION_GENERAL)
+            0x14bfc8df, // PengramSortContacts (SECTION_GENERAL)
+            0x3d3d4c4e, // PengramStickerOrder (SECTION_GENERAL)
+            0x1e5358d5, // PengramOpenById (SECTION_GENERAL)
+            0x3fb96f41, // PengramExportChatSetting (SECTION_GENERAL)
+            0x30bbd7f8, // PengramBackupExport (SECTION_GENERAL)
+            0x11edb812, // PengramBackupImport (SECTION_GENERAL)
+            0x35c9a07e, // PengramBackupReset (SECTION_GENERAL)
+            0x11b4b2e1, // PengramSessionExportSetting (SECTION_GENERAL)
+            0x31d2d593, // PengramBypass (SECTION_FREEDOM)
+            0x1c6fe946, // PengramAllowScreenshots (SECTION_FREEDOM)
+            0x1c10f4a1, // PengramNoScreenshotNotify (SECTION_FREEDOM)
+            0x1a77c5c2, // PengramAllowForwards (SECTION_FREEDOM)
+            0x399ab634, // PengramKeepOnce (SECTION_FREEDOM)
+            0x1d4005fa, // PengramAntiCrash (SECTION_FREEDOM)
+            0x11d7ced7, // PengramAntiCrashMark (SECTION_FREEDOM)
+            0x1b5e5a07, // PengramAntiCrashJournalEnabled (SECTION_FREEDOM)
+            0x1ab8810d, // PengramAntiCrashStats (SECTION_FREEDOM)
+            0x3603fc19, // PengramAntiCrashLog (SECTION_FREEDOM)
+            0x195a167d, // PengramCrashAutoCopy (SECTION_FREEDOM)
+            0x39a919a1, // PengramCrashReports (SECTION_FREEDOM)
+            0x3e0605f2, // PengramHideAds (SECTION_FREEDOM)
+            0x1f5b49c6, // PengramLocalPremium (SECTION_FREEDOM)
+            0x1c115119, // PengramLocalPremiumStatus (SECTION_FREEDOM)
+            0x1947584c, // PengramNotificationIcon (SECTION_FREEDOM)
+            0x192df4e4, // PengramBackgroundMode (SECTION_FREEDOM)
+            0x39cd751b, // PengramBackgroundSilent (SECTION_FREEDOM)
             0x174919ac, // PengramVoiceTrolling (SECTION_MEDIA)
             0x3585f382, // PengramAvatarPos (SECTION_CHAT_MESSAGES)
             0x3d4293eb, // PengramDialogAvatars (SECTION_CHAT_MESSAGES)

@@ -13,7 +13,7 @@ java = root / 'TMessagesProj/src/main/java'
 
 device = (java / 'org/telegram/messenger/PengramDeviceName.java').read_text()
 connections = (java / 'org/telegram/tgnet/ConnectionsManager.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
 sheet = (java / 'org/telegram/ui/Components/PengramDeviceNameSheet.java').read_text()
 en = (root / 'TMessagesProj/src/main/res/values/strings.xml').read_text()
 ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()

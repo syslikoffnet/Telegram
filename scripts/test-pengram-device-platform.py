@@ -17,7 +17,7 @@ jni = root / 'TMessagesProj/jni'
 
 device = (java / 'org/telegram/messenger/PengramDeviceName.java').read_text()
 connections = (java / 'org/telegram/tgnet/ConnectionsManager.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramGeneralActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
 sheet = (java / 'org/telegram/ui/Components/PengramDeviceNameSheet.java').read_text()
 sheet_list = (java / 'org/telegram/ui/Components/PengramSheetList.java').read_text()
 wrapper = (jni / 'TgNetWrapper.cpp').read_text()
