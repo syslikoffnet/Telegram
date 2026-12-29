@@ -201,9 +201,17 @@ jobs:
             gradle-${{ env.ABI }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ env.ABI }}-
 
+      # Хэш ВСЕХ входов натива одним проходом (hashFiles на jni/** падает
+      # на директориях). Точное попадание ключа кэша ниже = натив не менялся.
+      - name: Hash native inputs
+        id: native-hash
+        run: |
+          HASH=$( (find TMessagesProj/jni -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum; sha256sum .gitmodules gradle.properties build.gradle settings.gradle TMessagesProj/build.gradle gradle/wrapper/gradle-wrapper.properties 2>/dev/null || true; find . -name '*.gradle' -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1 )
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+          echo "Native inputs hash: $HASH"
+
       # Кэш нативной сборки (CMake/NDK) — главное ускорение повторных запусков.
-      # Ключ хэширует ВСЕ входы натива (jni/** целиком + gradle + версии
-      # тулчейна + тип сборки): точное попадание = исходники не менялись.
+      # Ключ: ABI + тип сборки + версии тулчейна + хэш входов + sha.
       - name: Native build cache
         id: native-cache
         uses: actions/cache@v4
@@ -211,7 +219,7 @@ jobs:
           path: |
             TMessagesProj/.cxx
             TMessagesProj/build/intermediates/cxx
-          key: cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-${{ env.NDK_VERSION }}-${{ env.CMAKE_VERSION }}-${{ hashFiles('TMessagesProj/jni/**', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties') }}-${{ github.sha }}
+          key: cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-${{ env.NDK_VERSION }}-${{ env.CMAKE_VERSION }}-${{ steps.native-hash.outputs.hash }}-${{ github.sha }}
           restore-keys: |
             cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-
             cxx-${{ env.ABI }}-
