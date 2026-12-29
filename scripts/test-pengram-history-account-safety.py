@@ -15,7 +15,7 @@ history = (JAVA / "messenger/PengramHistory.java").read_text()
 archive = (JAVA / "ui/PengramHistoryActivity.java").read_text()
 chat_archive = (JAVA / "ui/PengramHistoryChatActivity.java").read_text()
 chat = (JAVA / "ui/ChatActivity.java").read_text()
-settings = (JAVA / "ui/PengramSettingsActivity.java").read_text()
+settings = (JAVA / "ui/PengramSettingsActivity.java").read_text() + (JAVA / "ui/PengramPrivacyActivity.java").read_text()
 sender = (JAVA / "messenger/SendMessagesHelper.java").read_text()
 alerts = (JAVA / "ui/Components/AlertsCreator.java").read_text()
 

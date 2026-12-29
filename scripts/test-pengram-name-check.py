@@ -19,7 +19,7 @@ root = Path(__file__).resolve().parents[1]
 name = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramOriginalName.java').read_text()
 lookup = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramNameLookup.java').read_text()
 profile = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java').read_text()
-settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java').read_text()
 index = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java').read_text()
 block = profile.split('private void pengramToggleOriginalName()', 1)[1].split('private void updateProfileData(', 1)[0]
 

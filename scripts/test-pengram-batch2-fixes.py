@@ -53,7 +53,7 @@ config = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.
 check("2 config delete-for-peer", "KEY_DELETE_FOR_PEER_DEFAULT" in config and "isDeleteForPeerDefault()" in config)
 alerts = read("TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java")
 check("2 alerts pre-checks box", "isDeleteForPeerDefault()" in alerts and "!deleteChatForAllFinal" in alerts)
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java")
 check("2 settings row", "KEY_DELETE_FOR_PEER_DEFAULT" in settings and "PengramDeleteForPeerDefault" in settings)
 
 quote = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramQuoteMaker.java")

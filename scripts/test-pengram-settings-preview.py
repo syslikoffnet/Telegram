@@ -23,7 +23,7 @@ def read(rel):
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-act = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+act = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java")
 lyr = read("TMessagesProj/src/main/java/org/telegram/ui/Components/PengramLyricsPreviewView.java")
 en = read("TMessagesProj/src/main/res/values/strings.xml")
 ru = read("TMessagesProj/src/main/res/values-ru/strings.xml")

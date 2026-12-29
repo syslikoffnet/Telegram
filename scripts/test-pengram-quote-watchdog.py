@@ -20,7 +20,7 @@ def read(rel):
 
 def main():
     quote = read('TMessagesProj/src/main/java/org/telegram/ui/Components/PengramQuoteMaker.java')
-    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java')
 
     # 1. Watchdog объявлен и используется во всех трёх путях.
     assert 'private static final long RENDER_WATCHDOG_MS = 30_000L;' in quote

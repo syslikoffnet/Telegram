@@ -665,19 +665,6 @@ public class PengramAiActivity extends PengramSectionActivity {
         showDialog(builder.create());
     }
 
-    private void showOriginalNamePicker() {
-        showChoicePicker(getString(R.string.PengramOriginalName), new CharSequence[]{
-                getString(R.string.PengramOriginalNameOff),
-                getString(R.string.PengramOriginalNameTap),
-                getString(R.string.PengramOriginalNameSwipe),
-                getString(R.string.PengramOriginalNameBoth)
-        }, org.telegram.messenger.PengramOriginalName.mode(), value -> {
-            org.telegram.messenger.PengramOriginalName.setMode(value);
-            if (listView != null && listView.adapter != null) {
-                listView.adapter.update(true);
-            }
-        });
-    }
 
     private void promptEnableAutoReply() {
         if (getContext() == null || org.telegram.messenger.PengramAIAutoReply.enabled()) return;

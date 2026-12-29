@@ -67,58 +67,6 @@ public final class PengramSearchIndex {
             {R.string.PengramFadeDeleted, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeletedLookHeader, 0, 0},
             {R.string.PengramDeleteEffect, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeleteEffectHeader, 0, 0},
             {R.string.PengramDeleteEffectIncoming, PengramSettingsActivity.SECTION_APPEARANCE, R.string.PengramDeleteEffectHeader, 0, R.string.PengramDeleteEffectIncomingInfo},
-            {R.string.PengramIdFormatPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
-            {R.string.PengramIdPlacementPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
-            {R.string.PengramIdCopyOnTap, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdCopyOnTapInfo},
-            {R.string.PengramOriginalName, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramOriginalNameHeader, 0, R.string.PengramOriginalNameInfo},
-            {R.string.PengramRegStyle, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, 0},
-            {R.string.PengramRegPlace, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegPlaceSubtitle},
-            {R.string.PengramRegIcon, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegIconInfo},
-            {R.string.PengramRegTapText, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegTapTextInfo},
-            {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
-            {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
-            {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
-            {R.string.PengramSpyAccount, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyHeader, 0, 0},
-            {R.string.PengramDeleteForPeerDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, R.string.PengramDeleteForPeerDefaultInfo},
-            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, 0},
-            {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramHistorySaveDeleted, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramHistorySaveEdited, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramHistorySaveEditedMedia, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramHistorySaveOutgoing, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramSaveInBots, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramSaveReadDate, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
-            {R.string.PengramSaveLastOnline, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
-            {R.string.PengramSaveForMyselfOption, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramSaveForMyselfDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramLocalKeep, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepInfo},
-            {R.string.PengramLocalKeepLeftChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepLeftChatsInfo},
-            {R.string.PengramLocalKeepUnavailableChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepUnavailableChatsInfo},
-            {R.string.PengramProfileHistory, PengramSettingsActivity.SECTION_HISTORY, 0, 0, 0},
-            {R.string.PengramDeletedReplyQuote, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
-            {R.string.PengramDeletedReplySign, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
-            {R.string.PengramKeepDays, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
-            {R.string.PengramHistoryMax, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
-            {R.string.PengramHistoryClearButton, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
-            {R.string.PengramMediaSave, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
-            {R.string.PengramMediaFolder, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
-            {R.string.PengramMediaPattern, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
-            {R.string.PengramMediaGallery, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, R.string.PengramMediaGalleryInfo},
-            {R.string.PengramMediaLimitValue, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
-            {R.string.PengramMediaClear, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
-            {R.string.PengramGhostAccountTitle, PengramSettingsActivity.SECTION_GHOST, 0, 0, 0},
-            {R.string.PengramGhostOwnProfile, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostMode, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostDontRead, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostDontStory, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostHideOnline, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostDontType, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostAutoOffline, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostDontSendVoiceRead, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostDontSendReactions, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
-            {R.string.PengramGhostReadOnReply, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostReadOnReplyInfo},
-            {R.string.PengramGhostStoriesWarn, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostStoriesWarnInfo},
-            {R.string.PengramGhostSendDelay, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostSendDelayInfo},
             {R.string.PengramBypass, PengramSettingsActivity.SECTION_FREEDOM, 0, 0, R.string.PengramBypassInfo},
             {R.string.PengramAllowScreenshots, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
             {R.string.PengramNoScreenshotNotify, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramFreedomHeader, 0, 0},
@@ -505,6 +453,58 @@ public final class PengramSearchIndex {
             {R.string.PengramAIAutoAdd, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIAutoRefresh, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIReset, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, R.string.PengramAIResetInfo},
+            {R.string.PengramIdFormatPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
+            {R.string.PengramIdPlacementPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
+            {R.string.PengramIdCopyOnTap, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdCopyOnTapInfo},
+            {R.string.PengramOriginalName, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramOriginalNameHeader, 0, R.string.PengramOriginalNameInfo},
+            {R.string.PengramRegStyle, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, 0},
+            {R.string.PengramRegPlace, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegPlaceSubtitle},
+            {R.string.PengramRegIcon, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegIconInfo},
+            {R.string.PengramRegTapText, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramRegHeader, 0, R.string.PengramRegTapTextInfo},
+            {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
+            {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
+            {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
+            {R.string.PengramSpyAccount, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyHeader, 0, 0},
+            {R.string.PengramDeleteForPeerDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, R.string.PengramDeleteForPeerDefaultInfo},
+            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, 0},
+            {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramHistorySaveDeleted, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramHistorySaveEdited, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramHistorySaveEditedMedia, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramHistorySaveOutgoing, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramSaveInBots, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramSaveReadDate, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
+            {R.string.PengramSaveLastOnline, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
+            {R.string.PengramSaveForMyselfOption, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramSaveForMyselfDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramLocalKeep, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepInfo},
+            {R.string.PengramLocalKeepLeftChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepLeftChatsInfo},
+            {R.string.PengramLocalKeepUnavailableChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepUnavailableChatsInfo},
+            {R.string.PengramProfileHistory, PengramSettingsActivity.SECTION_HISTORY, 0, 0, 0},
+            {R.string.PengramDeletedReplyQuote, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
+            {R.string.PengramDeletedReplySign, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramInChatHeader, 0, 0},
+            {R.string.PengramKeepDays, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
+            {R.string.PengramHistoryMax, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
+            {R.string.PengramHistoryClearButton, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryStorage, 0, 0},
+            {R.string.PengramMediaSave, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
+            {R.string.PengramMediaFolder, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
+            {R.string.PengramMediaPattern, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, 0},
+            {R.string.PengramMediaGallery, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaHeader, 0, R.string.PengramMediaGalleryInfo},
+            {R.string.PengramMediaLimitValue, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
+            {R.string.PengramMediaClear, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramMediaLimitHeader, 0, 0},
+            {R.string.PengramGhostAccountTitle, PengramSettingsActivity.SECTION_GHOST, 0, 0, 0},
+            {R.string.PengramGhostOwnProfile, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostMode, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostDontRead, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostDontStory, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostHideOnline, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostDontType, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostAutoOffline, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostDontSendVoiceRead, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostDontSendReactions, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostHeader, 0, 0},
+            {R.string.PengramGhostReadOnReply, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostReadOnReplyInfo},
+            {R.string.PengramGhostStoriesWarn, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostStoriesWarnInfo},
+            {R.string.PengramGhostSendDelay, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostSendDelayInfo},
             {R.string.PengramVoiceTrolling, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, R.string.PengramVoiceTrollingInfo},
             {R.string.PengramAvatarPos, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramAvatarPosInfo},
             {R.string.PengramDialogAvatars, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramDialogAvatarsInfo},
@@ -575,58 +575,6 @@ public final class PengramSearchIndex {
             0x3d69f953, // PengramFadeDeleted (SECTION_APPEARANCE)
             0x33bf7865, // PengramDeleteEffect (SECTION_APPEARANCE)
             0x3afcc8b3, // PengramDeleteEffectIncoming (SECTION_APPEARANCE)
-            0x3cb5df4f, // PengramIdFormatPicker (SECTION_PROFILE)
-            0x39aac179, // PengramIdPlacementPicker (SECTION_PROFILE)
-            0x15de2fc6, // PengramIdCopyOnTap (SECTION_PROFILE)
-            0x1264738f, // PengramOriginalName (SECTION_PROFILE)
-            0x3a000466, // PengramRegStyle (SECTION_PROFILE)
-            0x1ed83aa1, // PengramRegPlace (SECTION_PROFILE)
-            0x16f0137d, // PengramRegIcon (SECTION_PROFILE)
-            0x39d26581, // PengramRegTapText (SECTION_PROFILE)
-            0x389931d3, // PengramHidePhone (SECTION_PROFILE)
-            0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
-            0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
-            0x3db706a5, // PengramSpyAccount (SECTION_HISTORY)
-            0x16060ebc, // PengramDeleteForPeerDefault (SECTION_HISTORY)
-            0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
-            0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
-            0x3ffd917a, // PengramHistorySaveDeleted (SECTION_HISTORY)
-            0x361c805f, // PengramHistorySaveEdited (SECTION_HISTORY)
-            0x3dfd24fd, // PengramHistorySaveEditedMedia (SECTION_HISTORY)
-            0x117a03ec, // PengramHistorySaveOutgoing (SECTION_HISTORY)
-            0x382a3b12, // PengramSaveInBots (SECTION_HISTORY)
-            0x31803414, // PengramSaveReadDate (SECTION_HISTORY)
-            0x140e00e8, // PengramSaveLastOnline (SECTION_HISTORY)
-            0x3bb0d277, // PengramSaveForMyselfOption (SECTION_HISTORY)
-            0x32c52a6c, // PengramSaveForMyselfDefault (SECTION_HISTORY)
-            0x1f5a80d7, // PengramLocalKeep (SECTION_HISTORY)
-            0x1e845249, // PengramLocalKeepLeftChats (SECTION_HISTORY)
-            0x3eb10773, // PengramLocalKeepUnavailableChats (SECTION_HISTORY)
-            0x15d9da00, // PengramProfileHistory (SECTION_HISTORY)
-            0x3cf9eac5, // PengramDeletedReplyQuote (SECTION_HISTORY)
-            0x124d3ac1, // PengramDeletedReplySign (SECTION_HISTORY)
-            0x37e2b282, // PengramKeepDays (SECTION_HISTORY)
-            0x320b0b0c, // PengramHistoryMax (SECTION_HISTORY)
-            0x36c79bda, // PengramHistoryClearButton (SECTION_HISTORY)
-            0x16940d97, // PengramMediaSave (SECTION_HISTORY)
-            0x350048db, // PengramMediaFolder (SECTION_HISTORY)
-            0x31294129, // PengramMediaPattern (SECTION_HISTORY)
-            0x3f6d8385, // PengramMediaGallery (SECTION_HISTORY)
-            0x104eab28, // PengramMediaLimitValue (SECTION_HISTORY)
-            0x1994756d, // PengramMediaClear (SECTION_HISTORY)
-            0x13cf7ce5, // PengramGhostAccountTitle (SECTION_GHOST)
-            0x3c9bbeff, // PengramGhostOwnProfile (SECTION_GHOST)
-            0x3104b8d3, // PengramGhostMode (SECTION_GHOST)
-            0x3d307568, // PengramGhostDontRead (SECTION_GHOST)
-            0x1e17c360, // PengramGhostDontStory (SECTION_GHOST)
-            0x36a86de5, // PengramGhostHideOnline (SECTION_GHOST)
-            0x1ccfe26a, // PengramGhostDontType (SECTION_GHOST)
-            0x3f134c00, // PengramGhostAutoOffline (SECTION_GHOST)
-            0x104cfe77, // PengramGhostDontSendVoiceRead (SECTION_GHOST)
-            0x10a1ac15, // PengramGhostDontSendReactions (SECTION_GHOST)
-            0x31253de0, // PengramGhostReadOnReply (SECTION_GHOST)
-            0x197fc781, // PengramGhostStoriesWarn (SECTION_GHOST)
-            0x3a40a152, // PengramGhostSendDelay (SECTION_GHOST)
             0x31d2d593, // PengramBypass (SECTION_FREEDOM)
             0x1c6fe946, // PengramAllowScreenshots (SECTION_FREEDOM)
             0x1c10f4a1, // PengramNoScreenshotNotify (SECTION_FREEDOM)
@@ -1013,6 +961,58 @@ public final class PengramSearchIndex {
             0x323c2c91, // PengramAIAutoAdd (SECTION_AI)
             0x150a18b1, // PengramAIAutoRefresh (SECTION_AI)
             0x1e6d9b05, // PengramAIReset (SECTION_AI)
+            0x3cb5df4f, // PengramIdFormatPicker (SECTION_PROFILE)
+            0x39aac179, // PengramIdPlacementPicker (SECTION_PROFILE)
+            0x15de2fc6, // PengramIdCopyOnTap (SECTION_PROFILE)
+            0x1264738f, // PengramOriginalName (SECTION_PROFILE)
+            0x3a000466, // PengramRegStyle (SECTION_PROFILE)
+            0x1ed83aa1, // PengramRegPlace (SECTION_PROFILE)
+            0x16f0137d, // PengramRegIcon (SECTION_PROFILE)
+            0x39d26581, // PengramRegTapText (SECTION_PROFILE)
+            0x389931d3, // PengramHidePhone (SECTION_PROFILE)
+            0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
+            0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
+            0x3db706a5, // PengramSpyAccount (SECTION_HISTORY)
+            0x16060ebc, // PengramDeleteForPeerDefault (SECTION_HISTORY)
+            0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
+            0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
+            0x3ffd917a, // PengramHistorySaveDeleted (SECTION_HISTORY)
+            0x361c805f, // PengramHistorySaveEdited (SECTION_HISTORY)
+            0x3dfd24fd, // PengramHistorySaveEditedMedia (SECTION_HISTORY)
+            0x117a03ec, // PengramHistorySaveOutgoing (SECTION_HISTORY)
+            0x382a3b12, // PengramSaveInBots (SECTION_HISTORY)
+            0x31803414, // PengramSaveReadDate (SECTION_HISTORY)
+            0x140e00e8, // PengramSaveLastOnline (SECTION_HISTORY)
+            0x3bb0d277, // PengramSaveForMyselfOption (SECTION_HISTORY)
+            0x32c52a6c, // PengramSaveForMyselfDefault (SECTION_HISTORY)
+            0x1f5a80d7, // PengramLocalKeep (SECTION_HISTORY)
+            0x1e845249, // PengramLocalKeepLeftChats (SECTION_HISTORY)
+            0x3eb10773, // PengramLocalKeepUnavailableChats (SECTION_HISTORY)
+            0x15d9da00, // PengramProfileHistory (SECTION_HISTORY)
+            0x3cf9eac5, // PengramDeletedReplyQuote (SECTION_HISTORY)
+            0x124d3ac1, // PengramDeletedReplySign (SECTION_HISTORY)
+            0x37e2b282, // PengramKeepDays (SECTION_HISTORY)
+            0x320b0b0c, // PengramHistoryMax (SECTION_HISTORY)
+            0x36c79bda, // PengramHistoryClearButton (SECTION_HISTORY)
+            0x16940d97, // PengramMediaSave (SECTION_HISTORY)
+            0x350048db, // PengramMediaFolder (SECTION_HISTORY)
+            0x31294129, // PengramMediaPattern (SECTION_HISTORY)
+            0x3f6d8385, // PengramMediaGallery (SECTION_HISTORY)
+            0x104eab28, // PengramMediaLimitValue (SECTION_HISTORY)
+            0x1994756d, // PengramMediaClear (SECTION_HISTORY)
+            0x13cf7ce5, // PengramGhostAccountTitle (SECTION_GHOST)
+            0x3c9bbeff, // PengramGhostOwnProfile (SECTION_GHOST)
+            0x3104b8d3, // PengramGhostMode (SECTION_GHOST)
+            0x3d307568, // PengramGhostDontRead (SECTION_GHOST)
+            0x1e17c360, // PengramGhostDontStory (SECTION_GHOST)
+            0x36a86de5, // PengramGhostHideOnline (SECTION_GHOST)
+            0x1ccfe26a, // PengramGhostDontType (SECTION_GHOST)
+            0x3f134c00, // PengramGhostAutoOffline (SECTION_GHOST)
+            0x104cfe77, // PengramGhostDontSendVoiceRead (SECTION_GHOST)
+            0x10a1ac15, // PengramGhostDontSendReactions (SECTION_GHOST)
+            0x31253de0, // PengramGhostReadOnReply (SECTION_GHOST)
+            0x197fc781, // PengramGhostStoriesWarn (SECTION_GHOST)
+            0x3a40a152, // PengramGhostSendDelay (SECTION_GHOST)
             0x174919ac, // PengramVoiceTrolling (SECTION_MEDIA)
             0x3585f382, // PengramAvatarPos (SECTION_CHAT_MESSAGES)
             0x3d4293eb, // PengramDialogAvatars (SECTION_CHAT_MESSAGES)

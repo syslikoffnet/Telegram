@@ -167,7 +167,7 @@ def main():
         assert f'name="{name}"' in ru, f'RU: нет {name}'
 
     # I. Лок/lock не подмешаны
-    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java')
     assert 'KEY_HISTORY_LOCK' not in settings, 'lock-строка не должна попадать'
     assert 'PengramKeepDeleted' in settings, 'строка keep в настройках должна остаться'
 
