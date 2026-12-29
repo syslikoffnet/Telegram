@@ -406,7 +406,7 @@ public class PengramTextActivity extends PengramSectionActivity {
                         });
                 return -1;
             case BTN_TYPING_STATS_CLEAR: {
-                if (getParentActivity() == null) return;
+                if (getParentActivity() == null) return -1;
                 AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
                 b.setTitle(getString(R.string.PengramTypingStatsClear));
                 b.setMessage(getString(R.string.PengramTypingStatsClearAsk));

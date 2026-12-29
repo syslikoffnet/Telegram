@@ -169,7 +169,7 @@ public class PengramChatsActivity extends PengramSectionActivity {
                         : provider == PengramConfig.EXTERNAL_TRANSLATOR_AUTO ? 4 : 0;
                 showChoicePicker(getString(R.string.PengramExternalTranslator), options, selectedIdx, value -> {
                     if (value < 0 || value > 4) {
-                        return;
+                        return -1;
                     }
                     // индекс в пикере совпадает со значением EXTERNAL_TRANSLATOR_*
                     PengramConfig.setExternalTranslator(value);
