@@ -25,7 +25,7 @@ def read(rel):
 cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 pct = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramChatTranslator.java")
 tokens = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramTranslatorTokens.java")
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
 en = read("TMessagesProj/src/main/res/values/strings.xml")
 ru = read("TMessagesProj/src/main/res/values-ru/strings.xml")
 

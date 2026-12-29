@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1]
 config = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java').read_text()
 chat = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text()
-settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java').read_text()
+settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java').read_text() + (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java').read_text()
 items = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramMenuItemsActivity.java').read_text()
 island = (root / 'TMessagesProj/src/main/java/org/telegram/ui/Components/PengramMessageIslandView.java').read_text()
 constructor = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramConstructorActivity.java').read_text()

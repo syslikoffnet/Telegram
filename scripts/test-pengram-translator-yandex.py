@@ -16,7 +16,7 @@ def chk(cond, msg):
 def read(p): return (ROOT/p).read_text(encoding="utf-8")
 cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 tr  = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramChatTranslator.java")
-ui  = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+ui  = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
 en  = read("TMessagesProj/src/main/res/values/strings.xml")
 ru  = read("TMessagesProj/src/main/res/values-ru/strings.xml")
 

@@ -33,7 +33,7 @@ def check(name, ok, detail=""):
         print(f"FAIL {name} {detail}")
 
 
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
 check("0 spy strip gone, picker instead", "PengramSpyAccountStripView" not in settings
       and "BTN_SPY_ACCOUNT" in settings and "showAccountScopeSheet" in settings)
 check("0 account sheet rows", "accountScopeRow" in settings

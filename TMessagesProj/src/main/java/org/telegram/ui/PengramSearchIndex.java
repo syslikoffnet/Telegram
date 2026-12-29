@@ -261,74 +261,6 @@ public final class PengramSearchIndex {
             {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
             {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
-            {R.string.PengramQuickAdd, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramQuickActions, 0, 0},
-            {R.string.PengramSwipeMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
-            {R.string.PengramDoubleTapMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
-            {R.string.PengramCopySignAuthor, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramDeletedSendHeader, 0, R.string.PengramCopySignAuthorInfo},
-            {R.string.PengramForwardLock, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, R.string.PengramForwardLockInfo},
-            {R.string.PengramForwardDoneAlert, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, 0},
-            {R.string.PengramChatLook, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramChatLookInfo},
-            {R.string.PengramServiceJoinLeaveProfile, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramServiceJoinLeaveProfileInfo},
-            {R.string.PengramKeepFormatting, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramKeepFormattingInfo},
-            {R.string.PengramBubbleGlass, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramBubbleGlassInfo},
-            {R.string.PengramBubbleGlassOpacity, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleWallpaperTint, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleRim, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramBubbleRimInfo},
-            {R.string.PengramBubbleRimStrength, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleShadowMode, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleShadowStrength, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleOuterRadius, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramBubbleInnerRadius, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
-            {R.string.PengramHideTail, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramHideTailInfo},
-            {R.string.PengramForceDeleteForAll, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramSelectionLimit, 0, R.string.PengramForceDeleteForAllInfo},
-            {R.string.PengramMenuCopyMessageId, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
-            {R.string.PengramMenuSaveToSaved, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
-            {R.string.PengramAIMenu, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
-            {R.string.PengramMessageIslandEnable, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandButtons, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandLabels, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandCompact, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandLinkTrash, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandHaptic, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandPosition, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMessageIslandTint, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
-            {R.string.PengramMentionName, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionsHeader, 0, R.string.PengramMentionNameInfo},
-            {R.string.PengramMentionAll, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, R.string.PengramMentionAllInfo},
-            {R.string.PengramMentionAllMode, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
-            {R.string.PengramMentionAllLimit, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
-            {R.string.PengramMentionAllCooldown, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
-            {R.string.PengramMentionAllStyle, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
-            {R.string.PengramMediaTimeDefault, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeDefaultInfo},
-            {R.string.PengramMediaTimeStickers, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeStickersInfo},
-            {R.string.PengramMediaTimeMedia, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeMediaInfo},
-            {R.string.PengramMediaTimeRound, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
-            {R.string.PengramMediaTimeSending, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
-            {R.string.PengramAvatarShape, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramAvatarShapeInfo},
-            {R.string.PengramHideWriteButton, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramThreeLines, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramHideArchive, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramHideStories, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramHideStoriesInfo},
-            {R.string.PengramSenderAvatars, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramSenderAvatarsInfo},
-            {R.string.PengramSenderAvatarPosition, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
-            {R.string.PengramSwipeAction, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramGesturesHeader, 0, 0},
-            {R.string.PengramChatMenu, PengramSettingsActivity.SECTION_CHAT_MENUS, 0, 0, 0},
-            {R.string.PengramChatMenuTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
-            {R.string.PengramChatMenuBottom, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
-            {R.string.PengramMenuItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramMenuReadAll, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramSettingsItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramChatItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
-            {R.string.PengramCardOnTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, R.string.PengramCardOnTopInfo},
-            {R.string.PengramHideChatSearch, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatTranslate, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatClear, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatWallpaper, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatShortcut, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatReport, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatCall, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatAutoDelete, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramHideChatShareNumber, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
-            {R.string.PengramExternalTranslator, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramExternalTranslatorHeader, 0, R.string.PengramExternalTranslatorInfo},
             {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
@@ -453,6 +385,74 @@ public final class PengramSearchIndex {
             {R.string.PengramAIAutoAdd, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIAutoRefresh, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, 0},
             {R.string.PengramAIReset, PengramSettingsActivity.SECTION_AI, R.string.PengramAIAutoWatching, 0, R.string.PengramAIResetInfo},
+            {R.string.PengramQuickAdd, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramQuickActions, 0, 0},
+            {R.string.PengramSwipeMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
+            {R.string.PengramDoubleTapMessageAction, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramMessageGesturesHeader, 0, 0},
+            {R.string.PengramCopySignAuthor, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramDeletedSendHeader, 0, R.string.PengramCopySignAuthorInfo},
+            {R.string.PengramForwardLock, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, R.string.PengramForwardLockInfo},
+            {R.string.PengramForwardDoneAlert, PengramSettingsActivity.SECTION_CHAT_ACTIONS, R.string.PengramForwardHeader, 0, 0},
+            {R.string.PengramChatLook, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramChatLookInfo},
+            {R.string.PengramServiceJoinLeaveProfile, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramServiceJoinLeaveProfileInfo},
+            {R.string.PengramKeepFormatting, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessagesHeader, 0, R.string.PengramKeepFormattingInfo},
+            {R.string.PengramBubbleGlass, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramBubbleGlassInfo},
+            {R.string.PengramBubbleGlassOpacity, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleWallpaperTint, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleRim, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramBubbleRimInfo},
+            {R.string.PengramBubbleRimStrength, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleShadowMode, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleShadowStrength, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleOuterRadius, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramBubbleInnerRadius, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, 0},
+            {R.string.PengramHideTail, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramBubbleStudioHeader, 0, R.string.PengramHideTailInfo},
+            {R.string.PengramForceDeleteForAll, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramSelectionLimit, 0, R.string.PengramForceDeleteForAllInfo},
+            {R.string.PengramMenuCopyMessageId, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
+            {R.string.PengramMenuSaveToSaved, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
+            {R.string.PengramAIMenu, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageMenuHeader, 0, 0},
+            {R.string.PengramMessageIslandEnable, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandButtons, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandLabels, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandCompact, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandLinkTrash, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandHaptic, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandPosition, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMessageIslandTint, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMessageIsland, 0, 0},
+            {R.string.PengramMentionName, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionsHeader, 0, R.string.PengramMentionNameInfo},
+            {R.string.PengramMentionAll, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, R.string.PengramMentionAllInfo},
+            {R.string.PengramMentionAllMode, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
+            {R.string.PengramMentionAllLimit, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
+            {R.string.PengramMentionAllCooldown, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
+            {R.string.PengramMentionAllStyle, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMentionAllHeader, 0, 0},
+            {R.string.PengramMediaTimeDefault, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeDefaultInfo},
+            {R.string.PengramMediaTimeStickers, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeStickersInfo},
+            {R.string.PengramMediaTimeMedia, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, R.string.PengramMediaTimeMediaInfo},
+            {R.string.PengramMediaTimeRound, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
+            {R.string.PengramMediaTimeSending, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramMediaTimeHeader, 0, 0},
+            {R.string.PengramAvatarShape, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramAvatarShapeInfo},
+            {R.string.PengramHideWriteButton, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramThreeLines, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramHideArchive, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramHideStories, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramHideStoriesInfo},
+            {R.string.PengramSenderAvatars, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, R.string.PengramSenderAvatarsInfo},
+            {R.string.PengramSenderAvatarPosition, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramDialogsHeader, 0, 0},
+            {R.string.PengramSwipeAction, PengramSettingsActivity.SECTION_CHAT_INTERFACE, R.string.PengramGesturesHeader, 0, 0},
+            {R.string.PengramChatMenu, PengramSettingsActivity.SECTION_CHAT_MENUS, 0, 0, 0},
+            {R.string.PengramChatMenuTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
+            {R.string.PengramChatMenuBottom, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramChatMenu, 0, 0},
+            {R.string.PengramMenuItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramMenuReadAll, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramSettingsItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramChatItemsTitle, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, 0},
+            {R.string.PengramCardOnTop, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideMenuHeader, 0, R.string.PengramCardOnTopInfo},
+            {R.string.PengramHideChatSearch, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatTranslate, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatClear, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatWallpaper, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatShortcut, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatReport, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatCall, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatAutoDelete, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramHideChatShareNumber, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramHideChatHeader, 0, 0},
+            {R.string.PengramExternalTranslator, PengramSettingsActivity.SECTION_CHAT_MENUS, R.string.PengramExternalTranslatorHeader, 0, R.string.PengramExternalTranslatorInfo},
             {R.string.PengramIdFormatPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdPlacementPicker, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, 0},
             {R.string.PengramIdCopyOnTap, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramIdHeader, 0, R.string.PengramIdCopyOnTapInfo},
@@ -769,74 +769,6 @@ public final class PengramSearchIndex {
             0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
             0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
             0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
-            0x152e8766, // PengramQuickAdd (SECTION_CHAT_ACTIONS)
-            0x337c7fe6, // PengramSwipeMessageAction (SECTION_CHAT_ACTIONS)
-            0x19fd93a1, // PengramDoubleTapMessageAction (SECTION_CHAT_ACTIONS)
-            0x11d47eb8, // PengramCopySignAuthor (SECTION_CHAT_ACTIONS)
-            0x35e5b650, // PengramForwardLock (SECTION_CHAT_ACTIONS)
-            0x1f227930, // PengramForwardDoneAlert (SECTION_CHAT_ACTIONS)
-            0x3fdf2e36, // PengramChatLook (SECTION_CHAT_MESSAGES)
-            0x1f17c06f, // PengramServiceJoinLeaveProfile (SECTION_CHAT_MESSAGES)
-            0x309c900f, // PengramKeepFormatting (SECTION_CHAT_MESSAGES)
-            0x3d8b1692, // PengramBubbleGlass (SECTION_CHAT_MESSAGES)
-            0x1fd00062, // PengramBubbleGlassOpacity (SECTION_CHAT_MESSAGES)
-            0x3198ec8c, // PengramBubbleWallpaperTint (SECTION_CHAT_MESSAGES)
-            0x12ee5a67, // PengramBubbleRim (SECTION_CHAT_MESSAGES)
-            0x37eda76f, // PengramBubbleRimStrength (SECTION_CHAT_MESSAGES)
-            0x1df9277e, // PengramBubbleShadowMode (SECTION_CHAT_MESSAGES)
-            0x352644df, // PengramBubbleShadowStrength (SECTION_CHAT_MESSAGES)
-            0x16e737ec, // PengramBubbleOuterRadius (SECTION_CHAT_MESSAGES)
-            0x35a88b1a, // PengramBubbleInnerRadius (SECTION_CHAT_MESSAGES)
-            0x3aba5269, // PengramHideTail (SECTION_CHAT_MESSAGES)
-            0x33746d5b, // PengramForceDeleteForAll (SECTION_CHAT_MESSAGES)
-            0x3d59d9a4, // PengramMenuCopyMessageId (SECTION_CHAT_MESSAGES)
-            0x373b3f66, // PengramMenuSaveToSaved (SECTION_CHAT_MESSAGES)
-            0x1d304733, // PengramAIMenu (SECTION_CHAT_MESSAGES)
-            0x3943cd78, // PengramMessageIslandEnable (SECTION_CHAT_MESSAGES)
-            0x10aa6fa1, // PengramMessageIslandButtons (SECTION_CHAT_MESSAGES)
-            0x1228f607, // PengramMessageIslandLabels (SECTION_CHAT_MESSAGES)
-            0x1bf96c84, // PengramMessageIslandCompact (SECTION_CHAT_MESSAGES)
-            0x15e52d9f, // PengramMessageIslandLinkTrash (SECTION_CHAT_MESSAGES)
-            0x1ef9f6fe, // PengramMessageIslandHaptic (SECTION_CHAT_MESSAGES)
-            0x125ba0b5, // PengramMessageIslandPosition (SECTION_CHAT_MESSAGES)
-            0x132056c3, // PengramMessageIslandTint (SECTION_CHAT_MESSAGES)
-            0x1a415222, // PengramMentionName (SECTION_CHAT_MESSAGES)
-            0x3278a4a7, // PengramMentionAll (SECTION_CHAT_MESSAGES)
-            0x38daf8fe, // PengramMentionAllMode (SECTION_CHAT_MESSAGES)
-            0x334c142f, // PengramMentionAllLimit (SECTION_CHAT_MESSAGES)
-            0x315fab66, // PengramMentionAllCooldown (SECTION_CHAT_MESSAGES)
-            0x378c225d, // PengramMentionAllStyle (SECTION_CHAT_MESSAGES)
-            0x1361bea8, // PengramMediaTimeDefault (SECTION_CHAT_MESSAGES)
-            0x14f53d03, // PengramMediaTimeStickers (SECTION_CHAT_MESSAGES)
-            0x39bfce64, // PengramMediaTimeMedia (SECTION_CHAT_MESSAGES)
-            0x1b048c6b, // PengramMediaTimeRound (SECTION_CHAT_MESSAGES)
-            0x3911a98c, // PengramMediaTimeSending (SECTION_CHAT_MESSAGES)
-            0x19df8a2e, // PengramAvatarShape (SECTION_CHAT_INTERFACE)
-            0x3a3f24e9, // PengramHideWriteButton (SECTION_CHAT_INTERFACE)
-            0x191824b2, // PengramThreeLines (SECTION_CHAT_INTERFACE)
-            0x393bcd34, // PengramHideArchive (SECTION_CHAT_INTERFACE)
-            0x3575b4bf, // PengramHideStories (SECTION_CHAT_INTERFACE)
-            0x34d6128f, // PengramSenderAvatars (SECTION_CHAT_INTERFACE)
-            0x3e59107d, // PengramSenderAvatarPosition (SECTION_CHAT_INTERFACE)
-            0x33d55341, // PengramSwipeAction (SECTION_CHAT_INTERFACE)
-            0x3821536c, // PengramChatMenu (SECTION_CHAT_MENUS)
-            0x1e13e0df, // PengramChatMenuTop (SECTION_CHAT_MENUS)
-            0x324fd549, // PengramChatMenuBottom (SECTION_CHAT_MENUS)
-            0x3184b510, // PengramMenuItemsTitle (SECTION_CHAT_MENUS)
-            0x176bc91c, // PengramMenuReadAll (SECTION_CHAT_MENUS)
-            0x1d821a1f, // PengramSettingsItemsTitle (SECTION_CHAT_MENUS)
-            0x331c82d3, // PengramChatItemsTitle (SECTION_CHAT_MENUS)
-            0x390793f8, // PengramCardOnTop (SECTION_CHAT_MENUS)
-            0x32febb23, // PengramHideChatSearch (SECTION_CHAT_MENUS)
-            0x34048d29, // PengramHideChatTranslate (SECTION_CHAT_MENUS)
-            0x39d647b7, // PengramHideChatClear (SECTION_CHAT_MENUS)
-            0x3cbb3f62, // PengramHideChatWallpaper (SECTION_CHAT_MENUS)
-            0x3ebafa99, // PengramHideChatShortcut (SECTION_CHAT_MENUS)
-            0x32bf3c20, // PengramHideChatReport (SECTION_CHAT_MENUS)
-            0x1f9e66ef, // PengramHideChatCall (SECTION_CHAT_MENUS)
-            0x34797da0, // PengramHideChatAutoDelete (SECTION_CHAT_MENUS)
-            0x1c143a49, // PengramHideChatShareNumber (SECTION_CHAT_MENUS)
-            0x1a977345, // PengramExternalTranslator (SECTION_CHAT_MENUS)
             0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
             0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
             0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
@@ -961,6 +893,74 @@ public final class PengramSearchIndex {
             0x323c2c91, // PengramAIAutoAdd (SECTION_AI)
             0x150a18b1, // PengramAIAutoRefresh (SECTION_AI)
             0x1e6d9b05, // PengramAIReset (SECTION_AI)
+            0x152e8766, // PengramQuickAdd (SECTION_CHAT_ACTIONS)
+            0x337c7fe6, // PengramSwipeMessageAction (SECTION_CHAT_ACTIONS)
+            0x19fd93a1, // PengramDoubleTapMessageAction (SECTION_CHAT_ACTIONS)
+            0x11d47eb8, // PengramCopySignAuthor (SECTION_CHAT_ACTIONS)
+            0x35e5b650, // PengramForwardLock (SECTION_CHAT_ACTIONS)
+            0x1f227930, // PengramForwardDoneAlert (SECTION_CHAT_ACTIONS)
+            0x3fdf2e36, // PengramChatLook (SECTION_CHAT_MESSAGES)
+            0x1f17c06f, // PengramServiceJoinLeaveProfile (SECTION_CHAT_MESSAGES)
+            0x309c900f, // PengramKeepFormatting (SECTION_CHAT_MESSAGES)
+            0x3d8b1692, // PengramBubbleGlass (SECTION_CHAT_MESSAGES)
+            0x1fd00062, // PengramBubbleGlassOpacity (SECTION_CHAT_MESSAGES)
+            0x3198ec8c, // PengramBubbleWallpaperTint (SECTION_CHAT_MESSAGES)
+            0x12ee5a67, // PengramBubbleRim (SECTION_CHAT_MESSAGES)
+            0x37eda76f, // PengramBubbleRimStrength (SECTION_CHAT_MESSAGES)
+            0x1df9277e, // PengramBubbleShadowMode (SECTION_CHAT_MESSAGES)
+            0x352644df, // PengramBubbleShadowStrength (SECTION_CHAT_MESSAGES)
+            0x16e737ec, // PengramBubbleOuterRadius (SECTION_CHAT_MESSAGES)
+            0x35a88b1a, // PengramBubbleInnerRadius (SECTION_CHAT_MESSAGES)
+            0x3aba5269, // PengramHideTail (SECTION_CHAT_MESSAGES)
+            0x33746d5b, // PengramForceDeleteForAll (SECTION_CHAT_MESSAGES)
+            0x3d59d9a4, // PengramMenuCopyMessageId (SECTION_CHAT_MESSAGES)
+            0x373b3f66, // PengramMenuSaveToSaved (SECTION_CHAT_MESSAGES)
+            0x1d304733, // PengramAIMenu (SECTION_CHAT_MESSAGES)
+            0x3943cd78, // PengramMessageIslandEnable (SECTION_CHAT_MESSAGES)
+            0x10aa6fa1, // PengramMessageIslandButtons (SECTION_CHAT_MESSAGES)
+            0x1228f607, // PengramMessageIslandLabels (SECTION_CHAT_MESSAGES)
+            0x1bf96c84, // PengramMessageIslandCompact (SECTION_CHAT_MESSAGES)
+            0x15e52d9f, // PengramMessageIslandLinkTrash (SECTION_CHAT_MESSAGES)
+            0x1ef9f6fe, // PengramMessageIslandHaptic (SECTION_CHAT_MESSAGES)
+            0x125ba0b5, // PengramMessageIslandPosition (SECTION_CHAT_MESSAGES)
+            0x132056c3, // PengramMessageIslandTint (SECTION_CHAT_MESSAGES)
+            0x1a415222, // PengramMentionName (SECTION_CHAT_MESSAGES)
+            0x3278a4a7, // PengramMentionAll (SECTION_CHAT_MESSAGES)
+            0x38daf8fe, // PengramMentionAllMode (SECTION_CHAT_MESSAGES)
+            0x334c142f, // PengramMentionAllLimit (SECTION_CHAT_MESSAGES)
+            0x315fab66, // PengramMentionAllCooldown (SECTION_CHAT_MESSAGES)
+            0x378c225d, // PengramMentionAllStyle (SECTION_CHAT_MESSAGES)
+            0x1361bea8, // PengramMediaTimeDefault (SECTION_CHAT_MESSAGES)
+            0x14f53d03, // PengramMediaTimeStickers (SECTION_CHAT_MESSAGES)
+            0x39bfce64, // PengramMediaTimeMedia (SECTION_CHAT_MESSAGES)
+            0x1b048c6b, // PengramMediaTimeRound (SECTION_CHAT_MESSAGES)
+            0x3911a98c, // PengramMediaTimeSending (SECTION_CHAT_MESSAGES)
+            0x19df8a2e, // PengramAvatarShape (SECTION_CHAT_INTERFACE)
+            0x3a3f24e9, // PengramHideWriteButton (SECTION_CHAT_INTERFACE)
+            0x191824b2, // PengramThreeLines (SECTION_CHAT_INTERFACE)
+            0x393bcd34, // PengramHideArchive (SECTION_CHAT_INTERFACE)
+            0x3575b4bf, // PengramHideStories (SECTION_CHAT_INTERFACE)
+            0x34d6128f, // PengramSenderAvatars (SECTION_CHAT_INTERFACE)
+            0x3e59107d, // PengramSenderAvatarPosition (SECTION_CHAT_INTERFACE)
+            0x33d55341, // PengramSwipeAction (SECTION_CHAT_INTERFACE)
+            0x3821536c, // PengramChatMenu (SECTION_CHAT_MENUS)
+            0x1e13e0df, // PengramChatMenuTop (SECTION_CHAT_MENUS)
+            0x324fd549, // PengramChatMenuBottom (SECTION_CHAT_MENUS)
+            0x3184b510, // PengramMenuItemsTitle (SECTION_CHAT_MENUS)
+            0x176bc91c, // PengramMenuReadAll (SECTION_CHAT_MENUS)
+            0x1d821a1f, // PengramSettingsItemsTitle (SECTION_CHAT_MENUS)
+            0x331c82d3, // PengramChatItemsTitle (SECTION_CHAT_MENUS)
+            0x390793f8, // PengramCardOnTop (SECTION_CHAT_MENUS)
+            0x32febb23, // PengramHideChatSearch (SECTION_CHAT_MENUS)
+            0x34048d29, // PengramHideChatTranslate (SECTION_CHAT_MENUS)
+            0x39d647b7, // PengramHideChatClear (SECTION_CHAT_MENUS)
+            0x3cbb3f62, // PengramHideChatWallpaper (SECTION_CHAT_MENUS)
+            0x3ebafa99, // PengramHideChatShortcut (SECTION_CHAT_MENUS)
+            0x32bf3c20, // PengramHideChatReport (SECTION_CHAT_MENUS)
+            0x1f9e66ef, // PengramHideChatCall (SECTION_CHAT_MENUS)
+            0x34797da0, // PengramHideChatAutoDelete (SECTION_CHAT_MENUS)
+            0x1c143a49, // PengramHideChatShareNumber (SECTION_CHAT_MENUS)
+            0x1a977345, // PengramExternalTranslator (SECTION_CHAT_MENUS)
             0x3cb5df4f, // PengramIdFormatPicker (SECTION_PROFILE)
             0x39aac179, // PengramIdPlacementPicker (SECTION_PROFILE)
             0x15de2fc6, // PengramIdCopyOnTap (SECTION_PROFILE)

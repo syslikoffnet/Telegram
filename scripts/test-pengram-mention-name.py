@@ -14,7 +14,7 @@ java = root / 'TMessagesProj/src/main/java'
 
 name = (java / 'org/telegram/messenger/PengramMentionName.java').read_text()
 chat = (java / 'org/telegram/ui/ChatActivity.java').read_text()
-settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text()
+settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text() + (java / 'org/telegram/ui/PengramSectionActivity.java').read_text() + (java / 'org/telegram/ui/PengramChatsActivity.java').read_text()
 en = (root / 'TMessagesProj/src/main/res/values/strings.xml').read_text()
 ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
 

@@ -1403,4 +1403,10 @@ public abstract class PengramSectionActivity extends UniversalFragment {
             }
         });
     }
+
+    /** сколько наших кнопок в меню чата скрыто */
+    protected CharSequence hiddenChatItemsValue() {
+        final int count = PengramConfig.getHiddenChatItemsCount();
+        return count <= 0 ? "" : LocaleController.formatPluralString("PengramHiddenItems", count);
+    }
 }
