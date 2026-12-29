@@ -19,7 +19,7 @@ def read(rel):
 
 cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 bs = read("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheet.java")
-seta = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+seta = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java")
 idx = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
 en = read("TMessagesProj/src/main/res/values/strings.xml")
 ru = read("TMessagesProj/src/main/res/values-ru/strings.xml")

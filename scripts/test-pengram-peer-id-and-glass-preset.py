@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 peer_id = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/PengramPeerId.java").read_text()
-settings = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text()
+settings = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java").read_text() + (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java").read_text()
 config = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java").read_text()
 
 # Resolving must restore familiar IDs from persisted peers before a network lookup,

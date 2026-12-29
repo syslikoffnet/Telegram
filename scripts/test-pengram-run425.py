@@ -23,6 +23,7 @@ TSC = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/Cells/Text
 SET = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
 SETB = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java")
 SETT = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramTextActivity.java")
+SETA = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java")
 CHAT = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
 SHADER = os.path.join(ROOT, "TMessagesProj/src/main/res/raw/pengram_cylinder_bend.agsl")
 
@@ -43,7 +44,7 @@ def main():
     rlv = io.open(RLV, encoding="utf-8").read()
     ncc = io.open(NCC, encoding="utf-8").read()
     tsc = io.open(TSC, encoding="utf-8").read()
-    st = io.open(SET, encoding="utf-8").read() + io.open(SETB, encoding="utf-8").read() + io.open(SETT, encoding="utf-8").read()
+    st = io.open(SET, encoding="utf-8").read() + io.open(SETB, encoding="utf-8").read() + io.open(SETT, encoding="utf-8").read() + io.open(SETA, encoding="utf-8").read()
     chat = io.open(CHAT, encoding="utf-8").read()
     shader = io.open(SHADER, encoding="utf-8").read()
 

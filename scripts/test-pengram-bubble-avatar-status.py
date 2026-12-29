@@ -82,7 +82,7 @@ def check_service_join_leave_profile():
     action_cell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatActionCell.java")
     chat_act = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
     admin_log = read("TMessagesProj/src/main/java/org/telegram/ui/ChannelAdminLogActivity.java")
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
     search_idx = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java")
 
     assert 'KEY_SERVICE_JOIN_LEAVE_PROFILE = "serviceJoinLeaveProfile"' in cfg
@@ -151,7 +151,7 @@ def check_bubble_studio():
     cfg = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
     md = read("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java")
     msg_cell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java")
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java")
 
     sig = cfg.split("public static int chatLookSignature(int account)", 1)[1].split("\n    }", 1)[0]
     for expr in ("getAvatarShape()", "getCheckmarkStyle()", "getOnlineBadgeStyle()", "bubbleStudioSignature()"):

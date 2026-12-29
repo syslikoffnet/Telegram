@@ -26,7 +26,7 @@ tint = (java / 'ui/Components/PengramGlassTintView.java').read_text()
 surface = (java / 'ui/Components/PengramSurfaceGlass.java').read_text()
 launch = (java / 'ui/LaunchActivity.java').read_text()
 chat = (java / 'ui/ChatActivity.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramSectionActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text() + (java / 'ui/PengramSectionActivity.java').read_text()
 index = (java / 'ui/PengramSearchIndex.java').read_text()
 
 # --- 1. Ключ закрепа: по умолчанию выключен, сеттер оповещает ---------------

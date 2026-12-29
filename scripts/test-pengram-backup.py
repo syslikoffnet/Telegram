@@ -20,7 +20,7 @@ mark_span = (java / 'ui/Components/PengramMarkSpan.java').read_text()
 msg_cell = (java / 'ui/Cells/ChatMessageCell.java').read_text()
 chat = (java / 'ui/ChatActivity.java').read_text()
 hist_chat = (java / 'ui/PengramHistoryChatActivity.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramChatsActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text() + (java / 'ui/PengramChatsActivity.java').read_text()
 orig_name = (java / 'messenger/PengramOriginalName.java').read_text()
 lookup = (java / 'messenger/PengramNameLookup.java').read_text()
 

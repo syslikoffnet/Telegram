@@ -1409,4 +1409,18 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         final int count = PengramConfig.getHiddenChatItemsCount();
         return count <= 0 ? "" : LocaleController.formatPluralString("PengramHiddenItems", count);
     }
+
+    protected CharSequence fontName(int font) {
+        return org.telegram.messenger.PengramFonts.name(font);
+    }
+
+    /** строка раздела с цветной иконкой */
+    protected UItem sectionRow(int id, IconBackgroundColors colors, int icon, CharSequence title, CharSequence value) {
+        // Pengram: в Material 3 иконка раздела — ровный тональный кружок без градиента
+        if (org.telegram.messenger.PengramMD3.settingsScreen()) {
+            final int container = org.telegram.messenger.PengramMD3.surface(getResourceProvider(), 0.75f);
+            return SettingsActivity.SettingCell.Factory.of(id, container, container, icon, title, null, value);
+        }
+        return SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, icon, title, null, value);
+    }
 }

@@ -30,7 +30,7 @@ assert 'addItem(entry, entry.prevText, LocaleController.getString(R.string.Pengr
 assert 'entry.prevData != null || entry.prevText != null' in screen
 assert 'if (entry.action == PengramHistory.ACTION_EDITED && !previous)' in screen
 assert 'OPTION_PENGRAM_EDIT_HISTORY' in chat and 'isEditHistoryMarkEnabled()' in chat
-settings_text = (java / 'ui/PengramSettingsActivity.java').read_text()
+settings_text = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text()
 assert 'MARK_EDIT_HIDDEN' in settings_text and 'PengramMarkEditStandard' in settings_text
 assert 'KEY_EDIT_HISTORY_MARK' not in settings_text and 'KEY_EDIT_HISTORY_MENU' not in settings_text
 assert 'public static boolean isEditHistoryMarkEnabled() { return true; }' in config

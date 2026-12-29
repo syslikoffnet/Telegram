@@ -26,7 +26,7 @@ wrapper = (java / 'ui/Components/PengramChatMenuWrapper.java').read_text()
 fcv = (java / 'ui/Components/FragmentContextView.java').read_text()
 cyl = (java / 'ui/Components/PengramCylinderScroll.java').read_text()
 chat = (java / 'ui/ChatActivity.java').read_text()
-settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramSectionActivity.java').read_text()
+settings = (java / 'ui/PengramSettingsActivity.java').read_text() + (java / 'ui/PengramAppearanceActivity.java').read_text() + (java / 'ui/PengramSectionActivity.java').read_text()
 profile = (java / 'ui/ProfileActivity.java').read_text()
 calllog = (java / 'ui/CallLogActivity.java').read_text()
 

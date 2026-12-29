@@ -25,7 +25,7 @@ monet = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramMonet.ja
 theme = read("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java")
 launch = read("TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java")
 mc = read("TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java")
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java")
 
 # --- PengramMonet: wallpaper listener + generation + harmonize ---
 for token in [

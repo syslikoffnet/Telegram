@@ -17,6 +17,7 @@ MC = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/messenger/Mess
 CY = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/Components/PengramCylinderScroll.java")
 CHAT = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
 SET = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+SETA = os.path.join(ROOT, "TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java")
 EN = os.path.join(ROOT, "TMessagesProj/src/main/res/values/strings.xml")
 RU = os.path.join(ROOT, "TMessagesProj/src/main/res/values-ru/strings.xml")
 
@@ -37,7 +38,7 @@ def main():
     mc = io.open(MC, encoding="utf-8").read()
     cy = io.open(CY, encoding="utf-8").read()
     chat = io.open(CHAT, encoding="utf-8").read()
-    st = io.open(SET, encoding="utf-8").read()
+    st = io.open(SET, encoding="utf-8").read() + io.open(SETA, encoding="utf-8").read()
     en = io.open(EN, encoding="utf-8").read()
     ru = io.open(RU, encoding="utf-8").read()
 

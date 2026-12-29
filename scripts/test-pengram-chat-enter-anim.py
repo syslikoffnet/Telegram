@@ -52,7 +52,7 @@ def main():
     assert 'setChatEnterAnim(boolean value)' in cfg, 'нет сеттера'
 
     # B. Настройки: строка есть, привязана к конфигу, id не занят
-    st = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    st = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java')
     assert 'R.string.PengramChatEnterAnim' in st, 'строка настроек не выведена'
     assert 'PengramConfig::isChatEnterAnim' in st, 'геттер не привязан'
     assert 'setChatEnterAnim(!PengramConfig.isChatEnterAnim())' in st, 'переключение не привязано'

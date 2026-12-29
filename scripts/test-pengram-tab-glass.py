@@ -16,7 +16,7 @@ root = Path(__file__).resolve().parents[1]
 config = (root / 'TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java').read_text()
 layout = (root / 'TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java').read_text()
 activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java').read_text()
-settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java').read_text()
 search_index = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java').read_text()
 search_meta = (root / 'TMessagesProj/src/main/java/org/telegram/ui/PengramSearchMetadata.java').read_text()
 

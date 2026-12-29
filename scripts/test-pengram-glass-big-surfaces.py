@@ -91,7 +91,7 @@ def main():
         'TMessagesProj/src/main/java/org/telegram/ui/Components/PengramChatMusicSheet.java')
 
     # H. Настройки: три рабочих тумблера; строка поверхности — только после проводки
-    st = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java')
+    st = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramAppearanceActivity.java')
     for key in ('KEY_INPUT_GLASS', 'KEY_HEADER_GLASS', 'KEY_CHAT_HEADER_GLASS'):
         assert f'PengramConfig.{key}' in st, f'Настройки: нет строки {key}'
     assert 'KEY_SETTINGS_SURFACE_GLASS, false' not in st, (
