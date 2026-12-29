@@ -3856,7 +3856,7 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                 // выключено — слово «Zalgo» снова написано зальго-символами
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
             }
-            if (item.id == boolId(PengramConfig.KEY_HIDE_SHARE_PHONE_OPTION) || item.id == boolId(PengramConfig.KEY_ANTICRASH_JOURNAL)) {
+            if (item.id == boolId(PengramConfig.KEY_ANTICRASH_JOURNAL)) {
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
             }
             if (item.id == boolId(PengramConfig.KEY_BACKGROUND_MODE)) {

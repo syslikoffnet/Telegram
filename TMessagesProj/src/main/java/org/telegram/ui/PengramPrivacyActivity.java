@@ -418,6 +418,9 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
 
     @Override
     protected void onGenericToggled(UItem item, View view) {
+        if (item.id == boolId(PengramConfig.KEY_HIDE_SHARE_PHONE_OPTION)) {
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+        }
             if (item.id == boolId(PengramConfig.KEY_LOCAL_VOICE_TRANSCRIPTION)
                     && PengramConfig.isLocalVoiceTranscription()) {
                 pengramEnsureSpeechModels();
