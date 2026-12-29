@@ -91,6 +91,7 @@ public final class PengramBadges {
     private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
     private static final String STORAGE_PUBLIC_KEY = "pengramBadgesPublicKey";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
+    private static final String STORAGE_UPDATED_AT = "pengramBadgesUpdatedAt";
     private static final long MIN_REFRESH_INTERVAL_MS = 60_000L;
     private static final long FETCH_STUCK_MS = 45_000L;
     private static final int MAX_PAYLOAD = 512 * 1024;
@@ -153,12 +154,19 @@ public final class PengramBadges {
     private static volatile String botUsername = "";
     private static final AtomicBoolean fetching = new AtomicBoolean(false);
     private static volatile long fetchStartedAt;
+    /** updatedAt последнего применённого payload: страж от отката каталога
+     *  устаревшей копией с другого транспорта (см. applyPayload). */
+    private static volatile long appliedUpdatedAt;
+    /** Хеш последнего применённого payload: неизменный каталог не
+     *  переприменяется (без chipCache.clear и dialogsNeedReload впустую). */
+    private static volatile String lastAppliedHash = "";
     private static final Map<String, Drawable> chipCache = new HashMap<>();
 
     private PengramBadges() {
     }
 
     public static void init() {
+        appliedUpdatedAt = parseLong(PengramConfig.getStringValue(STORAGE_UPDATED_AT, "0"));
         loadCached();
         maybeRefresh();
     }
@@ -708,15 +716,37 @@ public final class PengramBadges {
         }
     }
 
+    private static String sha256Hex(byte[] data) {
+        try {
+            final byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(data);
+            final StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** Проверка подписи + применение + кэш одним путём для канала и HTTP. */
     private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature, String etag) {
         if (bodyBytes == null || bodyBytes.length == 0 || !verifySignature(bodyBytes, signature)) {
             return false;
         }
+        // Тот же payload, что уже применён: не переприменяем (иначе каждый
+        // цикл GitHub-фетча чистит chipCache и дёргает dialogsNeedReload).
+        final String bodyHash = sha256Hex(bodyBytes);
+        if (!TextUtils.isEmpty(bodyHash) && bodyHash.equals(lastAppliedHash)) {
+            PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
+            return true;
+        }
         final String body = new String(bodyBytes, StandardCharsets.UTF_8);
         if (!applyPayload(body)) {
             return false;
         }
+        lastAppliedHash = bodyHash;
         PengramConfig.setStringValue(STORAGE_JSON, body);
         PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
         PengramConfig.setStringValue(STORAGE_ETAG, etag != null ? etag : "");
@@ -903,6 +933,16 @@ public final class PengramBadges {
     private static boolean applyPayload(String json) {
         try {
             final JSONObject root = new JSONObject(json);
+            final long payloadUpdatedAt = root.optLong("updatedAt", 0);
+            // Анти-откат между транспортами: корень payload несёт монотонный
+            // updatedAt публикации. Устаревшая копия (CDN у raw.githubusercontent
+            // отдаёт файл до ~5 минут; канал может отставать от GitHub и
+            // наоборот) не должна затирать уже применённый свежий каталог —
+            // иначе бейджи пропадают посреди чата до следующего фетча.
+            if (payloadUpdatedAt > 0 && appliedUpdatedAt > 0 && payloadUpdatedAt < appliedUpdatedAt) {
+                FileLog.e("PengramBadges: ignored stale payload updatedAt=" + payloadUpdatedAt + ", applied=" + appliedUpdatedAt);
+                return false;
+            }
             final JSONObject badgesObj = root.optJSONObject("badges");
             final Map<String, BadgeDef> catalog = new HashMap<>();
             if (badgesObj != null) {
@@ -997,6 +1037,10 @@ public final class PengramBadges {
             profilesMap = Collections.unmodifiableMap(map);
             profilesExtra = Collections.unmodifiableMap(extraMap);
             catalogMap = Collections.unmodifiableMap(catalog);
+            if (payloadUpdatedAt > appliedUpdatedAt) {
+                appliedUpdatedAt = payloadUpdatedAt;
+                PengramConfig.setStringValue(STORAGE_UPDATED_AT, String.valueOf(payloadUpdatedAt));
+            }
             return true;
         } catch (Exception e) {
             FileLog.e(e);
