@@ -90,7 +90,7 @@ check('isVoiceRoundEnabled() { return getBool(KEY_VOICE_ROUND, true); }' in conf
 check('isVoiceCallsEnabled() { return getBool(KEY_VOICE_CALLS, true); }' in config, "дефолт SOURCE_CALL = true")
 
 # 8. UI-строки соответствуют дефолтам (без расхождений отображения).
-settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramMediaActivity.java")
 check('check(PengramConfig.KEY_VOICE_ROUND, true,' in settings, "UI: строка кружочков def=true")
 check('check(PengramConfig.KEY_VOICE_CALLS, true,' in settings, "UI: строка звонков def=true")
 

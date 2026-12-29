@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1] / 'TMessagesProj/src/main'
 config = (root / 'java/org/telegram/messenger/PengramConfig.java').read_text()
 view = (root / 'java/org/telegram/ui/Components/PengramLyricsView.java').read_text()
-settings = (root / 'java/org/telegram/ui/PengramSettingsActivity.java').read_text()
+settings = (root / 'java/org/telegram/ui/PengramSettingsActivity.java').read_text() + (root / 'java/org/telegram/ui/PengramMediaActivity.java').read_text() + (root / 'java/org/telegram/ui/PengramSectionActivity.java').read_text()
 
 for key, method in [('KEY_LYRICS_STRETCH', 'isLyricsStretch'),
                     ('KEY_LYRICS_SMOOTH', 'isLyricsSmooth')]:

@@ -25,7 +25,7 @@ def read(rel):
 
 def main():
     config = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java')
-    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java')
+    settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramMediaActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java')
     sheet = read('TMessagesProj/src/main/java/org/telegram/ui/Components/PengramMusicPlayerSheet.java')
     mps = read('TMessagesProj/src/main/java/org/telegram/messenger/MusicPlayerService.java')
     index = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSearchIndex.java')

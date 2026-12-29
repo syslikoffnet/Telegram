@@ -80,118 +80,6 @@ public final class PengramSearchIndex {
             {R.string.PengramNotificationIcon, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramBackgroundMode, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
             {R.string.PengramBackgroundSilent, PengramSettingsActivity.SECTION_FREEDOM, R.string.PengramBackgroundHeader, 0, 0},
-            {R.string.PengramBoostOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
-            {R.string.PengramBoostFast, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
-            {R.string.PengramBoostExtreme, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
-            {R.string.PengramVoicePitch, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceFormant, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceEcho, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceStudioDrive, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceStudioRobot, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceStudioMix, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
-            {R.string.PengramVoiceRecordStop, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoicePlayPreview, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoiceProfileCopy, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoiceProfileImport, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
-            {R.string.PengramVoiceGainPreset, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
-            {R.string.PengramVoiceOverdrive, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
-            {R.string.PengramVoiceGainMaximum, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
-            {R.string.PengramVoiceAmbience, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, R.string.PengramVoiceAmbienceInfo},
-            {R.string.PengramVoiceAmbienceLevel, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, 0},
-            {R.string.PengramVoiceAmbienceDuck, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, R.string.PengramVoiceAmbienceDuckInfo},
-            {R.string.PengramVoiceAmbienceStopPreview, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, 0},
-            {R.string.PengramVoiceMessages, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
-            {R.string.PengramVoiceRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
-            {R.string.PengramVoiceCalls, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
-            {R.string.PengramVoiceGate, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
-            {R.string.EnableStreaming, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
-            {R.string.PengramStreamAllVideo, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
-            {R.string.PengramStreamMkv, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
-            {R.string.PengramSaveStream, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
-            {R.string.LiteOptionsAutoplayGifs, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
-            {R.string.LiteOptionsAutoplayVideo, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
-            {R.string.NextMediaTap, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, R.string.NextMediaTapInfo},
-            {R.string.PengramSortFilesByName, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
-            {R.string.PengramInAppCamera, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
-            {R.string.PengramBigCameraRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
-            {R.string.RoundVideoSettings, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
-            {R.string.PengramDisableVoiceProximity, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramDisableVoiceProximityInfo},
-            {R.string.PengramLocalTranscribe, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramLocalTranscribeInfo},
-            {R.string.RaiseToSpeak, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToSpeakInfo},
-            {R.string.RaiseToListen, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToListenInfo},
-            {R.string.PengramPauseOnRecord, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
-            {R.string.PengramNoiseSuppression, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
-            {R.string.PengramVoiceEffectsOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
-            {R.string.PauseMusicOnMedia, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
-            {R.string.PengramCallRecording, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingInfo},
-            {R.string.PengramCallRecordingAuto, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingAutoInfo},
-            {R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingButtonInfo},
-            {R.string.PengramCallRecordingOwn, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
-            {R.string.PengramCallRecordingLimit, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
-            {R.string.PengramCallRecordingFormat, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
-            {R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA, 0, 0, 0},
-            {R.string.PengramPlayerLook, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerLookInfo},
-            {R.string.PengramPlayerSeekStyle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
-            {R.string.PengramPlayerScrubPreview, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
-            {R.string.PengramPlayerBg, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
-            {R.string.PengramPlayerAccent, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerAccentInfo},
-            {R.string.PengramCoverShape, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
-            {R.string.PengramPlayerBlur, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
-            {R.string.PengramEmptyCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramEmptyCoverInfo},
-            {R.string.PengramPlayerPenguinDance, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerPenguinDanceInfo},
-            {R.string.PengramPlayerBeat, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerBeatInfo},
-            {R.string.PengramPlayerSwipe, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerSwipeHeader, 0, R.string.PengramPlayerSwipeInfo},
-            {R.string.PengramMiniPlayerQueueBtn, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMiniPlayerQueueHeader, 0, R.string.PengramMiniPlayerQueueBtnInfo},
-            {R.string.PengramPlayerFavorites, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavoritesInfo},
-            {R.string.PengramPlayerFavShowFullPlayer, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowFullPlayerInfo},
-            {R.string.PengramPlayerHeartSide, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
-            {R.string.PengramPlayerFavShowMiniPlayer, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowMiniPlayerInfo},
-            {R.string.PengramPlayerFavShowChatList, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowChatListInfo},
-            {R.string.PengramPlayerFavShowNotification, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowNotificationInfo},
-            {R.string.PengramPlayerFavTarget, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
-            {R.string.PengramPlayerFavCaption, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavCaptionInfo},
-            {R.string.PengramPlayerFavOpenVault, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
-            {R.string.PengramTrackForwardButton, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramTrackForwardButtonInfo},
-            {R.string.PengramMusicForwardClean, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramMusicForwardCleanInfo},
-            {R.string.PengramTrackForwardMode, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, 0},
-            {R.string.PengramTrackForwardCaption, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramTrackForwardCaptionInfo},
-            {R.string.PengramTrackCardFormat, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
-            {R.string.PengramTrackCardLink, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, R.string.PengramTrackCardLinkInfo},
-            {R.string.PengramTrackCardBrand, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
-            {R.string.PengramSmartTrackRecognition, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramSmartTrackRecognitionInfo},
-            {R.string.PengramMusicSmartArtist, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramMusicSmartArtistInfo},
-            {R.string.PengramTrackListVariant, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListRowHeight, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListCoverRadius, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListTitleSize, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListSubtitle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListDuration, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramTrackListFavorite, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
-            {R.string.PengramLyricsAuto, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsAutoInfo},
-            {R.string.PengramLyricsOffset, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsOffsetInfo},
-            {R.string.PengramLyricsStretch, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsStretchInfo},
-            {R.string.PengramLyricsSmooth, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsSmoothInfo},
-            {R.string.PengramLyricsAnim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, R.string.PengramLyricsAnimInfo},
-            {R.string.PengramLyricsAlign, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramLyricsBold, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramLyricsShadow, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramLyricsAutoScroll, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramLyricsDim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, R.string.PengramLyricsDimInfo},
-            {R.string.PengramLyricsSpeed, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
-            {R.string.PengramHeaderLyricsOn, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsAnim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderIslandStyle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsMarquee, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramHeaderLyricsMarqueeInfo},
-            {R.string.PengramHeaderLyricsWords, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsBold, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsShadow, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderIslandAlpha, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderIslandHeight, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
-            {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
             {R.string.PengramLinkPlatformYoutubeRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformTiktokRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
             {R.string.PengramLinkPlatformInstagramRow, PengramSettingsActivity.SECTION_LINK_PLATFORMS, R.string.PengramLinkHeaderPlatforms, 0, 0},
@@ -505,6 +393,118 @@ public final class PengramSearchIndex {
             {R.string.PengramGhostReadOnReply, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostReadOnReplyInfo},
             {R.string.PengramGhostStoriesWarn, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostStoriesWarnInfo},
             {R.string.PengramGhostSendDelay, PengramSettingsActivity.SECTION_GHOST, R.string.PengramGhostExtraHeader, 0, R.string.PengramGhostSendDelayInfo},
+            {R.string.PengramBoostOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
+            {R.string.PengramBoostFast, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
+            {R.string.PengramBoostExtreme, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramBoostHeader, 0, 0},
+            {R.string.PengramVoicePitch, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceFormant, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceEcho, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceStudioDrive, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceStudioRobot, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceStudioMix, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, 0},
+            {R.string.PengramVoiceRecordStop, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
+            {R.string.PengramVoicePlayPreview, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
+            {R.string.PengramVoiceProfileCopy, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
+            {R.string.PengramVoiceProfileImport, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceStudioHeader, 0, 0},
+            {R.string.PengramVoiceGainPreset, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
+            {R.string.PengramVoiceOverdrive, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
+            {R.string.PengramVoiceGainMaximum, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceGainHeader, 0, 0},
+            {R.string.PengramVoiceAmbience, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, R.string.PengramVoiceAmbienceInfo},
+            {R.string.PengramVoiceAmbienceLevel, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, 0},
+            {R.string.PengramVoiceAmbienceDuck, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, R.string.PengramVoiceAmbienceDuckInfo},
+            {R.string.PengramVoiceAmbienceStopPreview, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceAmbienceHeader, 0, 0},
+            {R.string.PengramVoiceMessages, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
+            {R.string.PengramVoiceRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
+            {R.string.PengramVoiceCalls, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
+            {R.string.PengramVoiceGate, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceSources, 0, 0},
+            {R.string.EnableStreaming, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
+            {R.string.PengramStreamAllVideo, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
+            {R.string.PengramStreamMkv, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
+            {R.string.PengramSaveStream, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramStreamHeader, 0, 0},
+            {R.string.LiteOptionsAutoplayGifs, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
+            {R.string.LiteOptionsAutoplayVideo, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
+            {R.string.NextMediaTap, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, R.string.NextMediaTapInfo},
+            {R.string.PengramSortFilesByName, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAutoplayHeader, 0, 0},
+            {R.string.PengramInAppCamera, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
+            {R.string.PengramBigCameraRound, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
+            {R.string.RoundVideoSettings, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCameraHeader, 0, 0},
+            {R.string.PengramDisableVoiceProximity, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramDisableVoiceProximityInfo},
+            {R.string.PengramLocalTranscribe, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.PengramLocalTranscribeInfo},
+            {R.string.RaiseToSpeak, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToSpeakInfo},
+            {R.string.RaiseToListen, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, R.string.RaiseToListenInfo},
+            {R.string.PengramPauseOnRecord, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
+            {R.string.PengramNoiseSuppression, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
+            {R.string.PengramVoiceEffectsOff, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
+            {R.string.PauseMusicOnMedia, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramAudioHeader, 0, 0},
+            {R.string.PengramCallRecording, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingInfo},
+            {R.string.PengramCallRecordingAuto, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingAutoInfo},
+            {R.string.PengramCallRecordingButton, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, R.string.PengramCallRecordingButtonInfo},
+            {R.string.PengramCallRecordingOwn, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordingLimit, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordingFormat, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramCallRecordings, 0, 0},
+            {R.string.PengramCallRecordings, PengramSettingsActivity.SECTION_MEDIA, 0, 0, 0},
+            {R.string.PengramPlayerLook, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerLookInfo},
+            {R.string.PengramPlayerSeekStyle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramPlayerScrubPreview, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramPlayerBg, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramPlayerAccent, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerAccentInfo},
+            {R.string.PengramCoverShape, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramPlayerBlur, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, 0},
+            {R.string.PengramEmptyCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramEmptyCoverInfo},
+            {R.string.PengramPlayerPenguinDance, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerPenguinDanceInfo},
+            {R.string.PengramPlayerBeat, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerHeader, 0, R.string.PengramPlayerBeatInfo},
+            {R.string.PengramPlayerSwipe, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerSwipeHeader, 0, R.string.PengramPlayerSwipeInfo},
+            {R.string.PengramMiniPlayerQueueBtn, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMiniPlayerQueueHeader, 0, R.string.PengramMiniPlayerQueueBtnInfo},
+            {R.string.PengramPlayerFavorites, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavoritesInfo},
+            {R.string.PengramPlayerFavShowFullPlayer, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowFullPlayerInfo},
+            {R.string.PengramPlayerHeartSide, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
+            {R.string.PengramPlayerFavShowMiniPlayer, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowMiniPlayerInfo},
+            {R.string.PengramPlayerFavShowChatList, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowChatListInfo},
+            {R.string.PengramPlayerFavShowNotification, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavShowNotificationInfo},
+            {R.string.PengramPlayerFavTarget, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
+            {R.string.PengramPlayerFavCaption, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, R.string.PengramPlayerFavCaptionInfo},
+            {R.string.PengramPlayerFavOpenVault, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramPlayerFavoritesHeader, 0, 0},
+            {R.string.PengramTrackForwardButton, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramTrackForwardButtonInfo},
+            {R.string.PengramMusicForwardClean, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramMusicForwardCleanInfo},
+            {R.string.PengramTrackForwardMode, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, 0},
+            {R.string.PengramTrackForwardCaption, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackForwardHeader, 0, R.string.PengramTrackForwardCaptionInfo},
+            {R.string.PengramTrackCardFormat, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
+            {R.string.PengramTrackCardLink, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, R.string.PengramTrackCardLinkInfo},
+            {R.string.PengramTrackCardBrand, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackCardSettings, 0, 0},
+            {R.string.PengramSmartTrackRecognition, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramSmartTrackRecognitionInfo},
+            {R.string.PengramMusicSmartArtist, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramMusicMetaHeader, 0, R.string.PengramMusicSmartArtistInfo},
+            {R.string.PengramTrackListVariant, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListRowHeight, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListCover, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListCoverRadius, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListTitleSize, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListSubtitle, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListDuration, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramTrackListFavorite, PengramSettingsActivity.SECTION_PLAYER, R.string.PengramTrackListMiniTitle, 0, 0},
+            {R.string.PengramLyricsAuto, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsAutoInfo},
+            {R.string.PengramLyricsOffset, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsOffsetInfo},
+            {R.string.PengramLyricsStretch, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsStretchInfo},
+            {R.string.PengramLyricsSmooth, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsSyncHeader, 0, R.string.PengramLyricsSmoothInfo},
+            {R.string.PengramLyricsAnim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, R.string.PengramLyricsAnimInfo},
+            {R.string.PengramLyricsAlign, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramLyricsBold, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramLyricsShadow, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramLyricsAutoScroll, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramLyricsDim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, R.string.PengramLyricsDimInfo},
+            {R.string.PengramLyricsSpeed, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramLyricsHeader, 0, 0},
+            {R.string.PengramHeaderLyricsOn, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsAnim, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderIslandStyle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsMarquee, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramHeaderLyricsMarqueeInfo},
+            {R.string.PengramHeaderLyricsWords, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsBold, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsShadow, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderIslandAlpha, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderIslandHeight, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsSize, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramHeaderLyricsSpeedTitle, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, 0},
+            {R.string.PengramLyricsClear, PengramSettingsActivity.SECTION_LYRICS, R.string.PengramHeaderLyrics, 0, R.string.PengramLyricsClearInfo},
             {R.string.PengramVoiceTrolling, PengramSettingsActivity.SECTION_MEDIA, R.string.PengramVoiceHeader, 0, R.string.PengramVoiceTrollingInfo},
             {R.string.PengramAvatarPos, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramAvatarPosInfo},
             {R.string.PengramDialogAvatars, PengramSettingsActivity.SECTION_CHAT_MESSAGES, R.string.PengramChatLook, 1, R.string.PengramDialogAvatarsInfo},
@@ -588,118 +588,6 @@ public final class PengramSearchIndex {
             0x1947584c, // PengramNotificationIcon (SECTION_FREEDOM)
             0x192df4e4, // PengramBackgroundMode (SECTION_FREEDOM)
             0x39cd751b, // PengramBackgroundSilent (SECTION_FREEDOM)
-            0x3eb7fb79, // PengramBoostOff (SECTION_MEDIA)
-            0x3d28771c, // PengramBoostFast (SECTION_MEDIA)
-            0x19d8472a, // PengramBoostExtreme (SECTION_MEDIA)
-            0x1046fcbf, // PengramVoicePitch (SECTION_MEDIA)
-            0x1e61930b, // PengramVoiceFormant (SECTION_MEDIA)
-            0x34335aea, // PengramVoiceEcho (SECTION_MEDIA)
-            0x1d5dc964, // PengramVoiceStudioDrive (SECTION_MEDIA)
-            0x1ab3fe21, // PengramVoiceStudioRobot (SECTION_MEDIA)
-            0x18a7fa0b, // PengramVoiceStudioMix (SECTION_MEDIA)
-            0x1ee71a9c, // PengramVoiceRecordStop (SECTION_MEDIA)
-            0x358a3a75, // PengramVoicePlayPreview (SECTION_MEDIA)
-            0x1388ea49, // PengramVoiceProfileCopy (SECTION_MEDIA)
-            0x188f6593, // PengramVoiceProfileImport (SECTION_MEDIA)
-            0x1c7862aa, // PengramVoiceGainPreset (SECTION_MEDIA)
-            0x38d0c499, // PengramVoiceOverdrive (SECTION_MEDIA)
-            0x144228e7, // PengramVoiceGainMaximum (SECTION_MEDIA)
-            0x1d8faf5b, // PengramVoiceAmbience (SECTION_MEDIA)
-            0x11b5b003, // PengramVoiceAmbienceLevel (SECTION_MEDIA)
-            0x33dd38ff, // PengramVoiceAmbienceDuck (SECTION_MEDIA)
-            0x1799b254, // PengramVoiceAmbienceStopPreview (SECTION_MEDIA)
-            0x3c879e8e, // PengramVoiceMessages (SECTION_MEDIA)
-            0x11f047f5, // PengramVoiceRound (SECTION_MEDIA)
-            0x3320b582, // PengramVoiceCalls (SECTION_MEDIA)
-            0x1a3fd0dc, // PengramVoiceGate (SECTION_MEDIA)
-            0x17ee1c44, // EnableStreaming (SECTION_MEDIA)
-            0x38d0f4f6, // PengramStreamAllVideo (SECTION_MEDIA)
-            0x31e4ee21, // PengramStreamMkv (SECTION_MEDIA)
-            0x1a6d9a08, // PengramSaveStream (SECTION_MEDIA)
-            0x16d152cd, // LiteOptionsAutoplayGifs (SECTION_MEDIA)
-            0x3b59c719, // LiteOptionsAutoplayVideo (SECTION_MEDIA)
-            0x152a199e, // NextMediaTap (SECTION_MEDIA)
-            0x135274c2, // PengramSortFilesByName (SECTION_MEDIA)
-            0x10ebaeb6, // PengramInAppCamera (SECTION_MEDIA)
-            0x379048c7, // PengramBigCameraRound (SECTION_MEDIA)
-            0x39b966c4, // RoundVideoSettings (SECTION_MEDIA)
-            0x12f9d448, // PengramDisableVoiceProximity (SECTION_MEDIA)
-            0x1367f8eb, // PengramLocalTranscribe (SECTION_MEDIA)
-            0x1b137829, // RaiseToSpeak (SECTION_MEDIA)
-            0x1fa1c7c3, // RaiseToListen (SECTION_MEDIA)
-            0x14386a2d, // PengramPauseOnRecord (SECTION_MEDIA)
-            0x19254ace, // PengramNoiseSuppression (SECTION_MEDIA)
-            0x34076bea, // PengramVoiceEffectsOff (SECTION_MEDIA)
-            0x1fad4089, // PauseMusicOnMedia (SECTION_MEDIA)
-            0x16dc3a68, // PengramCallRecording (SECTION_MEDIA)
-            0x1668e038, // PengramCallRecordingAuto (SECTION_MEDIA)
-            0x1b8f078f, // PengramCallRecordingButton (SECTION_MEDIA)
-            0x3ba74a0c, // PengramCallRecordingOwn (SECTION_MEDIA)
-            0x1c1c808e, // PengramCallRecordingLimit (SECTION_MEDIA)
-            0x388ee1c7, // PengramCallRecordingFormat (SECTION_MEDIA)
-            0x1f291b24, // PengramCallRecordings (SECTION_MEDIA)
-            0x3c501d7f, // PengramPlayerLook (SECTION_PLAYER)
-            0x19018469, // PengramPlayerSeekStyle (SECTION_PLAYER)
-            0x19d5ae83, // PengramPlayerScrubPreview (SECTION_PLAYER)
-            0x3e1af43e, // PengramPlayerBg (SECTION_PLAYER)
-            0x1d49324c, // PengramPlayerAccent (SECTION_PLAYER)
-            0x1c854da3, // PengramCoverShape (SECTION_PLAYER)
-            0x38c1388e, // PengramPlayerBlur (SECTION_PLAYER)
-            0x358876cf, // PengramEmptyCover (SECTION_PLAYER)
-            0x14d05261, // PengramPlayerPenguinDance (SECTION_PLAYER)
-            0x342b5f17, // PengramPlayerBeat (SECTION_PLAYER)
-            0x1defe278, // PengramPlayerSwipe (SECTION_PLAYER)
-            0x1961e91d, // PengramMiniPlayerQueueBtn (SECTION_PLAYER)
-            0x1601c374, // PengramPlayerFavorites (SECTION_PLAYER)
-            0x3435cb71, // PengramPlayerFavShowFullPlayer (SECTION_PLAYER)
-            0x1d9d1717, // PengramPlayerHeartSide (SECTION_PLAYER)
-            0x38890d07, // PengramPlayerFavShowMiniPlayer (SECTION_PLAYER)
-            0x3131f8f0, // PengramPlayerFavShowChatList (SECTION_PLAYER)
-            0x3d68299f, // PengramPlayerFavShowNotification (SECTION_PLAYER)
-            0x180ca148, // PengramPlayerFavTarget (SECTION_PLAYER)
-            0x148690c5, // PengramPlayerFavCaption (SECTION_PLAYER)
-            0x31e4ace4, // PengramPlayerFavOpenVault (SECTION_PLAYER)
-            0x18968ae2, // PengramTrackForwardButton (SECTION_PLAYER)
-            0x3ceef70e, // PengramMusicForwardClean (SECTION_PLAYER)
-            0x31ddc846, // PengramTrackForwardMode (SECTION_PLAYER)
-            0x17e40065, // PengramTrackForwardCaption (SECTION_PLAYER)
-            0x3919958a, // PengramTrackCardFormat (SECTION_PLAYER)
-            0x107e2f2d, // PengramTrackCardLink (SECTION_PLAYER)
-            0x1d762679, // PengramTrackCardBrand (SECTION_PLAYER)
-            0x1462e83d, // PengramSmartTrackRecognition (SECTION_PLAYER)
-            0x13ce56d8, // PengramMusicSmartArtist (SECTION_PLAYER)
-            0x3da9159e, // PengramTrackListVariant (SECTION_PLAYER)
-            0x3f745ebe, // PengramTrackListRowHeight (SECTION_PLAYER)
-            0x13778e47, // PengramTrackListCover (SECTION_PLAYER)
-            0x3f509940, // PengramTrackListCoverRadius (SECTION_PLAYER)
-            0x133348d0, // PengramTrackListTitleSize (SECTION_PLAYER)
-            0x3688bf4e, // PengramTrackListSubtitle (SECTION_PLAYER)
-            0x38e09bb5, // PengramTrackListDuration (SECTION_PLAYER)
-            0x175a5717, // PengramTrackListFavorite (SECTION_PLAYER)
-            0x3ca92f57, // PengramLyricsAuto (SECTION_LYRICS)
-            0x3970bdd8, // PengramLyricsOffset (SECTION_LYRICS)
-            0x3f52f456, // PengramLyricsStretch (SECTION_LYRICS)
-            0x17fed007, // PengramLyricsSmooth (SECTION_LYRICS)
-            0x1fa0dfbc, // PengramLyricsAnim (SECTION_LYRICS)
-            0x1ed041c9, // PengramLyricsAlign (SECTION_LYRICS)
-            0x1750f34e, // PengramLyricsBold (SECTION_LYRICS)
-            0x1ca3e859, // PengramLyricsShadow (SECTION_LYRICS)
-            0x1846fa5c, // PengramLyricsAutoScroll (SECTION_LYRICS)
-            0x36817911, // PengramLyricsSize (SECTION_LYRICS)
-            0x3a9f5927, // PengramLyricsDim (SECTION_LYRICS)
-            0x109f23bc, // PengramLyricsSpeed (SECTION_LYRICS)
-            0x3c1eab2b, // PengramHeaderLyricsOn (SECTION_LYRICS)
-            0x14a5478c, // PengramHeaderLyricsAnim (SECTION_LYRICS)
-            0x1fa6a746, // PengramHeaderIslandStyle (SECTION_LYRICS)
-            0x17c0d021, // PengramHeaderLyricsMarquee (SECTION_LYRICS)
-            0x34b0c3d8, // PengramHeaderLyricsWords (SECTION_LYRICS)
-            0x1c556b7e, // PengramHeaderLyricsBold (SECTION_LYRICS)
-            0x3d318ed9, // PengramHeaderLyricsShadow (SECTION_LYRICS)
-            0x3c6b080d, // PengramHeaderIslandAlpha (SECTION_LYRICS)
-            0x31531450, // PengramHeaderIslandHeight (SECTION_LYRICS)
-            0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
-            0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
-            0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
             0x1ae121f2, // PengramLinkPlatformYoutubeRow (SECTION_LINK_PLATFORMS)
             0x18fb46a7, // PengramLinkPlatformTiktokRow (SECTION_LINK_PLATFORMS)
             0x1ffea8ff, // PengramLinkPlatformInstagramRow (SECTION_LINK_PLATFORMS)
@@ -1013,6 +901,118 @@ public final class PengramSearchIndex {
             0x31253de0, // PengramGhostReadOnReply (SECTION_GHOST)
             0x197fc781, // PengramGhostStoriesWarn (SECTION_GHOST)
             0x3a40a152, // PengramGhostSendDelay (SECTION_GHOST)
+            0x3eb7fb79, // PengramBoostOff (SECTION_MEDIA)
+            0x3d28771c, // PengramBoostFast (SECTION_MEDIA)
+            0x19d8472a, // PengramBoostExtreme (SECTION_MEDIA)
+            0x1046fcbf, // PengramVoicePitch (SECTION_MEDIA)
+            0x1e61930b, // PengramVoiceFormant (SECTION_MEDIA)
+            0x34335aea, // PengramVoiceEcho (SECTION_MEDIA)
+            0x1d5dc964, // PengramVoiceStudioDrive (SECTION_MEDIA)
+            0x1ab3fe21, // PengramVoiceStudioRobot (SECTION_MEDIA)
+            0x18a7fa0b, // PengramVoiceStudioMix (SECTION_MEDIA)
+            0x1ee71a9c, // PengramVoiceRecordStop (SECTION_MEDIA)
+            0x358a3a75, // PengramVoicePlayPreview (SECTION_MEDIA)
+            0x1388ea49, // PengramVoiceProfileCopy (SECTION_MEDIA)
+            0x188f6593, // PengramVoiceProfileImport (SECTION_MEDIA)
+            0x1c7862aa, // PengramVoiceGainPreset (SECTION_MEDIA)
+            0x38d0c499, // PengramVoiceOverdrive (SECTION_MEDIA)
+            0x144228e7, // PengramVoiceGainMaximum (SECTION_MEDIA)
+            0x1d8faf5b, // PengramVoiceAmbience (SECTION_MEDIA)
+            0x11b5b003, // PengramVoiceAmbienceLevel (SECTION_MEDIA)
+            0x33dd38ff, // PengramVoiceAmbienceDuck (SECTION_MEDIA)
+            0x1799b254, // PengramVoiceAmbienceStopPreview (SECTION_MEDIA)
+            0x3c879e8e, // PengramVoiceMessages (SECTION_MEDIA)
+            0x11f047f5, // PengramVoiceRound (SECTION_MEDIA)
+            0x3320b582, // PengramVoiceCalls (SECTION_MEDIA)
+            0x1a3fd0dc, // PengramVoiceGate (SECTION_MEDIA)
+            0x17ee1c44, // EnableStreaming (SECTION_MEDIA)
+            0x38d0f4f6, // PengramStreamAllVideo (SECTION_MEDIA)
+            0x31e4ee21, // PengramStreamMkv (SECTION_MEDIA)
+            0x1a6d9a08, // PengramSaveStream (SECTION_MEDIA)
+            0x16d152cd, // LiteOptionsAutoplayGifs (SECTION_MEDIA)
+            0x3b59c719, // LiteOptionsAutoplayVideo (SECTION_MEDIA)
+            0x152a199e, // NextMediaTap (SECTION_MEDIA)
+            0x135274c2, // PengramSortFilesByName (SECTION_MEDIA)
+            0x10ebaeb6, // PengramInAppCamera (SECTION_MEDIA)
+            0x379048c7, // PengramBigCameraRound (SECTION_MEDIA)
+            0x39b966c4, // RoundVideoSettings (SECTION_MEDIA)
+            0x12f9d448, // PengramDisableVoiceProximity (SECTION_MEDIA)
+            0x1367f8eb, // PengramLocalTranscribe (SECTION_MEDIA)
+            0x1b137829, // RaiseToSpeak (SECTION_MEDIA)
+            0x1fa1c7c3, // RaiseToListen (SECTION_MEDIA)
+            0x14386a2d, // PengramPauseOnRecord (SECTION_MEDIA)
+            0x19254ace, // PengramNoiseSuppression (SECTION_MEDIA)
+            0x34076bea, // PengramVoiceEffectsOff (SECTION_MEDIA)
+            0x1fad4089, // PauseMusicOnMedia (SECTION_MEDIA)
+            0x16dc3a68, // PengramCallRecording (SECTION_MEDIA)
+            0x1668e038, // PengramCallRecordingAuto (SECTION_MEDIA)
+            0x1b8f078f, // PengramCallRecordingButton (SECTION_MEDIA)
+            0x3ba74a0c, // PengramCallRecordingOwn (SECTION_MEDIA)
+            0x1c1c808e, // PengramCallRecordingLimit (SECTION_MEDIA)
+            0x388ee1c7, // PengramCallRecordingFormat (SECTION_MEDIA)
+            0x1f291b24, // PengramCallRecordings (SECTION_MEDIA)
+            0x3c501d7f, // PengramPlayerLook (SECTION_PLAYER)
+            0x19018469, // PengramPlayerSeekStyle (SECTION_PLAYER)
+            0x19d5ae83, // PengramPlayerScrubPreview (SECTION_PLAYER)
+            0x3e1af43e, // PengramPlayerBg (SECTION_PLAYER)
+            0x1d49324c, // PengramPlayerAccent (SECTION_PLAYER)
+            0x1c854da3, // PengramCoverShape (SECTION_PLAYER)
+            0x38c1388e, // PengramPlayerBlur (SECTION_PLAYER)
+            0x358876cf, // PengramEmptyCover (SECTION_PLAYER)
+            0x14d05261, // PengramPlayerPenguinDance (SECTION_PLAYER)
+            0x342b5f17, // PengramPlayerBeat (SECTION_PLAYER)
+            0x1defe278, // PengramPlayerSwipe (SECTION_PLAYER)
+            0x1961e91d, // PengramMiniPlayerQueueBtn (SECTION_PLAYER)
+            0x1601c374, // PengramPlayerFavorites (SECTION_PLAYER)
+            0x3435cb71, // PengramPlayerFavShowFullPlayer (SECTION_PLAYER)
+            0x1d9d1717, // PengramPlayerHeartSide (SECTION_PLAYER)
+            0x38890d07, // PengramPlayerFavShowMiniPlayer (SECTION_PLAYER)
+            0x3131f8f0, // PengramPlayerFavShowChatList (SECTION_PLAYER)
+            0x3d68299f, // PengramPlayerFavShowNotification (SECTION_PLAYER)
+            0x180ca148, // PengramPlayerFavTarget (SECTION_PLAYER)
+            0x148690c5, // PengramPlayerFavCaption (SECTION_PLAYER)
+            0x31e4ace4, // PengramPlayerFavOpenVault (SECTION_PLAYER)
+            0x18968ae2, // PengramTrackForwardButton (SECTION_PLAYER)
+            0x3ceef70e, // PengramMusicForwardClean (SECTION_PLAYER)
+            0x31ddc846, // PengramTrackForwardMode (SECTION_PLAYER)
+            0x17e40065, // PengramTrackForwardCaption (SECTION_PLAYER)
+            0x3919958a, // PengramTrackCardFormat (SECTION_PLAYER)
+            0x107e2f2d, // PengramTrackCardLink (SECTION_PLAYER)
+            0x1d762679, // PengramTrackCardBrand (SECTION_PLAYER)
+            0x1462e83d, // PengramSmartTrackRecognition (SECTION_PLAYER)
+            0x13ce56d8, // PengramMusicSmartArtist (SECTION_PLAYER)
+            0x3da9159e, // PengramTrackListVariant (SECTION_PLAYER)
+            0x3f745ebe, // PengramTrackListRowHeight (SECTION_PLAYER)
+            0x13778e47, // PengramTrackListCover (SECTION_PLAYER)
+            0x3f509940, // PengramTrackListCoverRadius (SECTION_PLAYER)
+            0x133348d0, // PengramTrackListTitleSize (SECTION_PLAYER)
+            0x3688bf4e, // PengramTrackListSubtitle (SECTION_PLAYER)
+            0x38e09bb5, // PengramTrackListDuration (SECTION_PLAYER)
+            0x175a5717, // PengramTrackListFavorite (SECTION_PLAYER)
+            0x3ca92f57, // PengramLyricsAuto (SECTION_LYRICS)
+            0x3970bdd8, // PengramLyricsOffset (SECTION_LYRICS)
+            0x3f52f456, // PengramLyricsStretch (SECTION_LYRICS)
+            0x17fed007, // PengramLyricsSmooth (SECTION_LYRICS)
+            0x1fa0dfbc, // PengramLyricsAnim (SECTION_LYRICS)
+            0x1ed041c9, // PengramLyricsAlign (SECTION_LYRICS)
+            0x1750f34e, // PengramLyricsBold (SECTION_LYRICS)
+            0x1ca3e859, // PengramLyricsShadow (SECTION_LYRICS)
+            0x1846fa5c, // PengramLyricsAutoScroll (SECTION_LYRICS)
+            0x36817911, // PengramLyricsSize (SECTION_LYRICS)
+            0x3a9f5927, // PengramLyricsDim (SECTION_LYRICS)
+            0x109f23bc, // PengramLyricsSpeed (SECTION_LYRICS)
+            0x3c1eab2b, // PengramHeaderLyricsOn (SECTION_LYRICS)
+            0x14a5478c, // PengramHeaderLyricsAnim (SECTION_LYRICS)
+            0x1fa6a746, // PengramHeaderIslandStyle (SECTION_LYRICS)
+            0x17c0d021, // PengramHeaderLyricsMarquee (SECTION_LYRICS)
+            0x34b0c3d8, // PengramHeaderLyricsWords (SECTION_LYRICS)
+            0x1c556b7e, // PengramHeaderLyricsBold (SECTION_LYRICS)
+            0x3d318ed9, // PengramHeaderLyricsShadow (SECTION_LYRICS)
+            0x3c6b080d, // PengramHeaderIslandAlpha (SECTION_LYRICS)
+            0x31531450, // PengramHeaderIslandHeight (SECTION_LYRICS)
+            0x3d84e121, // PengramHeaderLyricsSize (SECTION_LYRICS)
+            0x1034ac0d, // PengramHeaderLyricsSpeedTitle (SECTION_LYRICS)
+            0x1c309ba3, // PengramLyricsClear (SECTION_LYRICS)
             0x174919ac, // PengramVoiceTrolling (SECTION_MEDIA)
             0x3585f382, // PengramAvatarPos (SECTION_CHAT_MESSAGES)
             0x3d4293eb, // PengramDialogAvatars (SECTION_CHAT_MESSAGES)

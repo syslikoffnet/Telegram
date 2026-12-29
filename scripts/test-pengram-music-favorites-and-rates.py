@@ -12,7 +12,7 @@ def read(rel):
 
 def check_favorites_lifecycle():
     favorites = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramMusicFavorites.java")
-    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java")
+    settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramMediaActivity.java")
     config = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramConfig.java")
 
     assert "650L" in favorites and "PENDING_LIKE_DELIVERIES" in favorites

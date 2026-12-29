@@ -11,7 +11,7 @@ def read(p):
     return (ROOT / p).read_text(encoding='utf-8')
 
 helper = read('TMessagesProj/src/main/java/org/telegram/messenger/PengramVoiceSelfPreview.java')
-settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java')
+settings = read('TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramMediaActivity.java') + read('TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java')
 
 # helper: bounded mic recording + offline processing through the changer
 for token in ('AudioRecord', 'MediaRecorder.AudioSource.VOICE_RECOGNITION',

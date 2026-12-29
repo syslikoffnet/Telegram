@@ -9,7 +9,7 @@ import re
 root = Path(__file__).resolve().parents[1] / 'TMessagesProj/src/main/java/org/telegram'
 sheet = (root / 'ui/Components/PengramMusicPlayerSheet.java').read_text()
 lyrics = (root / 'ui/Components/PengramLyricsView.java').read_text()
-settings = (root / 'ui/PengramSettingsActivity.java').read_text()
+settings = (root / 'ui/PengramSettingsActivity.java').read_text() + (root / 'ui/PengramMediaActivity.java').read_text()
 header = (root / 'ui/Components/FragmentContextView.java').read_text()
 swipe = (root / 'ui/Components/PengramPlayerSwipe.java').read_text()
 controller = (root / 'messenger/MediaController.java').read_text()
