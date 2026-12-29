@@ -211,7 +211,10 @@ jobs:
           echo "Native inputs hash: $HASH"
 
       # Кэш нативной сборки (CMake/NDK) — главное ускорение повторных запусков.
-      # Ключ: ABI + тип сборки + версии тулчейна + хэш входов + sha.
+      # Ключ: ABI + тип сборки + версии тулчейна + хэш входов БЕЗ sha:
+      # содержимое .cxx стабильно при тех же входах, поэтому точное попадание
+      # срабатывает и на новых коммитах с неизменным нативом (экономия —
+      # touch-шаг ниже пропускает пересборку). Sha в ключе ломала бы это.
       - name: Native build cache
         id: native-cache
         uses: actions/cache@v4
@@ -219,7 +222,7 @@ jobs:
           path: |
             TMessagesProj/.cxx
             TMessagesProj/build/intermediates/cxx
-          key: cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-${{ env.NDK_VERSION }}-${{ env.CMAKE_VERSION }}-${{ steps.native-hash.outputs.hash }}-${{ github.sha }}
+          key: cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-${{ env.NDK_VERSION }}-${{ env.CMAKE_VERSION }}-${{ steps.native-hash.outputs.hash }}
           restore-keys: |
             cxx-${{ env.ABI }}-${{ env.BUILD_TYPE }}-
             cxx-${{ env.ABI }}-
