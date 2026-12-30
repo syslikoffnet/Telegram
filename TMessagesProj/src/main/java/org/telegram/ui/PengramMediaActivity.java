@@ -222,6 +222,9 @@ public class PengramMediaActivity extends PengramSectionActivity {
             case BTN_PLAYER_STYLE:
                 presentFragment(new PengramPlayerStyleActivity());
                 return -1;
+            case BTN_EXTRA_BASE + 52:
+                presentFragment(new RoundVideoSettingsActivity());
+                return -1;
             case BTN_PLAYER_SEEK_STYLE: {
                 final CharSequence[] options = new CharSequence[PengramConfig.PLAYER_SEEK_STYLE_COUNT];
                 for (int i = 0; i < options.length; i++) {

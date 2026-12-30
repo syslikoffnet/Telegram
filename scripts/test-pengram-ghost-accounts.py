@@ -62,11 +62,11 @@ assert 'case BTN_GHOST_AUTO_OFFLINE:' in settings
 assert 'setGhostValue("dontSendRead", nowRead);' in settings
 assert '.setEnabled(own)' in settings
 
-# --- 4. шпион: стрипа больше нет, ловушки возврата нет --------------------------------
+# --- 4. шпион полностью глобальный: ни стрипа, ни аккаунтной строки -------------------
 assert 'PengramSpyAccountStripView' not in settings
 assert 'spyStrip' not in settings
-assert 'BTN_SPY_ACCOUNT = 1809' in settings
-assert 'case BTN_SPY_ACCOUNT:' in settings
+assert 'BTN_SPY_ACCOUNT' not in settings
+assert 'spySelectedAccount' not in settings
 
 # --- 5. прямые чтения полей заменены геттерами ---------------------------------------
 assert 'PengramConfig.isGhostMode()' in dialogs

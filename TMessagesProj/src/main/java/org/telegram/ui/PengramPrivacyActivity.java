@@ -94,7 +94,6 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
     private boolean ghostExpanded;
 
     /** -1 edits the shared defaults, otherwise edits an account override. */
-    private int spySelectedAccount = -1;
 
     private int ghostScopeAccount = -1;
 
@@ -237,19 +236,6 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
                 }
                 break;
             }
-            case BTN_SPY_ACCOUNT:
-                showAccountScopeSheet(spySelectedAccount, account -> {
-                    spySelectedAccount = account;
-                    updateList();
-                });
-                break;
-            case BTN_SPY_PROFILE:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyProfile(spySelectedAccount,
-                            !PengramConfig.hasSpyProfile(spySelectedAccount));
-                    updateAll = true;
-                }
-                break;
             case BTN_ID_FORMAT_PICK:
                 showChoicePicker(getString(R.string.PengramIdFormatPicker), new CharSequence[]{
                         getString(R.string.PengramIdFormatHide),
@@ -268,21 +254,15 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
                 if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(PengramConfig.hidePhoneNumber);
                 break;
             case BTN_SAVE_IN_BOTS:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveInBots", !PengramConfig.isSavingInBots(spySelectedAccount));
-                } else PengramConfig.toggleSaveInBots();
+                PengramConfig.toggleSaveInBots();
                 updateAll = true;
                 break;
             case BTN_SAVE_READ_DATE:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveReadDate", !PengramConfig.isSavingReadDate(spySelectedAccount));
-                } else PengramConfig.toggleSaveReadDate();
+                PengramConfig.toggleSaveReadDate();
                 updateAll = true;
                 break;
             case BTN_SAVE_LAST_ONLINE:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveLastOnline", !PengramConfig.isSavingLastOnline(spySelectedAccount));
-                } else PengramConfig.toggleSaveLastOnline();
+                PengramConfig.toggleSaveLastOnline();
                 updateAll = true;
                 break;
             case BTN_MEDIA_CLEAR:
@@ -345,36 +325,25 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
                 if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(PengramConfig.copyIdOnTap);
                 break;
             case BTN_HIST_MESSAGES:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveMessages", !PengramConfig.isSavingMessages(spySelectedAccount));
-                } else PengramConfig.toggleSaveMessages();
+                PengramConfig.toggleSaveMessages();
                 updateAll = true;
                 break;
             case BTN_HIST_DELETED:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveDeleted", !PengramConfig.isSavingDeleted(spySelectedAccount));
-                } else PengramConfig.toggleSaveDeleted();
+                PengramConfig.toggleSaveDeleted();
                 // метки и прозрачность читаются открытыми чатами — обновляем их сразу
                 org.telegram.messenger.PengramHistory.notifyMarksChanged();
                 updateAll = true;
                 break;
             case BTN_HIST_EDITED:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveEdited", !PengramConfig.isSavingEdited(spySelectedAccount));
-                } else PengramConfig.toggleSaveEdited();
+                PengramConfig.toggleSaveEdited();
                 updateAll = true;
                 break;
             case BTN_HIST_EDITED_MEDIA:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveEditedMedia",
-                            !PengramConfig.getSpyOption(spySelectedAccount, "saveEditedMedia"));
-                } else PengramConfig.toggleSaveEditedMedia();
+                PengramConfig.toggleSaveEditedMedia();
                 updateAll = true;
                 break;
             case BTN_HIST_OUTGOING:
-                if (spySelectedAccount >= 0) {
-                    PengramConfig.setSpyOption(spySelectedAccount, "saveOutgoing2", !PengramConfig.isSavingOutgoing(spySelectedAccount));
-                } else PengramConfig.toggleSaveOutgoing();
+                PengramConfig.toggleSaveOutgoing();
                 updateAll = true;
                 break;
             case BTN_MEDIA_SAVE:
@@ -609,9 +578,6 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
     }
 
     private void fillHistory(ArrayList<UItem> items) {
-        if (spySelectedAccount >= 0 && !org.telegram.messenger.UserConfig.getInstance(spySelectedAccount).isClientActivated()) {
-            spySelectedAccount = -1;
-        }
         // то же превью, что в «Кастомизации», отдельным экземпляром: здесь оно
         // отвечает на вопрос «как будет выглядеть сохранённое»
         if (historyPreview == null && getContext() != null) {
@@ -622,54 +588,11 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
             items.add(UItem.asCustom(historyPreview));
             items.add(UItem.asShadow(getString(R.string.PengramHistoryPreviewInfo)));
         }
-        // Аккаунт сбора: компактная строка, тап открывает список аккаунтов.
-        // «Все аккаунты» показывает общие настройки ниже, конкретный аккаунт —
-        // свои собственные, если они включены (см. галочки под строкой).
-        items.add(UItem.asHeader(getString(R.string.PengramSpyHeader)));
-        items.add(UItem.asSettingsCell(BTN_SPY_ACCOUNT, R.drawable.msg_contacts,
-                getString(R.string.PengramSpyAccount), accountScopeName(spySelectedAccount)));
-        items.add(UItem.asShadow(null));
+        // Сбор один на все аккаунты: раздельных настроек шпиона больше нет.
         items.add(UItem.asHeader(getString(R.string.PengramDeleteHeader)));
         items.add(check(PengramConfig.KEY_DELETE_FOR_PEER_DEFAULT, false,
                 getString(R.string.PengramDeleteForPeerDefault)));
         items.add(UItem.asShadow(getString(R.string.PengramDeleteForPeerDefaultInfo)));
-        if (spySelectedAccount >= 0) {
-            final int account = spySelectedAccount;
-            final boolean own = PengramConfig.hasSpyProfile(account);
-            items.add(UItem.asCheck(BTN_SPY_PROFILE, getString(R.string.PengramSpyOwnSettings)).setChecked(own));
-            if (!own) {
-                // Не «свои»: только подсказка — общие настройки ниже остаются доступны.
-                items.add(UItem.asShadow(getString(R.string.PengramSpyInherits)));
-            } else {
-            items.add(UItem.asHeader(getString(R.string.PengramHistoryHeader)));
-            items.add(UItem.asCheck(BTN_HIST_MESSAGES, getString(R.string.PengramHistorySaveMessages))
-                    .setChecked(PengramConfig.isSavingMessages(account)));
-            items.add(UItem.asCheck(BTN_HIST_DELETED, getString(R.string.PengramHistorySaveDeleted))
-                    .setChecked(PengramConfig.isSavingDeleted(account)));
-            items.add(UItem.asCheck(BTN_HIST_EDITED, getString(R.string.PengramHistorySaveEdited))
-                    .setChecked(PengramConfig.isSavingEdited(account)));
-            if (PengramConfig.isSavingEdited(account)) {
-                items.add(UItem.asCheck(BTN_HIST_EDITED_MEDIA, getString(R.string.PengramHistorySaveEditedMedia))
-                        .setChecked(PengramConfig.getSpyOption(account, "saveEditedMedia")));
-                items.add(UItem.asShadow(getString(R.string.PengramHistoryEditedMediaInfo)));
-            }
-            // «свои»/«боты» относятся только к журналу удалённых/изменённых:
-            // полная история пишется целиком, включая свои сообщения.
-            if (PengramConfig.isSavingDeleted(account) || PengramConfig.isSavingEdited(account)) {
-                items.add(UItem.asCheck(BTN_HIST_OUTGOING, getString(R.string.PengramHistorySaveOutgoing))
-                        .setChecked(PengramConfig.isSavingOutgoing(account)));
-                items.add(UItem.asCheck(BTN_SAVE_IN_BOTS, getString(R.string.PengramSaveInBots))
-                        .setChecked(PengramConfig.isSavingInBots(account)));
-            }
-            items.add(UItem.asHeader(getString(R.string.PengramTrackHeader)));
-            items.add(UItem.asCheck(BTN_SAVE_READ_DATE, getString(R.string.PengramSaveReadDate))
-                    .setChecked(PengramConfig.isSavingReadDate(account)));
-            items.add(UItem.asCheck(BTN_SAVE_LAST_ONLINE, getString(R.string.PengramSaveLastOnline))
-                    .setChecked(PengramConfig.isSavingLastOnline(account)));
-            items.add(UItem.asShadow(getString(R.string.PengramSpyScopeInfo)));
-            return;
-            }
-        }
 
         items.add(UItem.asHeader(getString(R.string.PengramHistoryHeader)));
         items.add(UItem.asCheck(BTN_HIST_MESSAGES, getString(R.string.PengramHistorySaveMessages)).setChecked(PengramConfig.saveMessages));
@@ -871,7 +794,7 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
             if (!TextUtils.isEmpty(user.username)) {
                 subtitle = "@" + user.username;
             } else if (!TextUtils.isEmpty(user.phone)) {
-                subtitle = "+" + user.phone;
+                subtitle = org.telegram.PhoneFormat.PhoneFormat.getInstance().format("+" + user.phone);
             }
             layout.addView(accountScopeRow(context, acc, UserObject.getUserName(user), subtitle,
                     false, selected == acc, () -> {
@@ -997,9 +920,9 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         final android.widget.LinearLayout row = new android.widget.LinearLayout(context);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), 0, dp(12), 0);
+        row.setPadding(dp(16), 0, dp(16), 0);
         row.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(60)));
         row.setBackground(Theme.getSelectorDrawable(false));
 
         if (allAccounts) {
@@ -1033,6 +956,9 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         final android.widget.TextView nameView = new android.widget.TextView(context);
         nameView.setText(title);
         nameView.setTextSize(16);
+        if (selected) {
+            nameView.setTypeface(AndroidUtilities.bold());
+        }
         nameView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         nameView.setSingleLine(true);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
@@ -1047,13 +973,15 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         }
         row.addView(texts);
 
-        if (selected) {
-            final android.widget.ImageView check = new android.widget.ImageView(context);
-            check.setImageResource(R.drawable.account_check);
-            check.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
-            check.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(22), dp(22)));
-            row.addView(check);
-        }
+        final android.widget.ImageView check = new android.widget.ImageView(context);
+        check.setImageResource(R.drawable.account_check);
+        check.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
+        final android.widget.LinearLayout.LayoutParams checkParams = new android.widget.LinearLayout.LayoutParams(dp(22), dp(22));
+        checkParams.setMargins(dp(10), 0, 0, 0);
+        check.setLayoutParams(checkParams);
+        // Место под галочку есть у каждой строки: имена не прыгают между строками.
+        check.setVisibility(selected ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+        row.addView(check);
         row.setOnClickListener(v -> onClick.run());
         return row;
     }

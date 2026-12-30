@@ -31,7 +31,6 @@ smh = read("TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelpe
 check("public static boolean ghostMode;" in cfg, "ghost master switch field")
 for fn in [
     "isGhostAutoOffline() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"autoOffline\"); }",
-    "isGhostSendDelay() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"sendDelay\"); }",
     "isNotSendingReactionsRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"dontSendReactions\"); }",
     "isNotSendingVoiceRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, \"dontSendVoiceRead\"); }",
 ]:
@@ -45,6 +44,10 @@ for key in [
 ]:
     check(key in cfg, f"ghost key persisted: {key}")
 check("setGhostMode(boolean value)" in cfg, "ghost setter present")
+# как в AyuGram (useScheduledMessages): отложка — самостоятельная настройка,
+# включённый призрак целиком не требуется
+check('isGhostSendDelay() { return getGhostOption(UserConfig.selectedAccount, "sendDelay"); }' in cfg,
+      "send delay standalone (AyuGram parity), not ghost-gated")
 check("public static boolean hasGhostProfile(int account)" in cfg, "ghost per-account profile getter")
 check("public static boolean getGhostOption(int account, String key)" in cfg, "ghost scoped getter")
 check("public static boolean isGhostMode()" in cfg, "effective ghost mode getter")
@@ -65,6 +68,12 @@ check('isSavingEdited(int account) { return getSpyOption(account, "saveEdited");
 check('return isSavingEdited(account) && getSpyOption(account, "saveEditedMedia");' in cfg,
       "edited-media saver requires both switches")
 check("SECTION_HISTORY = 3" in settings, "history/spy settings section exists")
+# per-account spy profiles removed: collection is global only
+check("Раздельные настройки шпиона по аккаунтам убраны" in cfg, "spy profiles removed in config")
+check("return global;" in cfg, "spy getter resolves to the global value")
+privacy = read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java")
+check("spySelectedAccount" not in privacy and "BTN_SPY_ACCOUNT" not in privacy,
+      "spy UI has no account scope")
 
 # --- the two halves stay connected: saving gates quote-restore of deleted text ---
 check("(isSavingDeleted() || PengramLocalKeep.keepDeletedMessages())" in cfg,
@@ -79,6 +88,11 @@ check("pengramHasEphemeral" in smh and "pengramM.isEphemeral()" in smh, "forward
 check("photo != null || document != null || location != null ? 30 : 20" not in smh, "old 20/30 delay computation removed")
 check("pengramGhostScheduleDate(pengramVoiceOrRound)" in smh and "pengramGhostScheduleDate(false)" in smh,
       "both send paths use the helper")
+check("public static void setPengramAutoScheduled(boolean val, int resetAfter)" in cfg,
+      "auto-scheduled marker in config")
+check(smh.count("setPengramAutoScheduled(true, 1)") == 2, "both send paths mark auto-scheduled")
+chat = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
+check("getPengramAutoScheduled()" in chat, "chat consumes the auto-scheduled marker")
 
 print()
 if failures:

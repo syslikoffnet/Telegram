@@ -306,19 +306,17 @@ public final class PengramSearchIndex {
             {R.string.PengramHidePhone, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramHidePhoneInfo},
             {R.string.PengramSharePhoneMode, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramPrivacyHeader, 0, R.string.PengramSharePhoneModeInfo},
             {R.string.PengramClassicProfileMusic, PengramSettingsActivity.SECTION_PROFILE, R.string.PengramProfileMusicHeader, 0, R.string.PengramClassicProfileMusicInfo},
-            {R.string.PengramSpyAccount, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramSpyHeader, 0, 0},
             {R.string.PengramDeleteForPeerDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, R.string.PengramDeleteForPeerDefaultInfo},
-            {R.string.PengramSpyOwnSettings, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramDeleteHeader, 0, 0},
             {R.string.PengramHistorySaveMessages, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveDeleted, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveEdited, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveEditedMedia, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramHistorySaveOutgoing, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramSaveForMyselfOption, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
+            {R.string.PengramSaveForMyselfDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramSaveInBots, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramSaveReadDate, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
             {R.string.PengramSaveLastOnline, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramTrackHeader, 0, 0},
-            {R.string.PengramSaveForMyselfOption, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
-            {R.string.PengramSaveForMyselfDefault, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramHistoryHeader, 0, 0},
             {R.string.PengramLocalKeep, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepInfo},
             {R.string.PengramLocalKeepLeftChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepLeftChatsInfo},
             {R.string.PengramLocalKeepUnavailableChats, PengramSettingsActivity.SECTION_HISTORY, R.string.PengramLocalKeepHeader, 0, R.string.PengramLocalKeepUnavailableChatsInfo},
@@ -814,19 +812,17 @@ public final class PengramSearchIndex {
             0x389931d3, // PengramHidePhone (SECTION_PROFILE)
             0x33fcd3f5, // PengramSharePhoneMode (SECTION_PROFILE)
             0x3e3ca80b, // PengramClassicProfileMusic (SECTION_PROFILE)
-            0x3db706a5, // PengramSpyAccount (SECTION_HISTORY)
             0x16060ebc, // PengramDeleteForPeerDefault (SECTION_HISTORY)
-            0x34c01df4, // PengramSpyOwnSettings (SECTION_HISTORY)
             0x3c34a2e5, // PengramHistorySaveMessages (SECTION_HISTORY)
             0x3ffd917a, // PengramHistorySaveDeleted (SECTION_HISTORY)
             0x361c805f, // PengramHistorySaveEdited (SECTION_HISTORY)
             0x3dfd24fd, // PengramHistorySaveEditedMedia (SECTION_HISTORY)
             0x117a03ec, // PengramHistorySaveOutgoing (SECTION_HISTORY)
+            0x3bb0d277, // PengramSaveForMyselfOption (SECTION_HISTORY)
+            0x32c52a6c, // PengramSaveForMyselfDefault (SECTION_HISTORY)
             0x382a3b12, // PengramSaveInBots (SECTION_HISTORY)
             0x31803414, // PengramSaveReadDate (SECTION_HISTORY)
             0x140e00e8, // PengramSaveLastOnline (SECTION_HISTORY)
-            0x3bb0d277, // PengramSaveForMyselfOption (SECTION_HISTORY)
-            0x32c52a6c, // PengramSaveForMyselfDefault (SECTION_HISTORY)
             0x1f5a80d7, // PengramLocalKeep (SECTION_HISTORY)
             0x1e845249, // PengramLocalKeepLeftChats (SECTION_HISTORY)
             0x3eb10773, // PengramLocalKeepUnavailableChats (SECTION_HISTORY)

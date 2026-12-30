@@ -34,8 +34,9 @@ def check(name, ok, detail=""):
 
 
 settings = read("TMessagesProj/src/main/java/org/telegram/ui/PengramSettingsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramPrivacyActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramChatsActivity.java") + read("TMessagesProj/src/main/java/org/telegram/ui/PengramSectionActivity.java")
-check("0 spy strip gone, picker instead", "PengramSpyAccountStripView" not in settings
-      and "BTN_SPY_ACCOUNT" in settings and "showAccountScopeSheet" in settings)
+check("0 spy global, ghost picker kept", "PengramSpyAccountStripView" not in settings
+      and "BTN_SPY_ACCOUNT" not in settings and "spySelectedAccount" not in settings
+      and "showAccountScopeSheet" in settings)
 check("0 account sheet rows", "accountScopeRow" in settings
       and "setInfo(account" in settings and "PengramSpyAllAccounts" in settings)
 

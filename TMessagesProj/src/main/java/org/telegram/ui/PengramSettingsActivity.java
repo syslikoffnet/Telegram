@@ -251,17 +251,9 @@ public class PengramSettingsActivity extends PengramSectionActivity {
                     quickTogglesView.add(R.drawable.msg_viewchats, quickTileName(tile),
                             IconBackgroundColors.RED.bottom,
                             new org.telegram.ui.Components.PengramQuickToggles.Toggle() {
-                                // читаем через геттер, а не поле: у аккаунта может
-                                // быть собственный профиль настроек, и поле помнит
-                                // только общее значение
                                 @Override public boolean isOn() { return PengramConfig.isSavingDeleted(currentAccount); }
                                 @Override public void toggle() {
-                                    if (PengramConfig.hasSpyProfile(currentAccount)) {
-                                        PengramConfig.setSpyOption(currentAccount, "saveDeleted",
-                                                !PengramConfig.isSavingDeleted(currentAccount));
-                                    } else {
-                                        PengramConfig.toggleSaveDeleted();
-                                    }
+                                    PengramConfig.toggleSaveDeleted();
                                     // удалённые сообщения и прозрачность читаются открытыми
                                     // чатами — обновляем их сразу, без перезахода
                                     org.telegram.messenger.PengramHistory.notifyMarksChanged();

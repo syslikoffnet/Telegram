@@ -592,7 +592,37 @@ public class PengramConfig {
 
     public static boolean isGhostAutoOffline() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "autoOffline"); }
     public static boolean isGhostStoriesWarn() { return getGhostOption(UserConfig.selectedAccount, "storiesWarn"); }
-    public static boolean isGhostSendDelay() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "sendDelay"); }
+    // Как в AyuGram (useScheduledMessages): отложка — самостоятельная настройка,
+    // не требует включённого призрака целиком.
+    public static boolean isGhostSendDelay() { return getGhostOption(UserConfig.selectedAccount, "sendDelay"); }
+
+    // AyuGram-стиль: одноразовая метка «последняя отправка сама ушла в отложку».
+    // ChatActivity потребляет её, чтобы не открывать экран отложенных и не
+    // держать индикатор ожидания после авто-отложки.
+    private static boolean pengramAutoScheduled;
+    private static int pengramAutoScheduledResetAfter;
+    private static final Object PENGRAM_AUTO_SCHEDULED_SYNC = new Object();
+
+    public static void setPengramAutoScheduled(boolean val, int resetAfter) {
+        synchronized (PENGRAM_AUTO_SCHEDULED_SYNC) {
+            pengramAutoScheduled = val;
+            pengramAutoScheduledResetAfter = resetAfter;
+        }
+    }
+
+    public static boolean getPengramAutoScheduled() {
+        synchronized (PENGRAM_AUTO_SCHEDULED_SYNC) {
+            if (pengramAutoScheduledResetAfter == -1) {
+                return pengramAutoScheduled;
+            }
+            pengramAutoScheduledResetAfter--;
+            final boolean currentVal = pengramAutoScheduled;
+            if (pengramAutoScheduledResetAfter == 0) {
+                pengramAutoScheduled = false;
+            }
+            return currentVal;
+        }
+    }
     public static boolean isNotSendingReactionsRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendReactions"); }
     public static boolean isNotSendingVoiceRead() { return isGhostMode() && getGhostOption(UserConfig.selectedAccount, "dontSendVoiceRead"); }
 
@@ -2176,12 +2206,13 @@ public class PengramConfig {
     private static String spyKey(int account, String key) { return "spyAccount_" + account + "_" + key; }
 
     public static boolean hasSpyProfile(int account) {
-        return account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT
-                && getBool(spyProfileKey(account), false);
+        // Раздельные настройки шпиона по аккаунтам убраны: сбор всегда
+        // глобальный, старый per-account профиль игнорируется.
+        return false;
     }
 
     public static void setSpyProfile(int account, boolean enabled) {
-        if (account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT) setBool(spyProfileKey(account), enabled);
+        // No-op: per-account spy profiles were removed (collection is global).
     }
 
     /** Account slot reuse must never inherit a previous user's spy collection preferences. */
@@ -2214,14 +2245,27 @@ public class PengramConfig {
             case "saveLastOnline": global = saveLastOnline; break;
             default: throw new IllegalArgumentException("Unknown spy option");
         }
-        return hasSpyProfile(account) ? getBool(spyKey(account, key), global) : global;
+        return global;
     }
 
     public static void setSpyOption(int account, String key, boolean enabled) {
-        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || !hasSpyProfile(account)) return;
         // Validate the option before writing any preference.
         getSpyOption(account, key);
-        setBool(spyKey(account, key), enabled);
+        // Per-account spy profiles removed: toggles always write the global flags.
+        if (getSpyOption(account, key) == enabled) {
+            return;
+        }
+        switch (key) {
+            case "saveDeleted": toggleSaveDeleted(); break;
+            case "saveEdited": toggleSaveEdited(); break;
+            case "saveMessages": toggleSaveMessages(); break;
+            case "saveEditedMedia": toggleSaveEditedMedia(); break;
+            case "saveOutgoing2": toggleSaveOutgoing(); break;
+            case "saveInBots": toggleSaveInBots(); break;
+            case "saveReadDate": toggleSaveReadDate(); break;
+            case "saveLastOnline": toggleSaveLastOnline(); break;
+            default: throw new IllegalArgumentException("Unknown spy option");
+        }
     }
 
     public static boolean isSavingDeleted(int account) { return getSpyOption(account, "saveDeleted"); }

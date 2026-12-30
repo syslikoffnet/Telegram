@@ -15651,6 +15651,10 @@ public class ChatActivity extends BaseFragment implements
         openScheduledMessages(0, false);
     }
     private void openScheduledMessages(int fromMessageId, boolean showConvertToast) {
+        // Pengram: авто-отложка призрака не должна уводить в экран отложенных
+        if (org.telegram.messenger.PengramConfig.getPengramAutoScheduled()) {
+            return;
+        }
         if (parentLayout == null || parentLayout.getLastFragment() != this) {
             return;
         }
@@ -17165,7 +17169,7 @@ public class ChatActivity extends BaseFragment implements
         // helper. Never turn an entire mixed selection into «send as me».
         int result = getSendMessagesHelper().sendMessage(arrayList, dialog_id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
         AlertsCreator.showSendMediaAlert(result, this, themeDelegate);
-        if (result != 0) {
+        if (result != 0 || org.telegram.messenger.PengramConfig.getPengramAutoScheduled()) {
             AndroidUtilities.runOnUIThread(() -> {
                 waitingForSendingMessageLoad = false;
                 if (result != 23 && result != 24 && result != 25) hideFieldPanel(true);

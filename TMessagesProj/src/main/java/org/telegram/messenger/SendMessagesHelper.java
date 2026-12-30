@@ -2328,6 +2328,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 && monoForumPeerId == 0 && payStars == 0 && suggestionParams == null && !pengramHasEphemeral
                 && !DialogObject.isEncryptedDialog(peer))
                 ? pengramGhostScheduleDate(false) : scheduleDateArg;
+        if (scheduleDate != scheduleDateArg) {
+            PengramConfig.setPengramAutoScheduled(true, 1);
+        }
         // Pengram: то, что сервер переслать не даст (защищённые чаты, секретные,
         // удалёнки, одноразовые медиа), отправляем копией от своего лица
         if (PengramCopySender.shouldCopy(messages, peer)) {
@@ -4653,6 +4656,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 : scheduleDateArg;
         if (scheduleDate != scheduleDateArg) {
             sendMessageParams.scheduleDate = scheduleDate;
+            PengramConfig.setPengramAutoScheduled(true, 1);
         }
 
         long stars = sendMessageParams.stars;

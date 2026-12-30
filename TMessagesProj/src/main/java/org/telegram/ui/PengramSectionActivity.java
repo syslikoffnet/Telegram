@@ -88,7 +88,6 @@ public abstract class PengramSectionActivity extends UniversalFragment {
     protected static final int BTN_GHOST_READ_ON_REPLY = 1806;
     protected static final int BTN_GHOST_STORIES_WARN = 1807;
     protected static final int BTN_GHOST_SEND_DELAY = 1808;
-    protected static final int BTN_SPY_ACCOUNT = 1809;
     protected static final int BTN_HIDE_ONLINE = 101;
     protected static final int BTN_DONT_READ = 102;
     protected static final int BTN_DONT_TYPE = 103;
@@ -251,7 +250,6 @@ public abstract class PengramSectionActivity extends UniversalFragment {
     protected static final int BTN_PLAYER_HEART_SIDE = 1449;
     protected static final int BTN_QUICK_TILES = 1450;
     protected static final int BTN_TABLET_MODE = 1451;
-    protected static final int BTN_SPY_PROFILE = 1453;
     protected static final int BTN_GLASS_JUICY_PRESET = 1454;
     protected static final int BTN_CHAT_LOOK = 1432;
     protected static final int BTN_CONSTRUCTOR = 1433;
