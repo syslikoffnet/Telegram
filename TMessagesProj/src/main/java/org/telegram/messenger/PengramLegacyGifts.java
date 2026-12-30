@@ -5,6 +5,9 @@ import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,11 +39,19 @@ public class PengramLegacyGifts {
         final long id;
         final long price;
         final int stickerNumber;
+        // Не null только у Ангельского мишки: его стикера нет в паке
+        // DeletedGiftsStickers — анимация зашита в приложение (assets).
+        final String bundledAsset;
 
         Spec(long id, long price, int stickerNumber) {
+            this(id, price, stickerNumber, null);
+        }
+
+        Spec(long id, long price, int stickerNumber, String bundledAsset) {
             this.id = id;
             this.price = price;
             this.stickerNumber = stickerNumber;
+            this.bundledAsset = bundledAsset;
         }
     }
 
@@ -58,10 +69,11 @@ public class PengramLegacyGifts {
             new Spec(6026193266406327981L, 50, 9),
             new Spec(5974210632977745012L, 50, 10),
             new Spec(6046178578163303744L, 50, 11),
-            new Spec(5868290979907241513L, 50, 12), // Ангельский мишка
+            new Spec(5868290979907241513L, 50, 0, "pengram/gift_5868290979907241513.tgs"), // Ангельский мишка
     };
 
     private static final HashMap<Long, Spec> SPEC_BY_ID = new HashMap<>();
+    private static final HashMap<Long, TLRPC.Document> bundledDocs = new HashMap<>();
     private static final HashSet<Long> SPEC_IDS = new HashSet<>();
 
     static {
@@ -133,7 +145,9 @@ public class PengramLegacyGifts {
     private static void applySpec(int account, TL_stars.TL_starGift clone, Spec spec, TL_stars.TL_starGift donor) {
         clone.id = spec.id;
         clone.stars = spec.price;
-        clone.sticker = stickerFor(account, spec.stickerNumber, donor.sticker);
+        clone.sticker = spec.bundledAsset != null
+                ? bundledStickerDocument(spec)
+                : stickerFor(account, spec.stickerNumber, donor.sticker);
         clone.attributes = new ArrayList<>();
 
         clone.limited = false;
@@ -208,6 +222,61 @@ public class PengramLegacyGifts {
         }
     }
 
+    private static TLRPC.Document bundledStickerDocument(Spec spec) {
+        synchronized (LOCK) {
+            final TLRPC.Document existing = bundledDocs.get(spec.id);
+            if (existing != null) {
+                return existing;
+            }
+            final TLRPC.Document document = new TLRPC.Document();
+            // Отрицательный id: настоящие документы Telegram всегда с id > 0,
+            // коллизий с серверным кэшем быть не может.
+            document.id = -spec.id;
+            document.dc_id = 4;
+            document.file_name = "gift_" + spec.id + ".tgs";
+            document.mime_type = "application/x-tgsticker";
+            document.thumbs = new ArrayList<>();
+            final TLRPC.TL_documentAttributeSticker attr = new TLRPC.TL_documentAttributeSticker();
+            attr.alt = "\uD83E\uDDF8";
+            attr.stickerset = new TLRPC.TL_inputStickerSetEmpty();
+            document.attributes = new ArrayList<>();
+            document.attributes.add(attr);
+            ensureBundledFile(document, spec);
+            bundledDocs.put(spec.id, document);
+            return document;
+        }
+    }
+
+    /**
+     * Кладёт зашитую анимацию туда, где FileLoader ищет локальный файл
+     * документа (имя — {@code dc_id_id.ext} в MEDIA_DIR_CACHE): ImageReceiver
+     * находит файл локально и играет его как обычный стикерный документ.
+     * Копирование 52 КБ делается один раз, при первой инъекции каталога.
+     */
+    private static void ensureBundledFile(TLRPC.Document document, Spec spec) {
+        try {
+            final File dir = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
+            if (dir == null) {
+                return;
+            }
+            final File target = new File(dir, FileLoader.getAttachFileName(document));
+            if (target.exists() && document.size > 0 && target.length() == document.size) {
+                return;
+            }
+            try (InputStream in = ApplicationLoader.applicationContext.getAssets().open(spec.bundledAsset);
+                 FileOutputStream out = new FileOutputStream(target)) {
+                final byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+            }
+            document.size = target.length();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     private static TLRPC.Document stickerFor(int account, int stickerNumber, TLRPC.Document fallback) {
         final ArrayList<TLRPC.Document> docs;
         synchronized (LOCK) {
@@ -268,7 +337,7 @@ public class PengramLegacyGifts {
             }
             for (TL_stars.TL_starGift clone : clones) {
                 final Spec spec = SPEC_BY_ID.get(clone.id);
-                if (spec != null) {
+                if (spec != null && spec.bundledAsset == null) {
                     final TLRPC.Document sticker = stickerFor(account, spec.stickerNumber, clone.sticker);
                     if (sticker != null) {
                         clone.sticker = sticker;

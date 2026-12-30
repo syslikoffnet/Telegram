@@ -39,8 +39,23 @@ EXPECTED = [
     (5866352046986232958, 4), (5801108895304779062, 5), (5893356958802511476, 6),
     (5935895822435615975, 7), (5969796561943660080, 8), (6026193266406327981, 9),
     (5974210632977745012, 10), (6046178578163303744, 11),
-    (5868290979907241513, 12),
 ]
+
+# --- 0e. Angel Bear: bundled asset (not in DeletedGiftsStickers) --------------
+check("0e angel bear spec is bundled",
+      'new Spec(5868290979907241513L, 50, 0, "pengram/gift_5868290979907241513.tgs")' in legacy)
+asset = ROOT / "TMessagesProj" / "src" / "main" / "assets" / "pengram" / "gift_5868290979907241513.tgs"
+asset_bytes = asset.read_bytes() if asset.exists() else b""
+check("0f bundled tgs present and gzipped",
+      asset_bytes[:2] == b"\x1f\x8b" and len(asset_bytes) == 52415,
+      f"len={len(asset_bytes)}")
+check("0g synthetic document id is negative (no server collision)",
+      "document.id = -spec.id;" in legacy)
+check("0h bundled file written to FileLoader cache name",
+      "FileLoader.getAttachFileName(document)" in legacy
+      and "FileLoader.MEDIA_DIR_CACHE" in legacy)
+check("0i pack refresh skips bundled sticker",
+      "if (spec != null && spec.bundledAsset == null)" in legacy)
 
 # --- 0. embedded table --------------------------------------------------------
 check("0a sticker pack name", 'STICKER_PACK = "DeletedGiftsStickers"' in legacy)
@@ -57,7 +72,8 @@ check("1d donor clone via serialize", "donor.serializeToStream(buffer)" in legac
       and "StarGift.TLdeserialize" in legacy)
 check("1e clone overrides id/stars/sticker", "clone.id = spec.id;" in legacy
       and "clone.stars = spec.price;" in legacy
-      and "clone.sticker = stickerFor(account, spec.stickerNumber, donor.sticker);" in legacy)
+      and "bundledStickerDocument(spec)" in legacy
+      and "stickerFor(account, spec.stickerNumber, donor.sticker)" in legacy)
 check("1f clone is a plain unlimited gift", "clone.limited = false;" in legacy
       and "clone.sold_out = false;" in legacy and "clone.convert_stars = 0;" in legacy
       and "clone.attributes = new ArrayList<>();" in legacy)
