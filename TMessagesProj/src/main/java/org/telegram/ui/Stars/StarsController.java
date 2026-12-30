@@ -45,6 +45,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.PengramLegacyGifts;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.TopicsController;
@@ -2277,6 +2278,7 @@ public class StarsController {
                 giftsCacheLoaded = true;
                 gifts.clear();
                 gifts.addAll(giftsCached);
+                PengramLegacyGifts.injectIntoCatalog(currentAccount, gifts);
                 birthdaySortedGifts.clear();
                 birthdaySortedGifts.addAll(gifts);
                 Collections.sort(birthdaySortedGifts, Comparator.comparingInt((TL_stars.StarGift a) -> (a.sold_out ? 1 : 0)).thenComparingInt((TL_stars.StarGift a) -> (a.birthday ? -1 : 0)));
@@ -2301,6 +2303,7 @@ public class StarsController {
                     MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
                     gifts.clear();
                     gifts.addAll(res.gifts);
+                    PengramLegacyGifts.injectIntoCatalog(currentAccount, gifts);
                     birthdaySortedGifts.clear();
                     birthdaySortedGifts.addAll(gifts);
                     Collections.sort(birthdaySortedGifts, Comparator.comparingInt((TL_stars.StarGift a) -> (a.sold_out ? 1 : 0)).thenComparingInt((TL_stars.StarGift a) -> (a.birthday ? -1 : 0)));
@@ -2396,6 +2399,9 @@ public class StarsController {
                     state = db.executeFast("REPLACE INTO star_gifts2 VALUES(?, ?, ?, ?, ?)");
                     for (int i = 0; i < gifts.size(); ++i) {
                         final TL_stars.StarGift gift = gifts.get(i);
+                        if (PengramLegacyGifts.isLegacyGiftId(gift.id)) {
+                            continue;
+                        }
                         state.requery();
                         state.bindLong(1, gift.id);
                         NativeByteBuffer data = new NativeByteBuffer(gift.getObjectSize());

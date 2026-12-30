@@ -584,6 +584,7 @@ Workflow сам ставит JDK 17, Android SDK, NDK 27.2.12479018 и CMake 3.2
   `PengramVersion` — версия сборки; `PengramBackup`/`PengramBackupOpener` — бэкап `.pen`;
   `PengramLocalKeep` — локальная копия: отзыв сессии подтверждается живым запросом к серверу, ложные маркеры лечатся сами, живой аккаунт офлайн-режимом не душится;
   `PengramBadges` — серверные бейджи профиля: список с API (`server/pengram-badges/`, Python stdlib) кэшируется с ETag, бейджи рисуются своими векторными чипсами в списке чатов, сообщениях, заголовке, профиле, участниках и поиске.
+  `PengramLegacyGifts` — старые безлимитные подарки в витрине магазина: сезонные подарки, убранные сервером из каталога, но всё ещё продающиеся по ID, подмешиваются в стоковый каталог клонами донорского подарка со стикерами из пака `DeletedGiftsStickers` и дарятся обычным SendGiftSheet; в кэш каталога не пишутся.
 - **Профиль и история**: `PengramHistory` — база удалёнок/изменёнок и сохранение медиа;
   `PengramHistoryActivity` и `PengramHistoryChatActivity` — просмотр списком и «как чат»;
   `PengramSpyAccountStripView` — «уголок» аккаунтов; `PengramProfileHistory`,
