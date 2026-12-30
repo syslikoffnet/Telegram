@@ -5,7 +5,7 @@ catalog entries: cloned from a real donor gift, real sticker-pack
 animations, stock SendGiftSheet/buyStarGift flow.
 
 Pins:
-0 the embedded table (11 seasonal unlimited gifts, pack DeletedGiftsStickers)
+0 the embedded table (12 seasonal unlimited gifts, pack DeletedGiftsStickers)
 1 injection into StarsController catalog on BOTH load paths (cache + remote),
    dedupe against server ids, donor clone with id/stars/sticker override
 2 fabricated gifts are never persisted into the server-catalog DB cache
@@ -39,6 +39,7 @@ EXPECTED = [
     (5866352046986232958, 4), (5801108895304779062, 5), (5893356958802511476, 6),
     (5935895822435615975, 7), (5969796561943660080, 8), (6026193266406327981, 9),
     (5974210632977745012, 10), (6046178578163303744, 11),
+    (5868290979907241513, 12),
 ]
 
 # --- 0. embedded table --------------------------------------------------------

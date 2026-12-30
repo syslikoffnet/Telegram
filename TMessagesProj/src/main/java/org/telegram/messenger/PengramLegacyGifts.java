@@ -58,6 +58,7 @@ public class PengramLegacyGifts {
             new Spec(6026193266406327981L, 50, 9),
             new Spec(5974210632977745012L, 50, 10),
             new Spec(6046178578163303744L, 50, 11),
+            new Spec(5868290979907241513L, 50, 12), // Ангельский мишка
     };
 
     private static final HashMap<Long, Spec> SPEC_BY_ID = new HashMap<>();
