@@ -228,7 +228,7 @@ public class PengramLegacyGifts {
             if (existing != null) {
                 return existing;
             }
-            final TLRPC.Document document = new TLRPC.Document();
+            final TLRPC.Document document = new TLRPC.TL_document();
             // Отрицательный id: настоящие документы Telegram всегда с id > 0,
             // коллизий с серверным кэшем быть не может.
             document.id = -spec.id;
