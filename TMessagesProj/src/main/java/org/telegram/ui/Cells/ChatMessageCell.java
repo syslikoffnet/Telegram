@@ -16859,9 +16859,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (currentNameStatus != null && !viaBot) {
                     nameWidth += dp(4 + 12 + 4);
                 }
-                // [Pengram] серверные бейджи отправителя расширяют пузырь
-                if ((!viaBot || currentNameStatus != null) && (currentUser != null || messageObject.getSenderId() < 0)) {
-                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16), dp(120));
+                // [Pengram] серверные бейджи отправителя расширяют пузырь.
+                // Идентичность отправителя — как в отрисовке: currentUser, иначе
+                // senderId сообщения. Раньше при currentUser == null (юзер ещё не
+                // загружен) ширина бейджей не резервировалась, а отрисовка их
+                // рисовала — пузырь дёргался при появлении юзера.
+                final long pengramMeasureSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : messageObject.getSenderId();
+                if ((!viaBot || currentNameStatus != null) && pengramMeasureSenderId != 0) {
+                    final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(pengramMeasureSenderId, dp(16), dp(120));
                     if (pengramBadgeWidth > 0) {
                         nameWidth += pengramBadgeWidth + dp(4);
                     }
@@ -19340,7 +19345,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateOutboundsRunnable);
         }
 
-        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || topicButton != null && (drawTopic || transitionParams.animateDrawTopic) || org.telegram.messenger.PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
+        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || topicButton != null && (drawTopic || transitionParams.animateDrawTopic) || org.telegram.messenger.PengramBadges.hasBadges(currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId())) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !((currentMessageObject.deleted && !currentMessageObject.pengramDeleted) && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
             int color;
             float nameX, nameY;
             if (currentMessageObject.shouldDrawWithoutBackground()) {
@@ -19452,7 +19457,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentNameStatusDrawable.draw(canvas);
             }
             // [Pengram] серверные бейджи отправителя — после статус-иконки имени
-            final long pengramSenderId = currentUser != null ? currentUser.id : currentMessageObject.getSenderId();
+            final long pengramSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId();
             if (pengramSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null)) {
                 final int badgeHeight = dp(16);
                 if (org.telegram.messenger.PengramBadges.hasBadges(pengramSenderId)) {
@@ -20360,6 +20365,26 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             nameLayout.draw(canvas);
             Theme.chat_namePaint.setAlpha(oldAlpha);
             canvas.restore();
+
+            // [Pengram] серверные бейджи отправителя — после статус-иконки имени.
+            // Этот проход (drawNamesLayout) раньше бейджи не рисовал: имя в чате
+            // идёт то через outbounds, то через этот путь, и бейджи мигали.
+            final long pengramSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId();
+            if (pengramSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null)
+                    && org.telegram.messenger.PengramBadges.hasBadges(pengramSenderId)) {
+                final int badgeHeight = dp(16);
+                final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
+                final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
+                final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
+                final boolean pengramBadgeLayer = nameAlpha < 1f;
+                if (pengramBadgeLayer) {
+                    canvas.saveLayerAlpha(badgeX, badgeY - dp(2), badgeX + dp(120), badgeY + badgeHeight + dp(4), (int) (0xFF * nameAlpha), Canvas.ALL_SAVE_FLAG);
+                }
+                org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
+                if (pengramBadgeLayer) {
+                    canvas.restore();
+                }
+            }
 
             float end;
             if (currentMessagesGroup != null && !currentMessagesGroup.isDocuments) {

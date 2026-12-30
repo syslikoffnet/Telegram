@@ -61,9 +61,11 @@ assert 'org.telegram.messenger.PengramBadges.init();' in loader
 # --- клиент: шесть точек отрисовки -------------------------------------------
 assert 'PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148))' in dialog_cell
 assert 'PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148))' in dialog_cell
-assert 'PengramBadges.getWidthPxCapped(currentUser != null ? currentUser.id : messageObject.getSenderId(), dp(16), dp(120))' in message_cell
+assert 'PengramBadges.getWidthPxCapped(pengramMeasureSenderId, dp(16), dp(120))' in message_cell
+assert 'pengramMeasureSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : messageObject.getSenderId()' in message_cell
 assert 'PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120))' in message_cell
-assert 'PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)' in message_cell
+assert 'PengramBadges.hasBadges(currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId())' in message_cell
+assert 'PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)' not in message_cell
 assert 'pengramWrapTopBadge(verifiedDrawable)' in avatar_container
 assert 'pengramWrapTopBadge(drawable)' in avatar_container
 assert 'pengramWrapTopBadge(null)' in avatar_container
