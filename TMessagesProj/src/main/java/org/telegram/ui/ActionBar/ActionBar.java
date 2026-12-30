@@ -559,6 +559,32 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return (getMeasuredWidth() - measuredWidth) / 2;
     }
 
+    private boolean pengramGravityCentered;
+
+    /** Pengram: держит gravity всех шапочных текстов в соответствии с
+     *  pengramCentered() — как в AyuGram/exteraGram, CENTER ставится
+     *  заголовку, подзаголовку и дополнительному подзаголовку. Без
+     *  CENTER-gravity длинный заголовок, заполнивший симметричную полосу,
+     *  рисуется от её левого края, и центрирование визуально пропадает. */
+    private void pengramSyncTitleGravity() {
+        final boolean centered = pengramCentered();
+        if (centered == pengramGravityCentered) {
+            return;
+        }
+        pengramGravityCentered = centered;
+        for (int i = 0; i < 2; i++) {
+            if (titleTextView[i] != null) {
+                titleTextView[i].setGravity(centered || isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            }
+        }
+        if (subtitleTextView != null) {
+            subtitleTextView.setGravity(centered || isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        }
+        if (additionalSubtitleTextView != null) {
+            additionalSubtitleTextView.setGravity(centered ? Gravity.CENTER : Gravity.LEFT);
+        }
+    }
+
     public void setSupportsHolidayImage(boolean value) {
         supportsHolidayImage = value;
         if (supportsHolidayImage) {
@@ -690,7 +716,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         subtitleTextView = new SimpleTextView(getContext());
-        subtitleTextView.setGravity(Gravity.LEFT);
+        subtitleTextView.setGravity(pengramCentered() ? Gravity.CENTER : Gravity.LEFT);
         subtitleTextView.setVisibility(GONE);
         ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
         addView(subtitleTextView, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -701,7 +727,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         additionalSubtitleTextView = new SimpleTextView(getContext());
-        additionalSubtitleTextView.setGravity(Gravity.LEFT);
+        additionalSubtitleTextView.setGravity(pengramCentered() ? Gravity.CENTER : Gravity.LEFT);
         additionalSubtitleTextView.setVisibility(GONE);
         ThemeBind.textColor(additionalSubtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
         addView(additionalSubtitleTextView, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -743,7 +769,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         titleTextView[i] = new SimpleTextView(getContext());
-        titleTextView[i].setGravity(isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        titleTextView[i].setGravity(pengramCentered() || isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
         if (titleColorToSet != 0) {
             titleTextView[i].setTextColor(titleColorToSet);
         } else {
@@ -1689,6 +1715,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         }
 
+        pengramSyncTitleGravity();
+
         for (int i = 0; i < 2; i++) {
             if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE || subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                 int menuWidth = menu != null ? menu.getMeasuredWidth() : 0;
@@ -1824,7 +1852,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (additionalSubTitleOverlayContainer != null) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubTitleOverlayContainer.getMeasuredHeight()) / 2 - dp(2);
-            additionalSubTitleOverlayContainer.layout(textLeft, additionalTop + textTop, textLeft + additionalSubTitleOverlayContainer.getMeasuredWidth(), additionalTop + textTop + additionalSubTitleOverlayContainer.getMeasuredHeight());
+            int overlayLeft = textLeft;
+            if (pengramCentered()) {
+                overlayLeft = pengramCenterLeft(additionalSubTitleOverlayContainer.getMeasuredWidth());
+            }
+            additionalSubTitleOverlayContainer.layout(overlayLeft, additionalTop + textTop, overlayLeft + additionalSubTitleOverlayContainer.getMeasuredWidth(), additionalTop + textTop + additionalSubTitleOverlayContainer.getMeasuredHeight());
         }
         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
@@ -1837,7 +1869,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubtitleTextView.getTextHeight()) / 2 - dp(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 1);
-            additionalSubtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
+            int titleLeft = textLeft;
+            if (pengramCentered()) {
+                titleLeft = pengramCenterLeft(additionalSubtitleTextView.getMeasuredWidth());
+            }
+            additionalSubtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
         }
 
         if (avatarSearchImageView != null) {
