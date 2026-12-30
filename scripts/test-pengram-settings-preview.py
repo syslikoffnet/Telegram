@@ -72,9 +72,9 @@ check("new org.telegram.ui.Components.PengramMessagePreviewView(getContext(), ge
 check("items.add(UItem.asCustom(historyPreview))" in act, "history preview inserted")
 check("R.string.PengramHistoryPreviewInfo" in act, "history preview caption present")
 
-# --- root: Freedom row carries a live value; filler hint replaced with a tip ---
-check("getString(R.string.PengramSectionFreedom), bypassStateName()" in act,
-      "Freedom root row shows the live bypass state")
+# --- root: clean navigation rows — no right-side value text at all ---
+check("getString(R.string.PengramSectionFreedom), null" in act,
+      "Freedom root row is a clean navigation row (no right value)")
 m = re.search(r'<string name="PengramSectionsInfo">(.*?)</string>', en)
 check(bool(m) and "search above" in m.group(1), "root hint is an actionable tip (EN)")
 m = re.search(r'<string name="PengramSectionsInfo">(.*?)</string>', ru)

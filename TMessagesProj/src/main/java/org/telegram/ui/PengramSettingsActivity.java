@@ -648,55 +648,55 @@ public class PengramSettingsActivity extends PengramSectionActivity {
         // и подписи у строки достаточно, а лишние абзацы делали экран длинным.
         items.add(UItem.asHeader(getString(R.string.PengramGroupLook)));
         items.add(sectionRow(BTN_SECTION_APPEARANCE, IconBackgroundColors.PURPLE, R.drawable.msg_theme,
-                getString(R.string.PengramSectionAppearance), fontName(PengramConfig.appFont)));
+                getString(R.string.PengramSectionAppearance), null));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupPrivacy)));
         items.add(sectionRow(BTN_SECTION_GHOST, IconBackgroundColors.GREEN, R.drawable.msg_secret,
-                getString(R.string.PengramSectionGhost), onOff(PengramConfig.ghostMode)));
+                getString(R.string.PengramSectionGhost), null));
         items.add(sectionRow(BTN_SECTION_HISTORY, IconBackgroundColors.RED, R.drawable.msg_viewchats,
-                getString(R.string.PengramSectionSpy), spySectionValue()));
+                getString(R.string.PengramSectionSpy), null));
         items.add(sectionRow(BTN_SECTION_PROFILE, IconBackgroundColors.BLUE, R.drawable.settings_account,
                 getString(R.string.PengramSectionProfile), null));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupChats)));
         items.add(sectionRow(BTN_SECTION_CHAT_ACTIONS, IconBackgroundColors.ORANGE, R.drawable.msg_customize,
-                getString(R.string.PengramSubsectionActions), String.valueOf(PengramConfig.getQuickActionCount())));
+                getString(R.string.PengramSubsectionActions), null));
         items.add(sectionRow(BTN_SECTION_CHAT_MESSAGES, IconBackgroundColors.BLUE, R.drawable.msg_message,
-                getString(R.string.PengramSubsectionMessages), ""));
+                getString(R.string.PengramSubsectionMessages), null));
         items.add(sectionRow(BTN_SECTION_TYPING, IconBackgroundColors.GREEN, R.drawable.msg_customize,
-                getString(R.string.PengramTypingSection), inputAnimationName()));
+                getString(R.string.PengramTypingSection), null));
         items.add(sectionRow(BTN_SECTION_QUOTES, IconBackgroundColors.BLUE, R.drawable.msg_copy,
-                getString(R.string.PengramQuoteSection), ""));
+                getString(R.string.PengramQuoteSection), null));
         items.add(sectionRow(BTN_SECTION_LINK_ASSISTANT, IconBackgroundColors.BLUE_ALT, R.drawable.msg_link2,
-                getString(R.string.PengramLinkAssistant), linkAssistantStateValue()));
+                getString(R.string.PengramLinkAssistant), null));
         items.add(sectionRow(BTN_SECTION_CHAT_INTERFACE, IconBackgroundColors.PURPLE, R.drawable.settings_chat,
-                getString(R.string.PengramSubsectionInterface), hiddenCountValue()));
+                getString(R.string.PengramSubsectionInterface), null));
         items.add(sectionRow(BTN_SECTION_CHAT_MENUS, IconBackgroundColors.GRAY, R.drawable.msg_settings_old,
-                getString(R.string.PengramSubsectionMenus), hiddenChatItemsValue()));
+                getString(R.string.PengramSubsectionMenus), null));
         items.add(sectionRow(BTN_SECTION_INPUT_TOOLS, IconBackgroundColors.CYAN, R.drawable.msg_search,
-                getString(R.string.PengramInputToolsSection), inputToolsStateValue()));
+                getString(R.string.PengramInputToolsSection), null));
         items.add(sectionRow(BTN_SECTION_AI, IconBackgroundColors.PURPLE, R.drawable.msg_bot,
-                getString(R.string.PengramSectionAI), aiSectionValue()));
+                getString(R.string.PengramSectionAI), null));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupMedia)));
         items.add(sectionRow(BTN_SECTION_PLAYER, IconBackgroundColors.ORANGE_DEEP, R.drawable.msg_played,
-                getString(R.string.PengramSectionPlayer), playerSectionValue()));
+                getString(R.string.PengramSectionPlayer), null));
         items.add(sectionRow(BTN_SECTION_LYRICS, IconBackgroundColors.ORANGE, R.drawable.msg_msgbubble3,
-                getString(R.string.PengramLyricsSection), lyricsSectionValue()));
+                getString(R.string.PengramLyricsSection), null));
         items.add(sectionRow(BTN_SECTION_MEDIA, IconBackgroundColors.BLUE_DEEP, R.drawable.settings_data,
-                getString(R.string.PengramSectionMedia), mediaSectionValue()));
+                getString(R.string.PengramSectionMedia), null));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.PengramGroupExtra)));
         items.add(sectionRow(BTN_SECTION_FREEDOM, IconBackgroundColors.CYAN, R.drawable.settings_features,
-                getString(R.string.PengramSectionFreedom), bypassStateName()));
+                getString(R.string.PengramSectionFreedom), null));
         items.add(sectionRow(BTN_SECTION_GENERAL, IconBackgroundColors.GRAY, R.drawable.msg_settings,
                 getString(R.string.PengramSectionGeneral), null));
         items.add(sectionRow(BTN_SECTION_ABOUT, IconBackgroundColors.BLUE_LIGHT, R.drawable.msg_info,
-                getString(R.string.PengramAbout), org.telegram.messenger.PengramVersion.shortLine()));
+                getString(R.string.PengramAbout), null));
         items.add(UItem.asShadow(getString(R.string.PengramSectionsInfo)));
 
     }
