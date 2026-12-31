@@ -80,6 +80,11 @@ public class StoryCaptions {
         }
     }
 
+    /** Decodes a whole audio/video file to 16 kHz float PCM (DictationAsr fallback). */
+    public static float[] decodeAudio(File file) throws Exception {
+        return decode(fromFile(file), 0, 0, new long[1], null, null);
+    }
+
     /** A video that is all on the device. */
     public static Source fromFile(File file) {
         final String path = file.getAbsolutePath();

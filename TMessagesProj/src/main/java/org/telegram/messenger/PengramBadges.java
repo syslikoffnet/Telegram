@@ -909,7 +909,7 @@ public final class PengramBadges {
         return peerId < 0 ? -peerId : peerId;
     }
 
-    private static org.telegram.tgnet.TLObject awaitRequest(int account, org.telegram.tgnet.TLObject req) throws Exception {
+    private static org.telegram.tgnet.TLObject awaitRequest(int account, org.telegram.tgnet.TLMethod<?> req) throws Exception {
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         final org.telegram.tgnet.TLObject[] result = new org.telegram.tgnet.TLObject[1];
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {

@@ -2856,6 +2856,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 return true;
             }
             float scale = pointerDistance(event, index1, index2) / pinchStartDistance;
+            float maximumZoomRatio = capabilities == null
+                    ? 1f
+                    : capabilities.getMaximumZoomRatio();
             float requestedZoomRatio = pinchStartRatio
                     * (1f + (scale - 1f) / ZOOM_GESTURE_EFFORT);
             zoomProgress = capabilities == null

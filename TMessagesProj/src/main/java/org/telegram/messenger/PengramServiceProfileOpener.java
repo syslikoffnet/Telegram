@@ -336,8 +336,8 @@ public final class PengramServiceProfileOpener {
                     activeReqId.set(0);
                     AndroidUtilities.cancelRunOnUIThread(timeoutWatchdog);
                     IN_FLIGHT.remove(flightKey);
-                    if (response instanceof TLGen_messages_ChatFull_chatFull) {
-                        final TLGen_messages_ChatFull_chatFull res = (TLGen_messages_ChatFull_chatFull) response;
+                    if (response instanceof TLGen_messages_ChatFull) {
+                        final TLGen_messages_ChatFull res = (TLGen_messages_ChatFull) response;
                         controller.putUsers(res.users, false);
                         controller.putChats(res.chats, false);
                         MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
