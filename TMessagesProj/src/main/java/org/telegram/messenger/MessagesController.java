@@ -3498,7 +3498,7 @@ public class MessagesController extends BaseController implements NotificationCe
             sb.append("}");
         }
 
-        public static PeerColor fromPeerCollectible(PeerColor peer_color) {
+        public static PeerColor fromPeerCollectible(TLRPC.PeerColor peer_color) {
             if (!(peer_color instanceof TLRPC.TL_peerColorCollectible)) return null;
             final TLRPC.TL_peerColorCollectible color = (TLRPC.TL_peerColorCollectible) peer_color;
             final PeerColor peerColor = new PeerColor();
@@ -3939,7 +3939,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 return inputChat;
             }
         } else {
-            return new TLGen_InputChannel();
+            return new TLGen_InputChannel_inputChannelEmpty();
         }
     }
 

@@ -1169,8 +1169,8 @@ public class TranslateController extends BaseController {
                 texts = pendingTranslation1.messageTexts;
                 toLanguage = pendingTranslation1.language;
             }
-            if (res instanceof TLGen_messages_TranslateResult) {
-                ArrayList<TLRPC.TL_textWithEntities> translated = ((TLGen_messages_TranslateResult) res).result;
+            if (res instanceof TLGen_messages_TranslatedText) {
+                ArrayList<TLRPC.TL_textWithEntities> translated = ((TLGen_messages_TranslatedText) res).result;
                 final int count = Math.min(callbacks.size(), translated.size());
                 for (int i = 0; i < count; ++i) {
                     callbacks.get(i).run(isTranscription, ids.get(i), TranslateAlert2.preprocess(texts.get(i), translated.get(i)), toLanguage);
@@ -1243,8 +1243,8 @@ public class TranslateController extends BaseController {
                 callbacks = pendingTranslation1.callbacks;
                 texts = pendingTranslation1.messageTexts;
             }
-            if (res instanceof TLGen_messages_TranslateResult) {
-                final ArrayList<TLRPC.TL_textWithEntities> translated = ((TLGen_messages_TranslateResult) res).result;
+            if (res instanceof TLGen_messages_TranslatedText) {
+                final ArrayList<TLRPC.TL_textWithEntities> translated = ((TLGen_messages_TranslatedText) res).result;
                 final ArrayList<PollText> result = new ArrayList<>();
                 int i = 0;
                 for (Pair<PollText, PollText> pair : texts) {

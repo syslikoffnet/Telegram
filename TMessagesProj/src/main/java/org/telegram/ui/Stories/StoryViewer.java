@@ -170,7 +170,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     private float hideEnterViewProgress;
     public final TransitionViewHolder transitionViewHolder = new TransitionViewHolder();
     public PlaceProvider placeProvider;
-    TLGen_Dialog currentDialog;
+    Dialog currentDialog;
     BaseFragment.AttachedSheet currentSheet;
     private boolean allowTouchesByViewpager = false;
     boolean openedFromLightNavigationBar;
