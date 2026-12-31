@@ -164,7 +164,7 @@ public final class PengramChatExport {
 
     private TLGen_messages_Messages page(long source, int offset) throws Exception {
         check();
-        TLObject req;
+        TLMethod<?> req;
         TLGen_InputPeer peer = source == dialogId ? inputPeer : legacyPeer;
         if (peer == null) throw new IOException("Peer unavailable");
         if (source == dialogId && topicId != 0) {
@@ -184,7 +184,7 @@ public final class PengramChatExport {
         return requestMessages(req);
     }
 
-    private TLGen_messages_Messages requestMessages(TLObject req) throws Exception {
+    private TLGen_messages_Messages requestMessages(TLMethod<?> req) throws Exception {
         check();
         final CountDownLatch latch = new CountDownLatch(1);
         final AtomicReference<TLObject> response = new AtomicReference<>();
@@ -207,15 +207,15 @@ public final class PengramChatExport {
     }
 
     private TLGen_messages_Messages topicRoot() throws Exception {
-        TLObject req;
+        TLMethod<?> req;
         if (inputPeer instanceof TLGen_InputPeer_inputPeerChannel || inputPeer instanceof TLGen_InputPeer_inputPeerChannelFromMessage) {
             TLMethod_channels_getMessages r = new TLMethod_channels_getMessages();
             r.channel = MessagesController.getInstance(account).getInputChannel(-dialogId);
-            r.id.add(topicId);
+            r.id.add(MessagesController.getInstance(account).getInputMessage(topicId));
             req = r;
         } else {
             TLMethod_messages_getMessages r = new TLMethod_messages_getMessages();
-            r.id.add(topicId);
+            r.id.add(MessagesController.getInstance(account).getInputMessage(topicId));
             req = r;
         }
         return requestMessages(req);
@@ -678,9 +678,12 @@ public final class PengramChatExport {
     }
 
     private static String service(TLGen_MessageAction action) {
-        if (action instanceof TLGen_MessageAction_messageActionCustomAction && action.message != null) return action.message;
+        if (action instanceof TLGen_MessageAction_messageActionCustomAction) {
+            final String customActionMessage = ((TLGen_MessageAction_messageActionCustomAction) action).message;
+            if (customActionMessage != null) return customActionMessage;
+        }
         if (action instanceof TLGen_MessageAction_messageActionChatCreate) return s(R.string.PengramExportGroupCreated);
-        if (action instanceof TLGen_MessageAction_messageActionChatEditTitle) return s(R.string.PengramExportTitleChanged) + ": " + action.title;
+        if (action instanceof TLGen_MessageAction_messageActionChatEditTitle) return s(R.string.PengramExportTitleChanged) + ": " + ((TLGen_MessageAction_messageActionChatEditTitle) action).title;
         if (action instanceof TLGen_MessageAction_messageActionChatAddUser) return s(R.string.PengramExportMemberAdded);
         if (action instanceof TLGen_MessageAction_messageActionChatDeleteUser) return s(R.string.PengramExportMemberRemoved);
         if (action instanceof TLGen_MessageAction_messageActionChatEditPhoto) return s(R.string.PengramExportPhotoChanged);

@@ -54,7 +54,7 @@ def check_join_leave_fix():
 def check_live_currency_engine():
     rates = read("TMessagesProj/src/main/java/org/telegram/messenger/PengramCurrencyRates.java")
     for src in (
-        "TL_wallet.getCurrencyRates()",
+        "TLMethod_payments_getCurrencyRates()",
         "open.er-api.com/v6/latest/USD",
         "currency-api@latest/v1/currencies/usd.min.json",
         "cbr-xml-daily.ru/daily_json.js",

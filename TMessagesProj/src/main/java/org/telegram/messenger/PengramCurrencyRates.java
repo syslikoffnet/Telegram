@@ -8,6 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.tl.TL_wallet;
+import org.telegram.tlgen.*;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -216,13 +217,13 @@ public final class PengramCurrencyRates {
         // 1. MTProto курсы кошелька Telegram (работают через штатное соединение клиента)
         try {
             ConnectionsManager.getInstance(currentAccount).sendRequestTyped(
-                    new TL_wallet.getCurrencyRates(),
+                    new TLMethod_payments_getCurrencyRates(),
                     AndroidUtilities::runOnUIThread,
                     (rates, err) -> {
                         if (err == null && rates != null && rates.rates != null && !rates.rates.isEmpty()) {
                             boolean any = false;
                             for (int i = 0; i < rates.rates.size(); i++) {
-                                final TL_wallet.currencyRate r = rates.rates.get(i);
+                                final TLGen_CurrencyRate r = rates.rates.get(i);
                                 if (r != null && !TextUtils.isEmpty(r.currency)
                                         && !"TON".equalsIgnoreCase(r.currency)
                                         && r.rate > 0.0 && !Double.isNaN(r.rate) && !Double.isInfinite(r.rate)) {

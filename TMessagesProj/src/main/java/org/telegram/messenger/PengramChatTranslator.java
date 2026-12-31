@@ -1066,11 +1066,11 @@ public class PengramChatTranslator {
             final TL_iv.pageBlockTable table = (TL_iv.pageBlockTable) block;
             collectRichLeavesInText(table.title, out);
             if (table.rows != null) {
-                for (TL_iv.pageTableRow row : table.rows) {
+                for (TLGen_PageTableRow row : table.rows) {
                     if (row == null || row.cells == null) {
                         continue;
                     }
-                    for (TL_iv.pageTableCell cell : row.cells) {
+                    for (TLGen_PageTableCell cell : row.cells) {
                         if (cell != null) {
                             collectRichLeavesInText(cell.text, out);
                         }

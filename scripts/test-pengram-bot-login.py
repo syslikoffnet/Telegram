@@ -13,7 +13,8 @@ tl = (root / 'TMessagesProj/src/main/java/org/telegram/tgnet/TL_auth_importBotAu
 login = (root / 'TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java').read_text()
 
 # --- the TL method itself ---------------------------------------------------
-assert 'public class TL_auth_importBotAuthorization extends TLObject' in tl
+assert 'public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authorization_authorization>' in tl
+assert 'deserializeResponseT' in tl
 assert 'public static final int constructor = 0x67a3ff2c;' in tl
 assert 'public int flags;' in tl
 assert 'public int api_id;' in tl
@@ -26,7 +27,7 @@ order = [tl.index('stream.writeInt32(constructor);'),
          tl.index('stream.writeString(api_hash);'),
          tl.index('stream.writeString(bot_auth_token);')]
 assert order == sorted(order), 'serializeToStream field order changed'
-assert 'TLGen_auth_Authorization.TLdeserialize(stream, constructor, exception)' in tl
+assert 'TLGen_auth_Authorization_authorization.TLdeserialize(stream, constructor, exception)' in tl
 # it must not be tucked into the generated TLRPC file, which is replaced wholesale
 assert 'class TL_auth_importBotAuthorization' not in (
     root / 'TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java').read_text()
