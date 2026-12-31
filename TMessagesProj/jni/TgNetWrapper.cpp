@@ -308,6 +308,8 @@ void setUserPremium(JNIEnv *env, jclass c, jint instanceNum, bool premium) {
 
 void pengramSetDownloadBoost(JNIEnv *env, jclass c, jint instanceNum, jint multiplier) {
     ConnectionsManager::getInstance(instanceNum).setDownloadBoostMultiplier(multiplier < 1 ? 1 : (uint32_t) multiplier);
+}
+
 void setSimBindFrozen(JNIEnv *env, jclass c, jint instanceNum, jboolean frozen) {
     ConnectionsManager::getInstance(instanceNum).setSimBindFrozen(frozen);
 }
