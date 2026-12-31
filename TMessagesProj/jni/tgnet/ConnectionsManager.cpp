@@ -999,6 +999,9 @@ void ConnectionsManager::setUserPremium(bool premium) {
 void ConnectionsManager::setDownloadBoostMultiplier(uint32_t multiplier) {
     scheduleTask([&, multiplier] {
         downloadBoostMultiplier = multiplier < 1 ? 1 : (multiplier > 4 ? 4 : multiplier);
+    });
+}
+
 void ConnectionsManager::setSimBindFrozen(bool frozen) {
     scheduleTask([&, frozen] {
         if (simBindFrozen == frozen) {
