@@ -1193,7 +1193,7 @@ public class ChatRightsEditActivity extends BaseFragment implements Notification
             req.channel.channel_id = currentChat.id;
             req.channel.access_hash = currentChat.access_hash;
         } else {
-            req.channel = new TLGen_InputChannel();
+            req.channel = new TLGen_InputChannel_inputChannelEmpty();
         }
         req.password = srp != null ? srp : new TLGen_InputCheckPasswordSRP_inputCheckPasswordEmpty();
         req.user_id = getMessagesController().getInputUser(currentUser);

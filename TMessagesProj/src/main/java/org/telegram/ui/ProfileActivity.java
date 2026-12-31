@@ -8069,7 +8069,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (editRow(view, position)) return true;
 
             final TLGen_User user = getMessagesController().getUser(userId);
-            final TLGen_User user = getMessagesController().getUser(userId);
             final boolean hiddenPhoneWithInlineId = position == phoneRow
                     && user != null
                     && usernameRow == -1 && setUsernameRow == -1 && idRow == -1
@@ -17897,7 +17896,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 builder.setMessage(LocaleController.getString(R.string.ProfileChannelClearMessage));
                 builder.setPositiveButton(LocaleController.getString(R.string.Remove), (di, w) -> {
                     TLMethod_account_updatePersonalChannel req = new TLMethod_account_updatePersonalChannel();
-                    req.channel = new TLGen_InputChannel();
+                    req.channel = new TLGen_InputChannel_inputChannelEmpty();
                     if (userFull != null) {
                         userFull.personal_channel_id = 0;
                         userFull.personal_channel_message = 0;

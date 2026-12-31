@@ -32040,7 +32040,7 @@ public class ChatActivity extends BaseFragment implements
                     date.date = (int) (calendar.getTimeInMillis() / 1000);
                     MessageObject separator = new MessageObject(currentAccount, date, false, false);
                     separator.type = MessageObject.TYPE_DATE;
-                    separator.contentType = 1;
+                    separator.contentType = ChatItemType.ACTION;
                     separator.isDateObject = true;
                     separator.stableId = getStableIdForDateObject(ghost.dateKeyInt);
                     messages.add(at + 1, separator);

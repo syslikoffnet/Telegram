@@ -236,7 +236,7 @@ public class AlertsCreator {
     public final static int PERMISSIONS_REQUEST_TOP_ICON_SIZE = 72;
     public final static int NEW_DENY_DIALOG_TOP_ICON_SIZE = 52;
 
-    public static TLGen_Dialog createForgotPasscodeDialog(Context ctx) {
+    public static Dialog createForgotPasscodeDialog(Context ctx) {
         return new AlertDialog.Builder(ctx)
                 .setTitle(LocaleController.getString(R.string.ForgotPasscode))
                 .setMessage(LocaleController.getString(R.string.ForgotPasscodeInfo))
@@ -244,7 +244,7 @@ public class AlertsCreator {
                 .create();
     }
 
-    public static TLGen_Dialog createLocationRequiredDialog(Context ctx, boolean friends) {
+    public static Dialog createLocationRequiredDialog(Context ctx, boolean friends) {
         return new AlertDialog.Builder(ctx)
                 .setMessage(replaceTags(LocaleController.getString(R.string.PermissionNoLocationFriends)))
                 .setTopAnimation(R.raw.permission_request_location, PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null)
@@ -261,7 +261,7 @@ public class AlertsCreator {
                 .create();
     }
 
-    public static TLGen_Dialog createBackgroundActivityDialog(Context ctx) {
+    public static Dialog createBackgroundActivityDialog(Context ctx) {
         return new AlertDialog.Builder(ctx)
                 .setTitle(LocaleController.getString(R.string.AllowBackgroundActivity))
                 .setMessage(replaceTags(LocaleController.getString(OneUIUtilities.isOneUI() ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? R.string.AllowBackgroundActivityInfoOneUIAboveS :
@@ -281,7 +281,7 @@ public class AlertsCreator {
                 .create();
     }
 
-    public static TLGen_Dialog createWebViewPermissionsRequestDialog(Context ctx, Theme.ResourcesProvider resourcesProvider, String[] systemPermissions, @RawRes int animationId, String title, String titleWithHint, Consumer<Boolean> callback) {
+    public static Dialog createWebViewPermissionsRequestDialog(Context ctx, Theme.ResourcesProvider resourcesProvider, String[] systemPermissions, @RawRes int animationId, String title, String titleWithHint, Consumer<Boolean> callback) {
         boolean showSettings = false;
         if (systemPermissions != null && ctx instanceof Activity && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Activity activity = (Activity) ctx;
@@ -339,7 +339,7 @@ public class AlertsCreator {
                 .create();
     }
 
-    public static TLGen_Dialog processError(int currentAccount, TLRPC.TL_error error, BaseFragment fragment, TLObject request, Object... args) {
+    public static Dialog processError(int currentAccount, TLRPC.TL_error error, BaseFragment fragment, TLObject request, Object... args) {
         if (error == null || error.code == 406 || error.text == null) {
             return null;
         }
@@ -1213,15 +1213,15 @@ public class AlertsCreator {
         return URL_PATTERN.matcher(url.trim()).matches();
     }
 
-    public static TLGen_Dialog showSimpleAlert(BaseFragment baseFragment, final String text) {
+    public static Dialog showSimpleAlert(BaseFragment baseFragment, final String text) {
         return showSimpleAlert(baseFragment, null, text);
     }
 
-    public static TLGen_Dialog showSimpleAlert(BaseFragment baseFragment, final String title, final String text) {
+    public static Dialog showSimpleAlert(BaseFragment baseFragment, final String title, final String text) {
         return showSimpleAlert(baseFragment, title, text, null);
     }
 
-    public static TLGen_Dialog showSimpleAlert(BaseFragment baseFragment, final String title, final String text, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog showSimpleAlert(BaseFragment baseFragment, final String title, final String text, Theme.ResourcesProvider resourcesProvider) {
         if (baseFragment == null) {
             baseFragment = LaunchActivity.getSafeLastFragment();
         }
@@ -1229,7 +1229,7 @@ public class AlertsCreator {
             return null;
         }
         AlertDialog.Builder builder = createSimpleAlert(baseFragment.getParentActivity(), title, text, resourcesProvider);
-        TLGen_Dialog dialog = builder.create();
+        Dialog dialog = builder.create();
         baseFragment.showDialog(dialog);
         return dialog;
     }
@@ -6961,11 +6961,11 @@ public class AlertsCreator {
         builder.show();
     }
 
-    public static TLGen_Dialog createColorSelectDialog(Activity parentActivity, final long dialog_id, final int topicId, final int globalType, final Runnable onSelect) {
+    public static Dialog createColorSelectDialog(Activity parentActivity, final long dialog_id, final int topicId, final int globalType, final Runnable onSelect) {
         return createColorSelectDialog(parentActivity, dialog_id, topicId, globalType, onSelect, null);
     }
 
-    public static TLGen_Dialog createColorSelectDialog(Activity parentActivity, final long dialog_id, final long topicId, final int globalType, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createColorSelectDialog(Activity parentActivity, final long dialog_id, final long topicId, final int globalType, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
         int currentColor;
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
         String key = NotificationsController.getSharedPrefKey(dialog_id, topicId);
@@ -7081,11 +7081,11 @@ public class AlertsCreator {
         return builder.create();
     }
 
-    public static TLGen_Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final boolean globalGroup, final boolean globalAll, final Runnable onSelect) {
+    public static Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final boolean globalGroup, final boolean globalAll, final Runnable onSelect) {
         return createVibrationSelectDialog(parentActivity, dialogId, topicId, globalGroup, globalAll, onSelect, null);
     }
 
-    public static TLGen_Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final boolean globalGroup, final boolean globalAll, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final boolean globalGroup, final boolean globalAll, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
         String prefix;
         if (dialogId != 0) {
             prefix = "vibrate_" + dialogId;
@@ -7095,11 +7095,11 @@ public class AlertsCreator {
         return createVibrationSelectDialog(parentActivity, dialogId, topicId, prefix, onSelect, resourcesProvider);
     }
 
-    public static TLGen_Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final String prefKeyPrefix, final Runnable onSelect) {
+    public static Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final String prefKeyPrefix, final Runnable onSelect) {
         return createVibrationSelectDialog(parentActivity, dialogId, topicId, prefKeyPrefix, onSelect, null);
     }
 
-    public static TLGen_Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final String prefKeyPrefix, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createVibrationSelectDialog(Activity parentActivity, final long dialogId, long topicId, final String prefKeyPrefix, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
         final int[] selected = new int[1];
         String[] descriptions;
@@ -7196,7 +7196,7 @@ public class AlertsCreator {
         return builder.create();
     }
 
-    public static TLGen_Dialog createLocationUpdateDialog(final Activity parentActivity, boolean expand, TLGen_User user, final MessagesStorage.IntCallback callback, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createLocationUpdateDialog(final Activity parentActivity, boolean expand, TLGen_User user, final MessagesStorage.IntCallback callback, Theme.ResourcesProvider resourcesProvider) {
         final int[] selected = new int[1];
 
         String[] descriptions = new String[]{
@@ -7364,7 +7364,7 @@ public class AlertsCreator {
         return builder;
     }
 
-    public static TLGen_Dialog createFreeSpaceDialog(final LaunchActivity parentActivity) {
+    public static Dialog createFreeSpaceDialog(final LaunchActivity parentActivity) {
         AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
         builder.setTitle(LocaleController.getString(R.string.LowDiskSpaceTitle));
         builder.setMessage(LocaleController.getString(R.string.LowDiskSpaceMessage2));
@@ -7373,11 +7373,11 @@ public class AlertsCreator {
         return builder.create();
     }
 
-    public static TLGen_Dialog createPrioritySelectDialog(Activity parentActivity, final long dialog_id, int topicId, final int globalType, final Runnable onSelect) {
+    public static Dialog createPrioritySelectDialog(Activity parentActivity, final long dialog_id, int topicId, final int globalType, final Runnable onSelect) {
         return createPrioritySelectDialog(parentActivity, dialog_id, topicId, globalType, onSelect, null);
     }
 
-    public static TLGen_Dialog createPrioritySelectDialog(Activity parentActivity, final long dialog_id, long topicId, final int globalType, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createPrioritySelectDialog(Activity parentActivity, final long dialog_id, long topicId, final int globalType, final Runnable onSelect, Theme.ResourcesProvider resourcesProvider) {
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
         final int[] selected = new int[1];
         String[] descriptions;
@@ -7503,7 +7503,7 @@ public class AlertsCreator {
         return builder.create();
     }
 
-    public static TLGen_Dialog createPopupSelectDialog(Activity parentActivity, final int globalType, final Runnable onSelect) {
+    public static Dialog createPopupSelectDialog(Activity parentActivity, final int globalType, final Runnable onSelect) {
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
         final int[] selected = new int[1];
         if (globalType == NotificationsController.TYPE_PRIVATE) {
@@ -7556,7 +7556,7 @@ public class AlertsCreator {
         return builder.create();
     }
 
-    public static TLGen_Dialog createSingleChoiceDialog(Activity parentActivity, final String[] options, final String title, final int selected, final DialogInterface.OnClickListener listener) {
+    public static Dialog createSingleChoiceDialog(Activity parentActivity, final String[] options, final String title, final int selected, final DialogInterface.OnClickListener listener) {
         final LinearLayout linearLayout = new LinearLayout(parentActivity);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);

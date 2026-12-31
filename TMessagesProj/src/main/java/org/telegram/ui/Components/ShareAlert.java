@@ -2870,7 +2870,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
     private class ShareDialogsAdapter extends RecyclerListView.SelectionAdapter {
 
-        private class MyStoryDialog extends Dialog {
+        private class MyStoryDialog extends TLGen_Dialog {
             { id = Long.MAX_VALUE; }
         }
 
