@@ -313,8 +313,8 @@ public class SlideIntChooseView extends FrameLayout implements Theme.Colorable {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             setSystemGestureExclusionRects(Arrays.asList(
-                new TLGen_Rect(0, 0, dp(80), getMeasuredHeight()),
-                new TLGen_Rect(getMeasuredWidth() - dp(80), 0, getMeasuredWidth(), getMeasuredHeight())
+                new Rect(0, 0, dp(80), getMeasuredHeight()),
+                new Rect(getMeasuredWidth() - dp(80), 0, getMeasuredWidth(), getMeasuredHeight())
             ));
         }
     }

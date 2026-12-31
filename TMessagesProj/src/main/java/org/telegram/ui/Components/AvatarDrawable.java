@@ -604,7 +604,7 @@ public class AvatarDrawable extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
-        TLGen_Rect bounds = getBounds();
+        Rect bounds = getBounds();
         if (bounds == null) {
             return;
         }

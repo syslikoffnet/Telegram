@@ -40,7 +40,7 @@ import java.util.ArrayList;
 
 public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colorable {
 
-    private TLGen_Rect rect = new TLGen_Rect();
+    private Rect rect = new Rect();
     private Drawable backgroundDrawable;
     private boolean backgroundMotion;
     private Drawable oldBackgroundDrawable;

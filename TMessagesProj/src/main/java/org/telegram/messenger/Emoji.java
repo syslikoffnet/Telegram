@@ -294,7 +294,7 @@ public class Emoji {
     public static class SimpleEmojiDrawable extends EmojiDrawable {
         private DrawableInfo info;
         private static Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private static TLGen_Rect rect = new TLGen_Rect();
+        private static Rect rect = new Rect();
         private boolean invert;
 
         public SimpleEmojiDrawable(DrawableInfo i, boolean invert) {
@@ -306,8 +306,8 @@ public class Emoji {
             return info;
         }
 
-        public TLGen_Rect getDrawRect() {
-            TLGen_Rect original = getBounds();
+        public Rect getDrawRect() {
+            Rect original = getBounds();
             int cX = original.centerX(), cY = original.centerY();
             rect.left = cX - (fullSize ? bigImgSize : drawImgSize) / 2;
             rect.right = cX + (fullSize ? bigImgSize : drawImgSize) / 2;
@@ -321,12 +321,12 @@ public class Emoji {
             if (!isLoaded()) {
                 loadEmoji(info.page, info.page2);
                 placeholderPaint.setColor(placeholderColor);
-                TLGen_Rect bounds = getBounds();
+                Rect bounds = getBounds();
                 canvas.drawCircle(bounds.centerX(), bounds.centerY(), bounds.width() * .4f, placeholderPaint);
                 return;
             }
 
-            TLGen_Rect b;
+            Rect b;
             if (fullSize) {
                 b = getDrawRect();
             } else {

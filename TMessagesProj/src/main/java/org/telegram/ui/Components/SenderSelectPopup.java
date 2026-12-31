@@ -118,7 +118,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         ThemeBind.drawableColorFilter(scrimPopupContainerLayout, shadowDrawable, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         scrimPopupContainerLayout.setBackground(shadowDrawable);
 
-        TLGen_Rect padding = new TLGen_Rect();
+        Rect padding = new Rect();
         shadowDrawable.getPadding(padding);
         scrimPopupContainerLayout.setPadding(padding.left, padding.top, padding.right, padding.bottom);
 

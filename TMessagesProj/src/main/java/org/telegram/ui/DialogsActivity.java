@@ -906,7 +906,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return (int) (-getY() + scrollY * (1f - searchAnimationProgress));
         }
 
-        private TLGen_Rect blurBounds = new TLGen_Rect();
+        private Rect blurBounds = new Rect();
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
@@ -949,7 +949,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return result;
         }
 
-        public void drawBlurRect(Canvas canvas, float y, TLGen_Rect rectTmp, Paint blurScrimPaint) {
+        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
             if (!SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;

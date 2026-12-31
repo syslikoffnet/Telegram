@@ -249,7 +249,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
     private boolean checkFocusable = true;
 
     private Drawable shadowDrawable;
-    private TLGen_Rect backgroundPaddings;
+    private Rect backgroundPaddings;
 
     private float blurOpacity;
     /** A blurred snapshot of the screen under the dialog, taken once when the dialog is built. */
@@ -381,7 +381,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
         blurredBackground = (blurredNativeBackground || !supportsNativeBlur() && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH
             && (!LiteMode.isBlurSupported() || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR))) && isDark;
 
-        backgroundPaddings = new TLGen_Rect();
+        backgroundPaddings = new Rect();
         if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {
             shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
             // Pengram: диалоги Material 3 — скругление 28dp
@@ -630,7 +630,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
         }
 
         private Paint backgroundPaint;
-        private final TLGen_Rect blurDrawableBounds = new TLGen_Rect();
+        private final Rect blurDrawableBounds = new Rect();
         private final int[] parentLocation = new int[2];
         private final Matrix blurMatrix = new Matrix();
         /** The card's top left corner on the screen and its scale, as drawn (the enter and exit animations scale it). */
@@ -866,7 +866,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
             drawBackground = false;
         } else {
             if (notDrawBackgroundOnTopView) {
-                TLGen_Rect rect = new TLGen_Rect();
+                Rect rect = new Rect();
                 shadowDrawable.getPadding(rect);
                 containerView.setPadding(rect.left, rect.top, rect.right, rect.bottom);
                 drawBackground = true;

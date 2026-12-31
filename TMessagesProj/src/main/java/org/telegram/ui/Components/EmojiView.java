@@ -4194,7 +4194,7 @@ public class EmojiView extends FrameLayout implements
         public EmojiGridSpacing() {}
 
         @Override
-        public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+        public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
             if (view instanceof StickerSetNameCell) {
                 outRect.left = AndroidUtilities.dp(5);
                 outRect.right = AndroidUtilities.dp(5);
@@ -4344,7 +4344,7 @@ public class EmojiView extends FrameLayout implements
         }
     }
 
-    TLGen_Rect rect = new TLGen_Rect();
+    Rect rect = new Rect();
     private void updateStickerTabsPosition() {
         if (stickersTab != null && stickersTabContainer == null && delegate != null) {
             stickersTab.setTranslationY(-AndroidUtilities.dp(50) * delegate.getProgressToSearchOpened());
@@ -6783,7 +6783,7 @@ public class EmojiView extends FrameLayout implements
                     listView.setClipToPadding(false);
                     listView.addItemDecoration(new RecyclerView.ItemDecoration() {
                         @Override
-                        public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                        public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                             outRect.right = AndroidUtilities.dp(2);
                         }
                     });
@@ -7170,7 +7170,7 @@ public class EmojiView extends FrameLayout implements
                     listView.setClipToPadding(false);
                     listView.addItemDecoration(new RecyclerView.ItemDecoration() {
                         @Override
-                        public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                        public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                             outRect.right = AndroidUtilities.dp(2);
                         }
                     });

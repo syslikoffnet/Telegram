@@ -961,7 +961,7 @@ public class ProfileActionsView extends View {
         private final RectF to = new RectF();
         private final RectF from = new RectF();
 
-        private final TLGen_Rect bounds = new TLGen_Rect();
+        private final Rect bounds = new Rect();
         private Drawable drawableFilled;
         private Drawable drawableOutline;
         private RLottieDrawable drawableAnimated;
@@ -1248,7 +1248,7 @@ public class ProfileActionsView extends View {
 
                         info.setText(action.text.getText());
 
-                        TLGen_Rect parentBounds = new TLGen_Rect(
+                        Rect parentBounds = new Rect(
                                 (int) action.rect.left,
                                 (int) action.rect.top,
                                 (int) action.rect.right,

@@ -989,7 +989,7 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
         gridView.setVerticalScrollBarEnabled(false);
         gridView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(TLGen_Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
+            public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
                 outRect.left = 0;
                 outRect.right = 0;
                 outRect.bottom = 0;

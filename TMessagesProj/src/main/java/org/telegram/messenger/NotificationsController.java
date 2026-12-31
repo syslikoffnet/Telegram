@@ -5938,7 +5938,7 @@ public class NotificationsController extends BaseController implements Notificat
         final Matrix matrix = new Matrix();
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         final Paint clearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final TLGen_Rect rect = new TLGen_Rect();
+        final Rect rect = new Rect();
         TextPaint textPaint = null;
         clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         final float s = avatars.size() == 1 ? 1f : avatars.size() == 2 ? .65f : .5f;

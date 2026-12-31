@@ -90,7 +90,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
         });
         addItemDecoration(new ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull State state) {
                 int pos = parent.getChildViewHolder(view).getAdapterPosition();
                 if (pos == 0) {
                     outRect.left = AndroidUtilities.dp(18);

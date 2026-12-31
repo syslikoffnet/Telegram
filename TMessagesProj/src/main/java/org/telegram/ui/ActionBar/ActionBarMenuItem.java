@@ -200,7 +200,7 @@ public class ActionBarMenuItem extends FrameLayout {
     private boolean isSearchField;
     private boolean wrapSearchInScrollView;
     protected ActionBarMenuItemSearchListener listener;
-    private TLGen_Rect rect;
+    private Rect rect;
     private int[] location;
     private View selectedMenuView;
     private Runnable showMenuRunnable;
@@ -493,7 +493,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (popupLayout != null) {
             return;
         }
-        rect = new TLGen_Rect();
+        rect = new Rect();
         location = new int[2];
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
 

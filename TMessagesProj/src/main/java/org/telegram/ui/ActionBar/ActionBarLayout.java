@@ -116,7 +116,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     public class LayoutContainer extends FrameLayout {
 
-        private TLGen_Rect rect = new TLGen_Rect();
+        private Rect rect = new Rect();
         private boolean isKeyboardVisible;
 
         private int fragmentPanTranslationOffset;
@@ -797,7 +797,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private List<BaseFragment> fragmentsStack;
     private List<BackButtonMenu.PulledDialog> pulledDialogs;
-    private TLGen_Rect rect = new TLGen_Rect();
+    private Rect rect = new Rect();
     private boolean delayedAnimationResumed;
     private Runnable onFragmentStackChangedListener;
 
@@ -1378,7 +1378,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 final View child = v.getChildAt(0);
                 if (child != null) {
                     final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
-                    final TLGen_Rect rect = new TLGen_Rect();
+                    final Rect rect = new Rect();
                     child.getLocalVisibleRect(rect);
                     rect.offset(lp.leftMargin, lp.topMargin);
                     rect.top += AndroidUtilities.statusBarHeight - 1;

@@ -2303,8 +2303,8 @@ public class ChatAttachAlertPhotoLayoutPreview extends ChatAttachAlert.AttachAle
                 private Bitmap videoDurationBitmap = null;
                 private String videoDurationBitmapText = null;
 
-                private TLGen_Rect indexIn = new TLGen_Rect(), indexOut = new TLGen_Rect();
-                private TLGen_Rect durationIn = new TLGen_Rect(), durationOut = new TLGen_Rect();
+                private Rect indexIn = new Rect(), indexOut = new Rect();
+                private Rect durationIn = new Rect(), durationOut = new Rect();
 
                 private void drawPhotoIndex(Canvas canvas, float top, float right, String indexText, float scale, float alpha) {
                     final int radius = AndroidUtilities.dp(12),

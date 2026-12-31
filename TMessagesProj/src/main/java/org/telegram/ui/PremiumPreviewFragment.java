@@ -567,7 +567,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             }
         }
 
-        TLGen_Rect padding = new TLGen_Rect();
+        Rect padding = new Rect();
         shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
         shadowDrawable.getPadding(padding);
@@ -1943,7 +1943,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                 int position = child == null ? -1 : tierListView.getChildViewHolder(child).getAdapterPosition();
 
                 path.rewind();
-                TLGen_Rect selectorRect = tierListView.getSelectorRect();
+                Rect selectorRect = tierListView.getSelectorRect();
                 AndroidUtilities.rectTmp.set(selectorRect.left, selectorRect.top, selectorRect.right, selectorRect.bottom);
                 Arrays.fill(radii, 0);
                 if (position == 0) {

@@ -6733,7 +6733,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             @Override
-            public boolean requestChildRectangleOnScreen(View child, TLGen_Rect rect, boolean immediate) {
+            public boolean requestChildRectangleOnScreen(View child, Rect rect, boolean immediate) {
                 if (scrimPopupWindow != null) {
                     return false;
                 }
@@ -7340,7 +7340,7 @@ public class ChatActivity extends BaseFragment implements
 //                        }
                         if (v instanceof ChatMessageCell) {
                             MessageObject.GroupedMessages group = ((ChatMessageCell) v).getCurrentMessagesGroup();
-                            TLGen_Rect bounds = ((ChatMessageCell) v).getCurrentBackgroundDrawable(true).getBounds();
+                            Rect bounds = ((ChatMessageCell) v).getCurrentBackgroundDrawable(true).getBounds();
                             int newTop = (int) (v.getTop() + bounds.top + (group != null ? group.transitionParams.top + group.transitionParams.offsetTop : 0));
                             int top = startMessageAppearTransitionMs == 0 && isSkeletonVisible() ? lerp(lastTop, newTop, v.getAlpha()) : v.getAlpha() == 1f ? newTop : lastTop;
                             if (top < lastTop) {
@@ -8763,7 +8763,7 @@ public class ChatActivity extends BaseFragment implements
         chatListView.setLayoutManager(chatLayoutManager);
         chatListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(TLGen_Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
+            public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
                 outRect.bottom = 0;
                 outRect.top = 0;
                 if (view instanceof ChatActionCell && isCompactMode()) {
@@ -37102,7 +37102,7 @@ public class ChatActivity extends BaseFragment implements
             final AtomicBoolean waitForLangDetection = new AtomicBoolean(false);
             final AtomicReference<Runnable> onLangDetectionDone = new AtomicReference(null);
 
-            TLGen_Rect rect = new TLGen_Rect();
+            Rect rect = new Rect();
 
             List<TLGen_AvailableReaction> availableReacts = getMediaDataController().getEnabledReactionsList();
             final boolean isEphemeral = message != null && message.isEphemeral();
@@ -37156,7 +37156,7 @@ public class ChatActivity extends BaseFragment implements
 
             ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getParentActivity(), R.drawable.popup_fixed_alert4, themeDelegate, flags);
             popupLayout.setMinimumWidth(AndroidUtilities.dp(200));
-            TLGen_Rect backgroundPaddings = new TLGen_Rect();
+            Rect backgroundPaddings = new Rect();
             Drawable shadowDrawable = getParentActivity().getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
             shadowDrawable.getPadding(backgroundPaddings);
             ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
@@ -47166,7 +47166,7 @@ public class ChatActivity extends BaseFragment implements
                 popupLayout.addView(deleteItem);
             }
 
-            TLGen_Rect backgroundPaddings = new TLGen_Rect();
+            Rect backgroundPaddings = new Rect();
             Drawable shadowDrawable2 = ContextCompat.getDrawable(getParentActivity(), R.drawable.popup_fixed_alert4).mutate();
             ThemeBind.drawableColorFilter(scrimPopupContainerLayout, shadowDrawable2, Theme.key_actionBarDefaultSubmenuBackground, ChatActivity.this.getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             shadowDrawable2.getPadding(backgroundPaddings);
@@ -50396,7 +50396,7 @@ public class ChatActivity extends BaseFragment implements
         boolean drawServiceGradient;
         boolean drawSelectedGradient;
 
-        final TLGen_Rect src = new TLGen_Rect(), dst = new TLGen_Rect();
+        final Rect src = new Rect(), dst = new Rect();
 
         private void initServiceMessageColors(Drawable backgroundDrawable) {
             if (parentThemeDelegate != null) return;
@@ -53220,7 +53220,7 @@ public class ChatActivity extends BaseFragment implements
         checkUi_chatListViewPaddings();
     }
 
-    private static final TLGen_Rect clipBoundsRect = new TLGen_Rect();
+    private static final Rect clipBoundsRect = new Rect();
     private void checkUi_BlurHeight() {
         final float inputHeight = windowInsetsStateHolder.getAnimatedMaxBottomInset()
             + dp(9) + chatInputViewsContainer.getInputBubbleHeight() + dp(7)
@@ -53550,8 +53550,8 @@ public class ChatActivity extends BaseFragment implements
         checkUi_inputIslandHeight();
     }
 
-    private final TLGen_Rect enterViewGestureExclusionRect = new TLGen_Rect();
-    private final List<TLGen_Rect> enterViewGestureExclusionRects = Collections.singletonList(enterViewGestureExclusionRect);
+    private final Rect enterViewGestureExclusionRect = new Rect();
+    private final List<Rect> enterViewGestureExclusionRects = Collections.singletonList(enterViewGestureExclusionRect);
     private boolean enterViewGestureExclusionActive;
 
     private void updateEnterViewGestureExclusionRects() {
@@ -54047,7 +54047,7 @@ public class ChatActivity extends BaseFragment implements
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(contentView.mDrawList, contentView.getWidth(), contentView.getHeight());
     }
 
-    private final TLGen_Rect clipBoundsTmp = new TLGen_Rect();
+    private final Rect clipBoundsTmp = new Rect();
     private void invalidateClipRectForBackgroundAndChatList() {
         if (contentView == null) {
             return;

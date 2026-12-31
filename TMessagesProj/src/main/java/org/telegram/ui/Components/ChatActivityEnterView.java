@@ -1553,8 +1553,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private Drawable cameraDrawable;
     private Drawable sendDrawable;
     private RectF pauseRect = new RectF();
-    private android.graphics.Rect sendRect = new TLGen_Rect();
-    private android.graphics.Rect rect = new TLGen_Rect();
+    private android.graphics.Rect sendRect = new Rect();
+    private android.graphics.Rect rect = new Rect();
 
     private Drawable lockShadowDrawable;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -5179,7 +5179,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.drawableColorFilter(this, cameraOutline, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
         audioVideoSendButton = new ChatActivityEnterViewAnimatedIconView(context, 24) {
-            private final TLGen_Rect tmpRectF = new TLGen_Rect();
+            private final Rect tmpRectF = new Rect();
             @Override
             public void draw(@NonNull Canvas canvas) {
                 if (dictHold()) { // [DICT-HOLD] the dictation button's own glyph (round video, where allowed: the camera)
@@ -8592,7 +8592,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         @Override
-        public boolean requestRectangleOnScreen(TLGen_Rect rectangle) {
+        public boolean requestRectangleOnScreen(Rect rectangle) {
             rectangle.bottom += dp(1000);
             return super.requestRectangleOnScreen(rectangle);
         }
@@ -8729,7 +8729,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         @Override
-        public boolean requestFocus(int direction, TLGen_Rect previouslyFocusedRect) {
+        public boolean requestFocus(int direction, Rect previouslyFocusedRect) {
             if (!sendPlainEnabled && !isEditingMessage()) {
                 return false;
             }
@@ -17184,13 +17184,13 @@ public class ChatActivityEnterView extends FrameLayout implements
     private ValueAnimator vmPlaceholderAnim;
     private final Paint vmTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF vmTileRect = new RectF(), vmPlaceRect = new RectF();
-    private final TLGen_Rect vmSrcRect = new TLGen_Rect();
+    private final Rect vmSrcRect = new Rect();
     private final Path vmClipPath = new Path();
 
     private ArrayList<Bitmap> vmPlaceholderKeys;
     private boolean vmPlaceholderKeysOwned;
     private final Paint vmKeyPaint = new Paint();
-    private final TLGen_Rect vmKeySrc = new TLGen_Rect();
+    private final Rect vmKeySrc = new Rect();
     private final RectF vmKeyDst = new RectF();
 
     public void vmSetPlaceholderKeyframes(ArrayList<Bitmap> keyframes) {
@@ -22266,7 +22266,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         private boolean pressed;
         private boolean externalFrameClock;
-        public TLGen_Rect cancelRect = new TLGen_Rect();
+        public Rect cancelRect = new Rect();
 
         void setExternalFrameClock(boolean enabled) {
             externalFrameClock = enabled;

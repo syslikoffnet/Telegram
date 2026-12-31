@@ -62,7 +62,7 @@ public class QuickShareSelectorDrawable extends Drawable implements Animator.Ani
     }
 
     private static final RectF tmpRectF = new RectF();
-    private static final TLGen_Rect tmpRect = new TLGen_Rect();
+    private static final Rect tmpRect = new Rect();
     private static final int[] tmpCords = new int[2];
 
     public int getBubbleWidth () {

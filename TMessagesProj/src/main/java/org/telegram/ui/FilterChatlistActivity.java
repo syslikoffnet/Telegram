@@ -170,7 +170,7 @@ public class FilterChatlistActivity extends BaseFragment {
 
         listView = new RecyclerListView(context) {
             @Override
-            public boolean requestFocus(int direction, TLGen_Rect previouslyFocusedRect) {
+            public boolean requestFocus(int direction, Rect previouslyFocusedRect) {
                 return false;
             }
         };

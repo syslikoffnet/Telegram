@@ -49,7 +49,7 @@ public class SettingsSearchCell extends FrameLayout {
         @Override
         public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fontMetricsInt) {
             Drawable drawable = getDrawable();
-            TLGen_Rect rect = drawable.getBounds();
+            Rect rect = drawable.getBounds();
             if (fontMetricsInt != null) {
                 Paint.FontMetricsInt fmPaint = paint.getFontMetricsInt();
                 int fontHeight = fmPaint.descent - fmPaint.ascent;

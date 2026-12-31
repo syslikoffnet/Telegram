@@ -1229,7 +1229,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final TLGen_Rect bounds = getBounds();
+            final Rect bounds = getBounds();
             final int w = bounds.width();
             final int h = bounds.height();
             if (w <= 0 || h <= 0) {
@@ -1404,7 +1404,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final TLGen_Rect bounds = getBounds();
+            final Rect bounds = getBounds();
             final int w = bounds.width();
             final int h = bounds.height();
             if (w <= 0 || h <= 0) {
@@ -1515,7 +1515,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final TLGen_Rect bounds = getBounds();
+            final Rect bounds = getBounds();
             final int totalW = getIntrinsicWidth();
             final int totalH = getIntrinsicHeight();
             if (totalW <= 0 || totalH <= 0) {

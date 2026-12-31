@@ -8814,7 +8814,7 @@ public class AlertsCreator {
 
     @SuppressLint("ClickableViewAccessibility")
     public static ActionBarPopupWindow showPopupMenu(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, View anchorView, int offsetX, int offsetY) {
-        TLGen_Rect rect = new TLGen_Rect();
+        Rect rect = new Rect();
         ActionBarPopupWindow popupWindow = new ActionBarPopupWindow(popupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
         popupWindow.setAnimationStyle(R.style.PopupAnimation);
 

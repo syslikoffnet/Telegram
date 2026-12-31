@@ -4416,7 +4416,7 @@ public class Theme {
             }
             @Override
             public void draw(@NonNull Canvas canvas) {
-                final TLGen_Rect b = getBounds();
+                final Rect b = getBounds();
                 canvas.drawCircle(b.centerX(), b.centerY(), size / 2.0f, paint);
             }
             @Override
@@ -4586,7 +4586,7 @@ public class Theme {
 
             @Override
             public void draw(@NonNull Canvas canvas) {
-                TLGen_Rect bounds = getBounds();
+                Rect bounds = getBounds();
                 rect.set(bounds.left, bounds.top, bounds.right, bounds.bottom);
                 setServicePositionForView(view, containerView, serviceFill);
                 canvas.drawRoundRect(rect, rad, rad, serviceFill.getPaint(ServiceType.ACTION, 1f));
@@ -4743,7 +4743,7 @@ public class Theme {
 
                 @Override
                 public void draw(Canvas canvas) {
-                    TLGen_Rect bounds = getBounds();
+                    Rect bounds = getBounds();
                     if (maskType == RIPPLE_MASK_ROUNDRECT_6DP) {
                         if (rect == null) {
                             rect = new RectF();
@@ -4848,7 +4848,7 @@ public class Theme {
 
             @Override
             public void draw(Canvas canvas) {
-                TLGen_Rect bounds = getBounds();
+                Rect bounds = getBounds();
                 final int rad = (Math.max(bounds.width(), bounds.height()) / 2) + leftInset + rightInset;
                 canvas.drawCircle(bounds.centerX() - leftInset + rightInset, bounds.centerY(), rad, maskPaint);
             }
@@ -5181,7 +5181,7 @@ public class Theme {
         }
 
         @Override
-        protected void onBoundsChange(TLGen_Rect bounds) {
+        protected void onBoundsChange(Rect bounds) {
             invalidatePath = true;
         }
 

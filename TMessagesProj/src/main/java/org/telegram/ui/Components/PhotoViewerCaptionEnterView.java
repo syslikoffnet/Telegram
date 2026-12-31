@@ -206,7 +206,7 @@ public class PhotoViewerCaptionEnterView extends FrameLayout implements Notifica
             }
 
             @Override
-            public boolean requestRectangleOnScreen(TLGen_Rect rectangle) {
+            public boolean requestRectangleOnScreen(Rect rectangle) {
                 rectangle.bottom += AndroidUtilities.dp(1000);
                 return super.requestRectangleOnScreen(rectangle);
             }

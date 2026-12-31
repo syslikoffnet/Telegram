@@ -74,7 +74,7 @@ public class TranscribeButton {
     private SeekBarWaveform seekBar;
 
     private long start;
-    private TLGen_Rect bounds, pressBounds;
+    private Rect bounds, pressBounds;
     private boolean clickedToOpen = false;
 
     private boolean premium;
@@ -84,8 +84,8 @@ public class TranscribeButton {
         start = SystemClock.elapsedRealtime();
         this.parent = parent;
         this.seekBar = seekBar;
-        this.bounds = new TLGen_Rect(0, 0, dp(30), dp(30));
-        this.pressBounds = new TLGen_Rect(this.bounds);
+        this.bounds = new Rect(0, 0, dp(30), dp(30));
+        this.pressBounds = new Rect(this.bounds);
         this.pressBounds.inset(dp(8), dp(8));
 
         outIconDrawable = new RLottieDrawable(R.raw.transcribe_out, dp(26), dp(26));
@@ -257,7 +257,7 @@ public class TranscribeButton {
         }
     }
 
-    public void drawGradientBackground(Canvas canvas, TLGen_Rect bounds, float alpha) {
+    public void drawGradientBackground(Canvas canvas, Rect bounds, float alpha) {
 
     }
 

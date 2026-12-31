@@ -111,7 +111,7 @@ public abstract class BaseChartView<T extends ChartData, L extends LineViewData>
     Paint ripplePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     Paint whiteLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    TLGen_Rect pickerRect = new TLGen_Rect();
+    Rect pickerRect = new Rect();
     Path pathTmp = new Path();
 
     Animator maxValueAnimator;
@@ -303,8 +303,8 @@ public abstract class BaseChartView<T extends ChartData, L extends LineViewData>
     int lastW = 0;
     int lastH = 0;
 
-    private TLGen_Rect exclusionRect = new TLGen_Rect();
-    private List<TLGen_Rect> exclusionRects = new ArrayList<TLGen_Rect>();
+    private Rect exclusionRect = new Rect();
+    private List<Rect> exclusionRects = new ArrayList<Rect>();
     { exclusionRects.add(exclusionRect); }
 
     @Override

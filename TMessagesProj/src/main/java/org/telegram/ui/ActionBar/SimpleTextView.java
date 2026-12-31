@@ -710,12 +710,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     /** [Pengram] фактические границы rightDrawable2 из последнего onDraw (null, если не нарисован). */
-    public TLGen_Rect getRightDrawable2Bounds() {
+    public Rect getRightDrawable2Bounds() {
         if (rightDrawable2 == null) {
             return null;
         }
-        TLGen_Rect bounds = rightDrawable2.getBounds();
-        return bounds == null || bounds.isEmpty() ? null : new TLGen_Rect(bounds);
+        Rect bounds = rightDrawable2.getBounds();
+        return bounds == null || bounds.isEmpty() ? null : new Rect(bounds);
     }
 
     public void setRightDrawableScale(float scale) {
@@ -1440,7 +1440,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         }
         path.rewind();
         for (SpoilerEffect eff : spoilers) {
-            TLGen_Rect b = eff.getBounds();
+            Rect b = eff.getBounds();
             path.addRect(b.left, b.top, b.right, b.bottom, Path.Direction.CW);
         }
         canvas.clipPath(path, Region.Op.DIFFERENCE);

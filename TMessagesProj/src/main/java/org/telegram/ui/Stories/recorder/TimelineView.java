@@ -3189,8 +3189,8 @@ public class TimelineView extends View {
                     Bitmap scaledBitmap = Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.ARGB_8888);
                     Canvas canvas = new Canvas(scaledBitmap);
                     float scale = Math.max((float) frameWidth / bitmap.getWidth(), (float) frameHeight / bitmap.getHeight());
-                    TLGen_Rect src = new TLGen_Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
-                    TLGen_Rect dest = new TLGen_Rect(
+                    Rect src = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
+                    Rect dest = new Rect(
                         (int) ((scaledBitmap.getWidth() -  bitmap.getWidth()  * scale) / 2f),
                         (int) ((scaledBitmap.getHeight() - bitmap.getHeight() * scale) / 2f),
                         (int) ((scaledBitmap.getWidth() +  bitmap.getWidth()  * scale) / 2f),

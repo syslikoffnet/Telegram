@@ -590,7 +590,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
 
         if (!clipWithPath) {
             contentView.setOutlineProvider(new ViewOutlineProvider() {
-                private final TLGen_Rect rect = new TLGen_Rect();
+                private final Rect rect = new Rect();
 
                 @Override
                 public void getOutline(View view, Outline outline) {
@@ -825,7 +825,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
         };
 
         emojiGridViewContainer = new FrameLayout(context) {
-            private final TLGen_Rect rect = new TLGen_Rect();
+            private final Rect rect = new Rect();
 
             /**
              * The child does not redraw and uses hardware acceleration during animation.
@@ -1001,7 +1001,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     final TL_stars.TL_starGiftUnique gift = ((ImageViewEmoji) view).starGift;
                     SelectStatusDurationDialog dialog = selectStatusDateDialog = new SelectStatusDurationDialog(context, dismiss, SelectAnimatedEmojiDialog.this, (ImageViewEmoji) view, resourcesProvider) {
                         @Override
-                        protected boolean getOutBounds(TLGen_Rect rect) {
+                        protected boolean getOutBounds(Rect rect) {
                             if (scrimDrawable != null && emojiX != null) {
                                 rect.set(drawableToBounds);
                                 return true;
@@ -1358,12 +1358,12 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
     private float scrimAlpha = 1f;
     private int scrimColor;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable scrimDrawable;
-    private TLGen_Rect drawableToBounds;
+    private Rect drawableToBounds;
     private View scrimDrawableParent;
 
     private float emojiSelectAlpha = 1f;
     private ImageViewEmoji emojiSelectView;
-    private TLGen_Rect emojiSelectRect;
+    private Rect emojiSelectRect;
     private OvershootInterpolator overshootInterpolator = new OvershootInterpolator(2f);
 
     protected float getScrimDrawableTranslationY() {
@@ -1373,7 +1373,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
     @Override
     protected void dispatchDraw(Canvas canvas) {
         if (scrimDrawable != null && emojiX != null) {
-            TLGen_Rect bounds = scrimDrawable.getBounds();
+            Rect bounds = scrimDrawable.getBounds();
             float scale = scrimDrawableParent == null ? 1f : scrimDrawableParent.getScaleY();
             int wasAlpha = 255;
             wasAlpha = scrimDrawable.getAlpha();
@@ -1382,7 +1382,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             canvas.translate(0, -getTranslationY());
             scrimDrawable.setAlpha((int) (wasAlpha * Math.pow(contentView.getAlpha(), .25f) * scrimAlpha));
             if (drawableToBounds == null) {
-                drawableToBounds = new TLGen_Rect();
+                drawableToBounds = new Rect();
             }
             final float xmagic = (scale > 1f && scale < 1.5f ? 2 : 0);
             final float pivotY = scrimDrawableParent == null ? 0 : scrimDrawableParent.getPivotY();
@@ -1424,7 +1424,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
         }
 
         view.notDraw = true;
-        final TLGen_Rect from = new TLGen_Rect();
+        final Rect from = new Rect();
         from.set(
             contentView.getLeft() + emojiGridView.getLeft() + view.getLeft(),
             contentView.getTop() + emojiGridView.getTop() + view.getTop(),
@@ -1440,7 +1440,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
         }
 
         emojiSelectView = view;
-        emojiSelectRect = new TLGen_Rect();
+        emojiSelectRect = new Rect();
         emojiSelectRect.set(from);
 
         boolean[] done = new boolean[1];
@@ -5062,7 +5062,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 }
 
                 @Override
-                protected void onFocusChanged(boolean focused, int direction, TLGen_Rect previouslyFocusedRect) {
+                protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
                     if (focused) {
                         onInputFocus();
                         AndroidUtilities.runOnUIThread(() -> {
@@ -5686,7 +5686,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
     private class SelectStatusDurationDialog extends TLGen_Dialog {
         private ImageViewEmoji imageViewEmoji;
         private ImageReceiver imageReceiver;
-        private TLGen_Rect from = new TLGen_Rect(), to = new TLGen_Rect(), current = new TLGen_Rect();
+        private Rect from = new Rect(), to = new Rect(), current = new Rect();
         private Theme.ResourcesProvider resourcesProvider;
         private Runnable parentDialogDismiss;
         private View parentDialogView;
@@ -6012,7 +6012,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             animateMenuShow(false, null);
         }
 
-        protected boolean getOutBounds(TLGen_Rect rect) {
+        protected boolean getOutBounds(Rect rect) {
             return false;
         }
 

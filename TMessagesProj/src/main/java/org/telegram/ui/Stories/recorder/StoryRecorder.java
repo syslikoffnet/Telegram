@@ -1078,7 +1078,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 
     private final RectF rectF = new RectF(), fullRectF = new RectF();
     private final Path clipPath = new Path();
-    private final TLGen_Rect rect = new TLGen_Rect();
+    private final Rect rect = new Rect();
     private void applyOpenProgress() {
         if (openType != 1) return;
         fullRectF.set(previewContainer.getLeft(), previewContainer.getTop(), previewContainer.getMeasuredWidth(), previewContainer.getMeasuredHeight());
@@ -2069,8 +2069,8 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
                 }
             }
 
-            private final TLGen_Rect leftExclRect = new TLGen_Rect();
-            private final TLGen_Rect rightExclRect = new TLGen_Rect();
+            private final Rect leftExclRect = new Rect();
+            private final Rect rightExclRect = new Rect();
 
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {

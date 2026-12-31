@@ -181,7 +181,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
             listView.setLayoutManager(layoutManager = new GifLayoutManager(context));
             listView.addItemDecoration(new RecyclerView.ItemDecoration() {
                 @Override
-                public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                     outRect.right = layoutManager.isLastInRow(parent.getChildAdapterPosition(view)) ? 0 : dp(4);
                     outRect.bottom = dp(4);
                 }
@@ -2390,7 +2390,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
                 }
 
                 @Override
-                protected void onFocusChanged(boolean focused, int direction, TLGen_Rect previouslyFocusedRect) {
+                protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
                     super.onFocusChanged(focused, direction, previouslyFocusedRect);
                     if (!focused) {
                         AndroidUtilities.hideKeyboard(editText);

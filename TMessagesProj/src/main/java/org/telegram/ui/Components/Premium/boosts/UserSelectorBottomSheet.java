@@ -473,7 +473,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         recyclerListView.setItemAnimator(itemAnimator);
         recyclerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 super.getItemOffsets(outRect, view, parent, state);
                 int position = parent.getChildAdapterPosition(view);
                 if (position == items.size()) {

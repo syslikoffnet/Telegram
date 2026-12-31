@@ -3564,7 +3564,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         });
         listView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 int position = parent.getChildAdapterPosition(view);
                 if (position >= 0) {
                     outRect.setEmpty();
@@ -4912,7 +4912,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         fullscreenUsersListView.setVisibility(View.GONE);
         fullscreenUsersListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 int p = parent.getChildAdapterPosition(view);
                 if (!isLandscapeMode) {
                     outRect.set(dp(4), 0, dp(4), 0);
@@ -5043,7 +5043,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         avatarPagerIndicator.setProfileGalleryView(avatarsViewPager);
         avatarPreviewContainer = new FrameLayout(context) {
 
-            final TLGen_Rect rect = new TLGen_Rect();
+            final Rect rect = new Rect();
             final RectF rectF = new RectF();
             final Path path = new Path();
 
@@ -7802,7 +7802,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             return false;
         }
 
-        TLGen_Rect rect = new TLGen_Rect();
+        Rect rect = new Rect();
 
         ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext());
         popupLayout.setBackgroundDrawable(null);

@@ -342,7 +342,7 @@ public class RichMessageLayout {
         return false;
     }
 
-    private static boolean hasCustomPeerColor(PeerColor color) {
+    private static boolean hasCustomPeerColor(TLRPC.PeerColor color) {
         return color instanceof TLRPC.TL_peerColorCollectible
                 || color instanceof TLRPC.TL_peerColor && (color.flags & 1) != 0;
     }
@@ -435,7 +435,7 @@ public class RichMessageLayout {
                 lastGroup = group;
             }
             final int firstBlock = blocks.size();
-            final RichBlock block = emitBlock(pageBlock, 0, new TLGen_Rect(), 0, previousBlockIsParagraph(pageBlocks, i));
+            final RichBlock block = emitBlock(pageBlock, 0, new Rect(), 0, previousBlockIsParagraph(pageBlocks, i));
             for (int j = firstBlock; j < blocks.size(); ++j) {
                 blocks.get(j).typingSegment = segment;
                 blocks.get(j).typingDisabled = group != null && group.no_animate;
@@ -890,7 +890,7 @@ public class RichMessageLayout {
         return (textFlags &~ TEXT_FLAG_BLOCKS) | blockFlags;
     }
 
-    private void emitCaption(TLGen_PageCaption caption, TLGen_Rect padding, int textFlags) {
+    private void emitCaption(TLGen_PageCaption caption, Rect padding, int textFlags) {
         if (caption == null) return;
         final boolean hasText = caption.text != null && !(caption.text instanceof TL_iv.textEmpty);
         final boolean hasCredit = caption.credit != null && !(caption.credit instanceof TL_iv.textEmpty);
@@ -898,7 +898,7 @@ public class RichMessageLayout {
         final int flags = setBlockFlags(textFlags, TEXT_FLAG_BLOCK_CAPTION);
         final CharSequence text = hasText ? formatText(caption.text, flags) : null;
         final CharSequence credit = hasCredit ? formatText(caption.credit, flags) : null;
-        blocks.add(new RichCaptionBlock(this, new TLGen_Rect(padding.left, padding.top + dp(6), padding.right, padding.bottom), maxWidth, text, credit));
+        blocks.add(new RichCaptionBlock(this, new Rect(padding.left, padding.top + dp(6), padding.right, padding.bottom), maxWidth, text, credit));
     }
 
     private static boolean previousBlockIsParagraph(List<TL_iv.PageBlock> blocks, int index) {
@@ -910,7 +910,7 @@ public class RichMessageLayout {
      * уносить с собой всё сообщение и тем более приложение — на его месте
      * остаётся плашка, остальные блоки верстаются как обычно.
      */
-    private RichBlock emitBlock(TL_iv.PageBlock pageBlock, int level, TLGen_Rect padding, int textFlags, boolean previousSiblingParagraph) {
+    private RichBlock emitBlock(TL_iv.PageBlock pageBlock, int level, Rect padding, int textFlags, boolean previousSiblingParagraph) {
         if (!PengramAntiCrash.isEnabled()) {
             return emitBlockInner(pageBlock, level, padding, textFlags, previousSiblingParagraph);
         }
@@ -941,7 +941,7 @@ public class RichMessageLayout {
         }
     }
 
-    private RichBlock emitBlockInner(TL_iv.PageBlock pageBlock, int level, TLGen_Rect padding, int textFlags, boolean previousSiblingParagraph) {
+    private RichBlock emitBlockInner(TL_iv.PageBlock pageBlock, int level, Rect padding, int textFlags, boolean previousSiblingParagraph) {
         if (padding.left + padding.right >= maxWidth) return null;
         if (pageBlock instanceof TL_iv.pageBlockGroup) {
             // Only allowed at the top level (laid out in layout()); anywhere else it is shown as its blocks
@@ -955,7 +955,7 @@ public class RichMessageLayout {
             }
             return last;
         } else if (pageBlock instanceof TL_iv.pageBlockThinking) {
-            final RichThinkingBlock block = new RichThinkingBlock(this, new TLGen_Rect(), maxWidth, formatText(pageBlock.text));
+            final RichThinkingBlock block = new RichThinkingBlock(this, new Rect(), maxWidth, formatText(pageBlock.text));
             blocks.add(block);
             return block;
         } else if (
@@ -997,7 +997,7 @@ public class RichMessageLayout {
                 }
                 maxNumWidth = Math.max(maxNumWidth, numWidth);
             }
-            final TLGen_Rect listPadding = new TLGen_Rect(padding);
+            final Rect listPadding = new Rect(padding);
             if (isRtl()) {
                 listPadding.right += maxNumWidth;
             } else {
@@ -1009,7 +1009,7 @@ public class RichMessageLayout {
                 if (item instanceof TLGen_PageListItem_pageListItemText) {
                     final TLGen_PageListItem_pageListItemText itemText = (TLGen_PageListItem_pageListItemText) item;
 
-                    final RichBlock block = new RichTextBlock(this, new TLGen_Rect(listPadding), maxWidth, formatText(itemText.text, textFlags));
+                    final RichBlock block = new RichTextBlock(this, new Rect(listPadding), maxWidth, formatText(itemText.text, textFlags));
                     block.setListMarkerWidth(maxNumWidth);
                     if (itemText.checkbox) {
                         block.setCheckbox(itemText.checked, itemText);
@@ -1025,7 +1025,7 @@ public class RichMessageLayout {
                     boolean gotFirstBlock = false;
                     final int itemStart = blocks.size();
                     for (int j = 0; j < itemBlocks.blocks.size(); ++j) {
-                        final RichBlock block = emitBlock(itemBlocks.blocks.get(j), level, new TLGen_Rect(listPadding), textFlags, previousBlockIsParagraph(itemBlocks.blocks, j));
+                        final RichBlock block = emitBlock(itemBlocks.blocks.get(j), level, new Rect(listPadding), textFlags, previousBlockIsParagraph(itemBlocks.blocks, j));
                         if (block != null && !gotFirstBlock) {
                             block.setListMarkerWidth(maxNumWidth);
                             if (itemBlocks.checkbox) {
@@ -1056,7 +1056,7 @@ public class RichMessageLayout {
                 maxNumWidth = Math.max(maxNumWidth, (int) Math.ceil(markerMeasurePaint.measureText(marker))
                     + dp(ORDERED_LIST_MARKER_START_DP + 8) + checkboxWidth);
             }
-            final TLGen_Rect listPadding = new TLGen_Rect(padding);
+            final Rect listPadding = new Rect(padding);
             if (isRtl()) {
                 listPadding.right += maxNumWidth;
             } else {
@@ -1068,7 +1068,7 @@ public class RichMessageLayout {
                 if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) {
                     final TLGen_PageListOrderedItem_pageListOrderedItemText itemText = (TLGen_PageListOrderedItem_pageListOrderedItemText) item;
 
-                    final RichBlock block = new RichTextBlock(this, new TLGen_Rect(listPadding), maxWidth, formatText(itemText.text, textFlags));
+                    final RichBlock block = new RichTextBlock(this, new Rect(listPadding), maxWidth, formatText(itemText.text, textFlags));
                     block.setListMarkerWidth(maxNumWidth);
                     block.setNum(orderedListMarker(list, itemText, i));
                     if (itemText.checkbox) {
@@ -1083,7 +1083,7 @@ public class RichMessageLayout {
                     boolean gotFirstBlock = false;
                     final int itemStart = blocks.size();
                     for (int j = 0; j < itemBlocks.blocks.size(); ++j) {
-                        final RichBlock block = emitBlock(itemBlocks.blocks.get(j), level, new TLGen_Rect(listPadding), textFlags, previousBlockIsParagraph(itemBlocks.blocks, j));
+                        final RichBlock block = emitBlock(itemBlocks.blocks.get(j), level, new Rect(listPadding), textFlags, previousBlockIsParagraph(itemBlocks.blocks, j));
                         if (block != null && !gotFirstBlock) {
                             block.setListMarkerWidth(maxNumWidth);
                             if (itemBlocks.checkbox) {
@@ -1122,12 +1122,12 @@ public class RichMessageLayout {
                     authorStart = sb.length();
                     sb.append(author);
                 }
-                final RichTextBlockQuote collapsedBlock = new RichTextBlockQuote(this, new TLGen_Rect(padding.left + dp(12), padding.top + dp(4), padding.right + dp(20), padding.bottom + dp(4)), maxWidth, blockquote, sb);
+                final RichTextBlockQuote collapsedBlock = new RichTextBlockQuote(this, new Rect(padding.left + dp(12), padding.top + dp(4), padding.right + dp(20), padding.bottom + dp(4)), maxWidth, blockquote, sb);
                 collapsedBlock.quoteAuthorStart = authorStart;
                 collapsedBlock.setContentPadding(dp(8), dp(8));
                 block = collapsedBlock;
             } else {
-                block = new RichQuoteBlock(this, new TLGen_Rect(padding.left + dp(12), padding.top + dp(12), padding.right + dp(12), padding.bottom + dp(14)), maxWidth, text, author);
+                block = new RichQuoteBlock(this, new Rect(padding.left + dp(12), padding.top + dp(12), padding.right + dp(12), padding.bottom + dp(14)), maxWidth, text, author);
             }
             block.accessibilityLabelResId = R.string.ArticleQuote;
             blocks.add(block);
@@ -1148,14 +1148,14 @@ public class RichMessageLayout {
             for (int i = 0; i < quote.blocks.size(); ++i) {
                 final boolean first = i == 0;
                 final boolean last = i == quote.blocks.size() - 1;
-                emitBlock(quote.blocks.get(i), level, new TLGen_Rect(padding.left + dp(12), padding.top + (first ? dp(4) : 0), padding.right + dp(12), padding.bottom + (last && !hasCaption ? dp(4) : 0)), setBlockFlags(textFlags, TEXT_FLAG_BLOCK_QUOTE), previousBlockIsParagraph(quote.blocks, i));
+                emitBlock(quote.blocks.get(i), level, new Rect(padding.left + dp(12), padding.top + (first ? dp(4) : 0), padding.right + dp(12), padding.bottom + (last && !hasCaption ? dp(4) : 0)), setBlockFlags(textFlags, TEXT_FLAG_BLOCK_QUOTE), previousBlockIsParagraph(quote.blocks, i));
             }
             if (blocks.size() > startIndex) {
                 blocks.get(startIndex).accessibilityParentLabelResId = R.string.ArticleQuote;
             }
             if (hasCaption) {
                 final CharSequence caption = formatText(quote.caption, setBlockFlags(textFlags, TEXT_FLAG_BLOCK_QUOTE_CAPTION));
-                final RichTextBlock captionBlock = new RichTextBlock(this, new TLGen_Rect(padding.left + dp(12), padding.top, padding.right + dp(12), padding.bottom + dp(6)), maxWidth, new SpannableStringBuilder(caption));
+                final RichTextBlock captionBlock = new RichTextBlock(this, new Rect(padding.left + dp(12), padding.top, padding.right + dp(12), padding.bottom + dp(6)), maxWidth, new SpannableStringBuilder(caption));
                 captionBlock.quoteAuthorStart = 0;
                 captionBlock.setContentPadding(dp(2), 0);
                 blocks.add(captionBlock);
@@ -1171,7 +1171,7 @@ public class RichMessageLayout {
             if (pullquote.caption != null && !TextUtils.isEmpty(getString(pullquote.caption))) {
                 author = formatText(pullquote.caption, setBlockFlags(textFlags, TEXT_FLAG_BLOCK_QUOTE_CAPTION));
             }
-            final RichPullquoteBlock block = new RichPullquoteBlock(this, new TLGen_Rect(padding.left + dp(30), padding.top + dp(16), padding.right + dp(30), padding.bottom + dp(16)), maxWidth, text, author);
+            final RichPullquoteBlock block = new RichPullquoteBlock(this, new Rect(padding.left + dp(30), padding.top + dp(16), padding.right + dp(30), padding.bottom + dp(16)), maxWidth, text, author);
             block.accessibilityLabelResId = R.string.ArticlePullquote;
             blocks.add(block);
 
@@ -1285,7 +1285,7 @@ public class RichMessageLayout {
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockUnsupported) {
             final int o = BitwiseUtils.hasFlag(textFlags, TEXT_FLAG_BLOCK_QUOTE) ? dp(6) : level > 0 ? dp(4) : 0;
-            final RichUnsupportedBlock block = new RichUnsupportedBlock(this, new TLGen_Rect(
+            final RichUnsupportedBlock block = new RichUnsupportedBlock(this, new Rect(
                 padding.left + o - dp(7), Math.max(dp(14), padding.top),
                 padding.right + o - dp(7), Math.max(dp(14), padding.bottom)
             ), maxWidth, blocks.size(), level);
@@ -1303,7 +1303,7 @@ public class RichMessageLayout {
             for (int i = 0; i < details.blocks.size(); ++i) {
                 emitBlock(details.blocks.get(i), level + 1, padding, textFlags, previousBlockIsParagraph(details.blocks, i));
             }
-            blocks.add(new RichDetailsEndBlock(this, new TLGen_Rect(padding.left, 0, padding.right, 0), maxWidth));
+            blocks.add(new RichDetailsEndBlock(this, new Rect(padding.left, 0, padding.right, 0), maxWidth));
             for (int i = childStart; i < blocks.size(); ++i) {
                 final RichBlock child = blocks.get(i);
                 if (child.parentDetails == null) child.parentDetails = header;
@@ -3428,7 +3428,7 @@ public class RichMessageLayout {
 
         public RichTextBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             CharSequence text
         ) {
             this(root, padding, maxWidth, text, Layout.Alignment.ALIGN_NORMAL);
@@ -3436,7 +3436,7 @@ public class RichMessageLayout {
 
         public RichTextBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             CharSequence text, Layout.Alignment alignment
         ) {
             super(root, padding, maxWidth);
@@ -3589,7 +3589,7 @@ public class RichMessageLayout {
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF plateRect = new RectF();
 
-        public RichCrashStubBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth) {
+        public RichCrashStubBlock(RichMessageLayout root, Rect padding, int maxWidth) {
             super(root, padding, maxWidth);
             this.plateWidth = this.maxWidth;
 
@@ -3676,7 +3676,7 @@ public class RichMessageLayout {
 
         public RichTextWithAuthorBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             CharSequence text,
             CharSequence author,
             Layout.Alignment alignment
@@ -3819,13 +3819,13 @@ public class RichMessageLayout {
     }
 
     public static class RichPullquoteBlock extends RichTextWithAuthorBlock {
-        public RichPullquoteBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, CharSequence text, CharSequence author) {
+        public RichPullquoteBlock(RichMessageLayout root, Rect padding, int maxWidth, CharSequence text, CharSequence author) {
             super(root, padding, maxWidth, text, author, Layout.Alignment.ALIGN_CENTER);
         }
     }
 
     public static class RichQuoteBlock extends RichTextWithAuthorBlock {
-        public RichQuoteBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, CharSequence text, CharSequence author) {
+        public RichQuoteBlock(RichMessageLayout root, Rect padding, int maxWidth, CharSequence text, CharSequence author) {
             super(root, padding, maxWidth, text, author, Layout.Alignment.ALIGN_NORMAL);
         }
     }
@@ -3834,7 +3834,7 @@ public class RichMessageLayout {
         public final TL_iv.pageBlockBlockquote block;
         private GradientClip clip;
 
-        public RichTextBlockQuote(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockBlockquote block, CharSequence text) {
+        public RichTextBlockQuote(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockBlockquote block, CharSequence text) {
             super(root, padding, maxWidth, text);
             this.block = block;
             quoteArrow = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.arrow_more).mutate();
@@ -3999,7 +3999,7 @@ public class RichMessageLayout {
 
         public RichCaptionBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             CharSequence captionText,
             CharSequence creditText
         ) {
@@ -4157,7 +4157,7 @@ public class RichMessageLayout {
         }
 
         @Override
-        protected void getBlockAccessibilityElementBounds(int element, TLGen_Rect out) {
+        protected void getBlockAccessibilityElementBounds(int element, Rect out) {
             final int top = (int) currY + padding.top;
             out.set(padding.left - root.padLeft, top, root.getMinWidth() + root.padRight - padding.right, top + getContentHeight());
         }
@@ -4187,7 +4187,7 @@ public class RichMessageLayout {
 
         public RichDetailsBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockDetails block,
             CharSequence title
         ) {
@@ -4359,7 +4359,7 @@ public class RichMessageLayout {
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        public RichDetailsEndBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth) {
+        public RichDetailsEndBlock(RichMessageLayout root, Rect padding, int maxWidth) {
             super(root, padding, maxWidth);
         }
 
@@ -4464,7 +4464,7 @@ public class RichMessageLayout {
 
         public RichTableBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockTable block
         ) {
             super(root, padding, maxWidth);
@@ -5024,7 +5024,7 @@ public class RichMessageLayout {
 
         public final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        public RichDividerBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth) {
+        public RichDividerBlock(RichMessageLayout root, Rect padding, int maxWidth) {
             super(root, padding, maxWidth);
         }
 
@@ -5060,7 +5060,7 @@ public class RichMessageLayout {
         public TornEdge.Params tornParams;
         public Bitmap tornBitmap;
 
-        public RichUnsupportedBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, int index, int level) {
+        public RichUnsupportedBlock(RichMessageLayout root, Rect padding, int maxWidth, int index, int level) {
             super(root, padding, maxWidth);
             this.index = index;
             this.level = level;
@@ -5150,7 +5150,7 @@ public class RichMessageLayout {
         private final Align align;
         private int layoutWidth = -1;
 
-        public RichButtonRowBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockButtonRow pageBlockButtonRow) {
+        public RichButtonRowBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockButtonRow pageBlockButtonRow) {
             super(root, padding, maxWidth);
             buttons = new RichButton[pageBlockButtonRow.buttons.size()];
             for (int a = 0, N = pageBlockButtonRow.buttons.size(); a < N; a++) {
@@ -6178,7 +6178,7 @@ public class RichMessageLayout {
 
         public RichPreformattedBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockPreformatted block,
             RichPreformattedBlock prevBlock
         ) {
@@ -6599,7 +6599,7 @@ public class RichMessageLayout {
 
         public RichMathBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockMath block
         ) {
             super(root, padding, maxWidth);
@@ -6778,7 +6778,7 @@ public class RichMessageLayout {
 
         public RichThinkingBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             CharSequence text
         ) {
             super(root, padding, maxWidth);
@@ -7007,7 +7007,7 @@ public class RichMessageLayout {
         private static Paint mediaBgPaint;
         private static ColorMatrixColorFilter fancyBlurFilter;
 
-        public RichMediaBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, boolean first) {
+        public RichMediaBlock(RichMessageLayout root, Rect padding, int maxWidth, boolean first) {
             super(root, padding, maxWidth);
             this.first = first;
             observerTag = DownloadController.getInstance(root.currentAccount).generateObserverTag();
@@ -7260,7 +7260,7 @@ public class RichMessageLayout {
         }
 
         @Override
-        protected void getBlockAccessibilityElementBounds(int element, TLGen_Rect out) {
+        protected void getBlockAccessibilityElementBounds(int element, Rect out) {
             final int left = padding.left + getImageLeft();
             final int top = (int) currY + padding.top;
             out.set(left, top, left + imgWidth, top + imgHeight);
@@ -7425,7 +7425,7 @@ public class RichMessageLayout {
 
         public RichPhotoBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockPhoto block,
             boolean first
         ) {
@@ -7515,7 +7515,7 @@ public class RichMessageLayout {
 
         public RichVideoBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockVideo block,
             boolean first
         ) {
@@ -7645,7 +7645,7 @@ public class RichMessageLayout {
 
         public RichMapBlock(
             RichMessageLayout root,
-            TLGen_Rect padding, int maxWidth,
+            Rect padding, int maxWidth,
             TL_iv.pageBlockMap block
         ) {
             super(root, padding, maxWidth);
@@ -7836,7 +7836,7 @@ public class RichMessageLayout {
         private boolean optionsPressed;
         private final int observerTag;
 
-        public RichAudioBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockAudio block) {
+        public RichAudioBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockAudio block) {
             super(root, padding, maxWidth);
             this.block = block;
             this.currentMessageObject = root.audioBlocks.get(block);
@@ -8314,7 +8314,7 @@ public class RichMessageLayout {
 
         private static final int MIN_WIDTH_DP = 220;
 
-        public RichDocumentBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockDocument block) {
+        public RichDocumentBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockDocument block) {
             super(root, padding, maxWidth);
             this.block = block;
             this.document = root.getDocument(block.document_id);
@@ -8991,7 +8991,7 @@ public class RichMessageLayout {
         private MediaCell pressedCell;
         private static Paint mediaBgPaint;
 
-        public RichCollageBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockCollage block, boolean first) {
+        public RichCollageBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockCollage block, boolean first) {
             super(root, padding, maxWidth);
             this.block = block;
             this.first = first;
@@ -9184,7 +9184,7 @@ public class RichMessageLayout {
         }
 
         @Override
-        protected void getBlockAccessibilityElementBounds(int element, TLGen_Rect out) {
+        protected void getBlockAccessibilityElementBounds(int element, Rect out) {
             if (element < 0 || element >= cells.size()) return;
             final MediaCell cell = cells.get(element);
             final int left = padding.left + cell.x;
@@ -9221,7 +9221,7 @@ public class RichMessageLayout {
         private static Paint slideDotPaint;
         private static Paint mediaBgPaint;
 
-        public RichSlideshowBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth, TL_iv.pageBlockSlideshow block, boolean first) {
+        public RichSlideshowBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockSlideshow block, boolean first) {
             super(root, padding, maxWidth);
             this.block = block;
             this.first = first;
@@ -9370,7 +9370,7 @@ public class RichMessageLayout {
         }
 
         @Override
-        protected void getBlockAccessibilityElementBounds(int element, TLGen_Rect out) {
+        protected void getBlockAccessibilityElementBounds(int element, Rect out) {
             final int left = padding.left;
             final int top = (int) currY + padding.top;
             out.set(left, top, left + slideWidth, top + slideHeight);
@@ -9747,7 +9747,7 @@ public class RichMessageLayout {
     public static abstract class RichBlock implements MultiLayoutTypingAnimator.Block {
 
         public final RichMessageLayout root;
-        public final TLGen_Rect padding;
+        public final Rect padding;
         public final int maxWidth;
 
         private StaticLayout numLayout;
@@ -9799,9 +9799,9 @@ public class RichMessageLayout {
         public boolean currVisible = true;
         public boolean prevVisible = true;
 
-        public RichBlock(RichMessageLayout root, TLGen_Rect padding, int maxWidth) {
+        public RichBlock(RichMessageLayout root, Rect padding, int maxWidth) {
             this.root = root;
-            this.padding = new TLGen_Rect(padding);
+            this.padding = new Rect(padding);
             this.maxWidth = maxWidth - padding.left - padding.right;
         }
 
@@ -9925,7 +9925,7 @@ public class RichMessageLayout {
             return false;
         }
 
-        public final void getAccessibilityElementBounds(int element, TLGen_Rect out) {
+        public final void getAccessibilityElementBounds(int element, Rect out) {
             if (checkbox != null && element == 0) {
                 out.set(padding.left, (int) currY, padding.left + maxWidth, (int) (currY + getHeight()));
             } else {
@@ -9937,7 +9937,7 @@ public class RichMessageLayout {
             out.right = Math.max(out.left, Math.min(out.right, bubbleRight));
         }
 
-        protected void getBlockAccessibilityElementBounds(int element, TLGen_Rect out) {
+        protected void getBlockAccessibilityElementBounds(int element, Rect out) {
             out.set(padding.left, (int) currY, padding.left + maxWidth, (int) (currY + getHeight()));
         }
 

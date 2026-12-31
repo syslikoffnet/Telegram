@@ -684,7 +684,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         ScrollView scrollView = new ScrollView(context) {
             @Override
-            public boolean requestChildRectangleOnScreen(View child, TLGen_Rect rectangle, boolean immediate) {
+            public boolean requestChildRectangleOnScreen(View child, Rect rectangle, boolean immediate) {
                 if (currentViewNum == VIEW_CODE_MESSAGE || currentViewNum == VIEW_CODE_SMS || currentViewNum == VIEW_CODE_CALL) {
                     rectangle.bottom += AndroidUtilities.dp(40);
                 }
@@ -2621,7 +2621,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             codeField = new AnimatedPhoneNumberEditText(context) {
                 @Override
-                protected void onFocusChanged(boolean focused, int direction, TLGen_Rect previouslyFocusedRect) {
+                protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
                     super.onFocusChanged(focused, direction, previouslyFocusedRect);
                     phoneOutlineView.animateSelection(focused || phoneField.isFocused() ? 1f : 0f);
 
@@ -2805,7 +2805,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
 
                 @Override
-                protected void onFocusChanged(boolean focused, int direction, TLGen_Rect previouslyFocusedRect) {
+                protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
                     super.onFocusChanged(focused, direction, previouslyFocusedRect);
                     phoneOutlineView.animateSelection(focused || codeField.isFocused() ? 1f : 0f);
 

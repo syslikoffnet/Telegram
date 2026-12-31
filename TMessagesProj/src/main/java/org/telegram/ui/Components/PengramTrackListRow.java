@@ -335,7 +335,7 @@ public class PengramTrackListRow extends FrameLayout {
 
             @Override
             public void draw(Canvas canvas) {
-                final TLGen_Rect b = getBounds();
+                final Rect b = getBounds();
                 if (b.width() <= 0 || b.height() <= 0) {
                     return;
                 }

@@ -720,7 +720,7 @@ public class BotDownloads {
 
             @Override
             public void draw(@NonNull Canvas canvas) {
-                final TLGen_Rect bounds = getBounds();
+                final Rect bounds = getBounds();
                 final int cx = bounds.centerX(), cy = bounds.centerY();
 
                 final float done = this.animatedDone.set(this.done);

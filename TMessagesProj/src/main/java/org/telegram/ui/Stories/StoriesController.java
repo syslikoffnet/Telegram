@@ -4945,6 +4945,35 @@ public class StoriesController {
     }
 
 
+    public static class StoryAlbum {
+        public int album_id;
+        public String title;
+        public TLRPC.Photo icon_photo;
+        public TLRPC.Document icon_video;
+
+        private StoryAlbum() {}
+
+        public TLGen_StoryAlbum toTl() {
+            TLGen_StoryAlbum a = new TLGen_StoryAlbum();
+            a.album_id = album_id;
+            a.title = title;
+            a.icon_photo = icon_photo;
+            a.icon_video = icon_video;
+
+            return a;
+        }
+
+        public static StoryAlbum from(TLGen_StoryAlbum album) {
+            StoryAlbum a = new StoryAlbum();
+            a.album_id = album.album_id;
+            a.title = album.title;
+            a.icon_photo = album.icon_photo;
+            a.icon_video = album.icon_video;
+            return a;
+        }
+    }
+
+
     public class StoriesCollections {
 
         public final int currentAccount;

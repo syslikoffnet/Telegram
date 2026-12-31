@@ -1534,7 +1534,7 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
         public final Bitmap b;
         private int bPaintColor;
         public final Paint bPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        public final TLGen_Rect rect = new TLGen_Rect();
+        public final Rect rect = new Rect();
 
         private float speed = 1f;
         private float lifetime = 1f;
@@ -1593,7 +1593,7 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
             removeParticlesOutside();
         }
 
-        public void setBounds(TLGen_Rect bounds) {
+        public void setBounds(Rect bounds) {
             this.bounds.set(bounds);
             removeParticlesOutside();
         }

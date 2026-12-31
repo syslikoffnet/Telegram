@@ -228,7 +228,7 @@ public class StoryPrivacySelector extends View {
         private final float layoutWidth, layoutLeft;
 
         private final Drawable closeDrawable;
-        private final TLGen_Rect clickCloseRect = new TLGen_Rect();
+        private final Rect clickCloseRect = new Rect();
         private final ButtonBounce closeBounce = new ButtonBounce(this);
 
         private final Path path = new Path();

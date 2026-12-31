@@ -417,7 +417,7 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
         private final boolean invalidateInParent;
         public Layout layout;
         public AnimatedEmojiSpan span;
-        public TLGen_Rect drawableBounds;
+        public Rect drawableBounds;
         @Nullable
         public AnimatedEmojiDrawable drawable;
         public Drawable thumbDrawable;
@@ -580,7 +580,7 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
                             }
                         }
                         holder.insideSpoiler = isInsideSpoiler(textLayout, spanned.getSpanStart(span), spanned.getSpanEnd(span));
-                        holder.drawableBounds = new TLGen_Rect();
+                        holder.drawableBounds = new Rect();
                         holder.span = span;
                         prev.add(textLayout, holder);
                     } else {

@@ -270,7 +270,7 @@ public class PaintView extends SizeNotifierFrameLayoutPhoto implements IPhotoPai
 
     private ActionBarPopupWindow popupWindow;
     private PopupWindowLayout popupLayout;
-    private TLGen_Rect popupRect;
+    private Rect popupRect;
 
     private Runnable onDoneButtonClickedListener;
     private Runnable onCancelButtonClickedListener;
@@ -1130,7 +1130,7 @@ public class PaintView extends SizeNotifierFrameLayoutPhoto implements IPhotoPai
         updateColors();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            setSystemGestureExclusionRects(Arrays.asList(new TLGen_Rect(0, (int) (AndroidUtilities.displaySize.y * .35f), dp(100), (int) (AndroidUtilities.displaySize.y * .65))));
+            setSystemGestureExclusionRects(Arrays.asList(new Rect(0, (int) (AndroidUtilities.displaySize.y * .35f), dp(100), (int) (AndroidUtilities.displaySize.y * .65))));
         }
 
         keyboardNotifier = new KeyboardNotifier(parent, keyboardHeight -> {
@@ -3368,7 +3368,7 @@ public class PaintView extends SizeNotifierFrameLayoutPhoto implements IPhotoPai
                             c.scale(v.getScaleX(), v.getScaleY());
                             v.draw(c);
                             currentCanvas.scale(1f / v.getScaleX(), 1f / v.getScaleY());
-                            currentCanvas.drawBitmap(b, null, new TLGen_Rect(0, 0, w, h), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                            currentCanvas.drawBitmap(b, null, new Rect(0, 0, w, h), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                             try {
                                 c.setBitmap(null);
                             } catch (Exception e) {

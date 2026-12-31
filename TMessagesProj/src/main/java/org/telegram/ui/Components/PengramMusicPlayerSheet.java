@@ -1414,7 +1414,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint overlay = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final TLGen_Rect crop = new TLGen_Rect();
+        private final Rect crop = new Rect();
         private Bitmap blurred;
         private Bitmap unblurred;
         private Bitmap prevBlurred;

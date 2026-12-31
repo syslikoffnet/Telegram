@@ -284,7 +284,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
      * faded or translated as a view: each fade's place and alpha are its drawable's (see applySheetMetrics).
      */
     private View fadeHost;
-    private final TLGen_Rect fadeBounds = new TLGen_Rect();
+    private final Rect fadeBounds = new Rect();
     /** The top fades of the layouts with their own panels over the list (LayoutTopFadeView). */
     private final ArrayList<GlassFadeBlurredDrawable> layoutTopFades = new ArrayList<>();
 
@@ -1686,7 +1686,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
     private ArrayList<android.graphics.Rect> exclusionRects = new ArrayList<>();
-    private android.graphics.Rect exclustionRect = new TLGen_Rect();
+    private android.graphics.Rect exclustionRect = new Rect();
 
     public ChatAttachAlert(Context context, final BaseFragment parentFragment, boolean forceDarkTheme, boolean showingFromDialog) {
         this(context, parentFragment, forceDarkTheme, showingFromDialog, true, null);
@@ -5436,7 +5436,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             // a field of the layout (the poll's options, a search) is brought above the keyboard
             final View focus = currentAttachLayout.findFocus();
             if (focus instanceof android.widget.EditText) {
-                focus.requestRectangleOnScreen(new TLGen_Rect(0, 0, focus.getWidth(), focus.getHeight()), false);
+                focus.requestRectangleOnScreen(new Rect(0, 0, focus.getWidth(), focus.getHeight()), false);
             }
         }
     }
@@ -5833,7 +5833,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     /** The host fragment's view: on a large screen with panes the chat's pane, the sheet stays over it. */
     @Override
-    protected boolean getSheetAnchor(@NonNull TLGen_Rect out) {
+    protected boolean getSheetAnchor(@NonNull Rect out) {
         final View host = baseFragment != null ? baseFragment.getFragmentView() : null;
         if (host == null || !host.isAttachedToWindow() || host.getWidth() <= 0) {
             return false;
@@ -9318,7 +9318,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
             final int bottom = Math.min(getHeight(), (int) Math.ceil(glassBottom.get() + dp(5.33f)));
-            final TLGen_Rect bounds = drawable.getBounds();
+            final Rect bounds = drawable.getBounds();
             if (bounds.right != getWidth() || bounds.bottom != bottom || bounds.left != 0 || bounds.top != 0) {
                 drawable.setBounds(0, 0, getWidth(), bottom);
             }

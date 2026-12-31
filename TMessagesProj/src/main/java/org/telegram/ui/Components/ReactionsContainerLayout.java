@@ -192,7 +192,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
 
     private ReactionsContainerDelegate delegate;
 
-    private TLGen_Rect shadowPad = new TLGen_Rect();
+    private Rect shadowPad = new Rect();
     private Drawable shadow;
     private final boolean animationEnabled;
 
@@ -344,7 +344,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         };
         recyclerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 super.getItemOffsets(outRect, view, parent, state);
                 if (!showCustomEmojiReaction()) {
                     int position = parent.getChildAdapterPosition(view);
@@ -405,7 +405,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         });
         recyclerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 int i = parent.getChildAdapterPosition(view);
                 if (i == 0)
                     outRect.left = dp(8);
@@ -1930,7 +1930,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                 }
 
                 @Override
-                public void invalidate(TLGen_Rect dirty) {
+                public void invalidate(Rect dirty) {
                     if (HwEmojis.grabIfWeakDevice(this, ReactionsContainerLayout.this)) {
                         return;
                     }

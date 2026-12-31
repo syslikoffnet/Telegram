@@ -3364,13 +3364,13 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         notifyEvent(requestContext, eventSuccess, obj("req_id", req_id));
     }
 
-    private final TLGen_Rect lastInsets = new TLGen_Rect(0, 0, 0, 0);
+    private final Rect lastInsets = new Rect(0, 0, 0, 0);
     private int lastInsetsTopMargin = 0;
-    public void reportSafeInsets(TLGen_Rect insets, int topContentMargin) {
+    public void reportSafeInsets(Rect insets, int topContentMargin) {
         reportSafeInsets(insets, false);
         reportSafeContentInsets(topContentMargin, false);
     }
-    private void reportSafeInsets(TLGen_Rect insets, boolean force) {
+    private void reportSafeInsets(Rect insets, boolean force) {
         if (insets == null || !force && lastInsets.equals(insets))
             return;
         notifyEvent("safe_area_changed", obj(

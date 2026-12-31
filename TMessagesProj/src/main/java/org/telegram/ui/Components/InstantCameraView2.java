@@ -1041,7 +1041,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         return super.dispatchTouchEvent(event);
     }
 
-    private final TLGen_Rect shapeHit = new TLGen_Rect();
+    private final Rect shapeHit = new Rect();
 
     private static boolean hitsChild(ViewGroup g, float x, float y) {
         if (g == null || g.getVisibility() != VISIBLE || g.getAlpha() <= 0.01f) return false;
@@ -2588,7 +2588,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             // the yellow glass, then the bolt over it in dark (the foreground covers the image)
             if (Build.VERSION.SDK_INT >= 23) flashButton.setForeground(new Drawable() {
                 private final PorterDuffColorFilter boltFilter = new PorterDuffColorFilter(0xFF2A2A2A, PorterDuff.Mode.SRC_IN);
-                private final TLGen_Rect oldBounds = new TLGen_Rect();
+                private final Rect oldBounds = new Rect();
 
                 @Override
                 public void draw(@NonNull Canvas canvas) {

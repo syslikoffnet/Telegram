@@ -153,7 +153,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     private MessageObject editingMessageObject;
     private ChatInputViewsContainer animateInputView;
     private ChatActivityEnterView animateEnterView;
-    private final TLGen_Rect tempRect = new TLGen_Rect();
+    private final Rect tempRect = new Rect();
     private BlurredBackgroundDrawable animateInputBackground;
     private RectF animateFromRect;
     private boolean animatingOpen;
@@ -1158,7 +1158,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             if (dragging <= 0) return;
             paint.setAlpha((int) (alpha * dragging));
             paint.setShadowLayer(dragging * dp(12), 0, dp(3), Theme.multAlpha(0x30000000, dragging));
-            final TLGen_Rect bounds = getBounds();
+            final Rect bounds = getBounds();
             final float horizPadding = dp(8) * dragging;
             final float vertPadding = dp(0) * dragging;
             final float radius = dp(12) * dragging;
@@ -1591,7 +1591,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            final TLGen_Rect bounds = getBounds();
+            final Rect bounds = getBounds();
             final int cx = bounds.centerX(), cy = bounds.centerY();
             icon.setBounds(
                 cx - icon.getIntrinsicWidth() / 2,
@@ -1674,7 +1674,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         }
 
         @Override
-        protected void onBoundsChange(TLGen_Rect bounds) {
+        protected void onBoundsChange(Rect bounds) {
             inner.setBounds(bounds);
             pathDirty = true;
         }

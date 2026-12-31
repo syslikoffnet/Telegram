@@ -1021,7 +1021,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private boolean pipAvailable;
 
-    private final TLGen_Rect insets = new TLGen_Rect();
+    private final Rect insets = new Rect();
     private boolean padImageForHorizontalInsets;
 
     public boolean doneButtonPressed;
@@ -2126,7 +2126,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         boolean isHardwarePlayer(int index);
     }
 
-    private TLGen_Rect hitRect = new TLGen_Rect();
+    private Rect hitRect = new Rect();
 
     private final static int gallery_menu_quality = 1;
     private final static int gallery_menu_save = 2;
@@ -2347,7 +2347,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 if (!visibleRect.isEmpty()) {
                     visibleRect.inset(dp(1f), dp(1f));
 
-                    final TLGen_Rect boundsRect = getBounds();
+                    final Rect boundsRect = getBounds();
                     final float width = boundsRect.right;
                     final float height = boundsRect.bottom;
 
@@ -3411,7 +3411,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             updateExclusionRects();
         }
 
-        private ArrayList<TLGen_Rect> exclusionRects;
+        private ArrayList<Rect> exclusionRects;
 
         public void updateExclusionRects() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -3424,8 +3424,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 //                    exclusionRects.add(new Rect(0, 0, AndroidUtilities.dp(50), h));
 //                    exclusionRects.add(new Rect(0, 0, w, AndroidUtilities.dp(100)));
 //                    exclusionRects.add(new Rect(w - AndroidUtilities.dp(50), 0, w, h));
-                    exclusionRects.add(new TLGen_Rect(0, (h - dp(200)) / 2, dp(100), (h + dp(200)) / 2));
-                    exclusionRects.add(new TLGen_Rect(w - dp(100), (h - dp(200)) / 2, w, (h + dp(200)) / 2));
+                    exclusionRects.add(new Rect(0, (h - dp(200)) / 2, dp(100), (h + dp(200)) / 2));
+                    exclusionRects.add(new Rect(w - dp(100), (h - dp(200)) / 2, w, (h + dp(200)) / 2));
                 }
                 setSystemGestureExclusionRects(exclusionRects);
                 invalidate();
@@ -4905,7 +4905,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         windowView.addView(containerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         ViewCompat.setOnApplyWindowInsetsListener(containerView, (v, newInsetsCompat) -> {
-            final TLGen_Rect oldInsets = new TLGen_Rect(insets);
+            final Rect oldInsets = new Rect(insets);
             final Insets r = AndroidUtilities.getDefaultWindowInsets(newInsetsCompat, false);
             // don't reserve space for a navigation bar hidden in fullscreen, so landscape video can use it
             final int bottom = newInsetsCompat.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()).bottom;
@@ -11223,7 +11223,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             Bitmap dst = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(dst);
-            TLGen_Rect dstRect = new TLGen_Rect(0, 0, w, h);
+            Rect dstRect = new Rect(0, 0, w, h);
             if (reverse) {
                 canvas.drawBitmap(bitmap, null, dstRect, bitmapPaint);
                 canvas.drawBitmap(thumb, null, dstRect, bitmapPaint);
@@ -18221,7 +18221,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         photoViewerWebView = new PhotoViewerWebView(this, parentActivity, pipItem) {
 
-            TLGen_Rect rect = new TLGen_Rect();
+            Rect rect = new Rect();
 
             @Override
             protected void drawBlackBackground(Canvas canvas, int w, int h) {
@@ -24026,7 +24026,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
 
         @Override
-        public void getPrimaryVideoRect(@NonNull TLGen_Rect outScreenRect) {
+        public void getPrimaryVideoRect(@NonNull Rect outScreenRect) {
             if (!pipVideoRectValid || containerView == null || !containerView.isAttachedToWindow()) {
                 outScreenRect.setEmpty();
                 return;

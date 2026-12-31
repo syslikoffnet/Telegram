@@ -346,7 +346,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
         listView.setLayoutManager(gridLayoutManager = new GridLayoutManager(context, 8));
         listView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 if (view instanceof SeparatorView) {
                     outRect.left = -listView.getPaddingLeft();
                     outRect.right = -listView.getPaddingRight();

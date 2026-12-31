@@ -2322,7 +2322,7 @@ public class ContentPreviewViewer {
         listView.setLayoutManager(new LinearLayoutManager(parentActivity));
         listView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
-            public void getItemOffsets(@NonNull TLGen_Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 int p = parent.getChildAdapterPosition(view);
                 if (p == stickerSetCoveredList.size() - 1) {
                     outRect.bottom = AndroidUtilities.dp(4);

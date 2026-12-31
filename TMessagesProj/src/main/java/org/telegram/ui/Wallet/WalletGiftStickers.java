@@ -1878,7 +1878,7 @@ final class WalletGiftStickers extends View {
         return best;
     }
 
-    private final TLGen_Rect visible = new TLGen_Rect();
+    private final Rect visible = new Rect();
 
     private boolean fullyShown(WalletGiftCell c) {
         return c.isShown() && c.getGlobalVisibleRect(visible) && visible.width() >= c.getWidth() - 1 && visible.height() >= c.getHeight() - 1;

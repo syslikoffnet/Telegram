@@ -328,7 +328,7 @@ public class AndroidUtilities {
     private static int altFocusableClassGuid = 0;
 
     public static final RectF rectTmp = new RectF();
-    public static final TLGen_Rect rectTmp2 = new TLGen_Rect();
+    public static final Rect rectTmp2 = new Rect();
     public static final int[] pointTmp2 = new int[2];
 
     public static Pattern WEB_URL = null;
@@ -5322,7 +5322,7 @@ public class AndroidUtilities {
         return lerp(ab[0], ab[1], f);
     }
 
-    public static void lerp(TLGen_Rect a, RectF b, float f, RectF to) {
+    public static void lerp(Rect a, RectF b, float f, RectF to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5333,7 +5333,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void lerp(RectF a, TLGen_Rect b, float f, RectF to) {
+    public static void lerp(RectF a, Rect b, float f, RectF to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5355,7 +5355,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void lerp(TLGen_Rect a, TLGen_Rect b, float f, TLGen_Rect to) {
+    public static void lerp(Rect a, Rect b, float f, Rect to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5375,7 +5375,7 @@ public class AndroidUtilities {
         to.set(cx - hw, cy - hh, cx + hw, cy + hh);
     }
 
-    public static void lerpCentered(TLGen_Rect a, TLGen_Rect b, float f, TLGen_Rect to) {
+    public static void lerpCentered(Rect a, Rect b, float f, Rect to) {
         if (to == null) return;
         final float cx = lerp(a.centerX(), b.centerX(), f);
         final float cy = lerp(a.centerY(), b.centerY(), f);

@@ -3653,7 +3653,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
     private void createMentionsContainer() {
         mentionContainer = new MentionsContainerView(getContext(), dialogId, 0, storyViewer.fragment, resourcesProvider) {
             @Override
-            public void drawRoundRect(Canvas canvas, TLGen_Rect rect, float radius) {
+            public void drawRoundRect(Canvas canvas, Rect rect, float radius) {
                 bitmapShaderTools.setBounds(getX(), -getY(), getX() + getMeasuredWidth(), -getY() + getMeasuredHeight());
                 AndroidUtilities.rectTmp.set(rect);
                 AndroidUtilities.rectTmp.offset(0, 0);

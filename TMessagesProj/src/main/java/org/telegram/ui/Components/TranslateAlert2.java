@@ -218,7 +218,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             }
 
             @Override
-            protected boolean onRequestFocusInDescendants(int direction, TLGen_Rect previouslyFocusedRect) {
+            protected boolean onRequestFocusInDescendants(int direction, Rect previouslyFocusedRect) {
                 return true;
             }
 

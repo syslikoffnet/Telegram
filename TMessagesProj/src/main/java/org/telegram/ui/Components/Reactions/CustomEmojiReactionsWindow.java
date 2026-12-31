@@ -136,7 +136,7 @@ public class CustomEmojiReactionsWindow {
             }
 
             @Override
-            protected boolean fitSystemWindows(TLGen_Rect insets) {
+            protected boolean fitSystemWindows(Rect insets) {
                 if (keyboardHeight != insets.bottom && wasFocused) {
                     keyboardHeight = insets.bottom;
                     updateWindowPosition();
@@ -238,7 +238,7 @@ public class CustomEmojiReactionsWindow {
         };
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             selectAnimatedEmojiDialog.setOutlineProvider(new ViewOutlineProvider() {
-                final TLGen_Rect rect = new TLGen_Rect();
+                final Rect rect = new Rect();
                 final RectF rectTmp = new RectF();
                 final RectF rectF = new RectF();
 
@@ -799,7 +799,7 @@ public class CustomEmojiReactionsWindow {
         }
 
         Drawable shadow;
-        TLGen_Rect shadowPad = new TLGen_Rect();
+        Rect shadowPad = new Rect();
         Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         int[] radiusTmp = new int[4];
 

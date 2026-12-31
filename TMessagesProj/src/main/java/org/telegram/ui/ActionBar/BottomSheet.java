@@ -86,7 +86,7 @@ import org.telegram.utils.glass.GlassEngine;
 import java.util.ArrayList;
 import java.util.HashSet;
 
-public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSheet {
+public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     private final static boolean AVOID_SYSTEM_CUTOUT_FULLSCREEN = false;
 
     protected int currentAccount = UserConfig.selectedAccount;
@@ -143,8 +143,8 @@ public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSh
             bgPaint.setColor(0xFF000000);
         }
 
-        public final TLGen_Rect insets = new TLGen_Rect();
-        public final TLGen_Rect boundsWithInsets = new TLGen_Rect();
+        public final Rect insets = new Rect();
+        public final Rect boundsWithInsets = new Rect();
 
         public void setBackgroundInsets(int l, int t, int r, int b) {
             if (insets.left != l || insets.top != t || insets.right != r || insets.bottom != b) {
@@ -155,7 +155,7 @@ public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSh
         }
 
         @Override
-        protected void onBoundsChange(@NonNull TLGen_Rect bounds) {
+        protected void onBoundsChange(@NonNull Rect bounds) {
             super.onBoundsChange(bounds);
             boundsWithInsets.set(bounds);
             boundsWithInsets.left += Math.max(0, insets.left);
@@ -373,7 +373,7 @@ public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSh
         private boolean startedTracking = false;
         private AnimatorSet currentAnimation = null;
         private NestedScrollingParentHelper nestedScrollingParentHelper;
-        private TLGen_Rect rect = new TLGen_Rect();
+        private Rect rect = new Rect();
         private Paint backgroundPaint = new Paint();
         private boolean keyboardChanged;
 
@@ -1378,7 +1378,7 @@ public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSh
         ViewConfiguration vc = ViewConfiguration.get(context);
         touchSlop = vc.getScaledTouchSlop();
 
-        TLGen_Rect padding = new TLGen_Rect();
+        Rect padding = new Rect();
         shadowDrawable = new FilterTrackingDrawable(context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate());
         // Pengram: в Material 3 у шторок крупное скругление сверху
         if (org.telegram.messenger.PengramMD3.sheets()) {

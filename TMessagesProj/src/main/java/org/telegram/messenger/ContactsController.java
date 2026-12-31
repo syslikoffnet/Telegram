@@ -212,6 +212,37 @@ public class ContactsController extends BaseController {
         }
     }
 
+    public static class Contact {
+        public int contact_id;
+        public String key;
+        public String provider;
+        public boolean isGoodProvider;
+        public ArrayList<String> phones = new ArrayList<>(4);
+        public ArrayList<String> phoneTypes = new ArrayList<>(4);
+        public ArrayList<String> shortPhones = new ArrayList<>(4);
+        public ArrayList<Integer> phoneDeleted = new ArrayList<>(4);
+        public String first_name;
+        public String last_name;
+        public boolean namesFilled;
+        public int imported;
+        public TLGen_User user;
+
+        public String getLetter() {
+            return getLetter(first_name, last_name);
+        }
+
+        public static String getLetter(String first_name, String last_name) {
+            String key;
+            if (!TextUtils.isEmpty(first_name)) {
+                return first_name.substring(0, 1);
+            } else if (!TextUtils.isEmpty(last_name)) {
+                return last_name.substring(0, 1);
+            } else {
+                return "#";
+            }
+        }
+    }
+
     private static final String[] projectionPhones = {
             ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
             ContactsContract.CommonDataKinds.Phone.NUMBER,

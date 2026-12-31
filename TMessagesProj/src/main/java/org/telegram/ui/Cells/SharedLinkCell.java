@@ -934,7 +934,7 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
                     path.rewind();
                     if (spoilers != null) {
                         for (SpoilerEffect eff : spoilers) {
-                            TLGen_Rect b = eff.getBounds();
+                            Rect b = eff.getBounds();
                             path.addRect(b.left, b.top, b.right, b.bottom, Path.Direction.CW);
                         }
                     }

@@ -259,12 +259,12 @@ public final class PengramQuoteMaker {
                         float crop = Math.min(photo.getWidth() / (float) WIDTH, photo.getHeight() / (float) height);
                         int sourceW = Math.max(1, Math.min(photo.getWidth(), Math.round(WIDTH * crop)));
                         int sourceH = Math.max(1, Math.min(photo.getHeight(), Math.round(height * crop)));
-                        canvas.drawBitmap(photo, new TLGen_Rect((photo.getWidth() - sourceW) / 2,
+                        canvas.drawBitmap(photo, new Rect((photo.getWidth() - sourceW) / 2,
                                 (photo.getHeight() - sourceH) / 2, (photo.getWidth() + sourceW) / 2,
-                                (photo.getHeight() + sourceH) / 2), new TLGen_Rect(0, 0, WIDTH, height),
+                                (photo.getHeight() + sourceH) / 2), new Rect(0, 0, WIDTH, height),
                                 new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                     } else {
-                        TLGen_Rect old = new TLGen_Rect(drawable.getBounds());
+                        Rect old = new Rect(drawable.getBounds());
                         try {
                             drawable.setBounds(0, 0, WIDTH, height);
                             drawable.draw(canvas);
@@ -288,8 +288,8 @@ public final class PengramQuoteMaker {
         int srcX = Math.max(0, (wallpaper.getWidth() - tileW) / 2);
         for (int y = 0; y < height; y += tileH) {
             int chunk = Math.min(tileH, height - y);
-            canvas.drawBitmap(wallpaper, new TLGen_Rect(srcX, 0, srcX + tileW, chunk),
-                    new TLGen_Rect(0, y, width, y + chunk), paint);
+            canvas.drawBitmap(wallpaper, new Rect(srcX, 0, srcX + tileW, chunk),
+                    new Rect(0, y, width, y + chunk), paint);
         }
     }
 
@@ -1655,7 +1655,7 @@ public final class PengramQuoteMaker {
                                     if (position == 4 || position == 5) { x = (canvasWidth - width) / 2; top = (total - height) / 2; }
                                     paint.setAlpha(Math.round(255 * Math.max(10, Math.min(100,
                                             PengramConfig.getIntCached(KEY_WATERMARK_OPACITY, 72))) / 100f));
-                                    canvas.drawBitmap(mark, null, new TLGen_Rect(x, top, x + width, top + height), paint);
+                                    canvas.drawBitmap(mark, null, new Rect(x, top, x + width, top + height), paint);
                                     paint.setAlpha(255);
                                 } finally {
                                     mark.recycle();
@@ -1931,7 +1931,7 @@ public final class PengramQuoteMaker {
             final int side = Math.min(face.getWidth(), face.getHeight());
             final int cropX = (face.getWidth() - side) / 2;
             final int cropY = (face.getHeight() - side) / 2;
-            canvas.drawBitmap(face, new TLGen_Rect(cropX, cropY, cropX + side, cropY + side), faceRect, paint);
+            canvas.drawBitmap(face, new Rect(cropX, cropY, cropX + side, cropY + side), faceRect, paint);
             canvas.restore();
             if (face != e.avatar) face.recycle();
         } else {
@@ -2217,7 +2217,7 @@ public final class PengramQuoteMaker {
             if (ed != null && !ed.isLoaded()) ed.preload();
             final float eLeft = x + padX;
             if (ed != null && ed.isLoaded()) {
-                TLGen_Rect prevB = new TLGen_Rect(ed.getBounds());
+                Rect prevB = new Rect(ed.getBounds());
                 ed.setBounds(Math.round(eLeft), Math.round(cy - emojiSize * 0.5f),
                         Math.round(eLeft + emojiSize), Math.round(cy + emojiSize * 0.5f));
                 ed.setAlpha(255);
@@ -2421,7 +2421,7 @@ public final class PengramQuoteMaker {
                 : Math.min(dest.width() / mw, dest.height() / mh);
         float w = mw * scale, h = mh * scale;
         paint.setColor(Color.WHITE);
-        canvas.drawBitmap(media, new TLGen_Rect(0, 0, mw, mh),
+        canvas.drawBitmap(media, new Rect(0, 0, mw, mh),
                 new RectF(dest.centerX() - w / 2, dest.centerY() - h / 2,
                         dest.centerX() + w / 2, dest.centerY() + h / 2), paint);
         canvas.restore();
@@ -2549,7 +2549,7 @@ public final class PengramQuoteMaker {
             private final Path clip = new Path();
             @Override
             public void draw(Canvas canvas) {
-                TLGen_Rect b = getBounds();
+                Rect b = getBounds();
                 clip.reset();
                 clip.addRoundRect(new RectF(b), radius, radius, Path.Direction.CW);
                 canvas.save();

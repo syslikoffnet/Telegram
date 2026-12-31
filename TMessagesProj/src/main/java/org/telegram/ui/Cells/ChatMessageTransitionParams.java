@@ -122,7 +122,7 @@ public class ChatMessageTransitionParams {
     public int[] animateToRadius;
     public boolean animateRadius;
     public boolean transformGroupToSingleMessage;
-    public TLGen_Rect lastDrawingBackgroundRect = new TLGen_Rect();
+    public Rect lastDrawingBackgroundRect = new Rect();
     public boolean lastDrawingSideMenuEnabled;
     public boolean animateDrawingSideMenuEnabled;
 

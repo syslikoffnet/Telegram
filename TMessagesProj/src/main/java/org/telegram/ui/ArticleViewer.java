@@ -354,7 +354,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
     private ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout;
     private TextView deleteView;
-    private TLGen_Rect popupRect;
+    private Rect popupRect;
 
     private WebPlayerView currentPlayingVideo;
     private WebPlayerView fullscreenedVideo;
@@ -989,7 +989,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             if (Build.VERSION.SDK_INT >= 28 && parentActivity != null) {
                 DisplayCutout cutout = parentActivity.getWindow().getDecorView().getRootWindowInsets().getDisplayCutout();
                 if (cutout != null) {
-                    List<TLGen_Rect> rects = cutout.getBoundingRects();
+                    List<Rect> rects = cutout.getBoundingRects();
                     if (rects != null && !rects.isEmpty()) {
                         hasCutout = rects.get(0).height() != 0;
                     }
@@ -3770,7 +3770,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                                     if (spoilerHit) {
                                         Path spoilerPath = new Path();
                                         for (SpoilerEffect eff : drawingText.spoilers) {
-                                            TLGen_Rect b = eff.getBounds();
+                                            Rect b = eff.getBounds();
                                             spoilerPath.addRect(b.left, b.top, b.right, b.bottom, Path.Direction.CW);
                                         }
                                         RectF spoilerBounds = new RectF();
@@ -10331,7 +10331,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             };
             innerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
                 @Override
-                public void getItemOffsets(TLGen_Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
+                public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
                     outRect.bottom = 0;
                     MessageObject.GroupedMessagePosition position;
                     if (view instanceof BlockPhotoCell) {

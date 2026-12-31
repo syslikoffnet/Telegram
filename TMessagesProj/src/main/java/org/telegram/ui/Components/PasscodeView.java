@@ -492,7 +492,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     private RLottieImageView imageView;
 
-    private TLGen_Rect rect = new TLGen_Rect();
+    private Rect rect = new Rect();
 
     private PasscodeViewDelegate delegate;
     private final String title;
@@ -1032,7 +1032,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         }
 
         @Override
-        protected void onBoundsChange(@NonNull TLGen_Rect b) {
+        protected void onBoundsChange(@NonNull Rect b) {
             blur.setBounds(b);
         }
 

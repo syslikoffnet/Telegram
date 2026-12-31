@@ -1202,7 +1202,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean inLayout;
 
 
-    private TLGen_Rect scrollRect = new TLGen_Rect();
+    private Rect scrollRect = new Rect();
 
     private int lastVisibleBlockNum;
     private int firstVisibleBlockNum;
@@ -1694,7 +1694,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     int totalCommentWidth;
     private int commentNumberWidth;
     boolean drawCommentButton;
-    TLGen_Rect commentButtonRect = new TLGen_Rect();
+    Rect commentButtonRect = new Rect();
     private boolean commentButtonPressed;
 
     private ImageReceiver avatarImage;
@@ -1754,7 +1754,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int pkPassTopGap;
     private int pkPassWidth;
     private int pkPassOffset;
-    private final TLGen_Rect pkPassBubbleBounds = new TLGen_Rect();
+    private final Rect pkPassBubbleBounds = new Rect();
     private final RectF pkPassRect = new RectF();
     private final Path pkPassClip = new Path();
     private final float[] pkPassRadii = new float[8];
@@ -1990,7 +1990,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
     };
-    SparseArray<TLGen_Rect> accessibilityVirtualViewBounds = new SparseArray<>();
+    SparseArray<Rect> accessibilityVirtualViewBounds = new SparseArray<>();
     boolean isRoundVideo;
     boolean isPlayingRound;
     private float roundProgressAlpha;
@@ -4260,7 +4260,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (explanationLayout != null) {
                 for (MessageObject.TextLayoutBlock block : explanationLayout.textLayoutBlocks) {
                     for (SpoilerEffect eff : block.spoilers) {
-                        TLGen_Rect b = eff.getBounds();
+                        Rect b = eff.getBounds();
                         sPath.addRect(b.left, b.top + block.textYOffset(explanationLayout.textLayoutBlocks, transitionParams), b.right, b.bottom + block.textYOffset(explanationLayout.textLayoutBlocks, transitionParams), Path.Direction.CW);
                     }
                 }
@@ -4268,14 +4268,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (captionLayout != null) {
                 for (MessageObject.TextLayoutBlock block : captionLayout.textLayoutBlocks) {
                     for (SpoilerEffect eff : block.spoilers) {
-                        TLGen_Rect b = eff.getBounds();
+                        Rect b = eff.getBounds();
                         sPath.addRect(b.left, b.top + block.textYOffset(captionLayout.textLayoutBlocks, transitionParams), b.right, b.bottom + block.textYOffset(captionLayout.textLayoutBlocks, transitionParams), Path.Direction.CW);
                     }
                 }
             } else if (currentMessageObject.textLayoutBlocks != null) {
                 for (MessageObject.TextLayoutBlock block : currentMessageObject.textLayoutBlocks) {
                     for (SpoilerEffect eff : block.spoilers) {
-                        TLGen_Rect b = eff.getBounds();
+                        Rect b = eff.getBounds();
                         sPath.addRect(b.left, b.top + block.textYOffset(currentMessageObject.textLayoutBlocks, transitionParams), b.right, b.bottom + block.textYOffset(currentMessageObject.textLayoutBlocks, transitionParams), Path.Direction.CW);
                     }
                 }
@@ -15246,7 +15246,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (transitionParams.animateChangeProgress != 1.0f && transitionParams.animateMessageText) {
             canvas.save();
             if (currentBackgroundDrawable != null) {
-                TLGen_Rect r = currentBackgroundDrawable.getBounds();
+                Rect r = currentBackgroundDrawable.getBounds();
                 if (currentMessageObject.isOutOwner() && !mediaBackground && !pinnedBottom) {
                     canvas.clipRect(
                             r.left + dp(4), r.top + dp(4),
@@ -18596,7 +18596,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         final float height = animating ? AndroidUtilities.lerp(pkPassFromHeight, pkPassHeight, progress) : pkPassHeight;
 
         // body of the bubble, as MessageDrawable.generatePath builds it: 2dp padding, 8dp on the tail side
-        final TLGen_Rect b = pkPassBubbleBounds;
+        final Rect b = pkPassBubbleBounds;
         final boolean out = currentMessageObject.isOutOwner();
         final boolean media = currentBackgroundDrawable != null && currentBackgroundDrawable.isMediaType();
         final int padding = dp(2);
@@ -19209,7 +19209,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         boolean clipContent = false;
         if (transitionParams.animateBackgroundBoundsInner && currentBackgroundDrawable != null && (!isRoundVideo || isCompactLayout()) && (currentMessageObject == null || !currentMessageObject.sendPreview)) {
-            TLGen_Rect r = currentBackgroundDrawable.getBounds();
+            Rect r = currentBackgroundDrawable.getBounds();
             canvas.save();
             if (isCompactLayout()) {
                 // compact incoming messages have no bubble: only keep growing content from running past the animated bottom
@@ -19789,7 +19789,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     if (currentMessageObject.isOutOwner()) {
                         MessageDrawable drawable = outBubbleDrawable(Theme.key_drawable_msgOut);
 
-                        TLGen_Rect rect = currentBackgroundDrawable.getBounds();
+                        Rect rect = currentBackgroundDrawable.getBounds();
                         drawable.setBounds(rect.left, rect.top, rect.right + dp(6), rect.bottom);
                         canvas.save();
                         canvas.translate(-pinnedBottomOffset, 0);
@@ -19821,7 +19821,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         float alpha = !mediaBackground && !pinnedBottom ? transitionParams.changePinnedBottomProgress : (1f - transitionParams.changePinnedBottomProgress);
                         drawable.setAlpha((int) (255 * alpha));
-                        TLGen_Rect rect = currentBackgroundDrawable.getBounds();
+                        Rect rect = currentBackgroundDrawable.getBounds();
                         drawable.setBounds(rect.left - dp(6), rect.top, rect.right, rect.bottom);
                         canvas.save();
                         canvas.translate(pinnedBottomOffset, 0);
@@ -20423,7 +20423,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (transitionParams.animateChangeProgress != 1.0f && transitionParams.animateMessageText && !(botDraftTypingAnimator != null && botDraftTypingAnimator.isRunning())) {
             canvas.save();
             if (currentBackgroundDrawable != null) {
-                TLGen_Rect r = currentBackgroundDrawable.getBounds();
+                Rect r = currentBackgroundDrawable.getBounds();
                 if (currentMessageObject.isOutOwner() && !mediaBackground && !pinnedBottom) {
                     canvas.clipRect(
                             r.left + dp(4), r.top + dp(4),
@@ -21548,7 +21548,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             boolean clipContent = false;
             if (transitionParams.animateForwardedLayout) {
                 if (currentBackgroundDrawable != null && currentMessagesGroup == null && currentMessageObject.type != MessageObject.TYPE_ROUND_VIDEO && !currentMessageObject.isAnyKindOfSticker()) {
-                    TLGen_Rect r = currentBackgroundDrawable.getBounds();
+                    Rect r = currentBackgroundDrawable.getBounds();
                     canvas.save();
                     if (currentMessageObject.isOutOwner() && !mediaBackground && !pinnedBottom) {
                         canvas.clipRect(
@@ -25501,7 +25501,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         int y = (int) getEventY(event);
         if (event.getAction() == MotionEvent.ACTION_HOVER_ENTER || event.getAction() == MotionEvent.ACTION_HOVER_MOVE) {
             for (int i = 0; i < accessibilityVirtualViewBounds.size(); i++) {
-                TLGen_Rect rect = accessibilityVirtualViewBounds.valueAt(i);
+                Rect rect = accessibilityVirtualViewBounds.valueAt(i);
                 if (rect.contains(x, y)) {
                     int id = accessibilityVirtualViewBounds.keyAt(i);
                     if (id != currentFocusedVirtualView) {
@@ -26807,7 +26807,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 "telegram_aicomposetone".equals(type);
     }
     
-    public boolean getPollAddButtonBounds(TLGen_Rect bounds) {
+    public boolean getPollAddButtonBounds(Rect bounds) {
         if (poll != null && poll.addButtonDrawable != null && poll.allowAdding) {
             bounds.set(poll.addButtonDrawable.getBounds());
             return true;

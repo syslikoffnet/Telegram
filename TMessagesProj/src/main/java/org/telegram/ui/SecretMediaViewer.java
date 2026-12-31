@@ -326,7 +326,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         }
 
         @Override
-        public void setBounds(@NonNull TLGen_Rect bounds) {
+        public void setBounds(@NonNull Rect bounds) {
             bounds.bottom += AndroidUtilities.navigationBarHeight;
             super.setBounds(bounds);
         }

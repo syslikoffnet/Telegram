@@ -2681,7 +2681,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
 
-    public TLGen_Rect getSelectorRect() {
+    public Rect getSelectorRect() {
         return selectorRect;
     }
 
@@ -3690,7 +3690,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         @Override
         public void getItemOffsets(
-            @NonNull TLGen_Rect outRect,
+            @NonNull Rect outRect,
             @NonNull View view,
             @NonNull RecyclerView parent,
             @NonNull RecyclerView.State state

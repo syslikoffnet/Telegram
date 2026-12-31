@@ -34,7 +34,7 @@ public final class PengramGlassTintView extends View {
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
-    private final TLGen_Rect sheenBounds = new TLGen_Rect();
+    private final Rect sheenBounds = new Rect();
     private final Runnable skinUpdate = this::syncState;
 
     public PengramGlassTintView(Context context, Theme.ResourcesProvider resourcesProvider, float radiusDp, Gate gate) {

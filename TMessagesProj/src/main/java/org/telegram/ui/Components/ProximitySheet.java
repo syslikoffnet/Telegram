@@ -47,7 +47,7 @@ public class ProximitySheet extends FrameLayout {
     private boolean maybeStartTracking = false;
     private boolean startedTracking = false;
     private AnimatorSet currentAnimation = null;
-    private android.graphics.Rect rect = new TLGen_Rect();
+    private android.graphics.Rect rect = new Rect();
     private Paint backgroundPaint = new Paint();
 
     private boolean dismissed;
@@ -92,7 +92,7 @@ public class ProximitySheet extends FrameLayout {
         ViewConfiguration vc = ViewConfiguration.get(context);
         touchSlop = vc.getScaledTouchSlop();
 
-        TLGen_Rect padding = new TLGen_Rect();
+        Rect padding = new Rect();
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
         ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_dialogBackground, PorterDuff.Mode.MULTIPLY);
         shadowDrawable.getPadding(padding);

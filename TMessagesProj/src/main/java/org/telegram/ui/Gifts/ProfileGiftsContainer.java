@@ -1301,7 +1301,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             currentMenu = ItemOptions.makeOptions(fragment, view)
                 .setScrimViewBackground(new Drawable() {
                     private final Drawable bg = Theme.createRoundRectDrawable(dp(16), dp(16), backgroundColor);
-                    private final TLGen_Rect bgBounds = new TLGen_Rect();
+                    private final Rect bgBounds = new Rect();
                     @Override
                     public void draw(@NonNull Canvas canvas) {
                         bgBounds.set(getBounds());

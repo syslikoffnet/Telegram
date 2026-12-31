@@ -1053,7 +1053,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
     }
 
     @Override
-    protected void onBoundsChange(TLGen_Rect bounds) {
+    protected void onBoundsChange(Rect bounds) {
         super.onBoundsChange(bounds);
         applyTransformation = true;
     }

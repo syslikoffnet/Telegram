@@ -150,7 +150,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private FireworksEffect fireworksEffect;
     private Paint.FontMetricsInt fontMetricsInt;
     private boolean manualStart;
-    private TLGen_Rect rect;
+    private Rect rect;
 
     private int titleRightMargin;
 
@@ -196,13 +196,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     /** Draws the frosted background under the action bar and its action mode. */
     public interface BlurredBackgroundDrawer {
-        void drawBlurRect(Canvas canvas, float y, TLGen_Rect rect, Paint scrimPaint);
+        void drawBlurRect(Canvas canvas, float y, Rect rect, Paint scrimPaint);
     }
 
     private BlurredBackgroundDrawer blurredBackgroundDrawer;
     boolean blurredBackground;
     public Paint blurScrimPaint = new Paint();
-    TLGen_Rect rectTmp = new TLGen_Rect();
+    Rect rectTmp = new Rect();
 
     EllipsizeSpanAnimator ellipsizeSpanAnimator = new EllipsizeSpanAnimator(this);
 
@@ -589,7 +589,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         supportsHolidayImage = value;
         if (supportsHolidayImage) {
             fontMetricsInt = new Paint.FontMetricsInt();
-            rect = new TLGen_Rect();
+            rect = new Rect();
         }
         invalidate();
     }
@@ -2469,7 +2469,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
      * The visible glass pill of the title (the chat's avatar and name) as last drawn, in this bar's coordinates: what a
      * screen opened from the title grows out of (BotProfileWidgetActivity). False when the bar draws none.
      */
-    public boolean getCenterGlassRect(TLGen_Rect out) {
+    public boolean getCenterGlassRect(Rect out) {
         if (glassDrawable == null || glassOnlyBack || !drawGlassTitle) {
             return false;
         }

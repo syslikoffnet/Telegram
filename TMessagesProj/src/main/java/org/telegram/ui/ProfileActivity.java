@@ -624,7 +624,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
 
-    private TLGen_Rect rect = new TLGen_Rect();
+    private Rect rect = new Rect();
 
     private TextCell setAvatarCell;
 
@@ -1240,7 +1240,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         @Override
-        public void invalidate(TLGen_Rect dirty) {
+        public void invalidate(Rect dirty) {
             super.invalidate(dirty);
             if (invalidateCallback != null) {
                 invalidateCallback.run();
@@ -1570,8 +1570,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         private final int statusBarHeight = actionBar.getOccupyStatusBar() && !inBubbleMode ? AndroidUtilities.statusBarHeight : 0;
 
-        private final TLGen_Rect topOverlayRect = new TLGen_Rect();
-        private final TLGen_Rect bottomOverlayRect = new TLGen_Rect();
+        private final Rect topOverlayRect = new Rect();
+        private final Rect bottomOverlayRect = new Rect();
         private final RectF rect = new RectF();
 
         private final GradientDrawable topOverlayGradient;
@@ -5794,7 +5794,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         org.telegram.messenger.PengramOriginalName.attach(nameTextView, this::pengramToggleOriginalName, (v, event) -> {
             // [Pengram] тап именно по бейджам открывает их лист; тап по тексту
             // имени и свайп по-прежнему переключают оригинальное имя
-            final TLGen_Rect bounds = nameTextView.getRightDrawable2Bounds();
+            final Rect bounds = nameTextView.getRightDrawable2Bounds();
             final long badgeId = userId != 0 ? userId : (chatId != 0 ? -chatId : 0);
             if (badgeId == 0 || bounds == null || !org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(badgeId)) {
                 return false;
@@ -6919,7 +6919,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    public void getEmojiStatusLocation(TLGen_Rect rect) {
+    public void getEmojiStatusLocation(Rect rect) {
         if (nameTextView == null) {
             return;
         }

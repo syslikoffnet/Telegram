@@ -346,7 +346,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final Paint glassGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path glassPath = new Path();
     private final RectF glassRect = new RectF();
-    private final TLGen_Rect glassPadding = new TLGen_Rect();
+    private final Rect glassPadding = new Rect();
     private final Matrix glassMatrix = new Matrix();
     private LinearGradient glassAmbient;
     private LinearGradient glassRim;

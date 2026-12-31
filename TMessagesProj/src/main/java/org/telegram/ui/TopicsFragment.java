@@ -4164,7 +4164,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         iBlur3Positions.add(iBlur3PositionMainTabs);
     }
 
-    private void drawActionBarBlur(Canvas canvas, float y, TLGen_Rect rect, Paint scrimPaint) {
+    private void drawActionBarBlur(Canvas canvas, float y, Rect rect, Paint scrimPaint) {
         if (!SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
             canvas.drawRect(rect, scrimPaint);
             return;

@@ -1479,7 +1479,7 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
     }
 
     @Override
-    public void invalidate(TLGen_Rect dirty) {
+    public void invalidate(Rect dirty) {
         super.invalidate(dirty);
         invalidateLinkedViews();
     }

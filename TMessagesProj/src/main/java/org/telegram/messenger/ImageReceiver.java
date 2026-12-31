@@ -2407,7 +2407,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         imageH = height;
     }
 
-    public void setImageCoords(TLGen_Rect bounds) {
+    public void setImageCoords(Rect bounds) {
         if (bounds != null) {
             imageX = bounds.left;
             imageY = bounds.top;

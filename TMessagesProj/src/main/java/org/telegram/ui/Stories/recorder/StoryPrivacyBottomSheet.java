@@ -3662,7 +3662,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         private int prevResultContainerHeight;
 
         @Override
-        public boolean requestChildRectangleOnScreen(View child, TLGen_Rect rectangle, boolean immediate) {
+        public boolean requestChildRectangleOnScreen(View child, Rect rectangle, boolean immediate) {
             if (ignoreScrollEvent) {
                 ignoreScrollEvent = false;
                 return false;

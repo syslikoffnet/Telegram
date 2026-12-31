@@ -633,7 +633,7 @@ public class TableLayout extends View {
 
     private class TableA11yHelper extends ExploreByTouchHelper {
 
-        private final TLGen_Rect tmpRect = new TLGen_Rect();
+        private final Rect tmpRect = new Rect();
 
         TableA11yHelper(@NonNull View host) {
             super(host);
