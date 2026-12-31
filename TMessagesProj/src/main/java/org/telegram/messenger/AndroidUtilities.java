@@ -5545,7 +5545,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void setLightStatusBar(TLGen_Dialog dialog, boolean enable) {
+    public static void setLightStatusBar(Dialog dialog, boolean enable) {
         if (dialog != null) {
             setLightStatusBar(dialog.getWindow(), enable);
         }
@@ -5573,7 +5573,7 @@ public class AndroidUtilities {
         return false;
     }
 
-    public static void setLightNavigationBar(TLGen_Dialog dialog, boolean enable) {
+    public static void setLightNavigationBar(Dialog dialog, boolean enable) {
         if (dialog != null) {
             setLightNavigationBar(dialog.getWindow(), enable);
         }
@@ -5621,15 +5621,15 @@ public class AndroidUtilities {
         public void run(int color);
     }
 
-    public static void setNavigationBarColor(TLGen_Dialog dialog, int color) {
+    public static void setNavigationBarColor(Dialog dialog, int color) {
          setNavigationBarColor(dialog, color, true);
     }
 
-    public static void setNavigationBarColor(TLGen_Dialog dialog, int color, boolean animated) {
+    public static void setNavigationBarColor(Dialog dialog, int color, boolean animated) {
         setNavigationBarColor(dialog, color, animated, null);
     }
 
-    public static void setNavigationBarColor(TLGen_Dialog dialog, int color, boolean animated, IntColorCallback onUpdate) {
+    public static void setNavigationBarColor(Dialog dialog, int color, boolean animated, IntColorCallback onUpdate) {
         if (dialog != null) {
             setNavigationBarColor(dialog.getWindow(), color, animated, onUpdate);
         }

@@ -198,8 +198,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
     private void updatePagesPadding() {
         for (View view : viewPager.getViewPages()) {
-            if (view instanceof TLGen_Page) {
-                final TLGen_Page page = (TLGen_Page) view;
+            if (view instanceof Page) {
+                final Page page = (Page) view;
                 final int paddingTopOld = page.listView.getPaddingTop();
                 page.updatePadding();
                 final int scroll = paddingTopOld - page.listView.getPaddingTop();
@@ -217,8 +217,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         glassEngine = engine;
         engine.addScrolledView(viewPager);
         for (View view : viewPager.getViewPages()) {
-            if (view instanceof TLGen_Page) {
-                engine.addScrolledView(((TLGen_Page) view).listView);
+            if (view instanceof Page) {
+                engine.addScrolledView(((Page) view).listView);
             }
         }
     }
@@ -226,14 +226,14 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     /** Draws the lists of the visible pages for the glass of the host; no glass drawables among them. */
     public void capturePages(Canvas canvas, RectF position, ViewGroup root) {
         for (View view : viewPager.getViewPages()) {
-            if (view instanceof TLGen_Page && view.getVisibility() == VISIBLE) {
-                final RecyclerListView listView = ((TLGen_Page) view).listView;
+            if (view instanceof Page && view.getVisibility() == VISIBLE) {
+                final RecyclerListView listView = ((Page) view).listView;
                 Blur3Utils.captureRelativeParent(listView, canvas, position, listView, root);
             }
         }
     }
 
-    public static class TLGen_Page extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+    public static class Page extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
         private final ProfileGiftsContainer parent;
         private final int currentAccount;
@@ -257,7 +257,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             }
         }
 
-        public TLGen_Page(ProfileGiftsContainer parent, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+        public Page(ProfileGiftsContainer parent, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
             super(parent.getContext());
 
             final Context context = parent.getContext();
@@ -1169,7 +1169,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 if (viewType == -1) {
                     return null;
                 }
-                final TLGen_Page page = new TLGen_Page(ProfileGiftsContainer.this, currentAccount, resourcesProvider);
+                final Page page = new Page(ProfileGiftsContainer.this, currentAccount, resourcesProvider);
                 if (glassEngine != null) {
                     glassEngine.addScrolledView(page.listView);
                 }
@@ -1184,7 +1184,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
             @Override
             public void bindView(View view, int position, int viewType) {
-                final TLGen_Page page = (TLGen_Page) view;
+                final Page page = (Page) view;
                 final StarsController.GiftsList thisList;
                 final boolean isCollection;
                 if (viewType == 0) {
@@ -1244,7 +1244,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 }
                 collections.reorder(collectionIds);
 
-                final TLGen_Page current = getCurrentPage();
+                final Page current = getCurrentPage();
                 if (current != null) {
                     final int position =
                         !current.isCollection ?
@@ -1486,8 +1486,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (viewPager.getViewPages() != null) {
             final View[] views = viewPager.getViewPages();
             for (View view : views) {
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).setHasTabs(shown);
+                if (view instanceof Page) {
+                    ((Page) view).setHasTabs(shown);
                 }
             }
         }
@@ -1498,8 +1498,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (viewPager.getViewPages() != null) {
             final View[] views = viewPager.getViewPages();
             for (View view : views) {
-                if (view instanceof TLGen_Page) {
-                    h += (1.0f - (float) view.getTranslationX() / view.getWidth()) * ((TLGen_Page) view).getTabsHeight();
+                if (view instanceof Page) {
+                    h += (1.0f - (float) view.getTranslationX() / view.getWidth()) * ((Page) view).getTabsHeight();
                 }
             }
         }
@@ -1511,8 +1511,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (viewPager.getViewPages() != null) {
             final View[] views = viewPager.getViewPages();
             for (View view : views) {
-                if (view instanceof TLGen_Page) {
-                    h += ((TLGen_Page) view).hasTabs ? 1 : 0;
+                if (view instanceof Page) {
+                    h += ((Page) view).hasTabs ? 1 : 0;
                 }
             }
         }
@@ -1543,12 +1543,12 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     public boolean isReordering() {
         if (reorderingCollections)
             return true;
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         return currentPage != null && currentPage.isReordering();
     }
 
     public void setReordering(boolean reordering) {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null) {
             currentPage.setReordering(reordering);
         }
@@ -1604,7 +1604,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             collections.reorder(collectionsSnapshot);
             // the tabs move back under the indicator: an animated refill would leave it at the old place
             fillTabs(false);
-            final TLGen_Page current = getCurrentPage();
+            final Page current = getCurrentPage();
             if (current != null) {
                 final int position = !current.isCollection ? 0 : 1 + collections.indexOf(current.list.collectionId);
                 tabsView.selectTab(position, position, 0.0f);
@@ -1623,7 +1623,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     public void resetReordering() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null) {
             currentPage.resetReordering();
         }
@@ -1631,7 +1631,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     public boolean hasReorderChanges() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null && currentPage.hasReorderChanges()) {
             return true;
         }
@@ -1640,7 +1640,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
     /** Leaves the reordering of the gifts and of the collections with the order they started with. */
     public void discardReordering() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null) {
             currentPage.discardReordering();
         }
@@ -1767,12 +1767,12 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
     }
 
-    public TLGen_Page getCurrentPage() {
+    public Page getCurrentPage() {
         final View view = viewPager.getCurrentView();
         if (view == null) {
             return null;
         }
-        return (TLGen_Page) view;
+        return (Page) view;
     }
 
     @Override
@@ -1781,7 +1781,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftCollectionsLoaded);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.updateInterfaces);
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null) {
             currentPage.update(false);
         }
@@ -1799,7 +1799,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
     @Override
     protected void onDetachedFromWindow() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         resetReordering();
         if (currentPage != null) {
             currentPage.resetReordering();
@@ -1817,7 +1817,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     public StarsController.GiftsList getCurrentList() {
-        TLGen_Page currentPage = getCurrentPage();
+        Page currentPage = getCurrentPage();
         if (currentPage != null) {
             return currentPage.list;
         }
@@ -1825,7 +1825,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     public int getGiftsCount() {
-        final TLGen_Page page = getCurrentPage();
+        final Page page = getCurrentPage();
         if (page == null || page.list == list) {
             if (list != null && list.totalCount > 0) return list.totalCount;
         } else {
@@ -1903,15 +1903,15 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         updateButton();
         if (viewPager != null) {
             for (View view : viewPager.getViewPages()) {
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).setVisibleHeight(visibleHeight);
+                if (view instanceof Page) {
+                    ((Page) view).setVisibleHeight(visibleHeight);
                 }
             }
         }
     }
 
     public RecyclerListView getCurrentListView() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage != null) {
             return currentPage.listView;
         }
@@ -1989,7 +1989,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (pages != null) {
             for (int i = 0; i < pages.length; ++i) {
                 if (pages[i] != null) {
-                    ((TLGen_Page) pages[i]).updateColors();
+                    ((Page) pages[i]).updateColors();
                 }
             }
         }
@@ -2106,7 +2106,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     public void addGifts() {
-        final TLGen_Page currentPage = getCurrentPage();
+        final Page currentPage = getCurrentPage();
         if (currentPage == null || currentPage.list == null || !currentPage.isCollection) return;
         final int collectionId = currentPage.list.collectionId;
         new SelectGiftsBottomSheet(fragment, dialogId, collectionId, gifts -> {

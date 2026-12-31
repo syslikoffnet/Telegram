@@ -181,7 +181,7 @@ public class ContactsController extends BaseController {
         return cachedCollator;
     }
 
-    public static class TLGen_Contact {
+    public static class Contact {
         public int contact_id;
         public String key;
         public String provider;
@@ -258,12 +258,12 @@ public class ContactsController extends BaseController {
             ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME,
     };
 
-    public HashMap<String, TLGen_Contact> contactsBook = new HashMap<>();
-    public HashMap<String, TLGen_Contact> contactsBookSPhones = new HashMap<>();
-    public ArrayList<TLGen_Contact> phoneBookContacts = new ArrayList<>();
+    public HashMap<String, Contact> contactsBook = new HashMap<>();
+    public HashMap<String, Contact> contactsBookSPhones = new HashMap<>();
+    public ArrayList<Contact> phoneBookContacts = new ArrayList<>();
     public HashMap<String, ArrayList<Object>> phoneBookSectionsDict = new HashMap<>();
     public ArrayList<String> phoneBookSectionsArray = new ArrayList<>();
-    public HashMap<String, TLGen_Contact> phoneBookByShortPhones = new HashMap<>();
+    public HashMap<String, Contact> phoneBookByShortPhones = new HashMap<>();
 
     public ArrayList<TLGen_Contact> contacts = new ArrayList<>();
     public ConcurrentHashMap<Long, TLGen_Contact> contactsDict = new ConcurrentHashMap<>(20, 1.0f, 2);
@@ -514,7 +514,7 @@ public class ContactsController extends BaseController {
         });
     }
 
-    public void syncPhoneBookByAlert(final HashMap<String, TLGen_Contact> contacts, final boolean first, final boolean schedule, final boolean cancel) {
+    public void syncPhoneBookByAlert(final HashMap<String, Contact> contacts, final boolean first, final boolean schedule, final boolean cancel) {
         Utilities.globalQueue.postRunnable(() -> {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("sync contacts by alert");
@@ -672,7 +672,7 @@ public class ContactsController extends BaseController {
         return count > 3;
     }
 
-    public HashMap<String, TLGen_Contact> readContactsFromPhoneBook() {
+    public HashMap<String, Contact> readContactsFromPhoneBook() {
         if (!getUserConfig().syncContacts) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("contacts sync disabled");
@@ -686,13 +686,13 @@ public class ContactsController extends BaseController {
             return new HashMap<>();
         }
         Cursor pCur = null;
-        HashMap<String, TLGen_Contact> contactsMap = null;
+        HashMap<String, Contact> contactsMap = null;
         try {
             StringBuilder escaper = new StringBuilder();
 
             ContentResolver cr = ApplicationLoader.applicationContext.getContentResolver();
 
-            HashMap<String, TLGen_Contact> shortContacts = new HashMap<>();
+            HashMap<String, Contact> shortContacts = new HashMap<>();
             ArrayList<String> idsArr = new ArrayList<>();
             pCur = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projectionPhones, null, null, null);
 
@@ -728,7 +728,7 @@ public class ContactsController extends BaseController {
                         DatabaseUtils.appendEscapedSQLString(escaper, lookup_key);
                         String key = escaper.toString();
 
-                        TLGen_Contact existingContact = shortContacts.get(shortNumber);
+                        Contact existingContact = shortContacts.get(shortNumber);
                         if (existingContact != null) {
                             if (!existingContact.isGoodProvider && !accountType.equals(existingContact.provider)) {
                                 escaper.setLength(0);
@@ -747,9 +747,9 @@ public class ContactsController extends BaseController {
                         }
 
                         int type = pCur.getInt(2);
-                        TLGen_Contact contact = contactsMap.get(lookup_key);
+                        Contact contact = contactsMap.get(lookup_key);
                         if (contact == null) {
-                            contact = new TLGen_Contact();
+                            contact = new Contact();
                             String displayName = pCur.getString(4);
                             if (displayName == null) {
                                 displayName = "";
@@ -813,7 +813,7 @@ public class ContactsController extends BaseController {
                     String fname = pCur.getString(1);
                     String sname = pCur.getString(2);
                     String mname = pCur.getString(3);
-                    TLGen_Contact contact = contactsMap != null ? contactsMap.get(lookup_key) : null;
+                    Contact contact = contactsMap != null ? contactsMap.get(lookup_key) : null;
                     if (contact != null && !contact.namesFilled) {
                         if (contact.isGoodProvider) {
                             if (fname != null) {
@@ -990,11 +990,11 @@ public class ContactsController extends BaseController {
         return contactsMap != null ? contactsMap : new HashMap<>();
     }
 
-    public HashMap<String, TLGen_Contact> getContactsCopy(HashMap<String, TLGen_Contact> original) {
-        HashMap<String, TLGen_Contact> ret = new HashMap<>();
-        for (HashMap.Entry<String, TLGen_Contact> entry : original.entrySet()) {
-            TLGen_Contact copyContact = new TLGen_Contact();
-            TLGen_Contact originalContact = entry.getValue();
+    public HashMap<String, Contact> getContactsCopy(HashMap<String, Contact> original) {
+        HashMap<String, Contact> ret = new HashMap<>();
+        for (HashMap.Entry<String, Contact> entry : original.entrySet()) {
+            Contact copyContact = new Contact();
+            Contact originalContact = entry.getValue();
             copyContact.phoneDeleted.addAll(originalContact.phoneDeleted);
             copyContact.phones.addAll(originalContact.phones);
             copyContact.phoneTypes.addAll(originalContact.phoneTypes);
@@ -1008,23 +1008,23 @@ public class ContactsController extends BaseController {
         return ret;
     }
 
-    protected void migratePhoneBookToV7(final SparseArray<TLGen_Contact> contactHashMap) {
+    protected void migratePhoneBookToV7(final SparseArray<Contact> contactHashMap) {
         Utilities.globalQueue.postRunnable(() -> {
             if (migratingContacts) {
                 return;
             }
             migratingContacts = true;
-            HashMap<String, TLGen_Contact> migratedMap = new HashMap<>();
-            HashMap<String, TLGen_Contact> contactsMap = readContactsFromPhoneBook();
+            HashMap<String, Contact> migratedMap = new HashMap<>();
+            HashMap<String, Contact> contactsMap = readContactsFromPhoneBook();
             final HashMap<String, String> contactsBookShort = new HashMap<>();
-            for (HashMap.Entry<String, TLGen_Contact> entry : contactsMap.entrySet()) {
-                TLGen_Contact value = entry.getValue();
+            for (HashMap.Entry<String, Contact> entry : contactsMap.entrySet()) {
+                Contact value = entry.getValue();
                 for (int a = 0; a < value.shortPhones.size(); a++) {
                     contactsBookShort.put(value.shortPhones.get(a), value.key);
                 }
             }
             for (int b = 0; b < contactHashMap.size(); b++) {
-                TLGen_Contact value = contactHashMap.valueAt(b);
+                Contact value = contactHashMap.valueAt(b);
                 for (int a = 0; a < value.shortPhones.size(); a++) {
                     String sphone = value.shortPhones.get(a);
                     String key = contactsBookShort.get(sphone);
@@ -1042,7 +1042,7 @@ public class ContactsController extends BaseController {
         });
     }
 
-    protected void performSyncPhoneBook(final HashMap<String, TLGen_Contact> contactHashMap, final boolean request, final boolean first, final boolean schedule, final boolean force, final boolean checkCount, final boolean canceled) {
+    protected void performSyncPhoneBook(final HashMap<String, Contact> contactHashMap, final boolean request, final boolean first, final boolean schedule, final boolean force, final boolean checkCount, final boolean canceled) {
         if (!first && !contactsBookLoaded) {
             return;
         }
@@ -1077,9 +1077,9 @@ public class ContactsController extends BaseController {
                 }
             }*/
 
-            HashMap<String, TLGen_Contact> contactShortHashMap = new HashMap<>();
-            for (HashMap.Entry<String, TLGen_Contact> entry : contactHashMap.entrySet()) {
-                TLGen_Contact c = entry.getValue();
+            HashMap<String, Contact> contactShortHashMap = new HashMap<>();
+            for (HashMap.Entry<String, Contact> entry : contactHashMap.entrySet()) {
+                Contact c = entry.getValue();
                 for (int a = 0; a < c.shortPhones.size(); a++) {
                     contactShortHashMap.put(c.shortPhones.get(a), c);
                 }
@@ -1091,12 +1091,12 @@ public class ContactsController extends BaseController {
             if (!schedule) {
                 checkContactsInternal();
             }
-            final HashMap<String, TLGen_Contact> contactsMap = readContactsFromPhoneBook();
+            final HashMap<String, Contact> contactsMap = readContactsFromPhoneBook();
             final HashMap<String, ArrayList<Object>> phoneBookSectionsDictFinal = new HashMap<>();
-            final HashMap<String, TLGen_Contact> phoneBookByShortPhonesFinal = new HashMap<>();
+            final HashMap<String, Contact> phoneBookByShortPhonesFinal = new HashMap<>();
             final ArrayList<String> phoneBookSectionsArrayFinal = new ArrayList<>();
 
-            for (HashMap.Entry<String, TLGen_Contact> entry : contactsMap.entrySet()) {
+            for (HashMap.Entry<String, Contact> entry : contactsMap.entrySet()) {
                 TLGen_Contact contact = entry.getValue();
                 for (int a = 0, size = contact.shortPhones.size(); a < size; a++) {
                     String phone = contact.shortPhones.get(a);
@@ -1113,18 +1113,18 @@ public class ContactsController extends BaseController {
                 arrayList.add(contact);
             }
 
-            final HashMap<String, TLGen_Contact> contactsBookShort = new HashMap<>();
+            final HashMap<String, Contact> contactsBookShort = new HashMap<>();
             int alreadyImportedContacts = contactHashMap.size();
 
             ArrayList<TLGen_InputContact> toImport = new ArrayList<>();
             if (!contactHashMap.isEmpty()) {
-                for (HashMap.Entry<String, TLGen_Contact> pair : contactsMap.entrySet()) {
+                for (HashMap.Entry<String, Contact> pair : contactsMap.entrySet()) {
                     String id = pair.getKey();
-                    TLGen_Contact value = pair.getValue();
-                    TLGen_Contact existing = contactHashMap.get(id);
+                    Contact value = pair.getValue();
+                    Contact existing = contactHashMap.get(id);
                     if (existing == null) {
                         for (int a = 0; a < value.shortPhones.size(); a++) {
-                            TLGen_Contact c = contactShortHashMap.get(value.shortPhones.get(a));
+                            Contact c = contactShortHashMap.get(value.shortPhones.get(a));
                             if (c != null) {
                                 existing = c;
                                 id = existing.key;
@@ -1274,7 +1274,7 @@ public class ContactsController extends BaseController {
                                         contactsPhonesShort.put(user.phone, user);
                                     }
                                     int removed = 0;
-                                    for (HashMap.Entry<String, TLGen_Contact> entry : contactHashMap.entrySet()) {
+                                    for (HashMap.Entry<String, Contact> entry : contactHashMap.entrySet()) {
                                         TLGen_Contact contact = entry.getValue();
                                         boolean was = false;
                                         for (int a = 0; a < contact.shortPhones.size(); a++) {
@@ -1303,8 +1303,8 @@ public class ContactsController extends BaseController {
                     }
                 }
             } else if (request) {
-                for (HashMap.Entry<String, TLGen_Contact> pair : contactsMap.entrySet()) {
-                    TLGen_Contact value = pair.getValue();
+                for (HashMap.Entry<String, Contact> pair : contactsMap.entrySet()) {
+                    Contact value = pair.getValue();
                     String key = pair.getKey();
                     for (int a = 0; a < value.phones.size(); a++) {
                         if (!force) {
@@ -1392,10 +1392,10 @@ public class ContactsController extends BaseController {
                     }
 
                     final boolean[] hasErrors = new boolean[]{false};
-                    final HashMap<String, TLGen_Contact> contactsMapToSave = new HashMap<>(contactsMap);
+                    final HashMap<String, Contact> contactsMapToSave = new HashMap<>(contactsMap);
                     final SparseArray<String> contactIdToKey = new SparseArray<>();
-                    for (HashMap.Entry<String, TLGen_Contact> entry : contactsMapToSave.entrySet()) {
-                        TLGen_Contact value = entry.getValue();
+                    for (HashMap.Entry<String, Contact> entry : contactsMapToSave.entrySet()) {
+                        Contact value = entry.getValue();
                         contactIdToKey.put(value.contact_id, value.key);
                     }
                     completedRequestsCount = 0;
@@ -1424,7 +1424,7 @@ public class ContactsController extends BaseController {
                                 }
                                 for (int a1 = 0; a1 < res.popular_invites.size(); a1++) {
                                     TLGen_PopularContact popularContact = res.popular_invites.get(a1);
-                                    TLGen_Contact contact = contactsMap.get(contactIdToKey.get((int) popularContact.client_id));
+                                    Contact contact = contactsMap.get(contactIdToKey.get((int) popularContact.client_id));
                                     if (contact != null) {
                                         contact.imported = popularContact.importers;
                                     }
@@ -1846,11 +1846,11 @@ public class ContactsController extends BaseController {
         }
     }
 
-    private void mergePhonebookAndTelegramContacts(final HashMap<String, ArrayList<Object>> phoneBookSectionsDictFinal, final ArrayList<String> phoneBookSectionsArrayFinal, final HashMap<String, TLGen_Contact> phoneBookByShortPhonesFinal) {
+    private void mergePhonebookAndTelegramContacts(final HashMap<String, ArrayList<Object>> phoneBookSectionsDictFinal, final ArrayList<String> phoneBookSectionsArrayFinal, final HashMap<String, Contact> phoneBookByShortPhonesFinal) {
         mergePhonebookAndTelegramContacts(phoneBookSectionsDictFinal, phoneBookSectionsArrayFinal,phoneBookByShortPhonesFinal, true);
     }
 
-    private void mergePhonebookAndTelegramContacts(final HashMap<String, ArrayList<Object>> phoneBookSectionsDictFinal, final ArrayList<String> phoneBookSectionsArrayFinal, final HashMap<String, TLGen_Contact> phoneBookByShortPhonesFinal, boolean needUpdateLists) {
+    private void mergePhonebookAndTelegramContacts(final HashMap<String, ArrayList<Object>> phoneBookSectionsDictFinal, final ArrayList<String> phoneBookSectionsArrayFinal, final HashMap<String, Contact> phoneBookByShortPhonesFinal, boolean needUpdateLists) {
         final ArrayList<TLGen_Contact> contactsCopy = new ArrayList<>(contacts);
         Utilities.globalQueue.postRunnable(() -> {
             if(needUpdateLists) {
@@ -1861,13 +1861,13 @@ public class ContactsController extends BaseController {
                         continue;
                     }
                     String phone = user.phone.substring(Math.max(0, user.phone.length() - 7));
-                    TLGen_Contact contact = phoneBookByShortPhonesFinal.get(phone);
+                    Contact contact = phoneBookByShortPhonesFinal.get(phone);
                     if (contact != null) {
                         if (contact.user == null) {
                             contact.user = user;
                         }
                     } else {
-                        String key = TLGen_Contact.getLetter(user.first_name, user.last_name);
+                        String key = Contact.getLetter(user.first_name, user.last_name);
                         ArrayList<Object> arrayList = phoneBookSectionsDictFinal.get(key);
                         if (arrayList == null) {
                             arrayList = new ArrayList<>();
@@ -1886,8 +1886,8 @@ public class ContactsController extends BaseController {
                     if (o1 instanceof TLGen_User) {
                         TLGen_User user = (TLGen_User) o1;
                         name1 = ContactsController.formatName(user.first_name, user.last_name);
-                    } else if (o1 instanceof TLGen_Contact) {
-                        TLGen_Contact contact = (TLGen_Contact) o1;
+                    } else if (o1 instanceof Contact) {
+                        Contact contact = (Contact) o1;
                         if (contact.user != null) {
                             name1 = ContactsController.formatName(contact.user.first_name, contact.user.last_name);
                         } else {
@@ -1900,8 +1900,8 @@ public class ContactsController extends BaseController {
                     if (o2 instanceof TLGen_User) {
                         TLGen_User user = (TLGen_User) o2;
                         name2 = ContactsController.formatName(user.first_name, user.last_name);
-                    } else if (o2 instanceof TLGen_Contact) {
-                        TLGen_Contact contact = (TLGen_Contact) o2;
+                    } else if (o2 instanceof Contact) {
+                        Contact contact = (Contact) o2;
                         if (contact.user != null) {
                             name2 = ContactsController.formatName(contact.user.first_name, contact.user.last_name);
                         } else {
@@ -1944,9 +1944,9 @@ public class ContactsController extends BaseController {
             contactsPhonesShort.put(user.phone, value);
         }
 
-        final ArrayList<TLGen_Contact> sortedPhoneBookContacts = new ArrayList<>();
-        for (HashMap.Entry<String, TLGen_Contact> pair : contactsBook.entrySet()) {
-            TLGen_Contact value = pair.getValue();
+        final ArrayList<Contact> sortedPhoneBookContacts = new ArrayList<>();
+        for (HashMap.Entry<String, Contact> pair : contactsBook.entrySet()) {
+            Contact value = pair.getValue();
 
             boolean skip = false;
             for (int a = 0; a < value.phones.size(); a++) {
@@ -2224,7 +2224,7 @@ public class ContactsController extends BaseController {
                 continue;
             }
 
-            TLGen_Contact contact = contactsBookSPhones.get(user.phone);
+            Contact contact = contactsBookSPhones.get(user.phone);
             if (contact != null) {
                 int index = contact.shortPhones.indexOf(user.phone);
                 if (index != -1) {
@@ -2256,7 +2256,7 @@ public class ContactsController extends BaseController {
             }
 
             if (!TextUtils.isEmpty(user.phone)) {
-                TLGen_Contact contact = contactsBookSPhones.get(user.phone);
+                Contact contact = contactsBookSPhones.get(user.phone);
                 if (contact != null) {
                     int index = contact.shortPhones.indexOf(user.phone);
                     if (index != -1) {
@@ -2572,7 +2572,7 @@ public class ContactsController extends BaseController {
                 if (!silentRestore && !TextUtils.isEmpty(u.phone)) {
                     final CharSequence name = formatName(u.first_name, u.last_name);
                     getMessagesStorage().applyPhoneBookUpdates(u.phone, "");
-                    final TLGen_Contact contact = contactsBookSPhones.get(u.phone);
+                    final Contact contact = contactsBookSPhones.get(u.phone);
                     if (contact != null) {
                         final int index = contact.shortPhones.indexOf(u.phone);
                         if (index != -1) {
@@ -2587,10 +2587,10 @@ public class ContactsController extends BaseController {
                 for (int a = 0; a < res.users.size(); a++) {
                     TLGen_User u = res.users.get(a);
                     if (u.contact) {
-                        TLGen_Contact phoneBookContact = contactsBookSPhones.get(u.phone);
+                        Contact phoneBookContact = contactsBookSPhones.get(u.phone);
                         if (phoneBookContact != null) {
                             String oldKey = phoneBookContact.getLetter();
-                            String newKey = TLGen_Contact.getLetter(user.first_name, user.last_name);
+                            String newKey = Contact.getLetter(user.first_name, user.last_name);
                             if (phoneBookContact.user == null) {
                                 phoneBookContact.user = user;
                                 if (!oldKey.equals(newKey)) {
@@ -2605,8 +2605,8 @@ public class ContactsController extends BaseController {
                                     arrayList = phoneBookSectionsDict.get(oldKey);
                                     if (arrayList != null) {
                                         for (Object obj : arrayList) {
-                                            if (obj instanceof TLGen_Contact) {
-                                                TLGen_Contact oldContact = (TLGen_Contact) obj;
+                                            if (obj instanceof Contact) {
+                                                Contact oldContact = (Contact) obj;
                                                 if (oldContact.contact_id == phoneBookContact.contact_id) {
                                                     boolean removed = arrayList.remove(oldContact);
                                                     if (removed && arrayList.isEmpty()) {
@@ -2725,7 +2725,7 @@ public class ContactsController extends BaseController {
                     continue;
                 }
                 getMessagesStorage().applyPhoneBookUpdates(user.phone, "");
-                TLGen_Contact contact = contactsBookSPhones.get(user.phone);
+                Contact contact = contactsBookSPhones.get(user.phone);
                 if (contact != null) {
                     int index = contact.shortPhones.indexOf(user.phone);
                     if (index != -1) {

@@ -1617,7 +1617,7 @@ public class StoriesController {
     public void resolveStoryAlbumLink(long peerId, int storyAlbumId, Utilities.Callback<TLGen_StoryAlbum> consumer) {
         StoriesCollections collections = getStoryAlbumsList(peerId, false);
         if (collections != null) {
-            TLGen_StoryAlbum album = collections.findById(storyAlbumId);
+            StoryAlbum album = collections.findById(storyAlbumId);
             if (album != null) {
                 consumer.run(album.toTl());
                 return;
@@ -2718,7 +2718,7 @@ public class StoriesController {
         }
         StoriesCollections collections = getStoryAlbumsList(dialogId, false);
         if (collections != null && collections.collections != null) {
-            for (TLGen_StoryAlbum album: collections.collections) {
+            for (StoryAlbum album: collections.collections) {
                 StoriesList list = getStoriesList(dialogId, StoriesList.TYPE_ALBUMS, album.album_id, false);
                 if (list == null) {
                     continue;
@@ -2741,7 +2741,7 @@ public class StoriesController {
 
         StoriesCollections collections = getStoryAlbumsList(dialogId, false);
         if (collections != null && collections.collections != null) {
-            for (TLGen_StoryAlbum album: collections.collections) {
+            for (StoryAlbum album: collections.collections) {
                 StoriesList list = getStoriesList(dialogId, StoriesList.TYPE_ALBUMS, album.album_id, false);
                 if (list == null) {
                     continue;
@@ -4755,7 +4755,7 @@ public class StoriesController {
     public String getAlbumName(long dialogId, int albumId) {
         StoriesCollections collections = getStoryAlbumsList(dialogId, false);
         if (collections != null) {
-            TLGen_StoryAlbum album = collections.findById(albumId);
+            StoryAlbum album = collections.findById(albumId);
             if (album != null) {
                 return album.title;
             }
@@ -4880,7 +4880,7 @@ public class StoriesController {
         createAlbum(dialogId, name, null);
     }
 
-    public void createAlbum(long dialogId, String name, Utilities.Callback<TLGen_StoryAlbum> onCreate) {
+    public void createAlbum(long dialogId, String name, Utilities.Callback<StoryAlbum> onCreate) {
         getStoryAlbumsList(dialogId).createCollection(name, onCreate);
     }
 
@@ -4914,35 +4914,6 @@ public class StoriesController {
 
 
 
-
-
-    public static class TLGen_StoryAlbum {
-        public int album_id;
-        public String title;
-        public TLRPC.Photo icon_photo;
-        public TLRPC.Document icon_video;
-
-        private TLGen_StoryAlbum() {}
-
-        public TLGen_StoryAlbum toTl() {
-            TLGen_StoryAlbum a = new TLGen_StoryAlbum();
-            a.album_id = album_id;
-            a.title = title;
-            a.icon_photo = icon_photo;
-            a.icon_video = icon_video;
-
-            return a;
-        }
-
-        public static TLGen_StoryAlbum from(TLGen_StoryAlbum album) {
-            TLGen_StoryAlbum a = new TLGen_StoryAlbum();
-            a.album_id = album.album_id;
-            a.title = album.title;
-            a.icon_photo = album.icon_photo;
-            a.icon_video = album.icon_video;
-            return a;
-        }
-    }
 
 
     public static class StoryAlbum {
@@ -5004,8 +4975,8 @@ public class StoriesController {
         private boolean loadedCache;
         public boolean loading;
         public boolean loaded;
-        private ArrayList<TLGen_StoryAlbum> lastCollections = new ArrayList<>();
-        public ArrayList<TLGen_StoryAlbum> collections = new ArrayList<>();
+        private ArrayList<StoryAlbum> lastCollections = new ArrayList<>();
+        public ArrayList<StoryAlbum> collections = new ArrayList<>();
         public int currentRequestId = -1;
 
         public void load() {
@@ -5034,9 +5005,9 @@ public class StoriesController {
             currentRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (res instanceof TLGen_stories_Albums_albums) {
                     final TLGen_stories_Albums_albums r = (TLGen_stories_Albums_albums) res;
-                    ArrayList<TLGen_StoryAlbum> albums = new ArrayList<>(r.albums.size());
+                    ArrayList<StoryAlbum> albums = new ArrayList<>(r.albums.size());
                     for (TLGen_StoryAlbum album: r.albums) {
-                        albums.add(TLGen_StoryAlbum.from(album));
+                        albums.add(StoryAlbum.from(album));
                     }
 
                     collections.clear();
@@ -5090,7 +5061,7 @@ public class StoriesController {
         }
 
         public boolean creating;
-        public void createCollection(String title, Utilities.Callback<TLGen_StoryAlbum> created) {
+        public void createCollection(String title, Utilities.Callback<StoryAlbum> created) {
             if (creating) return;
 
             creating = true;
@@ -5113,7 +5084,7 @@ public class StoriesController {
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 creating = false;
                 if (res instanceof TLGen_StoryAlbum) {
-                    final TLGen_StoryAlbum loaded = TLGen_StoryAlbum.from((TLGen_StoryAlbum) res);
+                    final StoryAlbum loaded = StoryAlbum.from((TLGen_StoryAlbum) res);
                     //collections.remove(tempCollection);
                     collections.add(loaded);
 
@@ -5135,9 +5106,9 @@ public class StoriesController {
         }
 
 
-        public TLGen_StoryAlbum findById(int id) {
+        public StoryAlbum findById(int id) {
             for (int i = 0; i < collections.size(); ++i) {
-                TLGen_StoryAlbum collection = collections.get(i);
+                StoryAlbum collection = collections.get(i);
                 if (id == collection.album_id) {
                     return collection;
                 }
@@ -5147,7 +5118,7 @@ public class StoriesController {
 
         public int indexOf(int id) {
             for (int i = 0; i < collections.size(); ++i) {
-                final TLGen_StoryAlbum collection = collections.get(i);
+                final StoryAlbum collection = collections.get(i);
                 if (id == collection.album_id) {
                     return i;
                 }
@@ -5159,7 +5130,7 @@ public class StoriesController {
             final int index = indexOf(id);
             if (index == -1) return;
 
-            final TLGen_StoryAlbum collection = collections.remove(index);
+            final StoryAlbum collection = collections.remove(index);
             final TLMethod_stories_deleteAlbum req = new TLMethod_stories_deleteAlbum();
             req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
             req.album_id = collection.album_id;
@@ -5172,7 +5143,7 @@ public class StoriesController {
             final int index = indexOf(id);
             if (index == -1) return;
 
-            final TLGen_StoryAlbum collection = collections.get(index);
+            final StoryAlbum collection = collections.get(index);
             collection.title = newName;
 
             final TLMethod_stories_updateAlbum req = new TLMethod_stories_updateAlbum();
@@ -5208,7 +5179,7 @@ public class StoriesController {
                 l.updateStories(storyItems, true);
             }
 
-            for (TLGen_StoryAlbum album: collections) {
+            for (StoryAlbum album: collections) {
                 StoriesList list = getStoriesList(dialogId, StoriesList.TYPE_ALBUMS, album.album_id, false);
                 if (list == null) {
                     continue;
@@ -5241,7 +5212,7 @@ public class StoriesController {
                 l.updateDeletedStories(storyItems);
             }
 
-            for (TLGen_StoryAlbum album: collections) {
+            for (StoryAlbum album: collections) {
                 StoriesList list = getStoriesList(dialogId, StoriesList.TYPE_ALBUMS, album.album_id, false);
                 if (list == null) {
                     continue;
@@ -5252,13 +5223,13 @@ public class StoriesController {
 
 
         public void reorderStep(ArrayList<Integer> collectionIds) {
-            final HashMap<Integer, TLGen_StoryAlbum> map = new HashMap<>();
-            for (final TLGen_StoryAlbum collection : collections) {
+            final HashMap<Integer, StoryAlbum> map = new HashMap<>();
+            for (final StoryAlbum collection : collections) {
                 map.put(collection.album_id, collection);
             }
-            final ArrayList<TLGen_StoryAlbum> newCollections = new ArrayList<>();
+            final ArrayList<StoryAlbum> newCollections = new ArrayList<>();
             for (final int id : collectionIds) {
-                final TLGen_StoryAlbum collection = map.get(id);
+                final StoryAlbum collection = map.get(id);
                 if (collection != null) {
                     newCollections.add(collection);
                 }
@@ -5277,7 +5248,7 @@ public class StoriesController {
             final TLMethod_stories_reorderAlbums req = new TLMethod_stories_reorderAlbums();
             req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
             req.order = new ArrayList<>();
-            for (final TLGen_StoryAlbum collection : collections) {
+            for (final StoryAlbum collection : collections) {
                 req.order.add(collection.album_id);
             }
 

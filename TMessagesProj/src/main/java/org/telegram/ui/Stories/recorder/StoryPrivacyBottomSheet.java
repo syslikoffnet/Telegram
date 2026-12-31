@@ -180,7 +180,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
 
     private HashMap<Long, Integer> smallChatsParticipantsCount = new HashMap<>();
 
-    private class TLGen_Page extends FrameLayout implements View.OnClickListener, NotificationCenter.NotificationCenterDelegate {
+    private class Page extends FrameLayout implements View.OnClickListener, NotificationCenter.NotificationCenterDelegate {
         public int pageType;
 
         private final LongSparseArray<Boolean> changelog = new LongSparseArray<>();
@@ -205,12 +205,12 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
 
         private boolean containsHeader;
 
-        public TLGen_Page(Context context, int pageType) {
+        public Page(Context context, int pageType) {
             this(context);
             bind(pageType);
         }
 
-        public TLGen_Page(Context context) {
+        public Page(Context context) {
             super(context);
 
             sectionCell = new GraySectionCell(context, resourcesProvider);
@@ -2170,7 +2170,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
 
             @Override
             public View createView(int viewType) {
-                return new TLGen_Page(context);
+                return new Page(context);
             }
 
             @Override
@@ -2180,7 +2180,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
 
             @Override
             public void bindView(View view, int position, int viewType) {
-                ((TLGen_Page) view).bind(viewType);
+                ((Page) view).bind(viewType);
             }
         });
 
@@ -2230,12 +2230,12 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             @Override
             protected boolean canScroll(MotionEvent e) {
                 View currentView = viewPager.getCurrentView();
-                if (currentView instanceof TLGen_Page) {
+                if (currentView instanceof Page) {
                     if (getCurrentPosition() > 0) {
                         closeKeyboard();
                         return true;
                     }
-                    int page = ((TLGen_Page) currentView).getTypeOn(e);
+                    int page = ((Page) currentView).getTypeOn(e);
                     if (page != -1) {
                         activePage = page;
                         if (page == TYPE_SELECTED_CONTACTS) {
@@ -2249,8 +2249,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
                         } else {
                             selectedType = page;
                         }
-                        ((TLGen_Page) currentView).updateCheckboxes(true);
-                        ((TLGen_Page) currentView).updateButton(true);
+                        ((Page) currentView).updateCheckboxes(true);
+                        ((Page) currentView).updateButton(true);
                     }
                     if (page != -1) {
                         closeKeyboard();
@@ -2302,7 +2302,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             }
             @Override
             public View createView(int viewType) {
-                return new TLGen_Page(context);
+                return new Page(context);
             }
 
             @Override
@@ -2311,7 +2311,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             }
             @Override
             public void bindView(View view, int position, int viewType) {
-                ((TLGen_Page) view).bind(viewType);
+                ((Page) view).bind(viewType);
             }
         });
     }
@@ -2320,8 +2320,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         View[] pages = viewPager.getViewPages();
         for (int i = 0; i < pages.length; ++i) {
             View page = pages[i];
-            if (page instanceof TLGen_Page && ((TLGen_Page) page).searchField != null) {
-                AndroidUtilities.hideKeyboard(((TLGen_Page) page).searchField.editText);
+            if (page instanceof Page && ((Page) page).searchField != null) {
+                AndroidUtilities.hideKeyboard(((Page) page).searchField.editText);
             }
         }
     }
@@ -2371,7 +2371,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             return;
         }
         View[] pages = viewPager.getViewPages();
-        ButtonWithCounterView button = pages[0] instanceof TLGen_Page ? ((TLGen_Page) pages[0]).button : null;
+        ButtonWithCounterView button = pages[0] instanceof Page ? ((Page) pages[0]).button : null;
         if (loaded != null && button != null) {
             button.setLoading(true);
         }
@@ -2444,7 +2444,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
                 if (views[i] == null) {
                     continue;
                 }
-                final TLGen_Page page = (TLGen_Page) views[i];
+                final Page page = (Page) views[i];
                 float t = Utilities.clamp(1f - Math.abs(page.getTranslationX() / (float) page.getMeasuredWidth()), 1, 0);
                 top += page.top() * t;
                 keyboardT += (keyboardVisible && page.pageType != PAGE_TYPE_SHARE ? 1 : 0) * t;
@@ -2496,8 +2496,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
     @Override
     protected boolean canDismissWithSwipe() {
         View currentView = viewPager.getCurrentView();
-        if (currentView instanceof TLGen_Page) {
-            return ((TLGen_Page) currentView).wasAtTop;
+        if (currentView instanceof Page) {
+            return ((Page) currentView).wasAtTop;
         }
         return true;
     }
@@ -2557,8 +2557,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateButton(false);
                 }
             }
         }
@@ -2570,8 +2570,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateButton(false);
                 }
             }
         }
@@ -2583,8 +2583,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateButton(false);
                 }
             }
         }
@@ -2600,9 +2600,9 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateItems(false);
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateItems(false);
+                    ((Page) view).updateButton(false);
                 }
             }
         }
@@ -2617,11 +2617,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         selectedPeer = inputPeer;
         selectedAlbums.clear();
         View[] viewPages = viewPager.getViewPages();
-        if (viewPages[0] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[0]).bind(((TLGen_Page) viewPages[0]).pageType);
+        if (viewPages[0] instanceof Page) {
+            ((Page) viewPages[0]).bind(((Page) viewPages[0]).pageType);
         }
-        if (viewPages[1] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[1]).bind(((TLGen_Page) viewPages[1]).pageType);
+        if (viewPages[1] instanceof Page) {
+            ((Page) viewPages[1]).bind(((Page) viewPages[1]).pageType);
         }
         return this;
     }
@@ -2633,11 +2633,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         this.commentsPrice = price;
 
         View[] viewPages = viewPager.getViewPages();
-        if (viewPages[0] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[0]).bind(((TLGen_Page) viewPages[0]).pageType);
+        if (viewPages[0] instanceof Page) {
+            ((Page) viewPages[0]).bind(((Page) viewPages[0]).pageType);
         }
-        if (viewPages[1] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[1]).bind(((TLGen_Page) viewPages[1]).pageType);
+        if (viewPages[1] instanceof Page) {
+            ((Page) viewPages[1]).bind(((Page) viewPages[1]).pageType);
         }
         return this;
     }
@@ -2646,11 +2646,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         isLive = live;
 
         View[] viewPages = viewPager.getViewPages();
-        if (viewPages[0] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[0]).bind(((TLGen_Page) viewPages[0]).pageType);
+        if (viewPages[0] instanceof Page) {
+            ((Page) viewPages[0]).bind(((Page) viewPages[0]).pageType);
         }
-        if (viewPages[1] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[1]).bind(((TLGen_Page) viewPages[1]).pageType);
+        if (viewPages[1] instanceof Page) {
+            ((Page) viewPages[1]).bind(((Page) viewPages[1]).pageType);
         }
         return this;
     }
@@ -2659,11 +2659,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         this.liveSettings = liveSettings;
 
         View[] viewPages = viewPager.getViewPages();
-        if (viewPages[0] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[0]).bind(((TLGen_Page) viewPages[0]).pageType);
+        if (viewPages[0] instanceof Page) {
+            ((Page) viewPages[0]).bind(((Page) viewPages[0]).pageType);
         }
-        if (viewPages[1] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[1]).bind(((TLGen_Page) viewPages[1]).pageType);
+        if (viewPages[1] instanceof Page) {
+            ((Page) viewPages[1]).bind(((Page) viewPages[1]).pageType);
         }
         return this;
     }
@@ -2697,11 +2697,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             viewPager.setPosition(1);
         }
         View[] viewPages = viewPager.getViewPages();
-        if (viewPages[0] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[0]).bind(((TLGen_Page) viewPages[0]).pageType);
+        if (viewPages[0] instanceof Page) {
+            ((Page) viewPages[0]).bind(((Page) viewPages[0]).pageType);
         }
-        if (viewPages[1] instanceof TLGen_Page) {
-            ((TLGen_Page) viewPages[1]).bind(((TLGen_Page) viewPages[1]).pageType);
+        if (viewPages[1] instanceof Page) {
+            ((Page) viewPages[1]).bind(((Page) viewPages[1]).pageType);
         }
         return this;
     }
@@ -4469,17 +4469,17 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         }
         if (id == NotificationCenter.contactsDidLoad) {
             View[] views = viewPager.getViewPages();
-            if (views[0] instanceof TLGen_Page) {
-                ((TLGen_Page) views[0]).updateItems(true);
+            if (views[0] instanceof Page) {
+                ((Page) views[0]).updateItems(true);
             }
-            if (views[1] instanceof TLGen_Page) {
-                ((TLGen_Page) views[1]).updateItems(true);
+            if (views[1] instanceof Page) {
+                ((Page) views[1]).updateItems(true);
             }
         } else if (id == NotificationCenter.storiesBlocklistUpdate) {
             View[] views = viewPager.getViewPages();
             for (int i = 0; i < views.length; ++i) {
-                if (views[i] instanceof TLGen_Page) {
-                    TLGen_Page page = (TLGen_Page) views[i];
+                if (views[i] instanceof Page) {
+                    Page page = (Page) views[i];
                     if (page.pageType == PAGE_TYPE_BLOCKLIST) {
                         page.applyBlocklist(true);
                     } else if (page.pageType == PAGE_TYPE_SHARE) {
@@ -4490,8 +4490,8 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         } else if (id == NotificationCenter.storiesSendAsUpdate) {
             View[] views = viewPager.getViewPages();
             for (int i = 0; i < views.length; ++i) {
-                if (views[i] instanceof TLGen_Page) {
-                    TLGen_Page page = (TLGen_Page) views[i];
+                if (views[i] instanceof Page) {
+                    Page page = (Page) views[i];
                     if (page.pageType == PAGE_TYPE_SHARE) {
                         page.updateItems(true);
                     }
@@ -4635,9 +4635,9 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateItems(false);
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateItems(false);
+                    ((Page) view).updateButton(false);
                 }
             }
         }
@@ -4650,9 +4650,9 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             View[] viewPages = viewPager.getViewPages();
             for (int i = 0; i < viewPages.length; ++i) {
                 View view = viewPages[i];
-                if (view instanceof TLGen_Page) {
-                    ((TLGen_Page) view).updateItems(false);
-                    ((TLGen_Page) view).updateButton(false);
+                if (view instanceof Page) {
+                    ((Page) view).updateItems(false);
+                    ((Page) view).updateButton(false);
                 }
             }
         }

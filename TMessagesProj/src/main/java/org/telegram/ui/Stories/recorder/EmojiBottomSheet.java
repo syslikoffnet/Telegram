@@ -621,7 +621,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
         }
     }
 
-    private class TLGen_Page extends IPage {
+    private class Page extends IPage {
         public EmojiListView listView;
         public Adapter adapter;
         public GridLayoutManager layoutManager;
@@ -630,7 +630,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
 
         public int spanCount = 8;
 
-        public TLGen_Page(Context context) {
+        public Page(Context context) {
             super(context);
 
             listView = new EmojiListView(context);
@@ -1490,8 +1490,8 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
             View[] pages = viewPager.getViewPages();
             for (int i = 0; i < pages.length; ++i) {
                 View view = pages[i];
-                if (view instanceof TLGen_Page) {
-                    TLGen_Page page = (TLGen_Page) view;
+                if (view instanceof Page) {
+                    Page page = (Page) view;
                     if (id == NotificationCenter.groupStickersDidLoad ||
                         page.currentType == PAGE_TYPE_EMOJI && (int) args[0] == MediaDataController.TYPE_EMOJIPACKS ||
                         page.currentType == PAGE_TYPE_STICKERS && (int) args[0] == MediaDataController.TYPE_IMAGE
@@ -1585,7 +1585,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
                 if (viewType == 1) {
                     return new GifPage(context);
                 }
-                return new TLGen_Page(context);
+                return new Page(context);
             }
 
             @Override
@@ -1647,8 +1647,8 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
         View[] views = viewPager.getViewPages();
         for (int i = 0; i < views.length; ++i) {
             View view = views[i];
-            if (view instanceof TLGen_Page) {
-                TLGen_Page page = (TLGen_Page) view;
+            if (view instanceof Page) {
+                Page page = (Page) view;
                 if (page.searchField != null) {
                     AndroidUtilities.hideKeyboard(page.searchField.editText);
                 }
@@ -1836,8 +1836,8 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
         View[] pages = viewPager.getViewPages();
         for (int i = 0; i < pages.length; ++i) {
             View view = pages[i];
-            if (view instanceof TLGen_Page) {
-                TLGen_Page page = (TLGen_Page) view;
+            if (view instanceof Page) {
+                Page page = (Page) view;
                 page.adapter.update();
             }
         }
@@ -1848,8 +1848,8 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
         View[] pages = viewPager.getViewPages();
         for (int i = 0; i < pages.length; ++i) {
             View view = pages[i];
-            if (view instanceof TLGen_Page) {
-                TLGen_Page page = (TLGen_Page) view;
+            if (view instanceof Page) {
+                Page page = (Page) view;
                 page.adapter.update();
             }
         }

@@ -324,7 +324,7 @@ public class AlertsCreator {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.O)
-    public static TLGen_Dialog createApkRestrictedDialog(Context ctx, Theme.ResourcesProvider resourcesProvider) {
+    public static Dialog createApkRestrictedDialog(Context ctx, Theme.ResourcesProvider resourcesProvider) {
         return new AlertDialog.Builder(ctx, resourcesProvider)
                 .setMessage(LocaleController.getString(R.string.ApkRestricted))
                 .setTopAnimation(R.raw.permission_request_apk, PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null)
