@@ -21,6 +21,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.BufferedInputStream;

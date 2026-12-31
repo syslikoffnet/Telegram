@@ -9,7 +9,7 @@ import org.telegram.tlgen.*;
  * схемы и переписывается целиком при каждом обновлении апстрима, так что
  * добавленное туда молча пропало бы при следующем слиянии.
  */
-public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authorization_authorization> {
+public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authorization> {
 
     public static final int constructor = 0x67a3ff2c;
 
@@ -25,7 +25,7 @@ public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authoriz
     }
 
     @Override
-    public TLGen_auth_Authorization_authorization deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+    public TLGen_auth_Authorization deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
         return TLGen_auth_Authorization_authorization.TLdeserialize(stream, constructor, exception);
     }
 

@@ -343,8 +343,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private boolean restoringState;
 
-    private TLGen_Dialog permissionsDialog;
-    private TLGen_Dialog permissionsShowDialog;
+    private Dialog permissionsDialog;
+    private Dialog permissionsShowDialog;
     private ArrayList<String> permissionsItems = new ArrayList<>();
     private ArrayList<String> permissionsShowItems = new ArrayList<>();
     private boolean checkPermissions = true;

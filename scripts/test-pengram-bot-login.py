@@ -13,7 +13,7 @@ tl = (root / 'TMessagesProj/src/main/java/org/telegram/tgnet/TL_auth_importBotAu
 login = (root / 'TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java').read_text()
 
 # --- the TL method itself ---------------------------------------------------
-assert 'public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authorization_authorization>' in tl
+assert 'public class TL_auth_importBotAuthorization extends TLMethod<TLGen_auth_Authorization>' in tl
 assert 'deserializeResponseT' in tl
 assert 'public static final int constructor = 0x67a3ff2c;' in tl
 assert 'public int flags;' in tl
