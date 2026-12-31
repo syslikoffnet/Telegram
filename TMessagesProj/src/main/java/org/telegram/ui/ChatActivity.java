@@ -78,6 +78,8 @@ import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
 import android.text.style.ImageSpan;
 import android.text.style.URLSpan;
+import android.text.style.TypefaceSpan;
+import android.text.style.ForegroundColorSpan;
 import android.util.Pair;
 import android.util.Property;
 import android.util.SparseArray;
@@ -1902,7 +1904,7 @@ public class ChatActivity extends BaseFragment implements
             }
             final TLMethod_channels_getMessages request = new TLMethod_channels_getMessages();
             request.channel = getMessagesController().getInputChannel(-sourceDid);
-            request.id.add(messageId);
+            request.id.add(getMessagesController().getInputMessage(request.channel, messageId));
             getConnectionsManager().sendRequest(request, (messagesResponse, messagesError) -> AndroidUtilities.runOnUIThread(() -> {
                 if (!(messagesResponse instanceof TLGen_messages_Messages) || ((TLGen_messages_Messages) messagesResponse).messages.isEmpty()) {
                     pengramQuickForwardError();

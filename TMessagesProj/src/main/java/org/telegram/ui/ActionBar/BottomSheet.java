@@ -2355,7 +2355,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     }
 
     @Override
-    public boolean showDialog(TLGen_Dialog dialog) {
+    public boolean showDialog(Dialog dialog) {
         return false;
     }
 

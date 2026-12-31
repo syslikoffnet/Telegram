@@ -828,6 +828,8 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
                 } else {
                     pressedLink = null;
                 }
+                final boolean isJoinLeave = org.telegram.messenger.PengramServiceProfileOpener.isJoinOrLeaveAction(messageObject);
+                final boolean allowJoinLeaveOpen = !isJoinLeave || org.telegram.messenger.PengramConfig.isServiceJoinLeaveProfileOpen();
                 if (!result && !inSelection && isJoinLeave && allowJoinLeaveOpen && isInsideServicePill(x, y)) {
                     final long tapUid = resolveJoinLeaveTapUidInternal(x, y);
                     if (tapUid > 0) {
@@ -927,8 +929,9 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
     }
 
     private Spanned getActionSpannedText(MessageObject msg) {
-        if (textLayout != null && textLayout.getText() instanceof Spanned) {
-            return (Spanned) textLayout.getText();
+        final StaticLayout layout = serviceText.getLayout();
+        if (layout != null && layout.getText() instanceof Spanned) {
+            return (Spanned) layout.getText();
         }
         if (msg != null && msg.messageText instanceof Spanned) {
             return (Spanned) msg.messageText;
@@ -937,14 +940,11 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
     }
 
     private boolean isInsideServicePill(float x, float y) {
-        if (textLayout == null || textWidth <= 0 || textHeight <= 0) {
+        if (serviceText.getLayout() == null) {
             return false;
         }
-        final float pillLeft = backgroundRight > backgroundLeft ? backgroundLeft - dp(8) : textX - dp(16);
-        final float pillRight = backgroundRight > backgroundLeft ? backgroundRight + dp(8) : textX + textWidth + dp(16);
-        final float pillTop = Math.max(0f, textY - dp(8));
-        final float pillBottom = textY + textHeight + dp(10);
-        return x >= pillLeft && x <= pillRight && y >= pillTop && y <= pillBottom;
+        return x >= serviceText.getPillLeft() && x <= serviceText.getPillRight()
+            && y >= serviceText.getY() - dp(8) && y <= serviceText.getBottom() + dp(10);
     }
 
     public long resolveJoinLeaveTapUid(float localX, float localY) {
@@ -992,13 +992,14 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
                         firstUserUid = uid;
                     }
                     userSpanCount++;
-                    if (textLayout != null) {
+                    final StaticLayout layout = serviceText.getLayout();
+                    if (layout != null) {
                         final int st = buffer.getSpanStart(span);
                         final int en = buffer.getSpanEnd(span);
-                        if (st >= 0 && en > st && en <= textLayout.getText().length()) {
-                            final int ln = textLayout.getLineForOffset(st);
-                            final float sx = textXLeft + 0.5f * (textLayout.getPrimaryHorizontal(st) + textLayout.getPrimaryHorizontal(Math.max(st, en - 1)));
-                            final float sy = textY + 0.5f * (textLayout.getLineTop(ln) + textLayout.getLineBottom(ln));
+                        if (st >= 0 && en > st && en <= layout.getText().length()) {
+                            final int ln = layout.getLineForOffset(st);
+                            final float sx = serviceText.getLayoutLeft() + 0.5f * (layout.getPrimaryHorizontal(st) + layout.getPrimaryHorizontal(Math.max(st, en - 1)));
+                            final float sy = serviceText.getY() + 0.5f * (layout.getLineTop(ln) + layout.getLineBottom(ln));
                             final float dx = x - sx;
                             final float dy = y - sy;
                             final float d2 = dx * dx + dy * dy * 2.5f;

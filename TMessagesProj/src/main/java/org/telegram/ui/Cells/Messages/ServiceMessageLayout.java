@@ -129,6 +129,11 @@ public final class ServiceMessageLayout {
         return y;
     }
 
+    /** The text layout's left edge in host coordinates (where drawText translates to). */
+    public int getLayoutLeft() {
+        return layoutLeft;
+    }
+
     public int getBottom() {
         return y + height;
     }
