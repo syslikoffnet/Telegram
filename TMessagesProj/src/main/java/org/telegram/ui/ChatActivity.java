@@ -452,7 +452,7 @@ public class ChatActivity extends BaseFragment implements
     private final @NonNull GlassSourceWrapped navbarContentSourceWallpaper;
     private @NonNull BlurredBackgroundDrawableViewFactory navbarContentDrawableFactory;
 
-    private TLGen_Dialog closeChatDialog;
+    private Dialog closeChatDialog;
     private boolean showCloseChatDialogLater;
     private FrameLayout progressView;
     private View progressView2;
@@ -1904,7 +1904,7 @@ public class ChatActivity extends BaseFragment implements
             }
             final TLMethod_channels_getMessages request = new TLMethod_channels_getMessages();
             request.channel = getMessagesController().getInputChannel(-sourceDid);
-            request.id.add(getMessagesController().getInputMessage(request.channel, messageId));
+            request.id.add(getMessagesController().getInputMessage(messageId));
             getConnectionsManager().sendRequest(request, (messagesResponse, messagesError) -> AndroidUtilities.runOnUIThread(() -> {
                 if (!(messagesResponse instanceof TLGen_messages_Messages) || ((TLGen_messages_Messages) messagesResponse).messages.isEmpty()) {
                     pengramQuickForwardError();

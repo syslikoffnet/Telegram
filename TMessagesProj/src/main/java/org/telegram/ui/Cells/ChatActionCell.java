@@ -828,6 +828,7 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
                 } else {
                     pressedLink = null;
                 }
+                final boolean inSelection = delegate != null && delegate.isInSelectionMode();
                 final boolean isJoinLeave = org.telegram.messenger.PengramServiceProfileOpener.isJoinOrLeaveAction(messageObject);
                 final boolean allowJoinLeaveOpen = !isJoinLeave || org.telegram.messenger.PengramConfig.isServiceJoinLeaveProfileOpen();
                 if (!result && !inSelection && isJoinLeave && allowJoinLeaveOpen && isInsideServicePill(x, y)) {

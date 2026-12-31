@@ -5180,16 +5180,16 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         });
         groupCallMessagesListView.setClickCellDelegate(new GroupCallMessageCell.Delegate() {
             @Override
-            public void didClickAvatar(GroupCallMessageCell cell, TLGen_GroupCallMessage message, float x, float y) {
+            public void didClickAvatar(GroupCallMessageCell cell, GroupCallMessage message, float x, float y) {
                 openSenderProfile(message);
             }
 
             @Override
-            public void didClickSenderName(GroupCallMessageCell cell, TLGen_GroupCallMessage message) {
+            public void didClickSenderName(GroupCallMessageCell cell, GroupCallMessage message) {
                 openSenderProfile(message);
             }
 
-            private void openSenderProfile(TLGen_GroupCallMessage message) {
+            private void openSenderProfile(GroupCallMessage message) {
                 final BaseFragment fragment = LaunchActivity.getLastFragment();
                 if (fragment == null) {
                     return;

@@ -3767,12 +3767,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.save();
             canvas.scale(0.95f, 0.95f, pengramWatchRect.centerX(), pengramWatchRect.centerY());
         }
-        applyServiceShaderMatrix();
         canvas.drawRoundRect(pengramWatchRect, r, r, getThemedPaint(
                 pressed ? Theme.key_paint_chatActionBackgroundSelected : Theme.key_paint_chatActionBackground));
-        if (hasGradientService()) {
-            canvas.drawRoundRect(pengramWatchRect, r, r, Theme.chat_actionBackgroundGradientDarkenPaint);
-        }
         final org.telegram.messenger.PengramLinkAssistant.WatchTask task =
                 org.telegram.messenger.PengramLinkAssistant.getActiveWatchTask(pengramWatchUrl);
         if (task != null && task.progress > 0.01f) {

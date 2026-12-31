@@ -3659,7 +3659,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         private final ViewGroup parent;
         private final GroupCallMessageCell cell;
 
-        public CallMessageItem(ViewGroup parent, TLGen_GroupCallMessage message) {
+        public CallMessageItem(ViewGroup parent, GroupCallMessage message) {
             this.cell = new GroupCallMessageCell(parent.getContext());
             this.cell.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 34));
             this.cell.setSingleLine();
@@ -3696,7 +3696,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private int groupCallMessageCounter = 0;
 
     @Override
-    public void onNewGroupCallMessage(long callId, TLGen_GroupCallMessage message) {
+    public void onNewGroupCallMessage(long callId, GroupCallMessage message) {
         if (groupCallMessagesContainer == null) {
             return;
         }
