@@ -238,10 +238,10 @@ public final class PengramMentionAll {
             request.chat_id = chat.id;
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
                 loading.remove(cacheKey);
-                if (!(response instanceof TLGen_ChatFull_chatFull)) {
+                if (!(response instanceof TLGen_messages_ChatFull)) {
                     return;
                 }
-                final TLGen_ChatFull_chatFull full = (TLGen_ChatFull_chatFull) response;
+                final TLGen_messages_ChatFull full = (TLGen_messages_ChatFull) response;
                 final ArrayList<TLGen_User> users = new ArrayList<>();
                 int total = 0;
                 if (full.full_chat != null && full.full_chat.participants != null) {
