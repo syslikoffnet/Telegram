@@ -1066,7 +1066,7 @@ public class ContactsController extends BaseController {
             final ArrayList<String> phoneBookSectionsArrayFinal = new ArrayList<>();
 
             for (HashMap.Entry<String, Contact> entry : contactsMap.entrySet()) {
-                TLGen_Contact contact = entry.getValue();
+                Contact contact = entry.getValue();
                 for (int a = 0, size = contact.shortPhones.size(); a < size; a++) {
                     String phone = contact.shortPhones.get(a);
                     phoneBookByShortPhonesFinal.put(phone.substring(Math.max(0, phone.length() - 7)), contact);
@@ -1244,7 +1244,7 @@ public class ContactsController extends BaseController {
                                     }
                                     int removed = 0;
                                     for (HashMap.Entry<String, Contact> entry : contactHashMap.entrySet()) {
-                                        TLGen_Contact contact = entry.getValue();
+                                        Contact contact = entry.getValue();
                                         boolean was = false;
                                         for (int a = 0; a < contact.shortPhones.size(); a++) {
                                             String phone = contact.shortPhones.get(a);
