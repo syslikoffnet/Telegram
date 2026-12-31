@@ -97,7 +97,7 @@ public class SharedConfig {
                     dialog.setPositiveButton(LocaleController.getString(R.string.DoNotUseSDCard), (dialog1, which) -> {
 
                     });
-                    TLGen_Dialog dialogFinal = dialog.create();
+                    Dialog dialogFinal = dialog.create();
                     dialogFinal.setCanceledOnTouchOutside(false);
                     dialogFinal.show();
                 }

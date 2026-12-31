@@ -11206,7 +11206,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         setDialogsListFrozen(frozen, true);
     }
 
-    public static class DialogsHeader extends Dialog {
+    public static class DialogsHeader extends TLGen_Dialog {
         public static final int HEADER_TYPE_MY_CHANNELS = 0;
         public static final int HEADER_TYPE_MY_GROUPS = 1;
         public static final int HEADER_TYPE_GROUPS = 2;
@@ -12109,7 +12109,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             builder.setMessage(AndroidUtilities.replaceTags(message));
             builder.setPositiveButton(buttonText, (dialogInterface, i) -> didSelectResult(dialogId, topicId, false, false, topicsFragment));
             builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-            TLGen_Dialog dialog = builder.create();
+            Dialog dialog = builder.create();
             if (showDialog(dialog) == null) {
                 dialog.show();
             }

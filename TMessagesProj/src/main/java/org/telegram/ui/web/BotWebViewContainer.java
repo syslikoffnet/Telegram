@@ -4629,7 +4629,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     return true;
                 }
 
-                private TLGen_Dialog lastPermissionsDialog;
+                private Dialog lastPermissionsDialog;
 
                 @Override
                 public void onReceivedIcon(WebView view, Bitmap icon) {
