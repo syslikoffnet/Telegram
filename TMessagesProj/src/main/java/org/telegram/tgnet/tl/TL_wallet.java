@@ -1,4 +1,5 @@
 package org.telegram.tgnet.tl;
+import org.telegram.tgnet.tl.TL_stars;
 
 import android.text.TextUtils;
 

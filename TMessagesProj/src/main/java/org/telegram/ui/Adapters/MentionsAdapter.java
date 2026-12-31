@@ -1339,7 +1339,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         object = chat;
                         id = -chat.id;
                     } else {
-                        ChatParticipant chatParticipant = info.participants.participants.get(a);
+                        TLRPC.ChatParticipant chatParticipant = info.participants.participants.get(a);
                         if (me != null && chatParticipant.user_id == me.id) {
                             continue;
                         }

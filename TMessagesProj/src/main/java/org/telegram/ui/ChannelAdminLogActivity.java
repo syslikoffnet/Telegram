@@ -1998,7 +1998,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                                 TLGen_ChatFull chatFull = getMessagesController().getChatFull(currentChat.id);
                                 if (chatFull != null && chatFull.participants != null) {
                                     for (int a = 0, N = chatFull.participants.participants.size(); a < N; a++) {
-                                        ChatParticipant chatParticipant = chatFull.participants.participants.get(a);
+                                        TLRPC.ChatParticipant chatParticipant = chatFull.participants.participants.get(a);
                                         if (chatParticipant.user_id == participant.peer.user_id) {
                                             isAdmin = chatParticipant instanceof TLRPC.TL_chatParticipantAdmin || chatParticipant instanceof TLRPC.TL_chatParticipantCreator;
                                             break;

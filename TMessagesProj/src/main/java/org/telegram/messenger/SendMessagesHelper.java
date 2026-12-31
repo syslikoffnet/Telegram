@@ -1819,7 +1819,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 fparams.suggestionParams = suggestionParams;
                 sendMessage(fparams);
             } else if (messageObject.messageOwner.media.phone_number != null) {
-                TLGen_User user = new TL_userContact_old2();
+                TLGen_User user = new TLRPC.TL_userContact_old2();
                 user.phone = messageObject.messageOwner.media.phone_number;
                 user.first_name = messageObject.messageOwner.media.first_name;
                 user.last_name = messageObject.messageOwner.media.last_name;
@@ -4830,7 +4830,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             caption = retryMessageObject.messageOwner.message;
                         }
                     } else if (retryMessageObject.type == MessageObject.TYPE_CONTACT) {
-                        user = new TL_userRequest_old2();
+                        user = new TLRPC.TL_userRequest_old2();
                         user.phone = newMsg.media.phone_number;
                         user.first_name = newMsg.media.first_name;
                         user.last_name = newMsg.media.last_name;

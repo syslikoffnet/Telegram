@@ -3857,23 +3857,23 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void addSupportUser() {
-        TL_userForeign_old2 user = new TL_userForeign_old2();
+        TLRPC.TL_userForeign_old2 user = new TLRPC.TL_userForeign_old2();
         user.phone = "333";
         user.id = 333000;
         user.first_name = "Telegram";
         user.last_name = "";
         user.status = null;
-        user.photo = new TL_userProfilePhotoEmpty();
+        user.photo = new TLRPC.TL_userProfilePhotoEmpty();
         putUser(user, true);
 
-        user = new TL_userForeign_old2();
+        user = new TLRPC.TL_userForeign_old2();
         user.phone = "42777";
         user.id = 777000;
         user.verified = true;
         user.first_name = "Telegram";
         user.last_name = "Notifications";
         user.status = null;
-        user.photo = new TL_userProfilePhotoEmpty();
+        user.photo = new TLRPC.TL_userProfilePhotoEmpty();
         putUser(user, true);
     }
 
@@ -4173,7 +4173,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         ArrayList<TLRPC.PhotoSize> sizes = photo.photo.sizes;
                         TLRPC.PhotoSize smallSize = FileLoader.getClosestPhotoSizeWithSize(sizes, 100);
                         TLRPC.PhotoSize bigSize = FileLoader.getClosestPhotoSizeWithSize(sizes, 1000);
-                        user.photo = new TL_userProfilePhoto();
+                        user.photo = new TLRPC.TL_userProfilePhoto();
                         user.photo.photo_id = photo.photo.id;
                         if (smallSize != null) {
                             user.photo.photo_small = smallSize.location;
@@ -5595,7 +5595,7 @@ public class MessagesController extends BaseController implements NotificationCe
         final TLGen_ChatFull chatFull = getChatFull(chatId);
         if (chatFull != null && chatFull.participants != null) {
             for (int i = 0; i < chatFull.participants.participants.size(); ++i) {
-                final ChatParticipant p = chatFull.participants.participants.get(i);
+                final TLRPC.ChatParticipant p = chatFull.participants.participants.get(i);
                 if (p.user_id == uid) {
                     if (p.rank != null) return p.rank;
                     if (p instanceof TLRPC.TL_chatChannelParticipant) {
@@ -5628,7 +5628,7 @@ public class MessagesController extends BaseController implements NotificationCe
         final TLGen_ChatFull chatFull = getChatFull(chatId);
         if (chatFull != null && chatFull.participants != null) {
             for (int i = 0; i < chatFull.participants.participants.size(); ++i) {
-                final ChatParticipant p = chatFull.participants.participants.get(i);
+                final TLRPC.ChatParticipant p = chatFull.participants.participants.get(i);
                 p.setRank(uid, rank); if (p.user_id == uid) {
                     if (p instanceof TLRPC.TL_chatChannelParticipant) {
                         final TLRPC.TL_chatChannelParticipant pp = (TLRPC.TL_chatChannelParticipant) p;
@@ -5652,7 +5652,7 @@ public class MessagesController extends BaseController implements NotificationCe
             final TLGen_ChatFull chatFull = getChatFull(chatId);
             if (chatFull != null && chatFull.participants != null) {
                 for (int i = 0; i < chatFull.participants.participants.size(); ++i) {
-                    final ChatParticipant p = chatFull.participants.participants.get(i);
+                    final TLRPC.ChatParticipant p = chatFull.participants.participants.get(i);
                     if (p.user_id == uid) {
                         return p;
                     }
@@ -5669,7 +5669,7 @@ public class MessagesController extends BaseController implements NotificationCe
             final TLGen_ChatFull chatFull = getChatFull(chatId);
             if (chatFull != null && chatFull.participants != null) {
                 for (int i = 0; i < chatFull.participants.participants.size(); ++i) {
-                    final ChatParticipant p = chatFull.participants.participants.get(i);
+                    final TLRPC.ChatParticipant p = chatFull.participants.participants.get(i);
                     if (p.user_id == uid) {
                         return p instanceof TLRPC.TL_chatParticipantAdmin || p instanceof TLRPC.TL_chatParticipantCreator;
                     }
@@ -5689,7 +5689,7 @@ public class MessagesController extends BaseController implements NotificationCe
             final TLGen_ChatFull chatFull = getChatFull(chatId);
             if (chatFull != null && chatFull.participants != null) {
                 for (int i = 0; i < chatFull.participants.participants.size(); ++i) {
-                    final ChatParticipant p = chatFull.participants.participants.get(i);
+                    final TLRPC.ChatParticipant p = chatFull.participants.participants.get(i);
                     if (p.user_id == uid) {
                         return p instanceof TLRPC.TL_chatParticipantCreator;
                     }
@@ -7237,7 +7237,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
             TLMethod_photos_updateProfilePhoto req = new TLMethod_photos_updateProfilePhoto();
             req.id = new TLGen_InputPhoto_inputPhotoEmpty();
-       //     getUserConfig().getCurrentUser().photo = new TL_userProfilePhotoEmpty();
+       //     getUserConfig().getCurrentUser().photo = new TLRPC.TL_userProfilePhotoEmpty();
             TLGen_User user = getUser(getUserConfig().getClientUserId());
             if (user == null) {
                 user = getUserConfig().getCurrentUser();
@@ -7270,14 +7270,14 @@ public class MessagesController extends BaseController implements NotificationCe
                         users.add(user1);
                         getMessagesStorage().putUsersAndChats(users, null, false, true);
                         if (photos_photo.photo instanceof TLRPC.TL_photo) {
-                            user1.photo = new TL_userProfilePhoto();
+                            user1.photo = new TLRPC.TL_userProfilePhoto();
                             user1.photo.has_video = !photos_photo.photo.video_sizes.isEmpty();
                             user1.photo.photo_id = photos_photo.photo.id;
                             user1.photo.photo_small = FileLoader.getClosestPhotoSizeWithSize(photos_photo.photo.sizes, 150).location;
                             user1.photo.photo_big = FileLoader.getClosestPhotoSizeWithSize(photos_photo.photo.sizes, 800).location;
                             user1.photo.dc_id = photos_photo.photo.dc_id;
                         } else {
-                            user1.photo = new TL_userProfilePhotoEmpty();
+                            user1.photo = new TLRPC.TL_userProfilePhotoEmpty();
                         }
 
                         TLGen_UserFull userFull = getUserFull(dialogId);
@@ -8820,7 +8820,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 statusRequest = 0;
             }
             statusSettingState = 2;
-            TL_account.updateStatus req = new TL_account.updateStatus();
+            TLMethod_account_updateStatus req = new TLMethod_account_updateStatus();
             req.offline = true;
             statusRequest = getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (error == null) {
@@ -22294,10 +22294,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatFull == null || chatFull.participants == null || chatFull.participants.participants == null) {
             return null;
         }
-        final ArrayList<ChatParticipant> participants = chatFull.participants.participants;
+        final ArrayList<TLRPC.ChatParticipant> participants = chatFull.participants.participants;
 
         for (int i = 0; i < participants.size(); ++i) {
-            ChatParticipant participant = participants.get(i);
+            TLRPC.ChatParticipant participant = participants.get(i);
             if (participant != null && participant.user_id == user.id) {
                 if (participant instanceof TLRPC.TL_chatChannelParticipant && ((TLRPC.TL_chatChannelParticipant) participant).channelParticipant != null) {
                     return ((TLRPC.TL_chatChannelParticipant) participant).channelParticipant.admin_rights;
@@ -22319,9 +22319,9 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatFull == null || chatFull.participants == null || chatFull.participants.participants == null) {
             return false;
         }
-        final ArrayList<ChatParticipant> participants = chatFull.participants.participants;
+        final ArrayList<TLRPC.ChatParticipant> participants = chatFull.participants.participants;
         for (int i = 0; i < participants.size(); ++i) {
-            ChatParticipant participant = participants.get(i);
+            TLRPC.ChatParticipant participant = participants.get(i);
             if (participant != null && participant.user_id == user.id) {
                 return true;
             }
@@ -22358,11 +22358,11 @@ public class MessagesController extends BaseController implements NotificationCe
             if (tryCacheFirst) {
                 TLGen_ChatFull chatFull = getChatFull(chat.id);
                 if (chatFull != null) {
-                    ChatParticipant userParticipant = null;
+                    TLRPC.ChatParticipant userParticipant = null;
                     if (chatFull.participants != null && chatFull.participants.participants != null) {
                         final int count = chatFull.participants.participants.size();
                         for (int i = 0; i < count; ++i) {
-                            ChatParticipant participant = chatFull.participants.participants.get(i);
+                            TLRPC.ChatParticipant participant = chatFull.participants.participants.get(i);
                             if (participant != null && participant.user_id == user.id) {
                                 userParticipant = participant;
                                 break;
@@ -22395,11 +22395,11 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             TLGen_ChatFull chatFull = getChatFull(chat.id);
             if (chatFull != null) {
-                ChatParticipant userParticipant = null;
+                TLRPC.ChatParticipant userParticipant = null;
                 if (chatFull.participants != null && chatFull.participants.participants != null) {
                     final int count = chatFull.participants.participants.size();
                     for (int i = 0; i < count; ++i) {
-                        ChatParticipant participant = chatFull.participants.participants.get(i);
+                        TLRPC.ChatParticipant participant = chatFull.participants.participants.get(i);
                         if (participant != null && participant.user_id == user.id) {
                             userParticipant = participant;
                             break;

@@ -1422,7 +1422,7 @@ public class FileLoader extends BaseController {
                     dcId = fileLocation.dc_id + (fileLocation.local_id << 16);
                     dir = getDirectory(type = MEDIA_DIR_IMAGE);
                 }
-            } else if (attach instanceof UserProfilePhoto || attach instanceof ChatPhoto) {
+            } else if (attach instanceof TLRPC.UserProfilePhoto || attach instanceof TLRPC.ChatPhoto) {
                 if (size == null) {
                     size = "s";
                 }
@@ -1722,11 +1722,11 @@ public class FileLoader extends BaseController {
             }
             TLRPC.FileLocation location = (TLRPC.FileLocation) attach;
             return location.volume_id + "_" + location.local_id + "." + (ext != null ? ext : "jpg");
-        } else if (attach instanceof UserProfilePhoto) {
+        } else if (attach instanceof TLRPC.UserProfilePhoto) {
             if (size == null) {
                 size = "s";
             }
-            UserProfilePhoto location = (UserProfilePhoto) attach;
+            TLRPC.UserProfilePhoto location = (TLRPC.UserProfilePhoto) attach;
             if (location.photo_small != null) {
                 if ("s".equals(size)) {
                     return getAttachFileName(location.photo_small, ext);
@@ -1736,8 +1736,8 @@ public class FileLoader extends BaseController {
             } else {
                 return location.photo_id + "_" + size + "." + (ext != null ? ext : "jpg");
             }
-        } else if (attach instanceof ChatPhoto) {
-            ChatPhoto location = (ChatPhoto) attach;
+        } else if (attach instanceof TLRPC.ChatPhoto) {
+            TLRPC.ChatPhoto location = (TLRPC.ChatPhoto) attach;
             if (location.photo_small != null) {
                 if ("s".equals(size)) {
                     return getAttachFileName(location.photo_small, ext);
@@ -1837,13 +1837,13 @@ public class FileLoader extends BaseController {
         if (photo1.getClass() != photo2.getClass()) {
             return false;
         }
-        if (photo1 instanceof UserProfilePhoto) {
-            UserProfilePhoto p1 = (UserProfilePhoto) photo1;
-            UserProfilePhoto p2 = (UserProfilePhoto) photo2;
+        if (photo1 instanceof TLRPC.UserProfilePhoto) {
+            TLRPC.UserProfilePhoto p1 = (TLRPC.UserProfilePhoto) photo1;
+            TLRPC.UserProfilePhoto p2 = (TLRPC.UserProfilePhoto) photo2;
             return p1.photo_id == p2.photo_id;
-        } else if (photo1 instanceof ChatPhoto) {
-            ChatPhoto p1 = (ChatPhoto) photo1;
-            ChatPhoto p2 = (ChatPhoto) photo2;
+        } else if (photo1 instanceof TLRPC.ChatPhoto) {
+            TLRPC.ChatPhoto p1 = (TLRPC.ChatPhoto) photo1;
+            TLRPC.ChatPhoto p2 = (TLRPC.ChatPhoto) photo2;
             return p1.photo_id == p2.photo_id;
         }
         return false;
@@ -1868,10 +1868,10 @@ public class FileLoader extends BaseController {
     public static long getPhotoId(TLObject object) {
         if (object instanceof TLRPC.Photo) {
             return ((TLRPC.Photo) object).id;
-        } else if (object instanceof ChatPhoto) {
-            return ((ChatPhoto) object).photo_id;
-        } else if (object instanceof UserProfilePhoto) {
-            return ((UserProfilePhoto) object).photo_id;
+        } else if (object instanceof TLRPC.ChatPhoto) {
+            return ((TLRPC.ChatPhoto) object).photo_id;
+        } else if (object instanceof TLRPC.UserProfilePhoto) {
+            return ((TLRPC.UserProfilePhoto) object).photo_id;
         }
         return 0;
     }

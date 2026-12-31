@@ -91,7 +91,7 @@ public abstract class BaseFragment {
 
     public boolean isFinished;
     protected boolean finishing;
-    public TLGen_Dialog visibleDialog;
+    public Dialog visibleDialog;
     protected int currentAccount = UserConfig.selectedAccount;
 
     public View fragmentView;
@@ -106,7 +106,7 @@ public abstract class BaseFragment {
     protected Bundle arguments;
     protected boolean hasOwnBackground = false;
     protected boolean isPaused = true;
-    protected TLGen_Dialog parentDialog;
+    protected Dialog parentDialog;
     protected boolean inTransitionAnimation = false;
     protected boolean fragmentBeginToShow;
     private boolean removingFromStack;
@@ -131,7 +131,7 @@ public abstract class BaseFragment {
         public boolean attachedToParent();
 
         public boolean onAttachedBackPressed();
-        public boolean showDialog(TLGen_Dialog dialog);
+        public boolean showDialog(Dialog dialog);
 
         public void setKeyboardHeightFromParent(int keyboardHeight);
 
@@ -933,7 +933,7 @@ public abstract class BaseFragment {
         }
     }
 
-    public boolean dismissDialogOnPause(TLGen_Dialog dialog) {
+    public boolean dismissDialogOnPause(Dialog dialog) {
         return true;
     }
 
@@ -1032,15 +1032,15 @@ public abstract class BaseFragment {
 
     }
 
-    public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+    public Dialog showDialog(Dialog dialog) {
         return showDialog(dialog, false, null);
     }
 
-    public TLGen_Dialog showDialog(TLGen_Dialog dialog, TLGen_Dialog.OnDismissListener onDismissListener) {
+    public Dialog showDialog(Dialog dialog, Dialog.OnDismissListener onDismissListener) {
         return showDialog(dialog, false, onDismissListener);
     }
 
-    public TLGen_Dialog showDialog(TLGen_Dialog dialog, boolean allowInTransition, final TLGen_Dialog.OnDismissListener onDismissListener) {
+    public Dialog showDialog(Dialog dialog, boolean allowInTransition, final Dialog.OnDismissListener onDismissListener) {
         if (dialog == null || parentLayout == null || parentLayout.isTransitionAnimationInProgress() || parentLayout.isSwipeInProgress() || !allowInTransition && parentLayout.checkTransitionAnimation()) {
             return null;
         }
@@ -1068,7 +1068,7 @@ public abstract class BaseFragment {
                 if (onDismissListener != null) {
                     onDismissListener.onDismiss(dialog1);
                 }
-                onDialogDismiss((TLGen_Dialog) dialog1);
+                onDialogDismiss((Dialog) dialog1);
                 if (dialog1 == visibleDialog) {
                     visibleDialog = null;
                 }
@@ -1081,7 +1081,7 @@ public abstract class BaseFragment {
         return null;
     }
 
-    protected void onDialogDismiss(TLGen_Dialog dialog) {
+    protected void onDialogDismiss(Dialog dialog) {
 
     }
 
@@ -1097,11 +1097,11 @@ public abstract class BaseFragment {
 
     }
 
-    public TLGen_Dialog getVisibleDialog() {
+    public Dialog getVisibleDialog() {
         return visibleDialog;
     }
 
-    public void setVisibleDialog(TLGen_Dialog dialog) {
+    public void setVisibleDialog(Dialog dialog) {
         visibleDialog = dialog;
     }
 
@@ -1458,7 +1458,7 @@ public abstract class BaseFragment {
         return fragmentBeginToShow;
     }
 
-    private void setParentDialog(TLGen_Dialog dialog) {
+    private void setParentDialog(Dialog dialog) {
         parentDialog = dialog;
     }
 

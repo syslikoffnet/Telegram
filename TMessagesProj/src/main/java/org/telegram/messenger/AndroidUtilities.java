@@ -2502,7 +2502,7 @@ public class AndroidUtilities {
                             break;
                         }
                     }
-                    TLGen_User user = new TL_userContact_old2();
+                    TLGen_User user = new TLRPC.TL_userContact_old2();
                     user.phone = phoneToUse;
                     user.first_name = vcardData.name;
                     user.last_name = "";

@@ -4846,7 +4846,7 @@ public class ChatActivity extends BaseFragment implements
                 AndroidUtilities.runOnUIThread(()-> getMediaDataController().loadBotInfo(userId, userId, true, classGuid));
             } else if (chatInfo instanceof TLGen_ChatFull_chatFull) {
                 for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                    ChatParticipant participant = chatInfo.participants.participants.get(a);
+                    TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
                     TLGen_User user = getMessagesController().getUser(participant.user_id);
                     if (user != null && user.bot) {
                         getMediaDataController().loadBotInfo(user.id, -chatInfo.id, true, classGuid);
@@ -5047,7 +5047,7 @@ public class ChatActivity extends BaseFragment implements
             }
             long selfId = getUserConfig().getClientUserId();
             for (int a = 0, N = chatInfo.participants.participants.size(); a < N; a++) {
-                ChatParticipant participant = chatInfo.participants.participants.get(a);
+                TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
                 if (participant.user_id == selfId) {
                     chatInviterId = participant.inviter_id;
                     return;
@@ -15190,7 +15190,7 @@ public class ChatActivity extends BaseFragment implements
             URLSpanBotCommand.enabled = !UserObject.isReplyUser(currentUser);
         } else if (chatInfo instanceof TLGen_ChatFull_chatFull) {
             for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                ChatParticipant participant = chatInfo.participants.participants.get(a);
+                TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
                 TLGen_User user = getMessagesController().getUser(participant.user_id);
                 if (user != null && user.bot) {
                     URLSpanBotCommand.enabled = true;
@@ -27009,7 +27009,7 @@ public class ChatActivity extends BaseFragment implements
                     botsCount = 0;
                     URLSpanBotCommand.enabled = false;
                     for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                        ChatParticipant participant = chatInfo.participants.participants.get(a);
+                        TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
                         TLGen_User user = getMessagesController().getUser(participant.user_id);
                         if (user != null && user.bot) {
                             URLSpanBotCommand.enabled = true;
@@ -46641,7 +46641,7 @@ public class ChatActivity extends BaseFragment implements
         private void openProfile(TLGen_User user, boolean expandPhoto) {
             if (user != null) {
                 if (user.id == UserObject.VERIFY) return;
-                if (user.photo == null || user.photo instanceof TL_userProfilePhotoEmpty) {
+                if (user.photo == null || user.photo instanceof TLRPC.TL_userProfilePhotoEmpty) {
                     expandPhoto = false;
                 }
                 // A bot with a profile page: from its own chat it grows out of the header.
@@ -48788,7 +48788,7 @@ public class ChatActivity extends BaseFragment implements
                     canEditAdmin = false;
                 }
                 rank = p.rank;
-            } else if (participant instanceof ChatParticipant) {
+            } else if (participant instanceof TLRPC.ChatParticipant) {
                 if (participant instanceof TLRPC.TL_chatParticipantCreator) {
                     isAdmin = true;
                     isOwner = true;
@@ -48802,7 +48802,7 @@ public class ChatActivity extends BaseFragment implements
                     isOwner = false;
                     canEditAdmin = false;
                 }
-                rank = ((ChatParticipant) participant).rank;
+                rank = ((TLRPC.ChatParticipant) participant).rank;
             } else {
                 if (ChatObject.isChannel(currentChat)) {
                     final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();

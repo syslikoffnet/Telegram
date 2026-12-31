@@ -8833,14 +8833,14 @@ public class MessagesStorage extends BaseController {
                 if (info instanceof TLGen_ChatFull_chatFull) {
                     if (what == 1) {
                         for (int a = 0; a < info.participants.participants.size(); a++) {
-                            ChatParticipant participant = info.participants.participants.get(a);
+                            TLRPC.ChatParticipant participant = info.participants.participants.get(a);
                             if (participant.user_id == userId) {
                                 info.participants.participants.remove(a);
                                 break;
                             }
                         }
                     } else if (what == 0) {
-                        for (ChatParticipant part : info.participants.participants) {
+                        for (TLRPC.ChatParticipant part : info.participants.participants) {
                             if (part.user_id == userId) {
                                 return;
                             }
@@ -8852,9 +8852,9 @@ public class MessagesStorage extends BaseController {
                         info.participants.participants.add(participant);
                     } else if (what == 2) {
                         for (int a = 0; a < info.participants.participants.size(); a++) {
-                            ChatParticipant participant = info.participants.participants.get(a);
+                            TLRPC.ChatParticipant participant = info.participants.participants.get(a);
                             if (participant.user_id == userId) {
-                                ChatParticipant newParticipant;
+                                TLRPC.ChatParticipant newParticipant;
                                 if (invited_id == 1) {
                                     newParticipant = new TLRPC.TL_chatParticipantAdmin();
                                 } else {
@@ -9112,7 +9112,7 @@ public class MessagesStorage extends BaseController {
                 }
             } else if (info instanceof TLGen_ChatFull_chatFull) {
                 for (int a = 0; a < info.participants.participants.size(); a++) {
-                    ChatParticipant c = info.participants.participants.get(a);
+                    TLRPC.ChatParticipant c = info.participants.participants.get(a);
                     usersToLoad.add(c.user_id);
                 }
             } else if (info instanceof TLGen_ChatFull_channelFull) {

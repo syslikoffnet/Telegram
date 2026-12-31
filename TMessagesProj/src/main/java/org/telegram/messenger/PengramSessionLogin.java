@@ -46,7 +46,7 @@ public final class PengramSessionLogin {
          * Оставлено для совместимости с экраном входа. При входе по файлу
          * пароль не нужен: он уже пройден в том клиенте, который создал ключ.
          */
-        void onPasswordNeeded(org.telegram.tgnet.tl.TL_account.Password password);
+        void onPasswordNeeded(TLGen_account_Password password);
 
         /** код ошибки — текст живёт в строках интерфейса */
         void onError(String code);

@@ -1,4 +1,5 @@
 package org.telegram.tgnet.tl.legacy;
+import org.telegram.tgnet.tl.legacy.TL_legacy_message;
 
 import android.text.TextUtils;
 

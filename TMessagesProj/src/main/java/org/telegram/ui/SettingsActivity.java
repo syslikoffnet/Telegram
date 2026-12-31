@@ -390,7 +390,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             if (user == null) {
                 return;
             }
-            imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TL_userProfilePhotoEmpty), () -> {
+            imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> {
                 MessagesController.getInstance(currentAccount).deleteUserPhoto(null);
             }, dialog -> {
 
@@ -1806,7 +1806,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                         final TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(sizes, 150);
                         final TLRPC.PhotoSize big = FileLoader.getClosestPhotoSizeWithSize(sizes, 800);
                         final TLRPC.VideoSize videoSize = photos_photo.photo.video_sizes.isEmpty() ? null : FileLoader.getClosestVideoSizeWithSize(photos_photo.photo.video_sizes, 1000);
-                        user.photo = new TL_userProfilePhoto();
+                        user.photo = new TLRPC.TL_userProfilePhoto();
                         user.photo.photo_id = photos_photo.photo.id;
                         if (small != null) {
                             user.photo.photo_small = small.location;

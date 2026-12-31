@@ -7705,7 +7705,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             currentAvatarUpdater.setDelegate(avatarUpdaterDelegate = new AvatarUpdaterDelegate(peerId));
 
 
-            currentAvatarUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TL_userProfilePhotoEmpty), () -> accountInstance.getMessagesController().deleteUserPhoto(null), dialog -> {
+            currentAvatarUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> accountInstance.getMessagesController().deleteUserPhoto(null), dialog -> {
 
             }, 0);
         } else if (option == 10) {
@@ -7899,7 +7899,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 TLGen_ChatFull chatFull = accountInstance.getMessagesController().getChatFull(getChatId());
                 if (chatFull != null && chatFull.participants != null) {
                     for (int a = 0, N = chatFull.participants.participants.size(); a < N; a++) {
-                        ChatParticipant chatParticipant = chatFull.participants.participants.get(a);
+                        TLRPC.ChatParticipant chatParticipant = chatFull.participants.participants.get(a);
                         if (chatParticipant.user_id == participant.peer.user_id) {
                             isAdmin = chatParticipant instanceof TLRPC.TL_chatParticipantAdmin || chatParticipant instanceof TLRPC.TL_chatParticipantCreator;
                             break;
@@ -9147,7 +9147,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                                 TLRPC.PhotoSize big = FileLoader.getClosestPhotoSizeWithSize(sizes, 800);
                                 TLRPC.VideoSize videoSize = photos_photo.photo.video_sizes.isEmpty() ? null : photos_photo.photo.video_sizes.get(0);
 
-                                user.photo = new TL_userProfilePhoto();
+                                user.photo = new TLRPC.TL_userProfilePhoto();
                                 user.photo.photo_id = photos_photo.photo.id;
                                 if (small != null) {
                                     user.photo.photo_small = small.location;

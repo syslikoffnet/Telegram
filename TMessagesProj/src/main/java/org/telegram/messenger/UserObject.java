@@ -27,15 +27,15 @@ public class UserObject {
     public static final long OAUTH = 489001L;
 
     public static boolean isDeleted(TLGen_User user) {
-        return user == null || user instanceof TL_userDeleted_old2 || user instanceof TLGen_User_userEmpty || user.deleted;
+        return user == null || user instanceof TLRPC.TL_userDeleted_old2 || user instanceof TLGen_User_userEmpty || user.deleted;
     }
 
     public static boolean isContact(TLGen_User user) {
-        return user != null && (user instanceof TL_userContact_old2 || user.contact || user.mutual_contact);
+        return user != null && (user instanceof TLRPC.TL_userContact_old2 || user.contact || user.mutual_contact);
     }
 
     public static boolean isUserSelf(TLGen_User user) {
-        return user != null && (user instanceof TL_userSelf_old3 || user.self);
+        return user != null && (user instanceof TLRPC.TL_userSelf_old3 || user.self);
     }
 
     public static boolean isReplyUser(TLGen_User user) {
@@ -161,10 +161,10 @@ public class UserObject {
     }
 
     public static boolean hasPhoto(TLGen_User user) {
-        return user != null && user.photo != null && !(user.photo instanceof TL_userProfilePhotoEmpty);
+        return user != null && user.photo != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty);
     }
 
-    public static UserProfilePhoto getPhoto(TLGen_User user) {
+    public static TLRPC.UserProfilePhoto getPhoto(TLGen_User user) {
         return hasPhoto(user) ? user.photo : null;
     }
 

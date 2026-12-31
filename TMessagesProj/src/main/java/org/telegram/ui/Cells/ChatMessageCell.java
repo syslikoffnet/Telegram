@@ -9113,11 +9113,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     } else if (peerPhoto != null) {
                         checkOnlyButtonPressed = false;
                         if (peerPhoto instanceof TLGen_User) {
-                            UserProfilePhoto userProfilePhoto = ((TLGen_User) peerPhoto).photo;
+                            TLRPC.UserProfilePhoto userProfilePhoto = ((TLGen_User) peerPhoto).photo;
                             photoParentObject = userProfilePhoto;
                             currentPhotoObjectThumbStripped = userProfilePhoto.strippedBitmap;
                         } else if (peerPhoto instanceof TLGen_Chat) {
-                            ChatPhoto chatPhoto = ((TLGen_Chat) peerPhoto).photo;
+                            TLRPC.ChatPhoto chatPhoto = ((TLGen_Chat) peerPhoto).photo;
                             photoParentObject = chatPhoto;
                             currentPhotoObjectThumbStripped = chatPhoto.strippedBitmap;
                         }

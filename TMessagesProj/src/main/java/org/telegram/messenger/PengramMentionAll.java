@@ -245,7 +245,7 @@ public final class PengramMentionAll {
                 final ArrayList<TLGen_User> users = new ArrayList<>();
                 int total = 0;
                 if (full.full_chat != null && full.full_chat.participants != null) {
-                    for (ChatParticipant participant : full.full_chat.participants.participants) {
+                    for (TLRPC.ChatParticipant participant : full.full_chat.participants.participants) {
                         if (participant == null) {
                             continue;
                         }
@@ -264,7 +264,7 @@ public final class PengramMentionAll {
         }
     }
 
-    private static boolean isAdmin(ChatParticipant participant) {
+    private static boolean isAdmin(TLRPC.ChatParticipant participant) {
         return participant instanceof TLRPC.TL_chatParticipantAdmin
                 || participant instanceof TLRPC.TL_chatParticipantCreator;
     }

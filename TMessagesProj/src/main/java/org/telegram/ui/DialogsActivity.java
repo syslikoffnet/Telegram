@@ -6246,7 +6246,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ),
                     LocaleController.getString(R.string.ClearStorageHintMessage)
             );
-        } else if (folderId == 0 && communityId == 0 && getUserConfig().getCurrentUser() != null && (getUserConfig().getCurrentUser().photo == null || getUserConfig().getCurrentUser().photo instanceof TL_userProfilePhotoEmpty) && MessagesController.getInstance(currentAccount).pendingSuggestions.contains("USERPIC_SETUP")) {
+        } else if (folderId == 0 && communityId == 0 && getUserConfig().getCurrentUser() != null && (getUserConfig().getCurrentUser().photo == null || getUserConfig().getCurrentUser().photo instanceof TLRPC.TL_userProfilePhotoEmpty) && MessagesController.getInstance(currentAccount).pendingSuggestions.contains("USERPIC_SETUP")) {
             dialogsHintCellVisible = true;
             dialogsHintCell.setOnClickListener(v -> {
                 openSetAvatar();
@@ -13503,7 +13503,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(sizes, 150);
                                     TLRPC.PhotoSize big = FileLoader.getClosestPhotoSizeWithSize(sizes, 800);
                                     TLRPC.VideoSize videoSize = photos_photo.photo.video_sizes.isEmpty() ? null : FileLoader.getClosestVideoSizeWithSize(photos_photo.photo.video_sizes, 1000);
-                                    user.photo = new TL_userProfilePhoto();
+                                    user.photo = new TLRPC.TL_userProfilePhoto();
                                     user.photo.photo_id = photos_photo.photo.id;
                                     if (small != null) {
                                         user.photo.photo_small = small.location;
@@ -13585,7 +13585,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         imageUpdater.updateColors();
-        imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TL_userProfilePhotoEmpty), () -> {
+        imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> {
             MessagesController.getInstance(currentAccount).deleteUserPhoto(null);
         }, dialog -> {
             if (imageUpdater.isUploadingImage()) {

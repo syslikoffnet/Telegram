@@ -1956,7 +1956,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             if (photo != null || video != null || emojiMarkup != null) {
                 if (userId != 0) {
                     if (currentUser != null) {
-                        currentUser.photo = new TL_userProfilePhoto();
+                        currentUser.photo = new TLRPC.TL_userProfilePhoto();
                         currentUser.photo.photo_id = photo != null ? photo.id : video != null ? video.id : 0;
                         currentUser.photo.photo_big = bigSize.location;
                         currentUser.photo.photo_small = smallSize.location;
@@ -2072,7 +2072,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }
         int count = 0;
         for (int a = 0, N = info.participants.participants.size(); a < N; a++) {
-            ChatParticipant chatParticipant = info.participants.participants.get(a);
+            TLRPC.ChatParticipant chatParticipant = info.participants.participants.get(a);
             if (chatParticipant instanceof TLRPC.TL_chatParticipantAdmin ||
                     chatParticipant instanceof TLRPC.TL_chatParticipantCreator) {
                 count++;

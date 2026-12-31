@@ -1990,7 +1990,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
 
                     @Override
-                    public void onPasswordNeeded(TL_account.Password password) {
+                    public void onPasswordNeeded(TLGen_account_Password password) {
                         AndroidUtilities.runOnUIThread(() -> pengramOpenSessionPassword(account, password));
                     }
 
@@ -2013,7 +2013,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
      */
     private void pengramOpenSessionPassword(
             final org.telegram.messenger.PengramSessionFormats.Account account,
-            final TL_account.Password password) {
+            final TLGen_account_Password password) {
         pengramHideSessionProgress();
         account.clear();
         if (getParentActivity() == null || password == null) {
