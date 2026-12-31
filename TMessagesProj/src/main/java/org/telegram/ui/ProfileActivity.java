@@ -506,7 +506,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean canSearchMembers;
 
     private boolean loadingUsers;
-    private LongSparseArray<ChatParticipant> participantsMap = new LongSparseArray<>();
+    private LongSparseArray<TLRPC.ChatParticipant> participantsMap = new LongSparseArray<>();
     private boolean usersEndReached;
 
     private long banFromGroup;
@@ -763,7 +763,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean hoursShownMine;
 
     private int transitionIndex;
-    private final ArrayList<ChatParticipant> visibleChatParticipants = new ArrayList<>();
+    private final ArrayList<TLRPC.ChatParticipant> visibleChatParticipants = new ArrayList<>();
     private final ArrayList<Integer> visibleSortedUsers = new ArrayList<>();
     private int usersForceShowingIn = 0;
 
@@ -3863,7 +3863,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             @Override
-            protected boolean onMemberClick(ChatParticipant participant, boolean isLong, View view) {
+            protected boolean onMemberClick(TLRPC.ChatParticipant participant, boolean isLong, View view) {
                 return ProfileActivity.this.onMemberClick(participant, isLong, view);
             }
 
@@ -4608,7 +4608,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == reportRow) {
                 ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
             } else if (position >= membersStartRow && position < membersEndRow) {
-                ChatParticipant participant;
+                TLRPC.ChatParticipant participant;
                 if (!sortedUsers.isEmpty()) {
                     participant = chatInfo.participants.participants.get(sortedUsers.get(position - membersStartRow));
                 } else {
@@ -5160,7 +5160,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     return true;
                 } else if (position >= membersStartRow && position < membersEndRow) {
-                    final ChatParticipant participant;
+                    final TLRPC.ChatParticipant participant;
                     if (!sortedUsers.isEmpty()) {
                         participant = visibleChatParticipants.get(sortedUsers.get(position - membersStartRow));
                     } else {
@@ -7529,15 +7529,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         presentFragment(new ChatActivity(args));
     }
 
-    public boolean onMemberClick(ChatParticipant participant, boolean isLong, View view) {
+    public boolean onMemberClick(TLRPC.ChatParticipant participant, boolean isLong, View view) {
         return onMemberClick(participant, isLong, false, view);
     }
 
-    public boolean onMemberClick(ChatParticipant participant, boolean isLong, boolean resultOnly) {
+    public boolean onMemberClick(TLRPC.ChatParticipant participant, boolean isLong, boolean resultOnly) {
         return onMemberClick(participant, isLong, resultOnly, null);
     }
 
-    public boolean onMemberClick(ChatParticipant participant, boolean isLong, boolean resultOnly, View view) {
+    public boolean onMemberClick(TLRPC.ChatParticipant participant, boolean isLong, boolean resultOnly, View view) {
         if (getParentActivity() == null) {
             return false;
         }
@@ -7657,7 +7657,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return true;
     }
 
-    private void openRightsEdit(int action, TLGen_User user, ChatParticipant participant, TLRPC.TL_chatAdminRights adminRights, TLRPC.TL_chatBannedRights bannedRights, String rank, boolean editingAdmin) {
+    private void openRightsEdit(int action, TLGen_User user, TLRPC.ChatParticipant participant, TLRPC.TL_chatAdminRights adminRights, TLRPC.TL_chatBannedRights bannedRights, String rank, boolean editingAdmin) {
         boolean[] needShowBulletin = new boolean[1];
         ChatRightsEditActivity fragment = new ChatRightsEditActivity(user.id, chatId, adminRights, currentChat.default_banned_rights, bannedRights, rank, action, true, false, null) {
             @Override
@@ -7687,7 +7687,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         channelParticipant1.channelParticipant.admin_rights = rightsAdmin;
                         channelParticipant1.channelParticipant.rank = rank;
                     } else if (participant != null) {
-                        ChatParticipant newParticipant;
+                        TLRPC.ChatParticipant newParticipant;
                         if (rights == 1) {
                             newParticipant = new TLRPC.TL_chatParticipantAdmin();
                         } else {
@@ -7719,7 +7719,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             if (chatInfo != null && chatInfo.participants != null) {
                                 for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                                    ChatParticipant p = chatInfo.participants.participants.get(a);
+                                    TLRPC.ChatParticipant p = chatInfo.participants.participants.get(a);
                                     if (p.user_id == participant.user_id) {
                                         chatInfo.participants.participants.remove(a);
                                         changed = true;
@@ -8852,7 +8852,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             channelParticipant1.user_id = user.id;
                             chatInfo.participants.participants.add(channelParticipant1);
                         } else {
-                            ChatParticipant participant = new TLRPC.TL_chatParticipant();
+                            TLRPC.ChatParticipant participant = new TLRPC.TL_chatParticipant();
                             participant.user_id = user.id;
                             participant.inviter_id = getAccountInstance().getUserConfig().clientUserId;
                             chatInfo.participants.participants.add(participant);
@@ -10261,7 +10261,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final String rank = (String) args[2];
 
             if (participantsMap != null) {
-                final ChatParticipant participant = participantsMap.get(userId);
+                final TLRPC.ChatParticipant participant = participantsMap.get(userId);
                 if (participant != null) {
                     participant.setRank(userId, rank);
                 }
@@ -10270,7 +10270,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 currentChannelParticipant.rank = rank;
             }
             for (int i = 0; i < visibleChatParticipants.size(); ++i) {
-                final ChatParticipant p = visibleChatParticipants.get(i);
+                final TLRPC.ChatParticipant p = visibleChatParticipants.get(i);
                 p.setRank(userId, rank);
             }
             AndroidUtilities.updateVisibleRows(listView);
@@ -11356,7 +11356,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (chatInfo instanceof TLGen_ChatFull_chatFull || chatInfo instanceof TLGen_ChatFull_channelFull && chatInfo.participants_count <= 200 && chatInfo.participants != null) {
             final ArrayList<Integer> sortNum = new ArrayList<>();
             for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                ChatParticipant participant = chatInfo.participants.participants.get(a);
+                TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
                 TLGen_User user = getMessagesController().getUser(participant.user_id);
                 if (user != null && user.status != null && (user.status.expires > currentTime || user.id == getUserConfig().getClientUserId()) && user.status.expires > 10000) {
                     onlineCount++;
@@ -11486,13 +11486,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (chatInfo instanceof TLGen_ChatFull_channelFull && chatInfo.participants != null) {
             for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                ChatParticipant chatParticipant = chatInfo.participants.participants.get(a);
+                TLRPC.ChatParticipant chatParticipant = chatInfo.participants.participants.get(a);
                 participantsMap.put(chatParticipant.user_id, chatParticipant);
             }
         }
     }
 
-    private void kickUser(long uid, ChatParticipant participant) {
+    private void kickUser(long uid, TLRPC.ChatParticipant participant) {
         if (uid != 0) {
             TLGen_User user = getMessagesController().getUser(uid);
             getMessagesController().deleteParticipantFromChat(chatId, user);
@@ -15279,7 +15279,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 case VIEW_TYPE_USER:
                     UserCell userCell = (UserCell) holder.itemView;
-                    ChatParticipant part;
+                    TLRPC.ChatParticipant part;
                     try {
                         if (!visibleSortedUsers.isEmpty()) {
                             part = visibleChatParticipants.get(visibleSortedUsers.get(position - membersStartRow));
@@ -16995,7 +16995,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         SparseIntArray oldPositionToItem = new SparseIntArray();
         SparseIntArray newPositionToItem = new SparseIntArray();
-        ArrayList<ChatParticipant> oldChatParticipant = new ArrayList<>();
+        ArrayList<TLRPC.ChatParticipant> oldChatParticipant = new ArrayList<>();
         ArrayList<Integer> oldChatParticipantSorted = new ArrayList<>();
         int oldMembersStartRow;
         int oldMembersEndRow;
@@ -17014,8 +17014,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
             if (newItemPosition >= membersStartRow && newItemPosition < membersEndRow) {
                 if (oldItemPosition >= oldMembersStartRow && oldItemPosition < oldMembersEndRow) {
-                    ChatParticipant oldItem;
-                    ChatParticipant newItem;
+                    TLRPC.ChatParticipant oldItem;
+                    TLRPC.ChatParticipant newItem;
                     if (!oldChatParticipantSorted.isEmpty()) {
                         oldItem = oldChatParticipant.get(oldChatParticipantSorted.get(oldItemPosition - oldMembersStartRow));
                     } else {

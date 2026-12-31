@@ -22,6 +22,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_TranscriptionModel;
 
 import java.io.File;
 import java.util.ArrayList;

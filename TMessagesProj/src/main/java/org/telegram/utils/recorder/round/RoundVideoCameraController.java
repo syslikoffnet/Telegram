@@ -181,7 +181,7 @@ final class RoundVideoCameraController {
     private final boolean compositionEnabled;
     private final RoundVideoDiagnostics diagnostics;
     private final Callback callback;
-    private final TLGen_Rect zoomCropRect = new TLGen_Rect();
+    private final Rect zoomCropRect = new Rect();
 
     private HandlerThread cameraThread;
     private Handler cameraHandler;
@@ -2206,7 +2206,7 @@ final class RoundVideoCameraController {
         // The crop fallback below cannot zoom out; a ratio below 1x exists only
         // where CONTROL_ZOOM_RATIO_RANGE is reported, handled above.
         if (ratio < 1f) ratio = 1f;
-        TLGen_Rect activeArray = characteristics == null
+        Rect activeArray = characteristics == null
                 ? null
                 : characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         if (activeArray == null) return;
@@ -2774,7 +2774,7 @@ final class RoundVideoCameraController {
     private long sensorAreaOfPhysical(@Nullable String physicalId) {
         if (physicalId == null || cameraManager == null) return 0L;
         try {
-            TLGen_Rect activeArray = cameraManager.getCameraCharacteristics(physicalId).get(
+            Rect activeArray = cameraManager.getCameraCharacteristics(physicalId).get(
                     CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
             return activeArray == null
                     ? 0L
@@ -3226,7 +3226,7 @@ final class RoundVideoCameraController {
         Boolean flashAvailable = cameraCharacteristics.get(
                 CameraCharacteristics.FLASH_INFO_AVAILABLE
         );
-        TLGen_Rect activeArray = cameraCharacteristics.get(
+        Rect activeArray = cameraCharacteristics.get(
                 CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE
         );
         diagnostics.log("camera capabilities: id=" + id
@@ -3374,7 +3374,7 @@ final class RoundVideoCameraController {
 
     /** Long side over short side of the active sensor area; 4:3 when unknown. */
     private static float sensorAspectRatio(@Nullable CameraCharacteristics cameraCharacteristics) {
-        TLGen_Rect activeArray = cameraCharacteristics == null
+        Rect activeArray = cameraCharacteristics == null
                 ? null
                 : cameraCharacteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         if (activeArray == null || activeArray.width() <= 0 || activeArray.height() <= 0) {

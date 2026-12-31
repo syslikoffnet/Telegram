@@ -101,7 +101,7 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import java.util.ArrayList;
 import java.util.Map;
 
-public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, NotificationCenter.NotificationCenterDelegate {
+public class AlertDialog extends Dialog implements Drawable.Callback, NotificationCenter.NotificationCenterDelegate {
 
     public static final int ALERT_TYPE_MESSAGE = 0;
     public static final int ALERT_TYPE_LOADING = 2;
@@ -1165,14 +1165,14 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                             View child = getChildAt(a);
                             Integer tag = (Integer) child.getTag();
                             if (tag != null) {
-                                if (tag == TLGen_Dialog.BUTTON_POSITIVE) {
+                                if (tag == Dialog.BUTTON_POSITIVE) {
                                     positiveButton = child;
                                     if (LocaleController.isRTL) {
                                         child.layout(getPaddingLeft(), getPaddingTop(), getPaddingLeft() + child.getMeasuredWidth(), getPaddingTop() + child.getMeasuredHeight());
                                     } else {
                                         child.layout(width - getPaddingRight() - child.getMeasuredWidth(), getPaddingTop(), width - getPaddingRight(), getPaddingTop() + child.getMeasuredHeight());
                                     }
-                                } else if (tag == TLGen_Dialog.BUTTON_NEGATIVE) {
+                                } else if (tag == Dialog.BUTTON_NEGATIVE) {
                                     if (LocaleController.isRTL) {
                                         int x = getPaddingLeft();
                                         if (positiveButton != null) {
@@ -1187,7 +1187,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                                         child.layout(x, getPaddingTop(), x + child.getMeasuredWidth(), getPaddingTop() + child.getMeasuredHeight());
                                     }
                                 } else if (tag == AlertDialog.BUTTON_NEGATIVE_2) {
-                                    final View neutral = findViewWithTag(TLGen_Dialog.BUTTON_NEUTRAL);
+                                    final View neutral = findViewWithTag(Dialog.BUTTON_NEUTRAL);
                                     if (LocaleController.isRTL) {
                                         final int x = neutral == null
                                             ? width - getPaddingRight() - child.getMeasuredWidth()
@@ -1199,7 +1199,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                                             : neutral.getRight() + dp(8);
                                         child.layout(x, getPaddingTop(), x + child.getMeasuredWidth(), getPaddingTop() + child.getMeasuredHeight());
                                     }
-                                } else if (tag == TLGen_Dialog.BUTTON_NEUTRAL) {
+                                } else if (tag == Dialog.BUTTON_NEUTRAL) {
                                     if (LocaleController.isRTL) {
                                         child.layout(width - getPaddingRight() - child.getMeasuredWidth(), getPaddingTop(), width - getPaddingRight(), getPaddingTop() + child.getMeasuredHeight());
                                     } else {
@@ -1295,7 +1295,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                     }
                 };
                 textView.setMinWidth(dp(64));
-                textView.setTag(TLGen_Dialog.BUTTON_POSITIVE);
+                textView.setTag(Dialog.BUTTON_POSITIVE);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
@@ -1311,7 +1311,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
                     if (positiveButtonListener != null) {
-                        positiveButtonListener.onClick(AlertDialog.this, TLGen_Dialog.BUTTON_POSITIVE);
+                        positiveButtonListener.onClick(AlertDialog.this, Dialog.BUTTON_POSITIVE);
                     }
                     if (dismissDialogByButtons) {
                         dismiss();
@@ -1334,7 +1334,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                     }
                 };
                 textView.setMinWidth(dp(64));
-                textView.setTag(TLGen_Dialog.BUTTON_NEGATIVE);
+                textView.setTag(Dialog.BUTTON_NEGATIVE);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
@@ -1352,7 +1352,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
                     if (negativeButtonListener != null) {
-                        negativeButtonListener.onClick(AlertDialog.this, TLGen_Dialog.BUTTON_NEGATIVE);
+                        negativeButtonListener.onClick(AlertDialog.this, Dialog.BUTTON_NEGATIVE);
                     }
                     if (dismissDialogByButtons) {
                         cancel();
@@ -1375,7 +1375,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                     }
                 };
                 textView.setMinWidth(dp(64));
-                textView.setTag(TLGen_Dialog.BUTTON_NEUTRAL);
+                textView.setTag(Dialog.BUTTON_NEUTRAL);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
@@ -1393,7 +1393,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
                     if (neutralButtonListener != null) {
-                        neutralButtonListener.onClick(AlertDialog.this, TLGen_Dialog.BUTTON_NEGATIVE);
+                        neutralButtonListener.onClick(AlertDialog.this, Dialog.BUTTON_NEGATIVE);
                     }
                     if (dismissDialogByButtons) {
                         dismiss();
@@ -1434,7 +1434,7 @@ public class AlertDialog extends TLGen_Dialog implements Drawable.Callback, Noti
                 textView.setOnClickListener(v -> {
                     if (textView.isLoading()) return;
                     if (negative2ButtonListener != null) {
-                        negative2ButtonListener.onClick(AlertDialog.this, TLGen_Dialog.BUTTON_NEGATIVE);
+                        negative2ButtonListener.onClick(AlertDialog.this, Dialog.BUTTON_NEGATIVE);
                     }
                     if (dismissDialogByButtons) {
                         cancel();
