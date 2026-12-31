@@ -1,4 +1,5 @@
 package org.telegram.messenger;
+import org.telegram.tlgen.*;
 
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;

@@ -1,4 +1,5 @@
 package org.telegram.messenger;
+import org.telegram.tlgen.*;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;

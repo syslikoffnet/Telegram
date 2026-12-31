@@ -2,6 +2,7 @@
 // session expands into the participants who were in the call, each playable
 // on their own inside the fork; the common mix can be downloaded.
 package org.telegram.ui;
+import org.telegram.tlgen.*;
 
 import static org.telegram.messenger.LocaleController.getString;
 

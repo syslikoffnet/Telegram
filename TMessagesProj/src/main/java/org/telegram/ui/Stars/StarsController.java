@@ -173,6 +173,8 @@ public class StarsController {
 
     private long lastBalanceLoaded;
     private boolean balanceLoading, balanceLoaded;
+    private long balanceLoadingSince;
+    private final ArrayList<Runnable> balanceCallbacks = new ArrayList<>();
     @NonNull
     public TL_stars.StarsAmount balance = TL_stars.StarsAmount.ofStars(0);
     public long minus;
@@ -200,8 +202,17 @@ public class StarsController {
     }
 
     public TL_stars.StarsAmount getBalance(boolean withMinus, Runnable loaded, boolean force) {
-        if ((!balanceLoaded || System.currentTimeMillis() - lastBalanceLoaded > 1000 * 60) && !balanceLoading || force) {
+        final long now = System.currentTimeMillis();
+        if (balanceLoading && now - balanceLoadingSince > 30000) {
+            // a balance request that never answered must not wedge every later stars purchase on it
+            balanceLoading = false;
+        }
+        if ((!balanceLoaded || now - lastBalanceLoaded > 1000 * 60) && !balanceLoading || force) {
             balanceLoading = true;
+            balanceLoadingSince = now;
+            if (loaded != null) {
+                balanceCallbacks.add(loaded);
+            }
             TLMethod_payments_getStarsStatus req = new TLMethod_payments_getStarsStatus();
             req.ton = ton;
             req.peer = new TLGen_InputPeer_inputPeerSelf();
@@ -258,10 +269,25 @@ public class StarsController {
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starSubscriptionsLoaded);
                 }
 
-                if (loaded != null) {
-                    loaded.run();
+                if (!balanceCallbacks.isEmpty()) {
+                    final ArrayList<Runnable> callbacks = new ArrayList<>(balanceCallbacks);
+                    balanceCallbacks.clear();
+                    for (Runnable callback : callbacks) {
+                        try {
+                            callback.run();
+                        } catch (Throwable e) {
+                            FileLog.e("StarsController: balance loaded callback failed", e);
+                        }
+                    }
                 }
             }));
+        } else if (loaded != null) {
+            if (balanceLoading) {
+                balanceCallbacks.add(loaded);
+            } else {
+                // the balance is already fresh: answer now instead of dropping the callback
+                AndroidUtilities.runOnUIThread(loaded);
+            }
         }
         if (withMinus && minus > 0) {
             AmountUtils.Amount b = AmountUtils.Amount.ofSafe(balance);
@@ -2650,6 +2676,9 @@ public class StarsController {
         final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
 
         if (gift == null || context == null) {
+            if (whenDone != null) {
+                whenDone.run(false, null);
+            }
             return;
         }
 
@@ -2690,7 +2719,9 @@ public class StarsController {
         final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(res instanceof TLGen_payments_PaymentForm_paymentFormStarGift)) {
                 bulletinError(err, "NO_PAYMENT_FORM");
-                whenDone.run(false, null);
+                if (whenDone != null) {
+                    whenDone.run(false, null);
+                }
                 return;
             }
 
@@ -2833,6 +2864,9 @@ public class StarsController {
         final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
 
         if (gift == null || context == null) {
+            if (whenDone != null) {
+                whenDone.run(null);
+            }
             return;
         }
 
@@ -2869,8 +2903,10 @@ public class StarsController {
         final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(res instanceof TLGen_payments_PaymentForm_paymentFormStarGift)) {
                 bulletinError(err, "NO_PAYMENT_FORM");
-                whenDone.run(null);
-            } else {
+                if (whenDone != null) {
+                    whenDone.run(null);
+                }
+            } else if (whenDone != null) {
                 whenDone.run((TLGen_payments_PaymentForm_paymentFormStarGift) res);
             }
         }));
@@ -2896,6 +2932,9 @@ public class StarsController {
         final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
 
         if (gift == null || context == null) {
+            if (whenDone != null) {
+                whenDone.run(false, null);
+            }
             return;
         }
 

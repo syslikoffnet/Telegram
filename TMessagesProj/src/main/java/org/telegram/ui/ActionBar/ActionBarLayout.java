@@ -2101,7 +2101,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         final boolean drawNavigationBar = fragment.drawEdgeNavigationBar();
 
         BaseFragment lastFragment = getLastFragment();
-        TLGen_Dialog dialog = lastFragment != null ? lastFragment.getVisibleDialog() : null;
+        Dialog dialog = lastFragment != null ? lastFragment.getVisibleDialog() : null;
         if (dialog == null && LaunchActivity.instance != null && LaunchActivity.instance.getVisibleDialog() != null) {
             dialog = LaunchActivity.instance.getVisibleDialog();
         }
@@ -2450,7 +2450,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         return true;
     }
 
-    private boolean shouldOpenFragmentOverlay(TLGen_Dialog visibleDialog) {
+    private boolean shouldOpenFragmentOverlay(Dialog visibleDialog) {
         return (visibleDialog != null && visibleDialog.isShowing()) && (visibleDialog instanceof ChatAttachAlert || visibleDialog instanceof BotWebViewSheet);
     }
 

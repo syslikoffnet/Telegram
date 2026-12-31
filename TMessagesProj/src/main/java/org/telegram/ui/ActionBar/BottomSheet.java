@@ -7,6 +7,7 @@
  */
 
 package org.telegram.ui.ActionBar;
+import org.telegram.tlgen.*;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 

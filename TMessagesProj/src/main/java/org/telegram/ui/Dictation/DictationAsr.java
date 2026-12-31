@@ -501,6 +501,10 @@ public final class DictationAsr {
         return best;
     }
 
+    static File vadFile() {
+        return new File(dir(), VAD_FILE);
+    }
+
     private static File dir() {
         return new File(ApplicationLoader.applicationContext.getFilesDir(), "tinyasr");
     }

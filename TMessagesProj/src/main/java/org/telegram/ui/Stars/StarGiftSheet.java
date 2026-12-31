@@ -10195,7 +10195,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
         public void show() {
             alertDialog.setShowStarsBalance(true).show();
-            positiveButton = (TextView) alertDialog.getButton(TLGen_Dialog.BUTTON_POSITIVE);
+            positiveButton = (TextView) alertDialog.getButton(Dialog.BUTTON_POSITIVE);
             balanceCloud = alertDialog.getStarsBalanceCloud();
             rootView = alertDialog.getFullscreenContainerView();
 
@@ -10275,7 +10275,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     ));
                 }
             } else {
-                lastPositiveButtonProgress = alertDialog.makeButtonLoading(TLGen_Dialog.BUTTON_POSITIVE, false, false);
+                lastPositiveButtonProgress = alertDialog.makeButtonLoading(Dialog.BUTTON_POSITIVE, false, false);
                 lastPositiveButtonProgress.init();
 
                 if (loadingForms.add(currency)) {

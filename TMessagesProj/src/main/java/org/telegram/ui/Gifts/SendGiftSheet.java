@@ -709,6 +709,13 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void buyStarGift() {
+        final boolean[] finished = new boolean[] { false };
+        // never spin forever: if the purchase never answers, give the button back
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!finished[0]) {
+                button.setLoading(false);
+            }
+        }, 30000);
         StarsController.getInstance(currentAccount).buyStarGift(
             this.starGift,
             anonymous,
@@ -716,6 +723,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             dialogId,
             getMessage(),
             (status, err) -> {
+                finished[0] = true;
                 if (status) {
                     if (closeParentSheet != null) {
                         closeParentSheet.run();

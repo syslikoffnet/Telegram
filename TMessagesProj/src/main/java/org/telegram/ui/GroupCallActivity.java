@@ -9918,7 +9918,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
         }
 
-        private static final class EncryptionCallDialog extends TLGen_Dialog {
+        private static final class EncryptionCallDialog extends Dialog {
 
             private final View windowView;
             private final CallEncryptionCell cell;

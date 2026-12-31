@@ -5187,7 +5187,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                                 }).create();
                         dialog.setBackgroundColor(getThemedColor(Theme.key_voipgroup_dialogBackground));
                         dialog.show();
-                        View neutralButton = dialog.getButton(TLGen_Dialog.BUTTON_NEUTRAL);
+                        View neutralButton = dialog.getButton(Dialog.BUTTON_NEUTRAL);
                         if (neutralButton instanceof TextView) {
                             ThemeBind.textColor((TextView) neutralButton, Theme.key_text_RedBold, PhotoViewer.this.resourcesProvider);
                             neutralButton.setBackground(Theme.getRoundRectSelectorDrawable(getThemedColor(Theme.key_text_RedBold)));
@@ -5343,7 +5343,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                                 }).create();
                         dialog.setBackgroundColor(getThemedColor(Theme.key_voipgroup_dialogBackground));
                         dialog.show();
-                        View neutralButton = dialog.getButton(TLGen_Dialog.BUTTON_NEUTRAL);
+                        View neutralButton = dialog.getButton(Dialog.BUTTON_NEUTRAL);
                         if (neutralButton instanceof TextView) {
                             ThemeBind.textColor((TextView) neutralButton, Theme.key_text_RedBold, PhotoViewer.this.resourcesProvider);
                             neutralButton.setBackground(Theme.getRoundRectSelectorDrawable(getThemedColor(Theme.key_text_RedBold)));

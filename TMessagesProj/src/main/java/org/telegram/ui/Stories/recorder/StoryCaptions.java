@@ -218,12 +218,6 @@ public class StoryCaptions {
     private int lookahead = -1;
     private final Runnable onAvailable;
     private DictationAsr.Route route;
-    private DictationAsr.Context context;
-
-    /** Context biasing text (chat title, description/bio, video caption) passed to tinyasr. */
-    public void setContext(DictationAsr.Context context) {
-        this.context = context;
-    }
     private int generation;
     private boolean destroyed;
 
@@ -287,7 +281,7 @@ public class StoryCaptions {
         this.key = file.key() + "|0";
         if (heard != null) {
             final boolean[] known = new boolean[1];
-            final DictationAsr.Route r = DictationAsr.routeHeard(heard, known);
+            final DictationAsr.Route r = routeHeard(heard, known);
             if (known[0]) {
                 FileLog.d("Dictation: captions: heard before, " + heard + " → " + (r != null ? r : "no model"));
                 if (r != null) available(r);
@@ -328,7 +322,7 @@ public class StoryCaptions {
     /** What chunks are kept with: their captions are of this route (its languages' variants too), and these chunks
      *  (another one's, or another variant's, are made again). */
     private String keptRoute() {
-        return "1/" + CHUNK_MS + "/" + OVERLAP_MS + "/" + route.recognized();
+        return "1/" + CHUNK_MS + "/" + OVERLAP_MS + "/" + route.model.name + ":" + route.langs;
     }
 
     /** The chunks kept of the video, once it's read and the route is known: its chunks (those not made since). */
@@ -352,6 +346,20 @@ public class StoryCaptions {
         }
         kept = null;
         if (n > 0) rebuild();
+    }
+
+    /** {@code heard} ("ru,uk", "-" or "-fr") → its route (the old {@code DictationAsr} has no routeHeard):
+     *  {@code known[0]}: the verdict was a real language list (not "-"). */
+    private static DictationAsr.Route routeHeard(String heard, boolean[] known) {
+        known[0] = false;
+        if (heard == null || heard.isEmpty()) return null;
+        final DictationAsr.Route base = DictationAsr.route(null);
+        if (base == null) return null;
+        known[0] = true;
+        final boolean none = heard.startsWith("-");
+        final String[] langs = (none ? heard.substring(1) : heard).split(",");
+        if (none && ("other".equals(langs[0]) || "nospeech".equals(langs[0]))) return null;
+        return DictationAsr.routeFor(langs[0], base);
     }
 
     /** On the main thread, after the constructor: captions can be made with {@code r}. */
@@ -379,7 +387,9 @@ public class StoryCaptions {
             if (!aborted && d != null && d.samples != null) {
                 final long t1 = android.os.SystemClock.elapsedRealtime();
                 try {
-                    r = DictationAsr.detectRoute(d.samples, heard, sure);
+                    r = DictationAsr.detectRoute(d.samples);
+                    heard[0] = r != null ? r.langs : null;
+                    sure[0] = true;
                 } catch (Throwable e) {
                     FileLog.e("Dictation: captions: can't hear the video", e);
                 }
@@ -475,7 +485,9 @@ public class StoryCaptions {
                     final long t1 = android.os.SystemClock.elapsedRealtime();
                     final String[] heard = new String[1];
                     final boolean[] sure = new boolean[1];
-                    final DictationAsr.Route r = DictationAsr.detectRoute(d.samples, heard, sure);
+                    final DictationAsr.Route r = DictationAsr.detectRoute(d.samples);
+                    heard[0] = r != null ? r.langs : null;
+                    sure[0] = true;
                     FileLog.d("Dictation: captions: chunk " + index + " heard in " + (android.os.SystemClock.elapsedRealtime() - t1) + " ms (decoded in " + (t1 - t0) + " ms): " + (r != null ? r + (sure[0] ? "" : ", unsure") : heard[0] != null ? heard[0] : "no verdict"));
                     if (r != null && !sure[0]) {
                         if (guess == null) guess = new Guess(index, d, r);
@@ -551,7 +563,8 @@ public class StoryCaptions {
                     for (int i = 0; samples != null && i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
                     FileLog.d("Dictation: captions: " + (samples == null ? "no audio" : samples.length / 16 + " ms of audio (peak " + Math.round(peak * 100) + "%)") + " from " + startMs + " ms, decoded in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
                     if (samples == null || destroyed) break;
-                    r = DictationAsr.detectRoute(samples, null, sure);
+                    r = DictationAsr.detectRoute(samples);
+                    sure[0] = true;
                     if (r != null && !sure[0]) { // a guess: more of the speech may be sure of it
                         if (guess == null) guess = r;
                         r = null;
@@ -569,7 +582,8 @@ public class StoryCaptions {
                     final long to = endMs > startMs ? Math.min(endMs, at + CHUNK_MS) : at + CHUNK_MS;
                     final float[] samples = decode(file, at, to, new long[] {at}, this, searchAbort);
                     if (samples == null || destroyed) break;
-                    r = DictationAsr.detectRoute(samples, null, sure);
+                    r = DictationAsr.detectRoute(samples);
+                    sure[0] = true;
                     if (r != null && !sure[0]) {
                         if (guess == null) guess = r;
                         r = null;
@@ -986,7 +1000,7 @@ public class StoryCaptions {
             final float[] initialSlice = Arrays.copyOfRange(initBuf, a, initLen);
             final long finalStart = start;
             final AudioDecoder finalDec = dec;
-            final DictationAsr.AudioSource chunkStream = new ChunkAudioStream(finalDec, initialSlice, sliceStart, finalStart, nominalEnd, knownEnd, to, chunkEndRef, audioEndRef, abort);
+            final AudioSource chunkStream = new ChunkAudioStream(finalDec, initialSlice, sliceStart, finalStart, nominalEnd, knownEnd, to, chunkEndRef, audioEndRef, abort);
             AndroidUtilities.runOnUIThread(() -> {
                 if (destroyed || g != generation) {
                     chunkStream.close();
@@ -999,7 +1013,17 @@ public class StoryCaptions {
 
     /** Streams an already-decoded initial slice followed by incremental reads from {@link AudioDecoder},
      *  locating the quietest cut near {@code nominalEnd} as the tail decodes and stopping at {@code chunkEnd + OVERLAP_MS}. */
-    private static final class ChunkAudioStream implements DictationAsr.AudioSource {
+    /** A decoded-audio producer (the old {@code DictationAsr} has no AudioSource of its own): samples are read
+     *  incrementally, {@link #close()} frees the decoder. */
+    public interface AudioSource extends AutoCloseable {
+        /** Reads up to {@code len} samples into {@code out[off..]}; returns samples read, or 0 on EOF. */
+        int read(float[] out, int off, int len) throws Exception;
+
+        @Override
+        void close();
+    }
+
+    private static final class ChunkAudioStream implements AudioSource {
         private final AudioDecoder dec;
         private float[] initial;
         private int initPos;
@@ -1108,7 +1132,7 @@ public class StoryCaptions {
         }
     }
 
-    private void finishDecodeSetup(int index, float[] pcm, DictationAsr.AudioSource stream, long chunkStart, long[] chunkEndRef, long[] audioEndRef, long pcmStart,
+    private void finishDecodeSetup(int index, float[] pcm, AudioSource stream, long chunkStart, long[] chunkEndRef, long[] audioEndRef, long pcmStart,
                                    java.util.concurrent.atomic.AtomicBoolean abort, int g) {
         jobAbort = null;
         if (audioEndRef[0] != Long.MAX_VALUE) fileEnd = Math.min(fileEnd, Math.max(audioEndRef[0], 1));
@@ -1132,12 +1156,32 @@ public class StoryCaptions {
         transcribe(index, chunk, pcm, stream, pcmStart, index == 0 ? Long.MIN_VALUE : chunkStart, chunkEndRef, audioEndRef, abort, g);
     }
 
+    /** All of {@code source}'s samples, or null when reading failed. */
+    private static float[] readAll(AudioSource source) {
+        try {
+            float[] buf = new float[1 << 16];
+            int n = 0;
+            for (;;) {
+                if (n == buf.length) {
+                    buf = Arrays.copyOf(buf, buf.length * 2);
+                }
+                final int r = source.read(buf, n, buf.length - n);
+                if (r <= 0) break;
+                n += r;
+            }
+            return n == buf.length ? buf : Arrays.copyOf(buf, n);
+        } catch (Throwable e) {
+            FileLog.e("Dictation: captions: can't read the chunk's audio", e);
+            return null;
+        }
+    }
+
     /**
      * {@code pcm} or {@code stream} (beginning at {@code offset} ms of the video) → {@code chunk}: the words whose
      * middle is from {@code keepFrom} to {@code chunkEndRef[0]} (ms of the video) — the rest are the overlap's, the
      * chunks next to it have them.
      */
-    private void transcribe(int index, Chunk chunk, float[] pcm, DictationAsr.AudioSource stream, long offset, long keepFrom, long[] chunkEndRef, long[] audioEndRef,
+    private void transcribe(int index, Chunk chunk, float[] pcm, AudioSource stream, long offset, long keepFrom, long[] chunkEndRef, long[] audioEndRef,
                             java.util.concurrent.atomic.AtomicBoolean abort, int g) {
         final DictationAsr.Model model = route.model;
         if (listener != null && progressListener == null && !DictationAsr.isLoaded(model) && !DictationAsr.isDownloaded(model)) {
@@ -1205,7 +1249,19 @@ public class StoryCaptions {
             rebuild();
             if (done) pump();
         };
-        final Runnable asrCancel = stream != null ? DictationAsr.transcribe(stream, route, context, cb) : DictationAsr.transcribe(pcm, route, context, cb);
+        final Runnable asrCancel;
+        if (stream != null) {
+            // the old DictationAsr recognizes sample arrays only: read the chunk's audio out of the stream first
+            final float[] data = readAll(stream);
+            if (data != null) {
+                asrCancel = DictationAsr.transcribe(data, route, cb);
+            } else {
+                AndroidUtilities.runOnUIThread(() -> cb.onText(null, null, true));
+                asrCancel = () -> {};
+            }
+        } else {
+            asrCancel = DictationAsr.transcribe(pcm, route, cb);
+        }
         cancel = () -> {
             if (abort != null) abort.set(true);
             asrCancel.run();
@@ -1569,7 +1625,7 @@ public class StoryCaptions {
      * Opens an incremental 16 kHz mono decoder over {@code file}'s first audio track (e.g. a round video message),
      * or returns null when the file has no audio track. On a background thread.
      */
-    public static DictationAsr.AudioSource openAudio(File file) throws Exception {
+    public static AudioSource openAudio(File file) throws Exception {
         final AudioDecoder dec = new AudioDecoder(fromFile(file), 0, 0, null, null);
         if (!dec.hasAudio()) {
             dec.close();
@@ -1582,7 +1638,7 @@ public class StoryCaptions {
      * Incremental {@link MediaExtractor} + {@link MediaCodec} decoder yielding 16 kHz mono floats in bounded chunks.
      * When {@code endMs <= startMs}, decodes to the end of the audio track without a duration cap.
      */
-    private static final class AudioDecoder implements DictationAsr.AudioSource {
+    private static final class AudioDecoder implements AudioSource {
         private final MediaExtractor extractor = new MediaExtractor();
         private final MediaCodec codec;
         private final java.io.Closeable source;

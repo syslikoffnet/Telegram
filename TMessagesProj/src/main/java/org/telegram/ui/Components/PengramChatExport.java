@@ -1,4 +1,5 @@
 package org.telegram.ui.Components;
+import org.telegram.tlgen.*;
 
 import android.content.Context;
 import android.net.Uri;

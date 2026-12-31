@@ -254,7 +254,7 @@ public class LogoutActivity extends BaseFragment {
     }
 
     @Override
-    protected void onDialogDismiss(TLGen_Dialog dialog) {
+    protected void onDialogDismiss(Dialog dialog) {
         DownloadController.getInstance(currentAccount).checkAutodownloadSettings();
     }
 

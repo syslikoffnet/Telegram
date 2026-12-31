@@ -1,4 +1,5 @@
 package org.telegram.messenger;
+import org.telegram.tlgen.*;
 
 import android.content.ContentValues;
 import android.database.Cursor;

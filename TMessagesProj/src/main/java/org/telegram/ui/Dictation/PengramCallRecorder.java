@@ -7,6 +7,7 @@
 // downloadable artifact is the common mix, rendered from the tracks on
 // demand, like the file an admin recording produces.
 package org.telegram.ui.Dictation;
+import org.telegram.tlgen.*;
 
 import android.content.ContentValues;
 import android.content.Context;

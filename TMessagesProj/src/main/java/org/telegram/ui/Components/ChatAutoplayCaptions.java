@@ -421,7 +421,6 @@ public final class ChatAutoplayCaptions {
             }
         );
         slot.captions.setLookahead(0); // current chunk only during chat autoplay
-        slot.captions.setContext(DictationAsr.contextFor(account, message.getDialogId(), message));
         final StoryCaptions.Store store = VideoPlayerCaptions.createStore(account, message, docId);
         if (store != null) {
             slot.captions.setStore(store);

@@ -76,7 +76,7 @@ import org.telegram.utils.roundvideo.RoundVideoEffect;
 import java.io.File;
 import java.util.Collections;
 
-public class SecretVoicePlayer extends TLGen_Dialog {
+public class SecretVoicePlayer extends Dialog {
 
     public final Context context;
 

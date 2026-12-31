@@ -171,9 +171,6 @@ public class VideoPlayerCaptions {
                 host.onCaptionsStateChanged();
             });
             captions.setLookahead(LOOKAHEAD_CHUNKS);
-            if (message != null) {
-                captions.setContext(DictationAsr.contextFor(account, message.getDialogId(), message));
-            }
             final StoryCaptions.Store store = createStore(account, message, document);
             if (store != null) captions.setStore(store);
         }

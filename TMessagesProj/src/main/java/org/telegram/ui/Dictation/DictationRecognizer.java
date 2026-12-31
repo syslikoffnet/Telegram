@@ -205,7 +205,16 @@ public class DictationRecognizer {
 
     private void startAsr() {
         final boolean auto = DictationAsr.isAutoDetect();
-        asrLid = DictationAsr.isLidPicking(); // Auto-Detect, or several languages picked: tinylid picks one of them
+        asrLid = auto; // Auto-Detect, or several languages picked: tinylid picks one of them (the old DictationAsr has no isLidPicking)
+        if (!asrLid) {
+            int picked = 0;
+            for (String l : DictationAsr.languages()) {
+                if (DictationAsr.isLanguageEnabled(l) && ++picked > 1) {
+                    asrLid = true;
+                    break;
+                }
+            }
+        }
         if (asrLid) {
             if (forceDownload) {
                 DictationLid.ensureManual(context);
@@ -293,7 +302,6 @@ public class DictationRecognizer {
                 final int stable = openLen <= 0 ? committed.length() : DictationAsr.concat(committed, partial.substring(0, openLen), join).length();
                 if (!stopRequested) listener.onText(asrText, stable);
             });
-            asr.setContext(DictationAsr.contextFor(currentAccount, dialogId, (CharSequence) null));
             if (restore != null) {
                 FileLog.d("Dictation: tinyasr: restored " + key + " (" + restore.text.length() + " chars) from "
                     + (restore.pos / (DictationAudio.SAMPLE_RATE * 2 / 1000)) + " ms");

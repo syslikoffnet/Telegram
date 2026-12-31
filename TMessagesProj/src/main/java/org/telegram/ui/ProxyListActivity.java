@@ -7,6 +7,7 @@
  */
 
 package org.telegram.ui;
+import org.telegram.tlgen.*;
 
 import static org.telegram.messenger.LocaleController.getString;
 

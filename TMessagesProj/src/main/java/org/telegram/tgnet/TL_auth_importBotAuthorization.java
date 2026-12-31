@@ -1,4 +1,5 @@
 package org.telegram.tgnet;
+import org.telegram.tlgen.*;
 
 /**
  * Pengram: {@code auth.importBotAuthorization} — вход в аккаунт бота по его

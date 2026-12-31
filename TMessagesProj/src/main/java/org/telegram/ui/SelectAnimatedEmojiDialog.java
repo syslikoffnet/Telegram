@@ -5683,7 +5683,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
         void onRecentCleared();
     }
 
-    private class SelectStatusDurationDialog extends TLGen_Dialog {
+    private class SelectStatusDurationDialog extends Dialog {
         private ImageViewEmoji imageViewEmoji;
         private ImageReceiver imageReceiver;
         private Rect from = new Rect(), to = new Rect(), current = new Rect();

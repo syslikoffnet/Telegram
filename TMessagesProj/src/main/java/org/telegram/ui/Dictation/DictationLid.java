@@ -55,7 +55,17 @@ public final class DictationLid {
     /** tinyasr is about to run: with Auto-Detect or several languages picked, tinylid picks its language — have the
      *  model and load it. */
     public static void ensureForAsr(Context context) {
-        if (DictationAsr.isLidPicking()) ensure(context);
+        if (isLidPicking()) ensure(context);
+    }
+
+    /** tinylid picks a language: with Auto-Detect, or among several picked languages (the old DictationAsr has no isLidPicking). */
+    private static boolean isLidPicking() {
+        if (DictationAsr.isAutoDetect()) return true;
+        int n = 0;
+        for (String l : DictationAsr.languages()) {
+            if (DictationAsr.isLanguageEnabled(l) && ++n > 1) return true;
+        }
+        return false;
     }
 
     /** A voice message is about to be transcribed on the device: tinylid picks its language whatever the settings say. */

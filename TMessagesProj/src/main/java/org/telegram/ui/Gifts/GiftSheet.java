@@ -600,6 +600,14 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     if (gift.locked_until_date > ConnectionsManager.getInstance(currentAccount).getCurrentTime()) {
                         final AlertDialog progressDialog = new AlertDialog(getContext(), AlertDialog.ALERT_TYPE_SPINNER);
                         progressDialog.showDelayed(500);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (progressDialog.isShowing()) {
+                                progressDialog.dismiss();
+                                BulletinFactory.of(GiftSheet.this.container, GiftSheet.this.resourcesProvider)
+                                    .createSimpleBulletin(R.raw.error, LocaleController.formatString(R.string.UnknownErrorCode, "CHECK_CAN_SEND_GIFT_TIMEOUT"))
+                                    .show();
+                            }
+                        }, 15000);
 
                         final TLMethod_payments_checkCanSendGift req = new TLMethod_payments_checkCanSendGift();
                         req.gift_id = gift.id;
@@ -629,6 +637,10 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                             } else if (err != null) {
                                 BulletinFactory.of(GiftSheet.this.container, GiftSheet.this.resourcesProvider)
                                     .showForError(err);
+                            } else {
+                                BulletinFactory.of(GiftSheet.this.container, GiftSheet.this.resourcesProvider)
+                                    .createSimpleBulletin(R.raw.error, LocaleController.formatString(R.string.UnknownErrorCode, "FAILED_CHECK_CAN_SEND_GIFT"))
+                                    .show();
                             }
                         }));
                         return;
