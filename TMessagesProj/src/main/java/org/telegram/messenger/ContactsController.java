@@ -901,7 +901,7 @@ public class ContactsController extends BaseController {
                                         shortNumber = phoneBookContact.phone.substring(1);
                                     }
 
-                                    TLGen_Contact contact = new TLGen_Contact();
+                                    Contact contact = new Contact();
                                     contact.first_name = phoneBookContact.name;
                                     contact.last_name = "";
                                     contact.contact_id = lastContactId++;

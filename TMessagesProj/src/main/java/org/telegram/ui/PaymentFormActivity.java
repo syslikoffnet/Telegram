@@ -3850,7 +3850,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
                                 });
                                 builder.setMessage(LocaleController.getString(R.string.YourEmailAlmostThereText));
                                 builder.setTitle(LocaleController.getString(R.string.YourEmailAlmostThere));
-                                TLGen_Dialog dialog = showDialog(builder.create());
+                                Dialog dialog = showDialog(builder.create());
                                 if (dialog != null) {
                                     dialog.setCanceledOnTouchOutside(false);
                                     dialog.setCancelable(false);

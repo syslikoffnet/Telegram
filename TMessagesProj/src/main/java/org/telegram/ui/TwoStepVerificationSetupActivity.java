@@ -321,7 +321,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                         });
                         builder.setMessage(LocaleController.getString(R.string.PasswordReset));
                         builder.setTitle(LocaleController.getString(R.string.TwoStepVerificationTitle));
-                        TLGen_Dialog dialog = showDialog(builder.create());
+                        Dialog dialog = showDialog(builder.create());
                         if (dialog != null) {
                             dialog.setCanceledOnTouchOutside(false);
                             dialog.setCancelable(false);
@@ -1267,7 +1267,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                                     builder.setMessage(LocaleController.getString(R.string.YourEmailSuccessText));
                                 }
                                 builder.setTitle(LocaleController.getString(R.string.YourPasswordSuccess));
-                                TLGen_Dialog dialog = showDialog(builder.create());
+                                Dialog dialog = showDialog(builder.create());
                                 if (dialog != null) {
                                     dialog.setCanceledOnTouchOutside(false);
                                     dialog.setCancelable(false);
@@ -1622,7 +1622,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                                 builder.setMessage(LocaleController.getString(R.string.YourPasswordChangedSuccessText));
                             }
                             builder.setTitle(LocaleController.getString(R.string.YourPasswordSuccess));
-                            TLGen_Dialog dialog = showDialog(builder.create());
+                            Dialog dialog = showDialog(builder.create());
                             if (dialog != null) {
                                 dialog.setCanceledOnTouchOutside(false);
                                 dialog.setCancelable(false);

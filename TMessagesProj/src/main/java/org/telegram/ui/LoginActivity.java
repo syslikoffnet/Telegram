@@ -6397,7 +6397,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 bundle.putString("phoneCode", phoneCode);
                                 setPage(VIEW_RECOVER, true, bundle, false);
                             });
-                            TLGen_Dialog dialog = showDialog(builder.create());
+                            Dialog dialog = showDialog(builder.create());
                             if (dialog != null) {
                                 dialog.setCanceledOnTouchOutside(false);
                                 dialog.setCancelable(false);
@@ -8120,7 +8120,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         .setMessage(getString("RestoreEmailTroubleText", R.string.RestoreEmailTroubleText))
                         .setPositiveButton(getString(R.string.OK), (dialogInterface, i) -> setPage(VIEW_PASSWORD, true, new Bundle(), true))
                         .setNegativeButton(getString(R.string.ResetAccount), (dialog, which) -> tryResetAccount(requestPhone, phoneHash, phoneCode));
-                TLGen_Dialog dialog = showDialog(builder.create());
+                Dialog dialog = showDialog(builder.create());
                 if (dialog != null) {
                     dialog.setCanceledOnTouchOutside(false);
                     dialog.setCancelable(false);
@@ -8611,7 +8611,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             builder.setMessage(getString(R.string.YourPasswordChangedSuccessText));
                         }
                         builder.setTitle(getString(R.string.TwoStepVerificationTitle));
-                        TLGen_Dialog dialog = showDialog(builder.create());
+                        Dialog dialog = showDialog(builder.create());
                         if (dialog != null) {
                             dialog.setCanceledOnTouchOutside(false);
                             dialog.setCancelable(false);
