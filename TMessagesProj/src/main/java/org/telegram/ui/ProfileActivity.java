@@ -13581,7 +13581,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
-    protected void onDialogDismiss(TLGen_Dialog dialog) {
+    protected void onDialogDismiss(Dialog dialog) {
         if (listView != null) {
             listView.invalidateViews();
         }
@@ -13667,7 +13667,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
-    public boolean dismissDialogOnPause(TLGen_Dialog dialog) {
+    public boolean dismissDialogOnPause(Dialog dialog) {
         return (imageUpdater == null || imageUpdater.dismissDialogOnPause(dialog)) && super.dismissDialogOnPause(dialog);
     }
 

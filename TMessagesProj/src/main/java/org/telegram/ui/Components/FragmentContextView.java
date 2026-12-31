@@ -2816,7 +2816,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         }
 
-        TLGen_Dialog dialog = fragment.getVisibleDialog();
+        Dialog dialog = fragment.getVisibleDialog();
         if ((isPlayingVoice() || chatActivity.shouldShowImport() || dialog instanceof ImportingAlert && !((ImportingAlert) dialog).isDismissed()) && importingHistory != null) {
             importingHistory = null;
         }

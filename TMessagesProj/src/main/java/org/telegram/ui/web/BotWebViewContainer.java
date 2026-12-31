@@ -2520,7 +2520,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     new PremiumFeatureBottomSheet(new BaseFragment() {
                         { this.currentAccount = BotWebViewContainer.this.currentAccount; }
                         @Override
-                        public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+                        public Dialog showDialog(Dialog dialog) {
                             dialog.show();
                             return dialog;
                         }

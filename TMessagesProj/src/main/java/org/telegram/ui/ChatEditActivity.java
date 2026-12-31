@@ -497,7 +497,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     }
 
     @Override
-    public boolean dismissDialogOnPause(TLGen_Dialog dialog) {
+    public boolean dismissDialogOnPause(Dialog dialog) {
         return imageUpdater.dismissDialogOnPause(dialog) && super.dismissDialogOnPause(dialog);
     }
 

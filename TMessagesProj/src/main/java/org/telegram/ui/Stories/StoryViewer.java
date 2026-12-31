@@ -1387,7 +1387,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                 }
 
                 @Override
-                public void showDialog(TLGen_Dialog dialog) {
+                public void showDialog(Dialog dialog) {
                     StoryViewer.this.showDialog(dialog);
                 }
 
@@ -1943,7 +1943,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     @Override
-    public boolean showDialog(TLGen_Dialog dialog) {
+    public boolean showDialog(Dialog dialog) {
         try {
             currentDialog = dialog;
             dialog.setOnDismissListener(dialog1 -> {

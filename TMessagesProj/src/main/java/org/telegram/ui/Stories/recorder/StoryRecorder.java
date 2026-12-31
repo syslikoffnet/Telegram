@@ -7525,7 +7525,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         PremiumFeatureBottomSheet sheet = new PremiumFeatureBottomSheet(new BaseFragment() {
             { currentAccount = StoryRecorder.this.currentAccount; }
             @Override
-            public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+            public Dialog showDialog(Dialog dialog) {
                 dialog.show();
                 return dialog;
             }

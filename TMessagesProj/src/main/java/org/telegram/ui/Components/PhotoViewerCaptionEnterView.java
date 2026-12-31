@@ -676,14 +676,14 @@ public class PhotoViewerCaptionEnterView extends FrameLayout implements Notifica
                     }
 
                     @Override
-                    public TLGen_Dialog getVisibleDialog() {
-                        return new TLGen_Dialog(PhotoViewerCaptionEnterView.this.getContext()) {
+                    public Dialog getVisibleDialog() {
+                        return new Dialog(PhotoViewerCaptionEnterView.this.getContext()) {
                             @Override
                             public void dismiss() {
                                 if (getParentActivity() instanceof LaunchActivity && ((LaunchActivity) getParentActivity()).getActionBarLayout() != null) {
                                     parentLayout = ((LaunchActivity) getParentActivity()).getActionBarLayout();
                                     if (parentLayout != null && parentLayout.getLastFragment() != null && parentLayout.getLastFragment().getVisibleDialog() != null) {
-                                        TLGen_Dialog dialog = parentLayout.getLastFragment().getVisibleDialog();
+                                        Dialog dialog = parentLayout.getLastFragment().getVisibleDialog();
                                         if (dialog instanceof ChatAttachAlert) {
                                             ((ChatAttachAlert) dialog).dismiss(true);
                                         } else {

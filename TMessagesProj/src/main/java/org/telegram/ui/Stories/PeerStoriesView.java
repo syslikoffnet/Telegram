@@ -2939,7 +2939,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             }
 
             @Override
-            public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+            public Dialog showDialog(Dialog dialog) {
                 if (PeerStoriesView.this.storyViewer != null) {
                     PeerStoriesView.this.storyViewer.showDialog(dialog);
                 } else if (dialog != null) {
@@ -6827,7 +6827,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
         void setHideEnterViewProgress(float v);
 
-        void showDialog(TLGen_Dialog dialog);
+        void showDialog(Dialog dialog);
 
         void updatePeers();
 

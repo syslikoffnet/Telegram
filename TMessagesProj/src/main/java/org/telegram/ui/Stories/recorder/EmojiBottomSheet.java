@@ -1441,7 +1441,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
         PremiumFeatureBottomSheet sheet = new PremiumFeatureBottomSheet(new BaseFragment() {
             { currentAccount = EmojiBottomSheet.this.currentAccount; }
             @Override
-            public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+            public Dialog showDialog(Dialog dialog) {
                 dialog.show();
                 return dialog;
             }

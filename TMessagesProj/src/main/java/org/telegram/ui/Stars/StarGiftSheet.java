@@ -1761,7 +1761,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
 
             @Override
-            public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+            public Dialog showDialog(Dialog dialog) {
                 dialog.show();
                 return dialog;
             }

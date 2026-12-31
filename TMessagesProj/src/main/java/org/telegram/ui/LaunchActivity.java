@@ -324,13 +324,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private List<PasscodeView> overlayPasscodeViews = new ArrayList<>();
     private TermsOfServiceView termsOfServiceView;
     private BlockingUpdateView blockingUpdateView;
-    public final ArrayList<TLGen_Dialog> visibleDialogs = new ArrayList<>();
-    private TLGen_Dialog proxyErrorDialog;
+    public final ArrayList<Dialog> visibleDialogs = new ArrayList<>();
+    private Dialog proxyErrorDialog;
     private SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow selectAnimatedEmojiDialog;
     private View rippleAbove;
-    public TLGen_Dialog getVisibleDialog() {
+    public Dialog getVisibleDialog() {
         for (int i = visibleDialogs.size() - 1; i >= 0; --i) {
-            TLGen_Dialog dialog = visibleDialogs.get(i);
+            Dialog dialog = visibleDialogs.get(i);
             if (dialog.isShowing()) {
                 return dialog;
             }
@@ -342,7 +342,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return frameLayout;
     }
 
-    private TLGen_Dialog localeDialog;
+    private Dialog localeDialog;
     private boolean loadingLocaleDialog;
     private HashMap<String, String> systemLocaleStrings;
     private HashMap<String, String> englishLocaleStrings;
@@ -1329,7 +1329,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private static final int REQUEST_CODE_SIM_NUMBER = 240;
-    private TLGen_Dialog simBindSuggestDialog;
+    private Dialog simBindSuggestDialog;
     private int simBindPermissionAccount = -1;
     private boolean simBindLimitedShown;
 
@@ -6148,7 +6148,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             lastFragment.dismissCurrentDialog();
                         }
                         for (int i = 0; i < visibleDialogs.size(); ++i) {
-                            TLGen_Dialog dialog = visibleDialogs.get(i);
+                            Dialog dialog = visibleDialogs.get(i);
                             if (dialog.isShowing()) {
                                 visibleDialogs.get(i).dismiss();
                             }
@@ -6185,7 +6185,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             lastFragment.dismissCurrentDialog();
                                         }
                                         for (int i = 0; i < visibleDialogs.size(); ++i) {
-                                            TLGen_Dialog dialog = visibleDialogs.get(i);
+                                            Dialog dialog = visibleDialogs.get(i);
                                             if (dialog.isShowing()) {
                                                 visibleDialogs.get(i).dismiss();
                                             }
@@ -6430,7 +6430,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    public TLGen_Dialog showAlertDialog(AlertDialog.Builder builder) {
+    public Dialog showAlertDialog(AlertDialog.Builder builder) {
         try {
             AlertDialog dialog = builder.show();
             dialog.setCanceledOnTouchOutside(true);
@@ -7344,7 +7344,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         try {
             for (int i = 0; i < visibleDialogs.size(); ++i) {
-                TLGen_Dialog dialog = visibleDialogs.get(i);
+                Dialog dialog = visibleDialogs.get(i);
                 if (dialog.isShowing()) {
                     visibleDialogs.get(i).dismiss();
                 }
@@ -8428,7 +8428,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 return;
                             }
                             try {
-                                TLGen_Dialog dialog = AlertsCreator.createFreeSpaceDialog(LaunchActivity.this);
+                                Dialog dialog = AlertsCreator.createFreeSpaceDialog(LaunchActivity.this);
                                 dialog.setOnDismissListener(di -> {
                                     checkFreeDiscSpaceShown = false;
                                 });
@@ -8490,7 +8490,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 localeDialog = null;
                 presentFragment(new LanguageSelectActivity());
                 for (int i = 0; i < visibleDialogs.size(); ++i) {
-                    TLGen_Dialog dialog = visibleDialogs.get(i);
+                    Dialog dialog = visibleDialogs.get(i);
                     if (dialog.isShowing()) {
                         visibleDialogs.get(i).dismiss();
                     }

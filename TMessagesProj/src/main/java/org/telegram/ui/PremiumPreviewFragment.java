@@ -2269,14 +2269,14 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     }
 
     @Override
-    public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
-        TLGen_Dialog d = super.showDialog(dialog);
+    public Dialog showDialog(Dialog dialog) {
+        Dialog d = super.showDialog(dialog);
         updateDialogVisibility(d != null);
         return d;
     }
 
     @Override
-    protected void onDialogDismiss(TLGen_Dialog dialog) {
+    protected void onDialogDismiss(Dialog dialog) {
         super.onDialogDismiss(dialog);
         updateDialogVisibility(false);
     }

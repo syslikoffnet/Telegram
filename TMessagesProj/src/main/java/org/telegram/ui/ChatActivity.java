@@ -16938,7 +16938,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     @Override
-    public boolean dismissDialogOnPause(TLGen_Dialog dialog) {
+    public boolean dismissDialogOnPause(Dialog dialog) {
         return dialog != chatAttachAlert && dialog != chatThemeBottomSheet && !(dialog instanceof BotWebViewSheet) && super.dismissDialogOnPause(dialog);
     }
 
@@ -33258,7 +33258,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     @Override
-    protected void onDialogDismiss(TLGen_Dialog dialog) {
+    protected void onDialogDismiss(Dialog dialog) {
         if (closeChatDialog != null && dialog == closeChatDialog) {
             getMessagesController().deleteDialog(dialog_id, 0);
             if (parentLayout != null && !parentLayout.getFragmentStack().isEmpty() && parentLayout.getFragmentStack().get(parentLayout.getFragmentStack().size() - 1) != this) {

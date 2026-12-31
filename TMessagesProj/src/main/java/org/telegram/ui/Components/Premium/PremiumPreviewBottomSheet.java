@@ -207,7 +207,7 @@ public class PremiumPreviewBottomSheet extends BottomSheetWithRecyclerListView i
     }
 
     @Override
-    public boolean showDialog(TLGen_Dialog dialog) {
+    public boolean showDialog(Dialog dialog) {
         if (iconTextureView != null) {
             iconTextureView.setDialogVisible(true);
         }
@@ -388,7 +388,7 @@ public class PremiumPreviewBottomSheet extends BottomSheetWithRecyclerListView i
                             return containerView;
                         }
                         @Override
-                        public TLGen_Dialog showDialog(TLGen_Dialog dialog) {
+                        public Dialog showDialog(Dialog dialog) {
                             dialog.show();
                             return dialog;
                         }

@@ -316,7 +316,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 //    private FrameLayout menuContainer;
     private ContextProgressView progressView;
 //    private BackDrawable backDrawable;
-    private TLGen_Dialog visibleDialog;
+    private Dialog visibleDialog;
     private Paint backgroundPaint;
     private Drawable layerShadowDrawable;
     private Paint scrimPaint;
@@ -6242,7 +6242,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         return isVisible;
     }
 
-    public void showDialog(TLGen_Dialog dialog) {
+    public void showDialog(Dialog dialog) {
         if (parentActivity == null) {
             return;
         }
@@ -16131,7 +16131,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         }
 
         @Override
-        public boolean showDialog(TLGen_Dialog dialog) {
+        public boolean showDialog(Dialog dialog) {
             return false;
         }
 
