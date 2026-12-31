@@ -54,12 +54,12 @@ for token in ('"@all"', '"@все"', '"@everyone"'):
 assert 'private static boolean isWordChar(char c)' in mention
 
 # --- список участников: заранее и с кэшем ------------------------------------
-assert 'public static void prefetch(int account, TLRPC.Chat chat)' in mention
-assert 'TLRPC.TL_channels_getParticipants' in mention
-assert 'TLRPC.TL_channelParticipantsAdmins' in mention
-assert 'TLRPC.TL_messages_getFullChat' in mention
+assert 'public static void prefetch(int account, TLGen_Chat chat)' in mention
+assert 'TLMethod_channels_getParticipants' in mention
+assert 'TLGen_ChannelParticipantsFilter_channelParticipantsAdmins' in mention
+assert 'TLMethod_messages_getFullChat' in mention
 assert 'private static final long CACHE_TTL = 10 * 60 * 1000L;' in mention
-assert 'public static int canSend(int account, TLRPC.Chat chat, CharSequence text)' in mention
+assert 'public static int canSend(int account, TLGen_Chat chat, CharSequence text)' in mention
 
 # --- отправка: не буквальный «@all» ------------------------------------------
 assert 'public boolean pengramMentionAllCanSend(CharSequence text)' in chat

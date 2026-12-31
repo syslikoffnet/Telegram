@@ -32,7 +32,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
@@ -47,7 +47,7 @@ public class ProximitySheet extends FrameLayout {
     private boolean maybeStartTracking = false;
     private boolean startedTracking = false;
     private AnimatorSet currentAnimation = null;
-    private android.graphics.Rect rect = new Rect();
+    private android.graphics.Rect rect = new TLGen_Rect();
     private Paint backgroundPaint = new Paint();
 
     private boolean dismissed;
@@ -72,7 +72,7 @@ public class ProximitySheet extends FrameLayout {
     private TextView buttonTextView;
     private TextView infoTextView;
     private boolean radiusSet;
-    private TLRPC.User currentUser;
+    private TLGen_User currentUser;
     private int totalWidth;
     private boolean useImperialSystem;
 
@@ -84,7 +84,7 @@ public class ProximitySheet extends FrameLayout {
         boolean run(boolean move, int param);
     }
 
-    public ProximitySheet(Context context, TLRPC.User user, onRadiusPickerChange onRadius, onRadiusPickerChange onFinish, Runnable onDismiss) {
+    public ProximitySheet(Context context, TLGen_User user, onRadiusPickerChange onRadius, onRadiusPickerChange onFinish, Runnable onDismiss) {
         super(context);
         setWillNotDraw(false);
         onDismissCallback = onDismiss;
@@ -92,7 +92,7 @@ public class ProximitySheet extends FrameLayout {
         ViewConfiguration vc = ViewConfiguration.get(context);
         touchSlop = vc.getScaledTouchSlop();
 
-        Rect padding = new Rect();
+        TLGen_Rect padding = new TLGen_Rect();
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
         ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_dialogBackground, PorterDuff.Mode.MULTIPLY);
         shadowDrawable.getPadding(padding);

@@ -2204,7 +2204,7 @@ public final class PengramLinkAssistant {
             msg.id = --syntheticLocalMsgId;
             msg.date = nowSec;
             msg.dialog_id = selfId;
-            msg.peer_id = new TLRPC.TL_peerUser();
+            msg.peer_id = new TLGen_Peer_peerUser();
             msg.peer_id.user_id = selfId;
             msg.from_id = msg.peer_id;
             msg.out = true;
@@ -2248,7 +2248,7 @@ public final class PengramLinkAssistant {
                 msg.id = --syntheticLocalMsgId;
                 msg.date = nowSec;
                 msg.dialog_id = selfId;
-                msg.peer_id = new TLRPC.TL_peerUser();
+                msg.peer_id = new TLGen_Peer_peerUser();
                 msg.peer_id.user_id = selfId;
                 msg.from_id = msg.peer_id;
                 msg.message = i == 0 ? captionText : "";
@@ -2315,7 +2315,7 @@ public final class PengramLinkAssistant {
         msg.id = --syntheticLocalMsgId;
         msg.date = nowSec;
         msg.dialog_id = selfId;
-        msg.peer_id = new TLRPC.TL_peerUser();
+        msg.peer_id = new TLGen_Peer_peerUser();
         msg.peer_id.user_id = selfId;
         msg.from_id = msg.peer_id;
         msg.message = captionText;

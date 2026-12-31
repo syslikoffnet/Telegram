@@ -53,8 +53,8 @@ chk("uint32_t downloadBoostMultiplier = 1;" in cmh, "multiplier member defaults 
 chk("void ConnectionsManager::setDownloadBoostMultiplier(uint32_t multiplier)" in cmcpp, "setter implemented")
 chk("downloadBoostMultiplier = multiplier < 1 ? 1 : (multiplier > 4 ? 4 : multiplier);" in cmcpp,
     "setter clamps like the budget")
-chk(cmcpp.count("DownloadRequestBudget downloadBudget(currentUserPremium, downloadBoostMultiplier);") == 1,
-    "manager scheduling pass uses the multiplier")
+chk(cmcpp.count("DownloadRequestBudget downloadBudget(currentUserPremium, downloadBoostMultiplier);") == 0,
+    "manager scheduling pass removed upstream (13.5.0: engine is the only scheduler)")
 chk(cmeng.count("DownloadRequestBudget downloadBudget(currentUserPremium, downloadBoostMultiplier);") == 1,
     "engine scheduling pass uses the multiplier")
 chk("DownloadRequestBudget downloadBudget(currentUserPremium);" not in cmcpp + cmeng,

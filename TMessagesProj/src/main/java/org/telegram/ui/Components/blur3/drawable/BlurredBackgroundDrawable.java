@@ -92,7 +92,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     @Override
-    public void getBoundsWithPaddingInset(@NonNull Rect rect) {
+    public void getBoundsWithPaddingInset(@NonNull TLGen_Rect rect) {
         rect.set(boundProps.boundsWithPadding);
     }
 
@@ -122,7 +122,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     @Override
-    public boolean getPadding(@NonNull Rect padding) {
+    public boolean getPadding(@NonNull TLGen_Rect padding) {
         padding.set(boundProps.padding, boundProps.padding, boundProps.padding, boundProps.padding);
         return boundProps.hasPadding;
     }
@@ -205,7 +205,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return setArrow(ARROW_NONE, 0, 0, 0, 0);
     }
 
-    public Rect getPaddedBounds() {
+    public TLGen_Rect getPaddedBounds() {
         return boundProps.boundsWithPadding;
     }
 
@@ -214,7 +214,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     @Override
-    protected final void onBoundsChange(@NonNull Rect bounds) {
+    protected final void onBoundsChange(@NonNull TLGen_Rect bounds) {
         super.onBoundsChange(bounds);
         boundProps.bounds.set(bounds);
         boundProps.build();
@@ -403,7 +403,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
-        final Rect r = boundProps.boundsWithPadding;
+        final TLGen_Rect r = boundProps.boundsWithPadding;
         if (boundProps.hasArrow()) {
             rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
         } else {
@@ -418,7 +418,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private final Props boundProps = new Props();
 
     private static class Props {
-        final Rect bounds = new Rect();
+        final TLGen_Rect bounds = new TLGen_Rect();
         final float[] radii = new float[8];
         final float[] shaderRadii = new float[8];
         int padding;
@@ -433,7 +433,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         final Path path = new Path();
         boolean radiiAreSame = true;
-        final Rect boundsWithPadding = new Rect();
+        final TLGen_Rect boundsWithPadding = new TLGen_Rect();
 
         int arrowSide = ARROW_NONE;
         float arrowPosition, arrowHeight, arrowTipRadius, arrowFilletRadius;
@@ -666,7 +666,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private static Path tmpPath = new Path();
-    private static void getOutline(Outline outline, Rect rect, float[] radii) {
+    private static void getOutline(Outline outline, TLGen_Rect rect, float[] radii) {
         final boolean radiiAreSame = RadiiUtils.radiiAreSame(radii);
         if (radiiAreSame) {
             outline.setRoundRect(rect, Math.min(radii[0], Math.min(rect.width(), rect.height()) / 2f));
@@ -971,7 +971,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private final class ImplColor extends Impl {
         private final Blur3HashImpl hashBuilder = new Blur3HashImpl();
         private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Rect ninePatchPadding = new Rect();
+        private final TLGen_Rect ninePatchPadding = new TLGen_Rect();
         private NinePatchDrawable ninePatch;
         private long ninePatchHash;
         private final Bitmap[] ninePatchRef = new Bitmap[1];
@@ -1003,7 +1003,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 return;
             }
             final NinePatchDrawable ninePatch = check(fillColor);
-            final Rect b = boundProps.boundsWithPadding;
+            final TLGen_Rect b = boundProps.boundsWithPadding;
             ninePatch.setBounds(
                 b.left - ninePatchPadding.left,
                 b.top - ninePatchPadding.top,
@@ -1114,7 +1114,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 boundProps.drawShadows(canvas, shadowPaint, inAppKeyboardOptimization);
             }
 
-            final Rect b = boundProps.boundsWithPadding;
+            final TLGen_Rect b = boundProps.boundsWithPadding;
             final float sL = b.left + getSourceOffsetX();
             final float sT = b.top + getSourceOffsetY();
             final float sR = b.right + getSourceOffsetX();
@@ -1153,7 +1153,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private final float OUTLINE_SHADOW_RADIUS = dpf2(0.55f);
 
         private final Outline outline = new Outline();
-        private final Rect outlineRect = new Rect();
+        private final TLGen_Rect outlineRect = new TLGen_Rect();
         private final RenderNode renderNode = new RenderNode("BlurredNode");
         private final RenderNode renderNodeFill = new RenderNode("BlurredFill");
         private final Paint paintShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1218,7 +1218,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void onBoundPropsChanged() {
-            final Rect b = boundProps.boundsWithPadding;
+            final TLGen_Rect b = boundProps.boundsWithPadding;
             outlineRect.set(0, 0, b.width(), b.height());
             getOutline(outline, outlineRect, boundProps.radii);
             outline.setAlpha(1);
@@ -1240,7 +1240,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         @Override
         void record() {
             invalidated = false;
-            final Rect b = boundProps.boundsWithPadding;
+            final TLGen_Rect b = boundProps.boundsWithPadding;
             final float sL = b.left + getSourceOffsetX();
             final float sT = b.top + getSourceOffsetY();
             final float sR = b.right + getSourceOffsetX();
@@ -1341,7 +1341,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 boundProps.drawShadows(canvas, paintShadow, inAppKeyboardOptimization);
             }
 
-            final Rect b = boundProps.boundsWithPadding;
+            final TLGen_Rect b = boundProps.boundsWithPadding;
             canvas.save();
             if (boundProps.hasArrow()) {
                 canvas.clipPath(boundProps.path);

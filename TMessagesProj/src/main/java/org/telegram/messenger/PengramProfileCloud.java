@@ -102,7 +102,7 @@ public final class PengramProfileCloud {
         ConnectionsManager.getInstance(account).sendRequest(req,(response,error)->Utilities.globalQueue.postRunnable(()->{
             if (owner != UserConfig.getInstance(account).getClientUserId()
                     || !PengramProfileHistory.enabled()) { stop(account); return; }
-            if(error==null){if(response instanceof TLRPC.Updates)MessagesController.getInstance(account).processUpdates((TLRPC.Updates)response,false);for(Row row:rows)d.delete("cloud_queue","id=?",new String[]{""+row.id});reschedule(account,5000);return;}
+            if(error==null){if(response instanceof TLGen_Updates)MessagesController.getInstance(account).processUpdates((TLGen_Updates)response,false);for(Row row:rows)d.delete("cloud_queue","id=?",new String[]{""+row.id});reschedule(account,5000);return;}
             String value=error.text==null?"":error.text;int wait=parseFloodWait(value);long next=System.currentTimeMillis()/1000L+(wait>0?wait:Math.min(3600,30L*(1L<<Math.min(6,rows.get(0).retries))));
             for(Row row:rows)d.execSQL("UPDATE cloud_queue SET retries=retries+1,next_try=? WHERE id=?",new Object[]{next,row.id});
             if(value.contains("CHANNEL_PRIVATE")||value.contains("CHANNEL_INVALID")||value.contains("CHAT_ID_INVALID")){resetMissingChannel(account);reschedule(account,1000);}else reschedule(account,Math.max(5000,(next-System.currentTimeMillis()/1000L)*1000L));
@@ -114,12 +114,12 @@ public final class PengramProfileCloud {
     private static void createChannel(int account){
         final long owner = UserConfig.getInstance(account).getClientUserId();
         if (owner == 0 || !PengramProfileHistory.enabled()) { stop(account); return; }
-        TLRPC.TL_channels_createChannel req=new TLRPC.TL_channels_createChannel();req.title="Pengram";req.about="Private Pengram profile change journal";req.broadcast=true;
+        TLMethod_channels_createChannel req=new TLMethod_channels_createChannel();req.title="Pengram";req.about="Private Pengram profile change journal";req.broadcast=true;
         ConnectionsManager.getInstance(account).sendRequest(req,(response,error)->{
             if (owner != UserConfig.getInstance(account).getClientUserId()
                     || !PengramProfileHistory.enabled()) { stop(account); return; }
-            if(error!=null||!(response instanceof TLRPC.Updates)){retryCreate(account);return;}TLRPC.Updates updates=(TLRPC.Updates)response;MessagesController mc=MessagesController.getInstance(account);mc.processUpdates(updates,false);long id=0;
-            if(updates.chats!=null&&!updates.chats.isEmpty()){TLRPC.Chat chat=updates.chats.get(0);id=chat.id;mc.putChats(updates.chats,false);}if(id==0){retryCreate(account);return;}setChannel(account,id);configureServiceChannel(account,id);reschedule(account,5000);
+            if(error!=null||!(response instanceof TLGen_Updates)){retryCreate(account);return;}TLGen_Updates updates=(TLGen_Updates)response;MessagesController mc=MessagesController.getInstance(account);mc.processUpdates(updates,false);long id=0;
+            if(updates.chats!=null&&!updates.chats.isEmpty()){TLGen_Chat chat=updates.chats.get(0);id=chat.id;mc.putChats(updates.chats,false);}if(id==0){retryCreate(account);return;}setChannel(account,id);configureServiceChannel(account,id);reschedule(account,5000);
         },ConnectionsManager.RequestFlagFailOnServerErrors);
     }
     private static void configureServiceChannel(int account,long channelId){
@@ -166,9 +166,9 @@ public final class PengramProfileCloud {
         final long owner = UserConfig.getInstance(account).getClientUserId();
         final long id = channelId(account);
         if (id == 0) { if (result != null) result.accept(true); return; }
-        TLRPC.Chat chat = MessagesController.getInstance(account).getChat(id);
+        TLGen_Chat chat = MessagesController.getInstance(account).getChat(id);
         if (chat == null || owner == 0) { if (result != null) result.accept(false); return; }
-        TLRPC.TL_channels_deleteChannel req = new TLRPC.TL_channels_deleteChannel();
+        TLMethod_channels_deleteChannel req = new TLMethod_channels_deleteChannel();
         req.channel = MessagesController.getInstance(account).getInputChannel(chat);
         final java.util.concurrent.atomic.AtomicBoolean replied = new java.util.concurrent.atomic.AtomicBoolean();
         if (result != null) AndroidUtilities.runOnUIThread(() -> {

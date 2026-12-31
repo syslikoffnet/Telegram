@@ -110,7 +110,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     private boolean tryCapture;
 
     private final ActionMode.Callback textSelectActionCallback = createActionCallback();
-    protected final Rect textArea = new Rect();
+    protected final TLGen_Rect textArea = new TLGen_Rect();
     protected TextSelectionOverlay textSelectionOverlay;
 
     protected Callback callback;
@@ -550,7 +550,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             }
         }
     }
-    private Rect popupRect;
+    private TLGen_Rect popupRect;
 
     protected final Runnable showActionsRunnable = () -> {
         textSelectionOverlay.invalidate();
@@ -838,7 +838,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
 
         Path path = new Path();
 
-        private final ArrayList<Rect> gestureExclusionRects = new ArrayList<>();
+        private final ArrayList<TLGen_Rect> gestureExclusionRects = new ArrayList<>();
 
         public TextSelectionOverlay(Context context) {
             super(context);
@@ -856,7 +856,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             if (area.isEmpty()) {
                 return;
             }
-            gestureExclusionRects.add(new Rect(
+            gestureExclusionRects.add(new TLGen_Rect(
                     (int) Math.floor(area.left), (int) Math.floor(area.top),
                     (int) Math.ceil(area.right), (int) Math.ceil(area.bottom)
             ));
@@ -1736,7 +1736,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 }
 
                 @Override
-                public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+                public void onGetContentRect(ActionMode mode, View view, TLGen_Rect outRect) {
                     if (!isInSelectionMode()) {
                         return;
                     }
@@ -1881,7 +1881,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             drawLine(layout, startLine, selectionStart, selectionEnd, !hasStart, !hasEnd, minX);
         } else {
             int end = layout.getLineEnd(startLine);
-            Rect rect = null;
+            TLGen_Rect rect = null;
             if (layout.getParagraphDirection(startLine) != StaticLayout.DIR_RIGHT_TO_LEFT && end > 0) {
                 end--;
                 CharSequence text = layout.getText();
@@ -1900,7 +1900,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 int l = Math.min(s, e);
                 int r = Math.max(s, e);
                 if (end > 0 && end < text.length() && !Character.isWhitespace(text.charAt(end - 1))) {
-                    rect = new Rect((int) Math.max(minX, l) - halfR, layout.getLineTop(startLine), (int) Math.max(minX, r) + halfR, layout.getLineBottom(startLine));
+                    rect = new TLGen_Rect((int) Math.max(minX, l) - halfR, layout.getLineTop(startLine), (int) Math.max(minX, r) + halfR, layout.getLineBottom(startLine));
                 }
             }
             drawLine(layout, startLine, selectionStart, end, !hasStart, true, minX);
@@ -2006,7 +2006,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
         public Layout layout;
         public float yOffset;
         public float xOffset;
-        public Rect selectionBounds;
+        public TLGen_Rect selectionBounds;
     }
 
 
@@ -4021,7 +4021,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             return layout == null ? null : layout.getText();
         }
 
-        default Rect getSelectionBounds() {
+        default TLGen_Rect getSelectionBounds() {
             return null;
         }
     }

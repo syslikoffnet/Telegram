@@ -584,7 +584,7 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         }
         for (int i = 0; i < callValue.participantsBySources.size(); i++) {
             final int ssrc = callValue.participantsBySources.keyAt(i);
-            final TLRPC.GroupCallParticipant participant = callValue.participantsBySources.valueAt(i);
+            final TLGen_GroupCallParticipant participant = callValue.participantsBySources.valueAt(i);
             if (participant != null && participant.peer != null) {
                 bindSsrc(ssrc, MessageObject.getPeerId(participant.peer));
             }
@@ -708,12 +708,12 @@ public final class PengramCallRecorder implements PengramCallAudioTap.Listener {
         try {
             final MessagesController controller = MessagesController.getInstance(account);
             if (peerId > 0) {
-                final TLRPC.User user = controller.getUser(peerId);
+                final TLGen_User user = controller.getUser(peerId);
                 if (user != null) {
                     name = UserObject.getUserName(user);
                 }
             } else {
-                final TLRPC.Chat chat = controller.getChat(-peerId);
+                final TLGen_Chat chat = controller.getChat(-peerId);
                 if (chat != null) {
                     name = chat.title;
                 }

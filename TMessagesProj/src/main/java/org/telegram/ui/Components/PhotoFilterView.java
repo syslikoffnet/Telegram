@@ -139,7 +139,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
 
     private Bitmap bitmapToEdit;
     private Bitmap bitmapMask;
-    private final Rect maskRect = new Rect();
+    private final TLGen_Rect maskRect = new TLGen_Rect();
     private final Matrix maskMatrix = new Matrix();
     private final Paint maskPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private int orientation;

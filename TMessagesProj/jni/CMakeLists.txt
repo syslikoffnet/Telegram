@@ -132,23 +132,13 @@ set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}
 add_library(tdutils STATIC IMPORTED)
 set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtdutils.a)
 
-add_subdirectory(
-        prisma
-        ${CMAKE_CURRENT_BINARY_DIR}/prisma
-        EXCLUDE_FROM_ALL)
-
 #tgnet
 add_library(tgnet STATIC
         openssl/aes_ige.c
         tgnet/ApiScheme.cpp
         tgnet/BuffersStorage.cpp
         tgnet/ByteArray.cpp
-        tgnet/ByteStream.cpp
-        tgnet/Connection.cpp
-        tgnet/ConnectionSession.cpp
         tgnet/ConnectionsManager.cpp
-        tgnet/TLSHello.cpp
-        tgnet/ConnectionSocket.cpp
         tgnet/PengramDesync.cpp
         tgnet/PengramGuard.cpp
         tgnet/Datacenter.cpp
@@ -157,10 +147,9 @@ add_library(tgnet STATIC
         tgnet/MTProtoScheme.cpp
         tgnet/NativeByteBuffer.cpp
         tgnet/Request.cpp
-        tgnet/Timer.cpp
         tgnet/TLObject.cpp
         tgnet/ProxyCheckInfo.cpp
-        tgnet/Handshake.cpp
+        tgnet/DhPrime.cpp
         tgnet/Config.cpp
         tgnet/EngineHost.cpp
         tgnet/ConnectionsManagerEngine.cpp)
@@ -184,10 +173,9 @@ target_include_directories(tgnet PUBLIC
         third_party/boringssl/include
         openssl/include
         prebuild/include)
-# Every Rust library as one prebuilt static archive (prebuild/build_rust_bundle.sh): tlottie, tinyasr, tinylid,
+# Every Rust library as one prebuilt static archive (prebuild/build_rust_bundle.sh): tlottie, tinyasr (with tinylid),
 # Wallet Engine (gram-wallet), the MTProto engine and the widgets' client share (twidget_client) over a single copy of
-# the Rust standard library. The engine runs
-# tgnet's sessions in engine mode (tgnet/EngineHost.h), chosen by the debug switch SharedConfig.mtprotoRustEngine.
+# the Rust standard library. The engine runs tgnet's sessions (tgnet/EngineHost.h).
 add_library(tgrust STATIC IMPORTED)
 set_target_properties(tgrust PROPERTIES
         IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtgrust.a)
@@ -204,8 +192,6 @@ add_library(wallet_engine_cpp STATIC
 # Keep C++20 local: the legacy JNI sources build as C++17.
 # Any new source that includes wallet_engine.hpp must also opt into C++20.
 target_compile_features(wallet_engine_cpp PRIVATE cxx_std_20)
-# Keep unused bindings discardable even when voip resets CMAKE_CXX_FLAGS below.
-target_compile_options(wallet_engine_cpp PRIVATE -ffunction-sections -fdata-sections)
 target_include_directories(wallet_engine_cpp PUBLIC ${WALLET_ENGINE_INCLUDE_DIR})
 target_link_libraries(wallet_engine_cpp PUBLIC tgrust dl m)
 
@@ -221,9 +207,9 @@ add_library(sqlite STATIC IMPORTED)
 set_target_properties(sqlite PROPERTIES
         IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libsqlite.a)
 # The in-tree sqlite target published these as PUBLIC, so every target linking it
-# (tmessages) is compiled with them. Kept as they were so that code builds unchanged.
+# (tmessages) is compiled with them. Kept so that code builds unchanged; no -O here, a target sets its own.
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_OPTIONS
-        -fno-strict-aliasing -Oz)
+        -fno-strict-aliasing)
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_DEFINITIONS
         NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
 
@@ -242,6 +228,7 @@ add_library(${NATIVE_LIB} SHARED
         SqliteWrapper.cpp
         utilities.cpp
         gifvideo.cpp
+        videoframe/frame_writer.cpp
         lottie.cpp
         TgNetWrapper.cpp
         ffmpeg_jni.cc
@@ -249,7 +236,6 @@ add_library(${NATIVE_LIB} SHARED
         genann.c
         secureid_ocr.cpp
         tde2e/bridge.cpp
-        tests.cpp
 )
 
 # HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
@@ -268,20 +254,20 @@ target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
 # [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust
 target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
 
+# libprisma: code highlighting (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust.
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaJni.cpp")
 target_sources(${NATIVE_LIB} PRIVATE ${PRISMA_BRIDGE_SOURCES})
 target_include_directories(${NATIVE_LIB} PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge")
+        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libprisma/rust/include")
 set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
         COMPILE_OPTIONS -fexceptions -frtti)
-set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
-        COMPILE_DEFINITIONS BOOST_REGEX_STANDALONE)
 
-target_compile_options(${NATIVE_LIB} PUBLIC
-        -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
+target_compile_options(${NATIVE_LIB} PRIVATE
+        -ffast-math -funroll-loops -fno-strict-aliasing -fno-math-errno)
 
 target_compile_definitions(${NATIVE_LIB} PUBLIC
         BSD=1 NULL=0 SOCKLEN_T=socklen_t ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE __STDC_CONSTANT_MACROS ANDROID_ARMV6_IDCT OPUS_BUILD USE_ALLOCA restrict= __EMX__ LOCALE_NOT_USED HAVE_LRINT HAVE_LRINTF)
@@ -315,7 +301,6 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         exoplayer/include
         intro
         tlottie/include
-        tinylid/include
         prebuild/include/tinyasr
         tgcalls/
         webrtc/
@@ -332,7 +317,6 @@ target_link_libraries(${NATIVE_LIB}
         tgcalls
         tgcalls_tp
         tgnet
-        prisma
         tgrust
         wallet_engine_jni
         wallet_engine_cpp

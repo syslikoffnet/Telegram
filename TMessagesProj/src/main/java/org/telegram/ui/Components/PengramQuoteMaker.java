@@ -259,12 +259,12 @@ public final class PengramQuoteMaker {
                         float crop = Math.min(photo.getWidth() / (float) WIDTH, photo.getHeight() / (float) height);
                         int sourceW = Math.max(1, Math.min(photo.getWidth(), Math.round(WIDTH * crop)));
                         int sourceH = Math.max(1, Math.min(photo.getHeight(), Math.round(height * crop)));
-                        canvas.drawBitmap(photo, new Rect((photo.getWidth() - sourceW) / 2,
+                        canvas.drawBitmap(photo, new TLGen_Rect((photo.getWidth() - sourceW) / 2,
                                 (photo.getHeight() - sourceH) / 2, (photo.getWidth() + sourceW) / 2,
-                                (photo.getHeight() + sourceH) / 2), new Rect(0, 0, WIDTH, height),
+                                (photo.getHeight() + sourceH) / 2), new TLGen_Rect(0, 0, WIDTH, height),
                                 new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                     } else {
-                        Rect old = new Rect(drawable.getBounds());
+                        TLGen_Rect old = new TLGen_Rect(drawable.getBounds());
                         try {
                             drawable.setBounds(0, 0, WIDTH, height);
                             drawable.draw(canvas);
@@ -288,12 +288,12 @@ public final class PengramQuoteMaker {
         int srcX = Math.max(0, (wallpaper.getWidth() - tileW) / 2);
         for (int y = 0; y < height; y += tileH) {
             int chunk = Math.min(tileH, height - y);
-            canvas.drawBitmap(wallpaper, new Rect(srcX, 0, srcX + tileW, chunk),
-                    new Rect(0, y, width, y + chunk), paint);
+            canvas.drawBitmap(wallpaper, new TLGen_Rect(srcX, 0, srcX + tileW, chunk),
+                    new TLGen_Rect(0, y, width, y + chunk), paint);
         }
     }
 
-    private static int resolvePeerColorIndex(long peerId, TLRPC.User user, TLRPC.Chat chat) {
+    private static int resolvePeerColorIndex(long peerId, TLGen_User user, TLGen_Chat chat) {
         int colorId = -1;
         if (user != null) {
             colorId = UserObject.getColorId(user);
@@ -306,7 +306,7 @@ public final class PengramQuoteMaker {
         return AvatarDrawable.getColorIndex(Math.abs(peerId));
     }
 
-    private static int resolvePeerNameColor(int account, long peerId, TLRPC.User user, TLRPC.Chat chat,
+    private static int resolvePeerNameColor(int account, long peerId, TLGen_User user, TLGen_Chat chat,
                                             Theme.ResourcesProvider provider) {
         int colorId = -1;
         if (user != null) {
@@ -328,7 +328,7 @@ public final class PengramQuoteMaker {
         return Theme.getColor(Theme.keys_avatar_nameInMessage[Math.abs(colorId) % Theme.keys_avatar_nameInMessage.length], provider);
     }
 
-    private static String extractInitials(TLRPC.User user, String displayName) {
+    private static String extractInitials(TLGen_User user, String displayName) {
         if (user != null) {
             String first = user.first_name != null ? user.first_name.trim() : "";
             String last = user.last_name != null ? user.last_name.trim() : "";
@@ -478,8 +478,8 @@ public final class PengramQuoteMaker {
                     : entry.motion ? R.string.PengramQuoteVideo
                     : isImageDocument(message) ? R.string.PengramQuoteDocument : R.string.PengramQuotePhoto);
             final String fakeName = PengramConfig.getQuoteFakeName().trim();
-            TLRPC.User senderUser = senderId > 0 ? controller.getUser(senderId) : null;
-            TLRPC.Chat senderChat = senderId < 0 ? controller.getChat(-senderId) : null;
+            TLGen_User senderUser = senderId > 0 ? controller.getUser(senderId) : null;
+            TLGen_Chat senderChat = senderId < 0 ? controller.getChat(-senderId) : null;
             if (!fakeName.isEmpty()) {
                 entry.name = fakeName;
                 entry.peerColorIndex = AvatarDrawable.getColorIndex(Math.abs(fakeName.hashCode()));
@@ -512,17 +512,17 @@ public final class PengramQuoteMaker {
 
             // Forwarded-from mini-header
             if (fakeName.isEmpty() && message.isForwarded() && message.messageOwner.fwd_from != null) {
-                TLRPC.MessageFwdHeader fwd = message.messageOwner.fwd_from;
+                TLGen_MessageFwdHeader fwd = message.messageOwner.fwd_from;
                 String fwdAuthor = null;
                 if (!TextUtils.isEmpty(fwd.from_name)) {
                     fwdAuthor = fwd.from_name;
                 } else if (fwd.from_id != null) {
                     long fid = MessageObject.getPeerId(fwd.from_id);
                     if (fid > 0) {
-                        TLRPC.User fu = controller.getUser(fid);
+                        TLGen_User fu = controller.getUser(fid);
                         if (fu != null) fwdAuthor = UserObject.getUserName(fu);
                     } else if (fid < 0) {
-                        TLRPC.Chat fc = controller.getChat(-fid);
+                        TLGen_Chat fc = controller.getChat(-fid);
                         if (fc != null) fwdAuthor = fc.title;
                     }
                 }
@@ -537,8 +537,8 @@ public final class PengramQuoteMaker {
             if (message.replyMessageObject != null && message.replyMessageObject.messageOwner != null) {
                 MessageObject replyObj = message.replyMessageObject;
                 long rSenderId = replyObj.getSenderId();
-                TLRPC.User rUser = rSenderId > 0 ? controller.getUser(rSenderId) : null;
-                TLRPC.Chat rChat = rSenderId < 0 ? controller.getChat(-rSenderId) : null;
+                TLGen_User rUser = rSenderId > 0 ? controller.getUser(rSenderId) : null;
+                TLGen_Chat rChat = rSenderId < 0 ? controller.getChat(-rSenderId) : null;
                 String rName = rUser != null ? UserObject.getUserName(rUser)
                         : rChat != null ? rChat.title : null;
                 if (TextUtils.isEmpty(rName) && replyObj.messageOwner.fwd_from != null) {
@@ -558,10 +558,10 @@ public final class PengramQuoteMaker {
             if (fakeName.isEmpty()) {
                 org.telegram.tgnet.TLObject avatarPeer = senderUser != null ? senderUser : senderChat;
                 TLRPC.FileLocation avatarLocation = null;
-                if (avatarPeer instanceof TLRPC.User && ((TLRPC.User) avatarPeer).photo != null)
-                    avatarLocation = ((TLRPC.User) avatarPeer).photo.photo_small;
-                else if (avatarPeer instanceof TLRPC.Chat && ((TLRPC.Chat) avatarPeer).photo != null)
-                    avatarLocation = ((TLRPC.Chat) avatarPeer).photo.photo_small;
+                if (avatarPeer instanceof TLGen_User && ((TLGen_User) avatarPeer).photo != null)
+                    avatarLocation = ((TLGen_User) avatarPeer).photo.photo_small;
+                else if (avatarPeer instanceof TLGen_Chat && ((TLGen_Chat) avatarPeer).photo != null)
+                    avatarLocation = ((TLGen_Chat) avatarPeer).photo.photo_small;
                 if (avatarLocation != null) {
                     File file = FileLoader.getInstance(chat.getCurrentAccount()).getPathToAttach(avatarLocation, true);
                     entry.avatarFile = file; // FileLoader writes to this path; recheck it when rendering.
@@ -1655,7 +1655,7 @@ public final class PengramQuoteMaker {
                                     if (position == 4 || position == 5) { x = (canvasWidth - width) / 2; top = (total - height) / 2; }
                                     paint.setAlpha(Math.round(255 * Math.max(10, Math.min(100,
                                             PengramConfig.getIntCached(KEY_WATERMARK_OPACITY, 72))) / 100f));
-                                    canvas.drawBitmap(mark, null, new Rect(x, top, x + width, top + height), paint);
+                                    canvas.drawBitmap(mark, null, new TLGen_Rect(x, top, x + width, top + height), paint);
                                     paint.setAlpha(255);
                                 } finally {
                                     mark.recycle();
@@ -1931,7 +1931,7 @@ public final class PengramQuoteMaker {
             final int side = Math.min(face.getWidth(), face.getHeight());
             final int cropX = (face.getWidth() - side) / 2;
             final int cropY = (face.getHeight() - side) / 2;
-            canvas.drawBitmap(face, new Rect(cropX, cropY, cropX + side, cropY + side), faceRect, paint);
+            canvas.drawBitmap(face, new TLGen_Rect(cropX, cropY, cropX + side, cropY + side), faceRect, paint);
             canvas.restore();
             if (face != e.avatar) face.recycle();
         } else {
@@ -2217,7 +2217,7 @@ public final class PengramQuoteMaker {
             if (ed != null && !ed.isLoaded()) ed.preload();
             final float eLeft = x + padX;
             if (ed != null && ed.isLoaded()) {
-                Rect prevB = new Rect(ed.getBounds());
+                TLGen_Rect prevB = new TLGen_Rect(ed.getBounds());
                 ed.setBounds(Math.round(eLeft), Math.round(cy - emojiSize * 0.5f),
                         Math.round(eLeft + emojiSize), Math.round(cy + emojiSize * 0.5f));
                 ed.setAlpha(255);
@@ -2421,7 +2421,7 @@ public final class PengramQuoteMaker {
                 : Math.min(dest.width() / mw, dest.height() / mh);
         float w = mw * scale, h = mh * scale;
         paint.setColor(Color.WHITE);
-        canvas.drawBitmap(media, new Rect(0, 0, mw, mh),
+        canvas.drawBitmap(media, new TLGen_Rect(0, 0, mw, mh),
                 new RectF(dest.centerX() - w / 2, dest.centerY() - h / 2,
                         dest.centerX() + w / 2, dest.centerY() + h / 2), paint);
         canvas.restore();
@@ -2549,7 +2549,7 @@ public final class PengramQuoteMaker {
             private final Path clip = new Path();
             @Override
             public void draw(Canvas canvas) {
-                Rect b = getBounds();
+                TLGen_Rect b = getBounds();
                 clip.reset();
                 clip.addRoundRect(new RectF(b), radius, radius, Path.Direction.CW);
                 canvas.save();
@@ -3326,7 +3326,7 @@ public final class PengramQuoteMaker {
                     return false;
                 }
                 MessagesStorage.TopicKey destination = dids.get(0);
-                TLRPC.Chat peer = destination.dialogId < 0
+                TLGen_Chat peer = destination.dialogId < 0
                         ? MessagesController.getInstance(chat.getCurrentAccount()).getChat(-destination.dialogId) : null;
                 if (peer != null && (!ChatObject.canWriteToChat(peer) || !ChatObject.canSendPhoto(peer))) {
                     error(chat, R.string.PengramQuoteCannotSend);
@@ -3492,7 +3492,7 @@ public final class PengramQuoteMaker {
                         document.attributes.add(filename);
                         TLRPC.TL_documentAttributeSticker stickerAttr = new TLRPC.TL_documentAttributeSticker();
                         stickerAttr.alt = "";
-                        stickerAttr.stickerset = new TLRPC.TL_inputStickerSetEmpty();
+                        stickerAttr.stickerset = new TLGen_InputStickerSet_inputStickerSetEmpty();
                         document.attributes.add(stickerAttr);
                         TLRPC.TL_documentAttributeImageSize sizeAttr = new TLRPC.TL_documentAttributeImageSize();
                         sizeAttr.w = finalW;

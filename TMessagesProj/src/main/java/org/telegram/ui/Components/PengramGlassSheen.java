@@ -47,7 +47,7 @@ public final class PengramGlassSheen {
         runStart = SystemClock.uptimeMillis();
     }
 
-    public void draw(Canvas canvas, View view, Rect bounds) {
+    public void draw(Canvas canvas, View view, TLGen_Rect bounds) {
         if (!org.telegram.messenger.SharedConfig.animationsEnabled()) {
             selfTickPending = false;
             return;

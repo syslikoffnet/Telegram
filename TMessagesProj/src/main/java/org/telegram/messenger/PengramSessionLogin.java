@@ -39,7 +39,7 @@ public final class PengramSessionLogin {
             | ConnectionsManager.RequestFlagEnableUnauthorized;
 
     public interface Listener {
-        void onSuccess(TLRPC.TL_auth_authorization authorization);
+        void onSuccess(TLGen_auth_Authorization_authorization authorization);
 
         /**
          * Оставлено для совместимости с экраном входа. При входе по файлу
@@ -186,15 +186,15 @@ public final class PengramSessionLogin {
             manager.setUserId(session.userId);
         }
 
-        final TLRPC.TL_users_getFullUser request = new TLRPC.TL_users_getFullUser();
-        request.id = new TLRPC.TL_inputUserSelf();
+        final TLMethod_users_getFullUser request = new TLMethod_users_getFullUser();
+        request.id = new TLGen_InputUser_inputUserSelf();
         manager.sendRequest(request, (response, error) -> {
             if (flow.cancelled) {
                 return;
             }
-            TLRPC.User user = null;
-            if (response instanceof TLRPC.TL_users_userFull) {
-                final TLRPC.TL_users_userFull full = (TLRPC.TL_users_userFull) response;
+            TLGen_User user = null;
+            if (response instanceof TLGen_users_UserFull) {
+                final TLGen_users_UserFull full = (TLGen_users_UserFull) response;
                 if (full.full_user != null && full.full_user.user != null) {
                     user = full.full_user.user;
                 } else if (full.users != null && !full.users.isEmpty()) {
@@ -235,13 +235,13 @@ public final class PengramSessionLogin {
                 return;
             }
             manager.setUserId(user.id);
-            final TLRPC.TL_auth_authorization authorization = new TLRPC.TL_auth_authorization();
+            final TLGen_auth_Authorization_authorization authorization = new TLGen_auth_Authorization_authorization();
             authorization.user = user;
             succeed(flow, authorization);
         }, FLAGS);
     }
 
-    private static void succeed(Flow flow, TLRPC.TL_auth_authorization authorization) {
+    private static void succeed(Flow flow, TLGen_auth_Authorization_authorization authorization) {
         active = null;
         // Свежий живой вход: stale-маркер офлайн-копии слота обязан исчезнуть,
         // сеть — проснуться, иначе новый аккаунт родился бы мёртвым.

@@ -48,7 +48,7 @@ public final class PengramMentionName {
      * контакта — Telegram хранит вашу правку имени на сервере), иначе имя из
      * профиля. Обрезается по границе символа, чтобы не разрезать эмодзи.
      */
-    public static String displayName(TLRPC.User user) {
+    public static String displayName(TLGen_User user) {
         if (user == null) {
             return null;
         }
@@ -75,7 +75,7 @@ public final class PengramMentionName {
     }
 
     /** готовая вставка: имя + пробел, с сущностью упоминания на самом имени */
-    public static CharSequence buildMention(TLRPC.User user) {
+    public static CharSequence buildMention(TLGen_User user) {
         final String name = displayName(user);
         if (TextUtils.isEmpty(name)) {
             return null;

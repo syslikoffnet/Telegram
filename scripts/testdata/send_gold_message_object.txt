@@ -79,7 +79,7 @@ if (!PengramAntiCrash.isEnabled()) {
 pengramGenerateLayout(fromUser);
 PengramAntiCrash.report("message layout: " + e.getClass().getSimpleName());
 if (textLayoutBlocks == null) {
-private void pengramGenerateLayout(TLRPC.User fromUser) {
+private void pengramGenerateLayout(TLGen_User fromUser) {
 RichMessageLayout created = null;
 if (PengramAntiCrash.isEnabled()) {
 // последний рубеж: если вёрстка всё-таки упала, остаётся
@@ -111,7 +111,7 @@ if (PengramConfig.isBypassingForwardRestrictions()) {
 final boolean onceMedia = media != null && media.ttl_seconds != 0;
 return !(messageOwner instanceof TLRPC.TL_message_secret) && (!needDrawBluredPreview() || onceMedia)
 && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored();
-} else if (messageOwner.action instanceof TLRPC.TL_messageActionNoPaidMessagesTokenUsed) {
+} else if (messageOwner.action instanceof TLGen_MessageAction_messageActionNoPaidMessagesTokenUsed) {
 // sent by the one who used a free messaging link (QR code) of the other
 messageText = replaceWithLink(getString(R.string.NoPaidMessagesTokenUsedOut), "un1", user);
 messageText = replaceWithLink(getString(R.string.NoPaidMessagesTokenUsed), "un1", fromObject);

@@ -189,7 +189,7 @@ public final class PengramMusicFavorites {
         final String key = (groupMode ? "auto_group_" : "auto_channel_") + account;
         final long stored = p.getLong(key, 0L);
         if (stored < 0L) {
-            final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-stored);
+            final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-stored);
             if (chat != null && !chat.left && !chat.kicked && !chat.deactivated) {
                 return stored;
             }
@@ -200,12 +200,12 @@ public final class PengramMusicFavorites {
         }
         // Поищем уже созданный ранее канал/чат с нашим названием, чтобы не плодить дубликаты
         final String ruTitle = LocaleController.getString(R.string.PengramMusicVaultTitle);
-        final ArrayList<TLRPC.Dialog> dialogs = MessagesController.getInstance(account).getAllDialogs();
+        final ArrayList<TLGen_Dialog> dialogs = MessagesController.getInstance(account).getAllDialogs();
         if (dialogs != null) {
             for (int i = 0; i < dialogs.size(); i++) {
-                final TLRPC.Dialog d = dialogs.get(i);
+                final TLGen_Dialog d = dialogs.get(i);
                 if (d == null || d.id >= 0) continue;
-                final TLRPC.Chat c = MessagesController.getInstance(account).getChat(-d.id);
+                final TLGen_Chat c = MessagesController.getInstance(account).getChat(-d.id);
                 if (c == null || c.left || c.kicked || c.deactivated || !c.creator) continue;
                 final boolean isChannel = ChatObject.isChannel(c) && !c.megagroup;
                 if (isChannel == !groupMode && c.title != null
@@ -507,7 +507,7 @@ public final class PengramMusicFavorites {
     }
 
     private static void findSavedCopies(int account, MessageObject track, long targetDialogId, boolean excludeOriginalMessage, SavedCopiesCallback callback) {
-        final TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(targetDialogId);
+        final TLGen_InputPeer peer = MessagesController.getInstance(account).getInputPeer(targetDialogId);
         if (peer == null) {
             callback.onResult(null, null);
             return;
@@ -520,15 +520,15 @@ public final class PengramMusicFavorites {
     }
 
     private static void findSavedCopiesPage(int account, MessageObject track, long targetDialogId,
-            TLRPC.InputPeer peer, boolean excludeOriginalMessage, String query, boolean recentFallbackOnly,
+            TLGen_InputPeer peer, boolean excludeOriginalMessage, String query, boolean recentFallbackOnly,
             int offsetId, ArrayList<TLRPC.Message> matches, HashSet<Integer> visitedIds, SavedCopiesCallback callback) {
-        final TLRPC.TL_messages_search request = new TLRPC.TL_messages_search();
+        final TLMethod_messages_search request = new TLMethod_messages_search();
         request.peer = peer;
         // De-duplication first uses the title-index for a fast lookup; if Telegram's
         // title normalization misses it, a recent unfiltered page is checked as a
         // fallback. Unlike cleanup exhaustively pages the music history to remove old copies.
         request.q = query;
-        request.filter = new TLRPC.TL_inputMessagesFilterMusic();
+        request.filter = new TLGen_MessagesFilter_inputMessagesFilterMusic();
         request.limit = 100;
         request.offset_id = offsetId;
         request.add_offset = 0;
@@ -536,11 +536,11 @@ public final class PengramMusicFavorites {
         request.min_id = 0;
         request.hash = 0;
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+            if (error != null || !(response instanceof TLGen_messages_Messages)) {
                 callback.onResult(matches.isEmpty() ? null : matches, error);
                 return;
             }
-            final ArrayList<TLRPC.Message> found = ((TLRPC.messages_Messages) response).messages;
+            final ArrayList<TLRPC.Message> found = ((TLGen_messages_Messages) response).messages;
             int nextOffsetId = offsetId;
             boolean foundCopy = false;
             for (int i = 0; i < found.size(); i++) {
@@ -690,7 +690,7 @@ public final class PengramMusicFavorites {
         }
         CREATING_VAULT.put(account, Boolean.TRUE);
 
-        final TLRPC.TL_channels_createChannel req = new TLRPC.TL_channels_createChannel();
+        final TLMethod_channels_createChannel req = new TLMethod_channels_createChannel();
         req.title = LocaleController.getString(R.string.PengramMusicVaultTitle);
         req.about = LocaleController.getString(R.string.PengramMusicVaultAbout);
         if (groupMode) {
@@ -702,7 +702,7 @@ public final class PengramMusicFavorites {
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             CREATING_VAULT.put(account, Boolean.FALSE);
             final ArrayList<PendingLike> pending = PENDING_VAULT_SENDS.remove(account);
-            if (error != null || !(response instanceof TLRPC.Updates)) {
+            if (error != null || !(response instanceof TLGen_Updates)) {
                 // Фолбэк на Избранное при лимите каналов аккаунта, чтобы ни один трек не потерялся
                 final long savedId = UserConfig.getInstance(account).getClientUserId();
                 if (savedId != 0L && pending != null) {
@@ -712,7 +712,7 @@ public final class PengramMusicFavorites {
                 }
                 return;
             }
-            final TLRPC.Updates updates = (TLRPC.Updates) response;
+            final TLGen_Updates updates = (TLGen_Updates) response;
             MessagesController.getInstance(account).processUpdates(updates, false);
             MessagesController.getInstance(account).putUsers(updates.users, false);
             MessagesController.getInstance(account).putChats(updates.chats, false);
@@ -748,14 +748,14 @@ public final class PengramMusicFavorites {
         final MessagesController controller = MessagesController.getInstance(account);
         // Отправляем folder update напрямую: у только что созданного хранилища
         // ещё может не быть локальной записи dialog, но Telegram всё равно примет peer.
-        final TLRPC.TL_inputFolderPeer folderPeer = new TLRPC.TL_inputFolderPeer();
+        final TLGen_InputFolderPeer folderPeer = new TLGen_InputFolderPeer();
         folderPeer.folder_id = 1;
         folderPeer.peer = controller.getInputPeer(dialogId);
-        final TLRPC.TL_folders_editPeerFolders request = new TLRPC.TL_folders_editPeerFolders();
+        final TLMethod_folders_editPeerFolders request = new TLMethod_folders_editPeerFolders();
         request.folder_peers.add(folderPeer);
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (error == null && response instanceof TLRPC.Updates) {
-                controller.processUpdates((TLRPC.Updates) response, false);
+            if (error == null && response instanceof TLGen_Updates) {
+                controller.processUpdates((TLGen_Updates) response, false);
             } else if (error != null) {
                 FileLog.e("Pengram music vault archive failed: " + error.text);
             }

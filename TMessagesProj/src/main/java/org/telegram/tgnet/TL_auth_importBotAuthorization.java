@@ -20,7 +20,7 @@ public class TL_auth_importBotAuthorization extends TLObject {
 
     @Override
     public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
-        return TLRPC.auth_Authorization.TLdeserialize(stream, constructor, exception);
+        return TLGen_auth_Authorization.TLdeserialize(stream, constructor, exception);
     }
 
     @Override

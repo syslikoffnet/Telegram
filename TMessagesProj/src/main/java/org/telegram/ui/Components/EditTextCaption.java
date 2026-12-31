@@ -772,7 +772,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
                 }
 
                 @Override
-                public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+                public void onGetContentRect(ActionMode mode, View view, TLGen_Rect outRect) {
                     if (callback instanceof ActionMode.Callback2) {
                         ((ActionMode.Callback2) callback).onGetContentRect(mode, view, outRect);
                     } else {

@@ -63,13 +63,13 @@ public class PengramDialogPreviewView extends View {
         badgePaint.setTextAlign(Paint.Align.CENTER);
 
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         selfName = user != null ? UserObject.getUserName(user) : getString(R.string.AppName);
         avatarDrawable.setInfo(account, user);
         avatarReceiver.setForUserOrChat(user, avatarDrawable);
         secondDrawable.setInfo(7, getString(R.string.PengramPreviewChatName), null);
         // отправитель группового чата: чужой юзер с инициалом, без сети на превью
-        final TLRPC.TL_user sender = new TLRPC.TL_user();
+        final TLGen_User_user sender = new TLGen_User_user();
         sender.id = 42424242L;
         sender.first_name = getString(R.string.PengramPreviewSenderName);
         senderAvatarDrawable.setInfo(424242, sender);

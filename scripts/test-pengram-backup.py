@@ -27,7 +27,7 @@ lookup = (java / 'messenger/PengramNameLookup.java').read_text()
 # 1. Real Telegram name gesture (Profile + Chat header swipe, default MODE_BOTH)
 assert 'getIntCached(KEY_MODE, MODE_BOTH)' in orig_name
 assert 'private_forward_name' in orig_name
-assert 'TL_users_getFullUser' in orig_name
+assert 'TLMethod_users_getFullUser' in orig_name
 assert 'sameAsShown' in orig_name
 assert 'SharedConfig.currentProxy' in lookup
 for locale in ('values', 'values-ru'):

@@ -62,10 +62,10 @@ public final class PengramChatExport {
     private final int account;
     private final long dialogId;
     private final long legacyDialogId;
-    private final TLRPC.InputPeer legacyPeer;
+    private final TLGen_InputPeer legacyPeer;
     private final int topicId;
     private final String title;
-    private final TLRPC.InputPeer inputPeer;
+    private final TLGen_InputPeer inputPeer;
     private ExecutorService executor = Executors.newSingleThreadExecutor();
     private ProgressListener listener;
     /** 0 = HTML, 1 = JSON. */
@@ -157,24 +157,24 @@ public final class PengramChatExport {
         });
     }
 
-    private TLRPC.messages_Messages page(int offset) throws Exception {
+    private TLGen_messages_Messages page(int offset) throws Exception {
         return page(dialogId, offset);
     }
 
-    private TLRPC.messages_Messages page(long source, int offset) throws Exception {
+    private TLGen_messages_Messages page(long source, int offset) throws Exception {
         check();
         TLObject req;
-        TLRPC.InputPeer peer = source == dialogId ? inputPeer : legacyPeer;
+        TLGen_InputPeer peer = source == dialogId ? inputPeer : legacyPeer;
         if (peer == null) throw new IOException("Peer unavailable");
         if (source == dialogId && topicId != 0) {
-            TLRPC.TL_messages_getReplies r = new TLRPC.TL_messages_getReplies();
+            TLMethod_messages_getReplies r = new TLMethod_messages_getReplies();
             r.peer = peer;
             r.msg_id = topicId;
             r.offset_id = offset;
             r.limit = PAGE_SIZE;
             req = r;
         } else {
-            TLRPC.TL_messages_getHistory r = new TLRPC.TL_messages_getHistory();
+            TLMethod_messages_getHistory r = new TLMethod_messages_getHistory();
             r.peer = peer;
             r.offset_id = offset;
             r.limit = PAGE_SIZE;
@@ -183,7 +183,7 @@ public final class PengramChatExport {
         return requestMessages(req);
     }
 
-    private TLRPC.messages_Messages requestMessages(TLObject req) throws Exception {
+    private TLGen_messages_Messages requestMessages(TLObject req) throws Exception {
         check();
         final CountDownLatch latch = new CountDownLatch(1);
         final AtomicReference<TLObject> response = new AtomicReference<>();
@@ -196,8 +196,8 @@ public final class PengramChatExport {
         try {
             await(latch, 90, "History request timed out");
             check();
-            if (!(response.get() instanceof TLRPC.messages_Messages)) throw new IOException("History unavailable: " + error.get());
-            return (TLRPC.messages_Messages) response.get();
+            if (!(response.get() instanceof TLGen_messages_Messages)) throw new IOException("History unavailable: " + error.get());
+            return (TLGen_messages_Messages) response.get();
         } finally {
             int id = requestId;
             requestId = 0;
@@ -205,15 +205,15 @@ public final class PengramChatExport {
         }
     }
 
-    private TLRPC.messages_Messages topicRoot() throws Exception {
+    private TLGen_messages_Messages topicRoot() throws Exception {
         TLObject req;
-        if (inputPeer instanceof TLRPC.TL_inputPeerChannel || inputPeer instanceof TLRPC.TL_inputPeerChannelFromMessage) {
-            TLRPC.TL_channels_getMessages r = new TLRPC.TL_channels_getMessages();
+        if (inputPeer instanceof TLGen_InputPeer_inputPeerChannel || inputPeer instanceof TLGen_InputPeer_inputPeerChannelFromMessage) {
+            TLMethod_channels_getMessages r = new TLMethod_channels_getMessages();
             r.channel = MessagesController.getInstance(account).getInputChannel(-dialogId);
             r.id.add(topicId);
             req = r;
         } else {
-            TLRPC.TL_messages_getMessages r = new TLRPC.TL_messages_getMessages();
+            TLMethod_messages_getMessages r = new TLMethod_messages_getMessages();
             r.id.add(topicId);
             req = r;
         }
@@ -230,10 +230,10 @@ public final class PengramChatExport {
             while (true) {
                 check();
                 status(s(R.string.PengramExportLoading) + " · " + count);
-                TLRPC.messages_Messages batch = page(offset);
+                TLGen_messages_Messages batch = page(offset);
                 peers.clear();
-                for (TLRPC.User u : batch.users) peers.put(u.id, UserObject.getUserName(u));
-                for (TLRPC.Chat c : batch.chats) peers.put(-c.id, c.title);
+                for (TLGen_User u : batch.users) peers.put(u.id, UserObject.getUserName(u));
+                for (TLGen_Chat c : batch.chats) peers.put(-c.id, c.title);
                 ArrayList<TLRPC.Message> messages = batch.messages;
                 if (messages == null || messages.isEmpty()) break;
                 // Server pages arrive newest first. Stage compact HTML pages, then
@@ -260,7 +260,7 @@ public final class PengramChatExport {
             // getReplies can omit the opening topic message.
             if (topicId != 0 && !rootSeen) {
                 try {
-                    TLRPC.messages_Messages rootBatch = topicRoot();
+                    TLGen_messages_Messages rootBatch = topicRoot();
                     TLRPC.Message root = null;
                     for (TLRPC.Message candidate : rootBatch.messages) {
                         if (candidate != null && candidate.id == topicId && !(candidate instanceof TLRPC.TL_messageEmpty)) {
@@ -270,8 +270,8 @@ public final class PengramChatExport {
                     }
                     if (root != null && !root.noforwards) {
                         peers.clear();
-                        for (TLRPC.User u : rootBatch.users) peers.put(u.id, UserObject.getUserName(u));
-                        for (TLRPC.Chat c : rootBatch.chats) peers.put(-c.id, c.title);
+                        for (TLGen_User u : rootBatch.users) peers.put(u.id, UserObject.getUserName(u));
+                        for (TLGen_Chat c : rootBatch.chats) peers.put(-c.id, c.title);
                         Attachment a = attachment(root);
                         try (BufferedWriter w = writer(new File(directory, pages + stageSuffix()))) {
                             w.write(format == 1 ? renderJson(root, a, "main") : render(root, a));
@@ -296,14 +296,14 @@ public final class PengramChatExport {
                 while (true) {
                     check();
                     status(s(R.string.PengramExportLegacyTitle) + " · " + legacyCount);
-                    TLRPC.messages_Messages batch = page(legacyDialogId, legacyOffset);
+                    TLGen_messages_Messages batch = page(legacyDialogId, legacyOffset);
                     if (batch.messages == null || batch.messages.isEmpty()) break;
                     Collections.sort(batch.messages, Comparator.comparingInt(m -> m.id));
                     int next = batch.messages.get(0).id;
                     if (next <= 0 || legacyOffset != 0 && next >= legacyOffset) throw new IOException("Migrated history pagination stalled");
                     peers.clear();
-                    for (TLRPC.User u : batch.users) peers.put(u.id, UserObject.getUserName(u));
-                    for (TLRPC.Chat c : batch.chats) peers.put(-c.id, c.title);
+                    for (TLGen_User u : batch.users) peers.put(u.id, UserObject.getUserName(u));
+                    for (TLGen_Chat c : batch.chats) peers.put(-c.id, c.title);
                     try (BufferedWriter lh = writer(new File(directory, "legacy_" + legacyPages + stageSuffix()))) {
                         for (TLRPC.Message message : batch.messages) {
                             check();
@@ -607,10 +607,10 @@ public final class PengramChatExport {
         String name = peers.get(id);
         if (name == null) {
             if (id > 0) {
-                TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+                TLGen_User user = MessagesController.getInstance(account).getUser(id);
                 if (user != null) name = UserObject.getUserName(user);
             } else if (id < 0) {
-                TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-id);
+                TLGen_Chat chat = MessagesController.getInstance(account).getChat(-id);
                 if (chat != null) name = chat.title;
             }
         }
@@ -676,16 +676,16 @@ public final class PengramChatExport {
         return "?";
     }
 
-    private static String service(TLRPC.MessageAction action) {
-        if (action instanceof TLRPC.TL_messageActionCustomAction && action.message != null) return action.message;
-        if (action instanceof TLRPC.TL_messageActionChatCreate) return s(R.string.PengramExportGroupCreated);
-        if (action instanceof TLRPC.TL_messageActionChatEditTitle) return s(R.string.PengramExportTitleChanged) + ": " + action.title;
-        if (action instanceof TLRPC.TL_messageActionChatAddUser) return s(R.string.PengramExportMemberAdded);
-        if (action instanceof TLRPC.TL_messageActionChatDeleteUser) return s(R.string.PengramExportMemberRemoved);
-        if (action instanceof TLRPC.TL_messageActionChatEditPhoto) return s(R.string.PengramExportPhotoChanged);
-        if (action instanceof TLRPC.TL_messageActionChatDeletePhoto) return s(R.string.PengramExportPhotoRemoved);
-        if (action instanceof TLRPC.TL_messageActionPinMessage) return s(R.string.PengramExportPinned);
-        if (action instanceof TLRPC.TL_messageActionPhoneCall) return s(R.string.PengramExportCall);
+    private static String service(TLGen_MessageAction action) {
+        if (action instanceof TLGen_MessageAction_messageActionCustomAction && action.message != null) return action.message;
+        if (action instanceof TLGen_MessageAction_messageActionChatCreate) return s(R.string.PengramExportGroupCreated);
+        if (action instanceof TLGen_MessageAction_messageActionChatEditTitle) return s(R.string.PengramExportTitleChanged) + ": " + action.title;
+        if (action instanceof TLGen_MessageAction_messageActionChatAddUser) return s(R.string.PengramExportMemberAdded);
+        if (action instanceof TLGen_MessageAction_messageActionChatDeleteUser) return s(R.string.PengramExportMemberRemoved);
+        if (action instanceof TLGen_MessageAction_messageActionChatEditPhoto) return s(R.string.PengramExportPhotoChanged);
+        if (action instanceof TLGen_MessageAction_messageActionChatDeletePhoto) return s(R.string.PengramExportPhotoRemoved);
+        if (action instanceof TLGen_MessageAction_messageActionPinMessage) return s(R.string.PengramExportPinned);
+        if (action instanceof TLGen_MessageAction_messageActionPhoneCall) return s(R.string.PengramExportCall);
         return action.getClass().getSimpleName().replace("TL_messageAction", "").replaceAll("([a-z])([A-Z])", "$1 $2");
     }
 

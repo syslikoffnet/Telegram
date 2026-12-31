@@ -287,10 +287,10 @@ public class PengramHistoryChatActivity extends BaseFragment {
         }
         String name = null;
         if (dialogId > 0) {
-            TLRPC.User user = getMessagesController().getUser(dialogId);
+            TLGen_User user = getMessagesController().getUser(dialogId);
             name = user != null ? UserObject.getUserName(user) : null;
         } else {
-            TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+            TLGen_Chat chat = getMessagesController().getChat(-dialogId);
             name = chat != null ? chat.title : null;
         }
         if (TextUtils.isEmpty(name)) {

@@ -180,7 +180,7 @@ public final class PengramDeletedReply {
                 from = message.getDialogId();   // в ЛС from_id может отсутствовать: автор — собеседник
             }
             if (from > 0) {
-                final TLRPC.User user = MessagesController.getInstance(account).getUser(from);
+                final TLGen_User user = MessagesController.getInstance(account).getUser(from);
                 if (user != null) {
                     final String name = ContactsController.formatName(user.first_name, user.last_name);
                     if (!TextUtils.isEmpty(name)) {
@@ -192,7 +192,7 @@ public final class PengramDeletedReply {
                     }
                 }
             } else if (from < 0) {
-                final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-from);
+                final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-from);
                 if (chat != null && !TextUtils.isEmpty(chat.title)) {
                     return chat.title;
                 }

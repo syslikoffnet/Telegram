@@ -27,14 +27,14 @@ import java.util.concurrent.TimeUnit;
  * и архивных сообщений в группах и супергруппах.
  *
  * <p>Когда собеседник удаляет своё сообщение в группе, сервер перестаёт присылать его
- * в {@code messages.getHistory} и может не прислать объект {@link TLRPC.User} в {@code res.users}.
+ * в {@code messages.getHistory} и может не прислать объект {@link User} в {@code res.users}.
  * Из-за этого {@code MessagesController.getUser(fromId)} в RAM иногда оказывался {@code null},
  * и сохранённое удалённое сообщение отображалось с пустым местом вместо аватарки.
  *
  * <p>Этот класс решает проблему в три слоя без единого обращения к БД на UI-потоке:
  * <ol>
  *   <li>При сохранении удалённого/изменённого сообщения сохраняет компактный TL-снимок
- *       отправителя ({@link TLRPC.User} / {@link TLRPC.Chat} вместе с {@code access_hash},
+ *       отправителя ({@link User} / {@link Chat} вместе с {@code access_hash},
  *       {@code photo} и {@code stripped_thumb}).</li>
  *   <li>Асинхронно подгружает недостающего автора из {@link MessagesStorage} на {@code storageQueue},
  *       а если кэш Telegram был очищен — восстанавливает из собственного TL-снимка или участников чата.</li>
@@ -123,7 +123,7 @@ public final class PengramSenderHydrator {
     }
 
     /**
-     * Снимает сериализованную копию {@link TLRPC.User} или {@link TLRPC.Chat} из RAM,
+     * Снимает сериализованную копию {@link User} или {@link Chat} из RAM,
      * чтобы даже после очистки кэша Telegram у удалённого сообщения остались имя и аватарка.
      */
     public static void rememberPeer(final int account, final long peerId) {
@@ -133,7 +133,7 @@ public final class PengramSenderHydrator {
         try {
             final MessagesController mc = MessagesController.getInstance(account);
             if (peerId > 0) {
-                final TLRPC.User user = mc.getUser(peerId);
+                final TLGen_User user = mc.getUser(peerId);
                 if (user != null && (!TextUtils.isEmpty(user.first_name)
                         || !TextUtils.isEmpty(user.last_name)
                         || !TextUtils.isEmpty(user.username)
@@ -141,7 +141,7 @@ public final class PengramSenderHydrator {
                     persistTlObjectAsync(peerId, user);
                 }
             } else {
-                final TLRPC.Chat chat = mc.getChat(-peerId);
+                final TLGen_Chat chat = mc.getChat(-peerId);
                 if (chat != null && (!TextUtils.isEmpty(chat.title) || chat.photo != null)) {
                     persistTlObjectAsync(peerId, chat);
                 }
@@ -190,7 +190,7 @@ public final class PengramSenderHydrator {
         });
     }
 
-    private static TLRPC.User restoreUserSnapshot(long userId) {
+    private static TLGen_User restoreUserSnapshot(long userId) {
         if (userId <= 0) {
             return null;
         }
@@ -214,7 +214,7 @@ public final class PengramSenderHydrator {
         try {
             final byte[] raw = Base64.decode(encoded, Base64.DEFAULT);
             data = new SerializedData(raw);
-            return TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+            return TLGen_User.TLdeserialize(data, data.readInt32(false), false);
         } catch (Throwable ignore) {
             return null;
         } finally {
@@ -224,7 +224,7 @@ public final class PengramSenderHydrator {
         }
     }
 
-    private static TLRPC.Chat restoreChatSnapshot(long chatId) {
+    private static TLGen_Chat restoreChatSnapshot(long chatId) {
         if (chatId <= 0) {
             return null;
         }
@@ -248,7 +248,7 @@ public final class PengramSenderHydrator {
         try {
             final byte[] raw = Base64.decode(encoded, Base64.DEFAULT);
             data = new SerializedData(raw);
-            return TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+            return TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
         } catch (Throwable ignore) {
             return null;
         } finally {
@@ -311,8 +311,8 @@ public final class PengramSenderHydrator {
 
         final MessagesStorage storage = MessagesStorage.getInstance(account);
         storage.getStorageQueue().postRunnable(() -> {
-            TLRPC.User foundUser = null;
-            TLRPC.Chat foundChat = null;
+            TLGen_User foundUser = null;
+            TLGen_Chat foundChat = null;
             try {
                 if (peerId > 0) {
                     foundUser = storage.getUser(peerId);
@@ -328,8 +328,8 @@ public final class PengramSenderHydrator {
             } catch (Throwable ignore) {
             }
 
-            final TLRPC.User finalUser = foundUser;
-            final TLRPC.Chat finalChat = foundChat;
+            final TLGen_User finalUser = foundUser;
+            final TLGen_Chat finalChat = foundChat;
             AndroidUtilities.runOnUIThread(() -> {
                 if (finalUser != null) {
                     mc.putUser(finalUser, true);
@@ -343,17 +343,16 @@ public final class PengramSenderHydrator {
                 }
                 // Попытка достать участника из уже загруженного ChatFull или у супергруппы
                 if (peerId > 0 && dialogId < 0) {
-                    final TLRPC.Chat group = mc.getChat(-dialogId);
+                    final TLGen_Chat group = mc.getChat(-dialogId);
                     if (group != null && ChatObject.isChannel(group)) {
-                        final TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+                        final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();
                         req.channel = mc.getInputChannel(-dialogId);
-                        final TLRPC.TL_inputPeerUser inputUser = new TLRPC.TL_inputPeerUser();
+                        final TLGen_InputPeer_inputPeerUser inputUser = new TLGen_InputPeer_inputPeerUser();
                         inputUser.user_id = peerId;
                         req.participant = inputUser;
-                        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                        ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, error) -> {
                             boolean resolved = false;
-                            if (response instanceof TLRPC.TL_channels_channelParticipant) {
-                                final TLRPC.TL_channels_channelParticipant res = (TLRPC.TL_channels_channelParticipant) response;
+                            if (res != null) {
                                 mc.putUsers(res.users, false);
                                 mc.putChats(res.chats, false);
                                 resolved = mc.getUser(peerId) != null;
@@ -423,15 +422,15 @@ public final class PengramSenderHydrator {
         if (missing.isEmpty()) {
             return;
         }
-        final ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
-        final ArrayList<TLRPC.Chat> loadedChats = new ArrayList<>();
+        final ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
+        final ArrayList<TLGen_Chat> loadedChats = new ArrayList<>();
         final MessagesStorage storage = MessagesStorage.getInstance(account);
         final Runnable dbTask = () -> {
             for (int i = 0; i < missing.size(); i++) {
                 final long id = missing.get(i);
                 try {
                     if (id > 0) {
-                        TLRPC.User u = storage.getUser(id);
+                        TLGen_User u = storage.getUser(id);
                         if (u == null) {
                             u = restoreUserSnapshot(id);
                         }
@@ -439,7 +438,7 @@ public final class PengramSenderHydrator {
                             loadedUsers.add(u);
                         }
                     } else {
-                        TLRPC.Chat c = storage.getChat(-id);
+                        TLGen_Chat c = storage.getChat(-id);
                         if (c == null) {
                             c = restoreChatSnapshot(-id);
                         }

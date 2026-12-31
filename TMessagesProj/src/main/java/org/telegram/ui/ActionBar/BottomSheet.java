@@ -86,7 +86,7 @@ import org.telegram.utils.glass.GlassEngine;
 import java.util.ArrayList;
 import java.util.HashSet;
 
-public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
+public class BottomSheet extends TLGen_Dialog implements BaseFragment.AttachedSheet {
     private final static boolean AVOID_SYSTEM_CUTOUT_FULLSCREEN = false;
 
     protected int currentAccount = UserConfig.selectedAccount;
@@ -143,8 +143,8 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             bgPaint.setColor(0xFF000000);
         }
 
-        public final Rect insets = new Rect();
-        public final Rect boundsWithInsets = new Rect();
+        public final TLGen_Rect insets = new TLGen_Rect();
+        public final TLGen_Rect boundsWithInsets = new TLGen_Rect();
 
         public void setBackgroundInsets(int l, int t, int r, int b) {
             if (insets.left != l || insets.top != t || insets.right != r || insets.bottom != b) {
@@ -155,7 +155,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         }
 
         @Override
-        protected void onBoundsChange(@NonNull Rect bounds) {
+        protected void onBoundsChange(@NonNull TLGen_Rect bounds) {
             super.onBoundsChange(bounds);
             boundsWithInsets.set(bounds);
             boundsWithInsets.left += Math.max(0, insets.left);
@@ -373,7 +373,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         private boolean startedTracking = false;
         private AnimatorSet currentAnimation = null;
         private NestedScrollingParentHelper nestedScrollingParentHelper;
-        private Rect rect = new Rect();
+        private TLGen_Rect rect = new TLGen_Rect();
         private Paint backgroundPaint = new Paint();
         private boolean keyboardChanged;
 
@@ -1355,7 +1355,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     public BottomSheet(Context context, boolean needFocus, EdgeToEdge edgeToEdge, Theme.ResourcesProvider resourcesProvider) {
         super(context, R.style.TransparentDialog);
-        this.resourcesProvider = resourcesProvider = Theme.getWindowsProvider(resourcesProvider);
+        this.resourcesProvider = resourcesProvider;
         if (BuildConfig.DEBUG_PRIVATE_VERSION) {
             LeakDetector.getInstance().add(this);
         }
@@ -1378,7 +1378,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         ViewConfiguration vc = ViewConfiguration.get(context);
         touchSlop = vc.getScaledTouchSlop();
 
-        Rect padding = new Rect();
+        TLGen_Rect padding = new TLGen_Rect();
         shadowDrawable = new FilterTrackingDrawable(context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate());
         // Pengram: в Material 3 у шторок крупное скругление сверху
         if (org.telegram.messenger.PengramMD3.sheets()) {
@@ -1419,6 +1419,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     @Override
                     public int getTopOffset(int tag) {
                         return AndroidUtilities.statusBarHeight;
+                    }
+
+                    @Override
+                    public int getBottomOffset(int tag) {
+                        return getBulletinBottomOffset();
                     }
                 });
             }
@@ -1473,6 +1478,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     protected void onInsetsChanged() {
 
+    }
+
+    @Nullable
+    protected WindowInsets getLastInsets() {
+        return lastInsets;
     }
 
     protected void mainContainerDispatchDraw(Canvas canvas) {
@@ -2344,7 +2354,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     }
 
     @Override
-    public boolean showDialog(Dialog dialog) {
+    public boolean showDialog(TLGen_Dialog dialog) {
         return false;
     }
 
@@ -2628,6 +2638,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 //        }
         AndroidUtilities.setNavigationBarColor(this, overlayDrawNavBarColor);
         AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(overlayDrawNavBarColor) > .721);
+    }
+
+    /** How much higher than the container's bottom its bulletins stand: for a sheet that goes under the navigation bar. */
+    protected int getBulletinBottomOffset() {
+        return 0;
     }
 
     public ViewGroup getContainerView() {

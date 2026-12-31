@@ -985,10 +985,10 @@ public class PengramGeneralActivity extends PengramSectionActivity {
     /** Восстанавливает знакомого peer из памяти/БД прежде чем пытаться обратиться к сети. */
     private void resolveOpenById(long dialogId, boolean tryChatFallback) {
         org.telegram.messenger.PengramPeerId.resolve(currentAccount, dialogId, peer -> {
-            if (peer instanceof TLRPC.User) {
-                showPeerActions(((TLRPC.User) peer).id);
-            } else if (peer instanceof TLRPC.Chat) {
-                showPeerActions(-((TLRPC.Chat) peer).id);
+            if (peer instanceof TLGen_User) {
+                showPeerActions(((TLGen_User) peer).id);
+            } else if (peer instanceof TLGen_Chat) {
+                showPeerActions(-((TLGen_Chat) peer).id);
             } else if (tryChatFallback) {
                 // Положительные ID обычных групп в старых форматах тоже встречаются.
                 resolveOpenById(-dialogId, false);
@@ -1006,12 +1006,12 @@ public class PengramGeneralActivity extends PengramSectionActivity {
         }
         CharSequence name = null;
         if (dialogId > 0) {
-            final TLRPC.User user = getMessagesController().getUser(dialogId);
+            final TLGen_User user = getMessagesController().getUser(dialogId);
             if (user != null) {
                 name = UserObject.getUserName(user);
             }
         } else {
-            final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+            final TLGen_Chat chat = getMessagesController().getChat(-dialogId);
             if (chat != null) {
                 name = chat.title;
             }

@@ -28,7 +28,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MessageSendPreview;
 
-public class PasscodeViewDialog extends Dialog {
+public class PasscodeViewDialog extends TLGen_Dialog {
 
     public final Context context;
 

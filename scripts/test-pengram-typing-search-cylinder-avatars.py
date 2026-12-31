@@ -100,7 +100,7 @@ assert "org.telegram.messenger.PengramConfig.isCylinderScroll()" in cell
 # 4. Deleted message sender avatars in groups & archive
 # ---------------------------------------------------------------------------
 assert "pengram_sender_snapshots" in hydrator
-assert "TL_channels_getParticipant" in hydrator
+assert "TLMethod_channels_getParticipant" in hydrator
 assert "public static void rememberMessageSender(int account, TLRPC.Message message)" in hydrator
 assert "public static void ensureLoaded(final int account, final long dialogId, final long peerId, final Listener listener)" in hydrator
 

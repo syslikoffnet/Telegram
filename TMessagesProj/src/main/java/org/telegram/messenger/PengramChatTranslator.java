@@ -413,19 +413,19 @@ public class PengramChatTranslator {
     }
 
     /** Перевод rich-сообщения: структура и форматирование сохраняются, переводятся только текстовые листья. */
-    public void translateRichMessage(TL_iv.RichMessage rich, String fromLng, String toLng, long dialogId, TranslationCallback<TL_iv.RichMessage> done) {
+    public void translateRichMessage(TLGen_RichMessage rich, String fromLng, String toLng, long dialogId, TranslationCallback<TLGen_RichMessage> done) {
         if (rich == null) {
             if (done != null) {
                 done.onResult(null, false, false);
             }
             return;
         }
-        final TL_iv.RichMessage copy;
+        final TLGen_RichMessage copy;
         try {
             final NativeByteBuffer buffer = new NativeByteBuffer(rich.getObjectSize());
             rich.serializeToStream(buffer);
             buffer.reuse();
-            copy = TL_iv.RichMessage.TLdeserialize(buffer, buffer.readInt32(false), false);
+            copy = TLGen_RichMessage.TLdeserialize(buffer, buffer.readInt32(false), false);
             buffer.reuse();
         } catch (Throwable e) {
             FileLog.e(e);
@@ -1079,28 +1079,28 @@ public class PengramChatTranslator {
         }
     }
 
-    private void collectRichLeavesInListItems(ArrayList<TL_iv.PageListItem> items, ArrayList<TL_iv.textPlain> out) {
+    private void collectRichLeavesInListItems(ArrayList<TLGen_PageListItem> items, ArrayList<TL_iv.textPlain> out) {
         if (items == null) {
             return;
         }
-        for (TL_iv.PageListItem item : items) {
-            if (item instanceof TL_iv.TL_pageListItemText) {
-                collectRichLeavesInText(((TL_iv.TL_pageListItemText) item).text, out);
-            } else if (item instanceof TL_iv.TL_pageListItemBlocks) {
-                collectRichLeavesInBlocks(((TL_iv.TL_pageListItemBlocks) item).blocks, out);
+        for (TLGen_PageListItem item : items) {
+            if (item instanceof TLGen_PageListItem_pageListItemText) {
+                collectRichLeavesInText(((TLGen_PageListItem_pageListItemText) item).text, out);
+            } else if (item instanceof TLGen_PageListItem_pageListItemBlocks) {
+                collectRichLeavesInBlocks(((TLGen_PageListItem_pageListItemBlocks) item).blocks, out);
             }
         }
     }
 
-    private void collectRichLeavesInOrderedItems(ArrayList<TL_iv.PageListOrderedItem> items, ArrayList<TL_iv.textPlain> out) {
+    private void collectRichLeavesInOrderedItems(ArrayList<TLGen_PageListOrderedItem> items, ArrayList<TL_iv.textPlain> out) {
         if (items == null) {
             return;
         }
-        for (TL_iv.PageListOrderedItem item : items) {
-            if (item instanceof TL_iv.TL_pageListOrderedItemText) {
-                collectRichLeavesInText(((TL_iv.TL_pageListOrderedItemText) item).text, out);
-            } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
-                collectRichLeavesInBlocks(((TL_iv.TL_pageListOrderedItemBlocks) item).blocks, out);
+        for (TLGen_PageListOrderedItem item : items) {
+            if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) {
+                collectRichLeavesInText(((TLGen_PageListOrderedItem_pageListOrderedItemText) item).text, out);
+            } else if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks) {
+                collectRichLeavesInBlocks(((TLGen_PageListOrderedItem_pageListOrderedItemBlocks) item).blocks, out);
             }
         }
     }

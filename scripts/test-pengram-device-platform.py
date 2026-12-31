@@ -22,6 +22,7 @@ sheet = (java / 'org/telegram/ui/Components/PengramDeviceNameSheet.java').read_t
 sheet_list = (java / 'org/telegram/ui/Components/PengramSheetList.java').read_text()
 wrapper = (jni / 'TgNetWrapper.cpp').read_text()
 native_cpp = (jni / 'tgnet/ConnectionsManager.cpp').read_text()
+engine_cpp = (jni / 'tgnet/ConnectionsManagerEngine.cpp').read_text()
 native_h = (jni / 'tgnet/ConnectionsManager.h').read_text()
 en = (root / 'TMessagesProj/src/main/res/values/strings.xml').read_text()
 ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
@@ -56,7 +57,7 @@ assert 'std::string currentLangPack = "android";' in native_h
 assert 'bool pengramDesktopSpoof = false;' in native_h
 assert 'void pengramSetPlatform(std::string langPack, bool desktopSpoof);' in native_h
 assert 'void ConnectionsManager::pengramSetPlatform(std::string langPack, bool desktopSpoof)' in native_cpp
-assert 'request->lang_pack = currentLangPack.empty() ? "android" : currentLangPack;' in native_cpp
+assert 'strings.push_back(pengramDesktopSpoof ? currentLangPack : "android");' in engine_cpp  # lang_pack уехал в движок (13.5.0)
 assert 'if (!pengramDesktopSpoof) {' in native_cpp
 # android-отпечатки не отправляются при подмене на другое устройство
 for key in ('"data"', '"installer"', '"package_id"', '"perf_cat"'):

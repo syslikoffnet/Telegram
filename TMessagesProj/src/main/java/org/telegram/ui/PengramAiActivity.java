@@ -342,10 +342,10 @@ public class PengramAiActivity extends PengramSectionActivity {
 
     private String aiChatName(long did) {
         if (did < 0) {
-            final TLRPC.Chat chat = getMessagesController().getChat(-did);
+            final TLGen_Chat chat = getMessagesController().getChat(-did);
             return chat == null || TextUtils.isEmpty(chat.title) ? String.valueOf(did) : chat.title;
         }
-        final TLRPC.User user = getMessagesController().getUser(did);
+        final TLGen_User user = getMessagesController().getUser(did);
         return user == null ? String.valueOf(did) : UserObject.getUserName(user);
     }
 
@@ -402,8 +402,8 @@ public class PengramAiActivity extends PengramSectionActivity {
             final org.telegram.messenger.MessagesStorage.TopicKey selected = dids.get(0);
             if (selected == null) return false;
             final long did = selected.dialogId;
-            final TLRPC.Chat chat = did < 0 ? getMessagesController().getChat(-did) : null;
-            final TLRPC.User user = did > 0 ? getMessagesController().getUser(did) : null;
+            final TLGen_Chat chat = did < 0 ? getMessagesController().getChat(-did) : null;
+            final TLGen_User user = did > 0 ? getMessagesController().getUser(did) : null;
             if (did == 0 || selected.topicId != 0
                     || did == UserConfig.getInstance(currentAccount).getClientUserId()
                     || did < 0 && (chat == null || ChatObject.isChannelAndNotMegaGroup(chat)

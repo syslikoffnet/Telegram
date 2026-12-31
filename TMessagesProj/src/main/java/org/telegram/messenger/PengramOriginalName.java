@@ -112,7 +112,7 @@ public final class PengramOriginalName {
      * Запомнить непереименованное имя пользователя, пришедшее напрямую от Telegram
      * (человек не в контактах или это {@code min}-запись из общей группы/канала).
      */
-    public static void observe(int account, TLRPC.User incoming, TLRPC.User local, boolean fromCache) {
+    public static void observe(int account, TLGen_User incoming, TLGen_User local, boolean fromCache) {
         try {
             if (!enabled() || incoming == null || incoming.id <= 0
                     || incoming.self || incoming.bot || incoming.deleted) {
@@ -143,7 +143,7 @@ public final class PengramOriginalName {
         return account + ":" + owner + ":" + userId;
     }
 
-    private static String fromPublicCache(int account, TLRPC.User user) {
+    private static String fromPublicCache(int account, TLGen_User user) {
         if (user == null || user.id <= 0 || user.self || user.bot || user.deleted) {
             return null;
         }
@@ -164,7 +164,7 @@ public final class PengramOriginalName {
                 if (a != account && !UserConfig.getInstance(a).isClientActivated()) {
                     continue;
                 }
-                final TLRPC.UserFull full = MessagesController.getInstance(a).getUserFull(userId);
+                final TLGen_UserFull full = MessagesController.getInstance(a).getUserFull(userId);
                 if (full != null && !TextUtils.isEmpty(full.private_forward_name)) {
                     final String candidate = clean(full.private_forward_name);
                     if (!TextUtils.isEmpty(candidate) && isPlausible(candidate)) {
@@ -187,7 +187,7 @@ public final class PengramOriginalName {
                 if (a == account || !UserConfig.getInstance(a).isClientActivated()) {
                     continue;
                 }
-                final TLRPC.User u = MessagesController.getInstance(a).getUser(userId);
+                final TLGen_User u = MessagesController.getInstance(a).getUser(userId);
                 if (u != null && !u.contact && !u.deleted) {
                     final String candidate = clean(ContactsController.formatName(u.first_name, u.last_name));
                     if (!TextUtils.isEmpty(candidate) && isPlausible(candidate)) {
@@ -222,7 +222,7 @@ public final class PengramOriginalName {
      * Официальное имя человека в Telegram из уже имеющихся данных или {@code null}.
      */
     @Nullable
-    public static Result other(int account, TLRPC.User user) {
+    public static Result other(int account, TLGen_User user) {
         if (user == null || user.id <= 0 || user.self || user.bot || user.deleted) {
             return null;
         }
@@ -259,7 +259,7 @@ public final class PengramOriginalName {
     /**
      * Можно ли запросить свежее официальное имя у Telegram / публичной страницы.
      */
-    public static boolean canRefresh(int account, TLRPC.User user) {
+    public static boolean canRefresh(int account, TLGen_User user) {
         if (user == null || user.id <= 0 || user.self || user.bot || user.deleted) {
             return false;
         }
@@ -286,7 +286,7 @@ public final class PengramOriginalName {
     /**
      * Проверить актуальное официальное имя человека (через {@code UserFull} и/или {@code t.me/<username>}).
      */
-    public static void refresh(final int account, final TLRPC.User user, final RefreshCallback callback) {
+    public static void refresh(final int account, final TLGen_User user, final RefreshCallback callback) {
         if (callback == null || user == null || user.id <= 0) {
             if (callback != null) {
                 callback.onRefreshed(null);
@@ -326,7 +326,7 @@ public final class PengramOriginalName {
         }
     }
 
-    private static void fetchUserFullForwardName(final int account, final TLRPC.User user,
+    private static void fetchUserFullForwardName(final int account, final TLGen_User user,
             final String lockId, final String shown, final RefreshCallback callback) {
         try {
             if (user.min) {
@@ -336,22 +336,22 @@ public final class PengramOriginalName {
                 callback.onRefreshed(null);
                 return;
             }
-            final TLRPC.InputUser inputUser = MessagesController.getInstance(account).getInputUser(user);
-            if (inputUser == null || inputUser instanceof TLRPC.TL_inputUserEmpty) {
+            final TLGen_InputUser inputUser = MessagesController.getInstance(account).getInputUser(user);
+            if (inputUser == null || inputUser instanceof TLGen_InputUser_inputUserEmpty) {
                 synchronized (refreshing) {
                     refreshing.remove(lockId);
                 }
                 callback.onRefreshed(null);
                 return;
             }
-            final TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
+            final TLMethod_users_getFullUser req = new TLMethod_users_getFullUser();
             req.id = inputUser;
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
                 synchronized (refreshing) {
                     refreshing.remove(lockId);
                 }
-                if (response instanceof TLRPC.TL_users_userFull) {
-                    final TLRPC.TL_users_userFull res = (TLRPC.TL_users_userFull) response;
+                if (response instanceof TLGen_users_UserFull) {
+                    final TLGen_users_UserFull res = (TLGen_users_UserFull) response;
                     if (res.full_user != null && !TextUtils.isEmpty(res.full_user.private_forward_name)) {
                         final String value = clean(res.full_user.private_forward_name);
                         if (!TextUtils.isEmpty(value) && isPlausible(value)) {
@@ -472,7 +472,7 @@ public final class PengramOriginalName {
                     p.edit().remove(rawKey).apply();
                     continue;
                 }
-                final TLRPC.User restore = new TLRPC.TL_user();
+                final TLGen_User restore = new TLGen_User_user();
                 restore.id = userId;
                 restore.access_hash = accessHash;
                 restore.first_name = parts[0];

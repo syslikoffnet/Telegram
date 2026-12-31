@@ -238,7 +238,7 @@ public class PengramLegacyGifts {
             document.thumbs = new ArrayList<>();
             final TLRPC.TL_documentAttributeSticker attr = new TLRPC.TL_documentAttributeSticker();
             attr.alt = "\uD83E\uDDF8";
-            attr.stickerset = new TLRPC.TL_inputStickerSetEmpty();
+            attr.stickerset = new TLGen_InputStickerSet_inputStickerSetEmpty();
             document.attributes = new ArrayList<>();
             document.attributes.add(attr);
             ensureBundledFile(document, spec);
@@ -312,8 +312,8 @@ public class PengramLegacyGifts {
             packLoading[account] = true;
         }
 
-        final TLRPC.TL_messages_getStickerSet req = new TLRPC.TL_messages_getStickerSet();
-        final TLRPC.TL_inputStickerSetShortName input = new TLRPC.TL_inputStickerSetShortName();
+        final TLMethod_messages_getStickerSet req = new TLMethod_messages_getStickerSet();
+        final TLGen_InputStickerSet_inputStickerSetShortName input = new TLGen_InputStickerSet_inputStickerSetShortName();
         input.short_name = STICKER_PACK;
         req.stickerset = input;
         req.hash = 0;

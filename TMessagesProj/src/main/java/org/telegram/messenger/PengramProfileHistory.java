@@ -192,7 +192,7 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
         Utilities.globalQueue.postRunnable(()->{PengramProfileHistory h=getInstance();if(h==null||owner==0||UserConfig.getInstance(account).getClientUserId()!=owner||!ensureAccountOwner(account))return;if(tracked)h.getWritableDatabase().execSQL("INSERT OR IGNORE INTO tracked(account,user_id) VALUES(?,?)",new Object[]{account,userId});else h.getWritableDatabase().delete("tracked","account=? AND user_id=?",new String[]{""+account,""+userId});synchronized(trackedCache){if(tracked)trackedCache.add(trackedKey(account,userId));else trackedCache.remove(trackedKey(account,userId));}});
     }
 
-    static boolean canObserve(int account, TLRPC.User user, boolean fromCache) {
+    static boolean canObserve(int account, TLGen_User user, boolean fromCache) {
         if (user == null || !enabled() || !ensureAccountOwner(account)) return false;
         int scope = PengramConfig.getIntCached(KEY_SCOPE, SCOPE_MANUAL);
         boolean tracked = (scope == SCOPE_MANUAL || scope == SCOPE_INTERACTED)
@@ -206,7 +206,7 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
                 tracked, user.contact, inDialogs);
     }
 
-    public static void observeUser(int account, TLRPC.User user, boolean fromCache) {
+    public static void observeUser(int account, TLGen_User user, boolean fromCache) {
         if (!canObserve(account, user, fromCache)) return;
         final String name = ContactsController.formatName(user.first_name, user.last_name);
         final String username = collectUsernames(user);
@@ -216,10 +216,10 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
     }
 
     /** Primary, additional and collectible usernames in stable Telegram order. */
-    private static String collectUsernames(TLRPC.User user) {
+    private static String collectUsernames(TLGen_User user) {
         java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
         if (!TextUtils.isEmpty(user.username)) names.add(user.username);
-        if (user.usernames != null) for (TLRPC.TL_username item : user.usernames) {
+        if (user.usernames != null) for (TLGen_Username item : user.usernames) {
             if (item != null && (item.active || item.editable) && !TextUtils.isEmpty(item.username)) names.add(item.username);
         }
         if (names.isEmpty()) return ""; // empty is a real delta: all usernames were removed
@@ -228,7 +228,7 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
         return out.toString();
     }
 
-    public static void observeAdditionalUsernames(int account, TLRPC.User user, boolean fromCache) {
+    public static void observeAdditionalUsernames(int account, TLGen_User user, boolean fromCache) {
         if (!canObserve(account, user, fromCache)) return;
         final String usernames = collectUsernames(user);
         if (TextUtils.isEmpty(usernames)) return;
@@ -236,14 +236,14 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
         Utilities.globalQueue.postRunnable(() -> saveDelta(account, owner, user.id, null, usernames, null, null, user));
     }
 
-    public static void observeBio(int account, TLRPC.User user, String bio, boolean fromCache) {
+    public static void observeBio(int account, TLGen_User user, String bio, boolean fromCache) {
         if (!PengramConfig.getBool(KEY_BIO, true) || !canObserve(account, user, fromCache)
                 || bio == null) return;
         final long owner = UserConfig.getInstance(account).getClientUserId();
         Utilities.globalQueue.postRunnable(() -> saveDelta(account, owner, user.id, null, null, bio, null, user));
     }
 
-    private static void saveDelta(int account, long owner, long userId, String name, String username, String bio, String avatarToken, TLRPC.User user) {
+    private static void saveDelta(int account, long owner, long userId, String name, String username, String bio, String avatarToken, TLGen_User user) {
         if (owner == 0 || UserConfig.getInstance(account).getClientUserId() != owner
                 || !canObserve(account, user, false)) return;
         PengramProfileHistory h = getInstance(); if (h == null) return;
@@ -284,7 +284,7 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
         PengramProfileCloud.schedule(account);
     }
 
-    private static void ensureAvatarAvailable(int account, long owner, TLRPC.User user, String token) {
+    private static void ensureAvatarAvailable(int account, long owner, TLGen_User user, String token) {
         final String loadKey=account+":"+user.id+":"+token;
         synchronized(avatarLoads){if(avatarLoads.contains(loadKey)||avatarLoads.size()>=4)return;avatarLoads.add(loadKey);}
         try {
@@ -326,7 +326,7 @@ public final class PengramProfileHistory extends SQLiteOpenHelper {
             return false;
         }
     }
-    private static String saveAvatar(int account, TLRPC.User user) {
+    private static String saveAvatar(int account, TLGen_User user) {
         try {
             if(user.photo==null||user.photo.photo_small==null)return null;
             File source=FileLoader.getInstance(account).getPathToAttach(user.photo.photo_small,true);

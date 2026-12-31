@@ -121,7 +121,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         private HashMap<View, Integer> positions = new HashMap<>();
         private int gapStartY = -1000000;
         private int gapEndY = -1000000;
-        private final Rect bgPaddings = new Rect();
+        private final TLGen_Rect bgPaddings = new TLGen_Rect();
         private onSizeChangedListener onSizeChangedListener;
         private float reactionsEnterProgress = 1f;
 
@@ -139,9 +139,9 @@ public class ActionBarPopupWindow extends PopupWindow {
         protected ActionBarPopupWindow window;
 
         public int subtractBackgroundHeight;
-        Rect rect;
+        TLGen_Rect rect;
 
-        public Rect getPadding() {
+        public TLGen_Rect getPadding() {
             return bgPaddings;
         }
 
@@ -159,7 +159,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public ActionBarPopupWindowLayout(Context context, int resId, Theme.ResourcesProvider resourcesProvider, int flags) {
             super(context);
-            this.resourcesProvider = resourcesProvider = Theme.getWindowsProvider(resourcesProvider);
+            this.resourcesProvider = resourcesProvider;
 
             if (resId != 0) {
                 backgroundDrawable = getResources().getDrawable(resId).mutate();
@@ -537,7 +537,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                     }
                     if (reactionsEnterProgress != 1f) {
                         if (rect == null) {
-                            rect = new Rect();
+                            rect = new TLGen_Rect();
                         }
                         rect.set(AndroidUtilities.rectTmp2.right, AndroidUtilities.rectTmp2.top, AndroidUtilities.rectTmp2.right, AndroidUtilities.rectTmp2.top);
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);

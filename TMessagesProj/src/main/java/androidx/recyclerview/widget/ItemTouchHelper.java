@@ -428,7 +428,7 @@ public class ItemTouchHelper extends RecyclerView.ItemDecoration
     /**
      * Temporary rect instance that is used when we need to lookup Item decorations.
      */
-    private Rect mTmpRect;
+    private TLGen_Rect mTmpRect;
 
     /**
      * When user started to drag scroll. Reset when we don't scroll
@@ -757,7 +757,7 @@ public class ItemTouchHelper extends RecyclerView.ItemDecoration
                 == Long.MIN_VALUE ? 0 : now - mDragScrollStartTimeInMs;
         RecyclerView.LayoutManager lm = mRecyclerView.getLayoutManager();
         if (mTmpRect == null) {
-            mTmpRect = new Rect();
+            mTmpRect = new TLGen_Rect();
         }
         int scrollX = 0;
         int scrollY = 0;
@@ -940,7 +940,7 @@ public class ItemTouchHelper extends RecyclerView.ItemDecoration
     }
 
     @Override
-    public void getItemOffsets(Rect outRect, View view, RecyclerView parent,
+    public void getItemOffsets(TLGen_Rect outRect, View view, RecyclerView parent,
             RecyclerView.State state) {
         outRect.setEmpty();
     }

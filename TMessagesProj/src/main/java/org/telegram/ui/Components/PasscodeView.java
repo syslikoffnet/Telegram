@@ -49,7 +49,6 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.IdRes;
@@ -493,7 +492,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     private RLottieImageView imageView;
 
-    private Rect rect = new Rect();
+    private TLGen_Rect rect = new TLGen_Rect();
 
     private PasscodeViewDelegate delegate;
     private final String title;
@@ -556,7 +555,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                     glassBitmap = Bitmap.createBitmap(GLASS_WIDTH, Math.max(1, Math.round(GLASS_WIDTH * h / (float) w)), Bitmap.Config.ARGB_8888);
                     glassCanvas = new Canvas(glassBitmap);
                     glassSource.setBitmap(glassBitmap);
-                    glassSource.setParentSize(w, h, 0);
+                    glassSource.setParentSize(w, h);
                 }
             }
 
@@ -1033,7 +1032,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         }
 
         @Override
-        protected void onBoundsChange(@NonNull Rect b) {
+        protected void onBoundsChange(@NonNull TLGen_Rect b) {
             blur.setBounds(b);
         }
 

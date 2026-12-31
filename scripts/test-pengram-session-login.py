@@ -89,7 +89,7 @@ assert 'setPermanentAuthKey((const uint8_t *) authKey.data()' in native_manager
 assert 'void Datacenter::setPermanentAuthKey(const uint8_t *bytes, uint32_t length, int64_t keyId)' in datacenter
 assert 'length != 256 || keyId == 0' in datacenter
 assert 'authorized = true;' in datacenter
-assert 'suspendConnections(false);' in datacenter       # старые сокеты закрываются
+assert 'Сессии движка этот DC пересоздаст сам' in datacenter  # 13.5.0: сокетов в tgnet нет, сессию пересоздаёт движок по permanentKeyId
 
 # --- режимы ----------------------------------------------------------------
 # Автоматический вход: ни одного вопроса о «безопасном» и «мгновенном» режиме.
@@ -104,7 +104,7 @@ assert 'TL_auth_acceptLoginToken' not in login
 assert 'TL_auth_importLoginToken' not in login
 assert 'TL_auth_loginTokenSuccess' not in login
 assert 'TL_auth_loginTokenMigrateTo' not in login
-assert 'TL_users_getFullUser' in login and 'TL_inputUserSelf' in login
+assert 'TLMethod_users_getFullUser' in login and 'TLGen_InputUser_inputUserSelf' in login
 assert 'TLRPC.TL_account_' not in login and 'TLRPC.TL_account_' not in activity
 assert 'public static void cancel()' in login            # вход можно отменить
 assert 'PengramSessionLogin.cancel()' in activity        # и экран это делает
@@ -113,7 +113,7 @@ assert 'canHandleCurrentPassword(password, true)' in activity
 connect = login.split('private static void connect(final Flow flow)', 1)[1]
 clean = connect.index('manager.cleanup(true);')
 import_key = connect.index('manager.importAuthorization(')
-verify = connect.index('TL_users_getFullUser')
+verify = connect.index('TLMethod_users_getFullUser')
 assert clean < import_key < verify, 'slot must be cleared before the key is imported'
 assert 'manager.setUserId(user.id);' in connect
 # один автоматический повтор только для снимаемых причин

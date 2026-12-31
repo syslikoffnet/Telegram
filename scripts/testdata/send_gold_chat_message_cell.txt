@@ -11,7 +11,7 @@ private float pengramNameAvatarOffset() {
 return nameLayoutWidth + dp(6);
 /** Pengram: если аватарка после ника, имя двигать не нужно */
 private float pengramNameAvatarShift() {
-if (isAvatarVisible || hasCompactNameAvatar() || pengramInlineAvatar()) {
+if (isAvatarVisible || hasCompactNameAvatar() || pengramInlineAvatar() || hasCompactAvatarColumn()) {
 /** Pengram: нажатие на значок удалённого/изменённого сообщения у времени */
 default void didPressPengramMark(ChatMessageCell cell) {
 private static final float PENGRAM_MARK_SCALE = 0.95f;

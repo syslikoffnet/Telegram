@@ -63,7 +63,7 @@ public final class PengramNowPlayingCard {
                 || chat.getMessagesController().getSendPaidMessagesStars(chat.getDialogId()) > 0) {
             return null;
         }
-        final TLRPC.Chat group = chat.getCurrentChat();
+        final TLGen_Chat group = chat.getCurrentChat();
         if (group != null && (!ChatObject.canSendMessages(group)
                 || chat.getMessagesController().isForum(chat.getDialogId()) && chat.getTopicId() == 0)) {
             return null;
@@ -289,7 +289,7 @@ public final class PengramNowPlayingCard {
         // Only public channel posts have a shareable direct link. Private-chat IDs
         // must never be exposed as a broken/inaccessible t.me/c/... URL.
         if (track.getId() > 0 && track.getDialogId() < 0) {
-            TLRPC.Chat chat = MessagesController.getInstance(track.currentAccount).getChat(-track.getDialogId());
+            TLGen_Chat chat = MessagesController.getInstance(track.currentAccount).getChat(-track.getDialogId());
             String username = chat == null ? null : ChatObject.getPublicUsername(chat);
             if (!TextUtils.isEmpty(username)) return "https://t.me/" + username + "/" + track.getId();
         }

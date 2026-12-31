@@ -206,7 +206,7 @@ public class PhotoViewerCaptionEnterView extends FrameLayout implements Notifica
             }
 
             @Override
-            public boolean requestRectangleOnScreen(Rect rectangle) {
+            public boolean requestRectangleOnScreen(TLGen_Rect rectangle) {
                 rectangle.bottom += AndroidUtilities.dp(1000);
                 return super.requestRectangleOnScreen(rectangle);
             }
@@ -675,14 +675,14 @@ public class PhotoViewerCaptionEnterView extends FrameLayout implements Notifica
                     }
 
                     @Override
-                    public Dialog getVisibleDialog() {
-                        return new Dialog(PhotoViewerCaptionEnterView.this.getContext()) {
+                    public TLGen_Dialog getVisibleDialog() {
+                        return new TLGen_Dialog(PhotoViewerCaptionEnterView.this.getContext()) {
                             @Override
                             public void dismiss() {
                                 if (getParentActivity() instanceof LaunchActivity && ((LaunchActivity) getParentActivity()).getActionBarLayout() != null) {
                                     parentLayout = ((LaunchActivity) getParentActivity()).getActionBarLayout();
                                     if (parentLayout != null && parentLayout.getLastFragment() != null && parentLayout.getLastFragment().getVisibleDialog() != null) {
-                                        Dialog dialog = parentLayout.getLastFragment().getVisibleDialog();
+                                        TLGen_Dialog dialog = parentLayout.getLastFragment().getVisibleDialog();
                                         if (dialog instanceof ChatAttachAlert) {
                                             ((ChatAttachAlert) dialog).dismiss(true);
                                         } else {

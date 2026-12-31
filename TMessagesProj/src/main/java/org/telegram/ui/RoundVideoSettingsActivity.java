@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import java.util.Locale;
+
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -257,7 +259,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
             return (bitrate / 1_000_000) + " Mbps";
         }
         if (bitrate > 1_000_000) {
-            return String.format(java.util.Locale.US, "%.1f Mbps", bitrate / 1_000_000f);
+            return String.format(Locale.US, "%.1f Mbps", bitrate / 1_000_000f);
         }
         return (bitrate / 1_000) + " kbps";
     }

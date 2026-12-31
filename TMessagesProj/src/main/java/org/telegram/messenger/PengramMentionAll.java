@@ -79,7 +79,7 @@ public final class PengramMentionAll {
     }
 
     private static final class Cache {
-        ArrayList<TLRPC.User> users;
+        ArrayList<TLGen_User> users;
         int total;
         long time;
     }
@@ -137,7 +137,7 @@ public final class PengramMentionAll {
     }
 
     /** группа — чат или супергруппа; каналы-вещания не трогаем */
-    public static boolean isGroup(TLRPC.Chat chat) {
+    public static boolean isGroup(TLGen_Chat chat) {
         if (chat == null) {
             return false;
         }
@@ -199,7 +199,7 @@ public final class PengramMentionAll {
      * Заранее приносит список участников. Вызывается, как только «@all»
      * набрали: к моменту отправки ответ уже лежит в кэше.
      */
-    public static void prefetch(int account, TLRPC.Chat chat) {
+    public static void prefetch(int account, TLGen_Chat chat) {
         if (!isEnabled() || !isGroup(chat)) {
             return;
         }
@@ -213,38 +213,38 @@ public final class PengramMentionAll {
         }
         final int want = Math.min(200, Math.max(limit() + 20, 100));
         if (ChatObject.isChannel(chat)) {
-            final TLRPC.TL_channels_getParticipants request = new TLRPC.TL_channels_getParticipants();
+            final TLMethod_channels_getParticipants request = new TLMethod_channels_getParticipants();
             request.channel = MessagesController.getInputChannel(chat);
             request.filter = mode() == MODE_ADMINS
-                    ? new TLRPC.TL_channelParticipantsAdmins()
-                    : new TLRPC.TL_channelParticipantsRecent();
+                    ? new TLGen_ChannelParticipantsFilter_channelParticipantsAdmins()
+                    : new TLGen_ChannelParticipantsFilter_channelParticipantsRecent();
             request.offset = 0;
             request.limit = want;
             request.hash = 0;
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
                 loading.remove(cacheKey);
-                if (!(response instanceof TLRPC.channels_ChannelParticipants)) {
+                if (!(response instanceof TLGen_channels_ChannelParticipants_channelParticipants)) {
                     return;
                 }
-                final TLRPC.channels_ChannelParticipants participants = (TLRPC.channels_ChannelParticipants) response;
+                final TLGen_channels_ChannelParticipants_channelParticipants participants = (TLGen_channels_ChannelParticipants_channelParticipants) response;
                 final int total = mode() == MODE_ADMINS
                         ? participants.users.size()
                         : Math.max(participants.count, participants.users.size());
                 putCache(cacheKey, participants.users, total);
             }, ConnectionsManager.RequestFlagFailOnServerErrors);
         } else {
-            final TLRPC.TL_messages_getFullChat request = new TLRPC.TL_messages_getFullChat();
+            final TLMethod_messages_getFullChat request = new TLMethod_messages_getFullChat();
             request.chat_id = chat.id;
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
                 loading.remove(cacheKey);
-                if (!(response instanceof TLRPC.TL_messages_chatFull)) {
+                if (!(response instanceof TLGen_ChatFull_chatFull)) {
                     return;
                 }
-                final TLRPC.TL_messages_chatFull full = (TLRPC.TL_messages_chatFull) response;
-                final ArrayList<TLRPC.User> users = new ArrayList<>();
+                final TLGen_ChatFull_chatFull full = (TLGen_ChatFull_chatFull) response;
+                final ArrayList<TLGen_User> users = new ArrayList<>();
                 int total = 0;
                 if (full.full_chat != null && full.full_chat.participants != null) {
-                    for (TLRPC.ChatParticipant participant : full.full_chat.participants.participants) {
+                    for (ChatParticipant participant : full.full_chat.participants.participants) {
                         if (participant == null) {
                             continue;
                         }
@@ -252,7 +252,7 @@ public final class PengramMentionAll {
                         if (mode() == MODE_ADMINS && !isAdmin(participant)) {
                             continue;
                         }
-                        final TLRPC.User user = findUser(full.users, participant.user_id);
+                        final TLGen_User user = findUser(full.users, participant.user_id);
                         if (user != null) {
                             users.add(user);
                         }
@@ -263,16 +263,16 @@ public final class PengramMentionAll {
         }
     }
 
-    private static boolean isAdmin(TLRPC.ChatParticipant participant) {
+    private static boolean isAdmin(ChatParticipant participant) {
         return participant instanceof TLRPC.TL_chatParticipantAdmin
                 || participant instanceof TLRPC.TL_chatParticipantCreator;
     }
 
-    private static TLRPC.User findUser(ArrayList<TLRPC.User> users, long id) {
+    private static TLGen_User findUser(ArrayList<TLGen_User> users, long id) {
         if (users == null) {
             return null;
         }
-        for (TLRPC.User user : users) {
+        for (TLGen_User user : users) {
             if (user != null && user.id == id) {
                 return user;
             }
@@ -280,7 +280,7 @@ public final class PengramMentionAll {
         return null;
     }
 
-    private static void putCache(String key, ArrayList<TLRPC.User> users, int total) {
+    private static void putCache(String key, ArrayList<TLGen_User> users, int total) {
         final Cache cache = new Cache();
         cache.users = users == null ? new ArrayList<>() : users;
         cache.total = Math.max(total, cache.users.size());
@@ -303,7 +303,7 @@ public final class PengramMentionAll {
      * потому что решать «отправлять или подождать» нужно до того, как текст
      * разрезан на части, и потому что эта проверка не запускает паузу.
      */
-    public static int canSend(int account, TLRPC.Chat chat, CharSequence text) {
+    public static int canSend(int account, TLGen_Chat chat, CharSequence text) {
         if (!isEnabled() || text == null || !isGroup(chat) || !hasToken(text)) {
             return RESULT_NONE;
         }
@@ -333,7 +333,7 @@ public final class PengramMentionAll {
      * прошла пауза — возвращает текст как есть и причину, чтобы вызывающий мог
      * объяснить это одной строкой.
      */
-    public static Result expand(int account, TLRPC.Chat chat, CharSequence text) {
+    public static Result expand(int account, TLGen_Chat chat, CharSequence text) {
         final Result result = new Result();
         result.text = text;
         if (!isEnabled() || text == null || !isGroup(chat)) {
@@ -362,7 +362,7 @@ public final class PengramMentionAll {
             result.reason = RESULT_LOADING;
             return result;
         }
-        final ArrayList<TLRPC.User> picked = pick(account, cache.users);
+        final ArrayList<TLGen_User> picked = pick(account, cache.users);
         if (picked.isEmpty()) {
             result.reason = RESULT_EMPTY;
             return result;
@@ -370,7 +370,7 @@ public final class PengramMentionAll {
         final SpannableStringBuilder mentions = new SpannableStringBuilder();
         final int style = style();
         int mentioned = 0;
-        for (TLRPC.User user : picked) {
+        for (TLGen_User user : picked) {
             final String username = UserObject.getPublicUsername(user);
             final int start = mentions.length();
             if (style == STYLE_HIDDEN || (style == STYLE_USERNAMES && TextUtils.isEmpty(username))) {
@@ -409,14 +409,14 @@ public final class PengramMentionAll {
         return result;
     }
 
-    private static ArrayList<TLRPC.User> pick(int account, ArrayList<TLRPC.User> users) {
-        final ArrayList<TLRPC.User> picked = new ArrayList<>();
+    private static ArrayList<TLGen_User> pick(int account, ArrayList<TLGen_User> users) {
+        final ArrayList<TLGen_User> picked = new ArrayList<>();
         if (users == null) {
             return picked;
         }
         final long self = UserConfig.getInstance(account).getClientUserId();
         final int cap = limit();
-        for (TLRPC.User user : users) {
+        for (TLGen_User user : users) {
             if (user == null || user.deleted || user.bot || user.id == self) {
                 continue;
             }

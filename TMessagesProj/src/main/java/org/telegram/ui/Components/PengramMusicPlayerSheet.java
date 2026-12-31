@@ -856,12 +856,12 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
             if (dialogId == org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()) {
                 return LocaleController.getString(R.string.SavedMessages);
             }
-            final TLRPC.User u = org.telegram.messenger.MessagesController.getInstance(account).getUser(dialogId);
+            final TLGen_User u = org.telegram.messenger.MessagesController.getInstance(account).getUser(dialogId);
             if (u != null) {
                 return org.telegram.messenger.UserObject.getUserName(u);
             }
         } else if (dialogId < 0) {
-            final TLRPC.Chat c = org.telegram.messenger.MessagesController.getInstance(account).getChat(-dialogId);
+            final TLGen_Chat c = org.telegram.messenger.MessagesController.getInstance(account).getChat(-dialogId);
             if (c != null && !TextUtils.isEmpty(c.title)) {
                 return c.title;
             }
@@ -1414,7 +1414,7 @@ public class PengramMusicPlayerSheet extends BottomSheet implements Notification
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint overlay = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Rect crop = new Rect();
+        private final TLGen_Rect crop = new TLGen_Rect();
         private Bitmap blurred;
         private Bitmap unblurred;
         private Bitmap prevBlurred;

@@ -62,7 +62,7 @@ public class PengramAvatarPlacementView extends View {
         textPaint.setTextAlign(Paint.Align.CENTER);
 
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         avatarDrawable.setInfo(account, user);
         avatarReceiver.setForUserOrChat(user, avatarDrawable);
         avatarReceiver.setRoundRadius(dp(40));

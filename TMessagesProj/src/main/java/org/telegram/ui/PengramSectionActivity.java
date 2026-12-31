@@ -2105,7 +2105,7 @@ public abstract class PengramSectionActivity extends UniversalFragment {
         }
 
         public void update() {
-            final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+            final TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
             final long id = user != null ? user.id : 1234567890L;
             String username = user != null ? UserObject.getPublicUsername(user) : null;
             if (username == null) {

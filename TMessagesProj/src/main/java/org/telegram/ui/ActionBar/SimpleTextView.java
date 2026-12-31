@@ -172,6 +172,11 @@ public class SimpleTextView extends View implements Drawable.Callback {
         return layoutY;
     }
 
+    /** Where the text starts from the top, known once measured, before it's drawn. */
+    public int getTextOffsetY() {
+        return offsetY;
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -705,12 +710,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     /** [Pengram] фактические границы rightDrawable2 из последнего onDraw (null, если не нарисован). */
-    public Rect getRightDrawable2Bounds() {
+    public TLGen_Rect getRightDrawable2Bounds() {
         if (rightDrawable2 == null) {
             return null;
         }
-        Rect bounds = rightDrawable2.getBounds();
-        return bounds == null || bounds.isEmpty() ? null : new Rect(bounds);
+        TLGen_Rect bounds = rightDrawable2.getBounds();
+        return bounds == null || bounds.isEmpty() ? null : new TLGen_Rect(bounds);
     }
 
     public void setRightDrawableScale(float scale) {
@@ -1435,7 +1440,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         }
         path.rewind();
         for (SpoilerEffect eff : spoilers) {
-            Rect b = eff.getBounds();
+            TLGen_Rect b = eff.getBounds();
             path.addRect(b.left, b.top, b.right, b.bottom, Path.Direction.CW);
         }
         canvas.clipPath(path, Region.Op.DIFFERENCE);

@@ -439,7 +439,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
         }
     }
 
-    Rect bounds = new Rect();
+    TLGen_Rect bounds = new TLGen_Rect();
 
     @Override
     protected void onDraw(Canvas canvas) {
@@ -914,7 +914,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
         }
     }
 
-    private Rect calculateTapArea(float x, float y, float coefficient) {
+    private TLGen_Rect calculateTapArea(float x, float y, float coefficient) {
         int areaSize = Float.valueOf(focusAreaSize * coefficient).intValue();
 
         int left = clamp((int) x - areaSize / 2, 0, getWidth() - areaSize);
@@ -923,7 +923,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
         RectF rectF = new RectF(left, top, left + areaSize, top + areaSize);
         matrix.mapRect(rectF);
 
-        return new Rect(Math.round(rectF.left), Math.round(rectF.top), Math.round(rectF.right), Math.round(rectF.bottom));
+        return new TLGen_Rect(Math.round(rectF.left), Math.round(rectF.top), Math.round(rectF.right), Math.round(rectF.bottom));
     }
 
     private int clamp(int x, int min, int max) {
@@ -941,8 +941,8 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
     }
 
     public void focusToPoint(int i, int x, int y, int vx, int vy, boolean visible) {
-        Rect focusRect = calculateTapArea(x, y, 1f);
-        Rect meteringRect = calculateTapArea(x, y, 1.5f);
+        TLGen_Rect focusRect = calculateTapArea(x, y, 1f);
+        TLGen_Rect meteringRect = calculateTapArea(x, y, 1.5f);
 
         if (cameraSession[i] != null) {
             cameraSession[i].focusToRect(focusRect, meteringRect);
@@ -1171,7 +1171,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
     }
 
     @Override
-    public void invalidate(Rect dirty) {
+    public void invalidate(TLGen_Rect dirty) {
         super.invalidate(dirty);
         for (Runnable l : invalidateListeners) {
             l.run();

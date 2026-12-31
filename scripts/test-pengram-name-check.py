@@ -61,7 +61,7 @@ assert 'startsWith("@")' in lookup
 assert 'return null;' in lookup
 
 # --- @username is no longer a result source ---------------------------------
-other = name.split('public static Result other(int account, TLRPC.User user)', 1)[1].split('public static boolean canRefresh(', 1)[0]
+other = name.split('public static Result other(int account, TLGen_User user)', 1)[1].split('public static boolean canRefresh(', 1)[0]
 assert 'getPublicUsername' not in other
 assert '"@"' not in other
 assert 'SOURCE_USERNAME' not in other
@@ -69,7 +69,7 @@ assert 'SOURCE_USERNAME' not in other
 # --- cache first, refresh at most once per known state ----------------------
 assert 'private static final long FRESH_FOR' in name
 assert 'private static final long VERIFIED_TTL' in name
-assert 'public static boolean canRefresh(int account, TLRPC.User user) {' in name
+assert 'public static boolean canRefresh(int account, TLGen_User user) {' in name
 assert 'refreshedThisRun.contains(id)' in name
 assert 'refreshing.contains(id)' in name
 assert 'refreshedThisRun.add(id)' in name

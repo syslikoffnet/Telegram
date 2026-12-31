@@ -86,7 +86,7 @@ check("2 cache save skips legacy gifts",
 
 # --- 3. pack loading ----------------------------------------------------------
 check("3a cache lookup first", "getStickerSetByName(STICKER_PACK)" in legacy)
-check("3b network fetch by short name", "TL_messages_getStickerSet" in legacy
+check("3b network fetch by short name", "TLMethod_messages_getStickerSet" in legacy
       and "input.short_name = STICKER_PACK;" in legacy)
 check("3c response short-name verified", "STICKER_PACK.equalsIgnoreCase(set.set.short_name)" in legacy)
 check("3d clones refreshed + sheet notified",

@@ -21,8 +21,8 @@ ru = (root / 'TMessagesProj/src/main/res/values-ru/strings.xml').read_text()
 # --- отдельный класс, без телефона и без сети -------------------------------
 assert 'public static final String KEY_ENABLED = "mentionByName";' in name
 assert 'PengramConfig.getBool(KEY_ENABLED, true)' in name
-assert 'public static String displayName(TLRPC.User user)' in name
-assert 'public static CharSequence buildMention(TLRPC.User user)' in name
+assert 'public static String displayName(TLGen_User user)' in name
+assert 'public static CharSequence buildMention(TLGen_User user)' in name
 assert 'UserObject.getUserName(user)' in name
 assert 'UserObject.getFirstName(user, false)' in name
 assert 'new URLSpanUserMention(String.valueOf(user.id), 3)' in name
@@ -36,9 +36,9 @@ assert 'mentionContainer.getListView().setOnItemLongClickListener' in chat
 assert 'if (!mentionContainer.getAdapter().isLongClickEnabled()) {' in chat
 assert 'if (PengramMentionName.isEnabled()) {' in chat
 assert 'final Object mentionItem = mentionContainer.getAdapter().getItem(position - 1);' in chat
-assert 'mentionItem instanceof TLRPC.User' in chat
-assert 'return pengramInsertMentionByName((TLRPC.User) mentionItem, view);' in chat
-assert 'private boolean pengramInsertMentionByName(TLRPC.User user, android.view.View view)' in chat
+assert 'mentionItem instanceof TLGen_User' in chat
+assert 'return pengramInsertMentionByName((TLGen_User) mentionItem, view);' in chat
+assert 'private boolean pengramInsertMentionByName(TLGen_User user, android.view.View view)' in chat
 assert 'PengramMentionName.buildMention(user)' in chat
 assert 'adapter.getResultStartPosition(),' in chat
 assert 'chatActivityEnterView.replaceWithText(' in chat

@@ -97,7 +97,7 @@ assert 'showFavHeart = messageObject.isMusic() && PengramConfig.isPlayerFavorite
 assert 'PengramMusicFavorites.ACTION_LIKE' in player_rcv
 # сердечко живёт в едином ряде списка (им пользуются оба окна)
 assert 'pengramLikeButton' in fcv and 'likeButton' in player_sheet and 'heartButton' in track_row and 'PengramTrackListRow' in chat_music
-assert 'TL_channels_createChannel' in music_fav
+assert 'TLMethod_channels_createChannel' in music_fav
 assert 'resolveDisplayPair' in music_meta
 assert 'buildBadgeLine' in track_rec and 'recognize(' in track_rec
 assert (root / 'TMessagesProj/src/main/res/drawable/ic_pengram_heart_outline.xml').exists()

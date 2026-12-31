@@ -310,7 +310,7 @@ public class CustomPhoneKeyboardView extends ViewGroup {
         private final TextPaint symbolsTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final String mNumber;
         private final String mSymbols;
-        private final Rect rect = new Rect();
+        private final TLGen_Rect rect = new TLGen_Rect();
 
         public NumberButtonView(Context context, String number, String symbols) {
             super(context);

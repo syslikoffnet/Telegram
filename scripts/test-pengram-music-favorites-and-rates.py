@@ -17,7 +17,7 @@ def check_favorites_lifecycle():
 
     assert "650L" in favorites and "PENDING_LIKE_DELIVERIES" in favorites
     assert "SAVE_IN_FLIGHT_UNTIL" in favorites
-    assert "TL_inputMessagesFilterMusic" in favorites and "request.limit = 100" in favorites
+    assert "TLGen_MessagesFilter_inputMessagesFilterMusic" in favorites and "request.limit = 100" in favorites
     assert "findSavedCopiesPage(account, track, targetDialogId, peer, excludeOriginalMessage" in favorites
     assert "request.offset_id = offsetId;" in favorites
     assert "isSameTrack(account, message, primaryKey(track), metaFingerprint(track))" in favorites

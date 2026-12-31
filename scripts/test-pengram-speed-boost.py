@@ -54,7 +54,8 @@ def main():
     upd_body = flo[idx_up:flo.index('public FileLoadOperation(', idx_up)]
     idx_boost = upd_body.index('getSpeedBoostMultiplier')
     # до строки maxCdnParts, которая общая (апстримная) и тоже ссылается на чанк
-    boost_block = upd_body[idx_boost:upd_body.index('maxCdnParts =', idx_boost)]
+    _anchor = 'maxDownloadRequestsAnimation = Math.min(16, 4 * boost);'
+    boost_block = upd_body[idx_boost:upd_body.index(_anchor, idx_boost) + len(_anchor)]  # якорь 13.5.0: maxCdnParts уехал из updateParams
     assert 'downloadChunkSizeBig' not in boost_block, \
         'boost не имеет права форсировать чанк: LIMIT_INVALID → forceSmallChunk ' \
         '(32KB × 4) и потеря byteBudget — это и было замедление'

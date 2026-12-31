@@ -36,6 +36,23 @@ def require_base():
               f'(git fetch --depth=1 origin {BASE} или fetch-depth: 0)', file=sys.stderr)
         sys.exit(77)
 
+def require_master_parity(paths):
+    """Байт-паритет с мастером 6121048fa (13.5.0) по sha256-пинам testdata:
+    коммит апстрима не предок форка, git-объекта в CI нет."""
+    import hashlib
+    pins = {}
+    for line in (ROOT / 'scripts/testdata/upstream_6121048fa_send_sha256.txt').read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        h, p = line.split(None, 1)
+        pins[p.strip()] = h
+    for path in paths:
+        data = (ROOT / path).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == pins.get(path), \
+            f'{path} отличается от мастера 6121048fa'
+
+
 def read(path):
     return (ROOT / path).read_text(encoding='utf-8')
 
@@ -106,11 +123,8 @@ def main():
         assert f'name="{key}"' in en, f'en strings: нет {key}'
         assert f'name="{key}"' in ru, f'ru strings: нет {key}'
 
-    require_base()
     # J. Путь отправки не тронут: байт-в-байт мастерский
-    for path in SEND_FILES:
-        res = subprocess.run(['git', 'diff', '--quiet', BASE, '--', path], cwd=ROOT)
-        assert res.returncode == 0, f'файл отправки отличается от мастера: {path}'
+    require_master_parity(SEND_FILES)
     for path, mf in SEND_MARKER_FILES.items():
         text = (ROOT / path).read_text(encoding='utf-8')
         missing = [l for l in (ROOT / mf).read_text(encoding='utf-8').splitlines()

@@ -80,15 +80,15 @@ for token in [
     "pengramSendTelegramRichRequest(pendingTranslation1, dialogId)",
     "cancelAllExternalTranslations()",
     "cancelExternalTranslationsForDialog(long dialogId)",
-    "ArrayList<TL_iv.RichMessage> richMessages",
+    "ArrayList<TLGen_RichMessage> richMessages",
     "pendingTranslation.richMessages.add(message.messageOwner.rich_message)",
 ]:
     check(token in tc, f"TranslateController: {token}")
 
 # stock telegram/alternative paths preserved
 check('"alternative".equals(method) || "system".equals(method)' in tc, "stock alternative path preserved")
-check("TL_messages_translateText req = new TLRPC.TL_messages_translateText()" in tc, "telegram request preserved")
-check("TL_messages_translateRichMessage req = new TLRPC.TL_messages_translateRichMessage()" in tc, "telegram rich request preserved")
+check("TLMethod_messages_translateText req = new TLMethod_messages_translateText()" in tc, "telegram request preserved")
+check("TLMethod_messages_translateRichMessage req = new TLMethod_messages_translateRichMessage()" in tc, "telegram rich request preserved")
 check("!isTranscription && PengramChatTranslator.shouldUseExternalForDialog(currentAccount, dialogId)" in tc, "transcriptions excluded from external")
 
 # --- manual translation (TranslateAlert2) ---

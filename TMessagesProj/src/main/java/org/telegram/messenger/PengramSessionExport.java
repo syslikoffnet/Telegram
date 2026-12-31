@@ -89,7 +89,7 @@ public final class PengramSessionExport {
                 if (dcId < 1 || dcId > 5 || userId == 0) {
                     throw new PengramSessionFormats.Failure("no_key");
                 }
-                final TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+                final TLGen_User user = MessagesController.getInstance(account).getUser(userId);
                 final boolean bot = user != null && user.bot;
                 final int apiId = BuildVars.APP_ID;
 

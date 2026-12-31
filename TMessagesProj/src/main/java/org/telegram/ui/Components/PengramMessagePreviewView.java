@@ -137,8 +137,8 @@ public class PengramMessagePreviewView extends LinearLayout {
             message.id = id;
             message.media = new TLRPC.TL_messageMediaEmpty();
             message.out = out;
-            message.from_id = new TLRPC.TL_peerUser();
-            message.peer_id = new TLRPC.TL_peerUser();
+            message.from_id = new TLGen_Peer_peerUser();
+            message.peer_id = new TLGen_Peer_peerUser();
             final long selfId = sampleOnly ? SAMPLE_CHAT_ID : UserConfig.getInstance(currentAccount).getClientUserId();
             message.from_id.user_id = selfId;
             message.peer_id.user_id = sampleOnly ? SAMPLE_CHAT_ID : 0;
@@ -151,7 +151,7 @@ public class PengramMessagePreviewView extends LinearLayout {
             messageObject.pengramDeleted = deleted;
             if (!out) {
                 messageObject.forceAvatar = showAvatar;
-                TLRPC.User self = sampleOnly ? null : UserConfig.getInstance(currentAccount).getCurrentUser();
+                TLGen_User self = sampleOnly ? null : UserConfig.getInstance(currentAccount).getCurrentUser();
                 messageObject.customName = sampleOnly ? LocaleController.getString(R.string.PengramEditorName)
                         : self != null ? UserObject.getUserName(self) : LocaleController.getString(R.string.AppName);
                 if (sampleOnly || self == null) {

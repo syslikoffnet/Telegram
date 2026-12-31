@@ -31,6 +31,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -293,7 +294,7 @@ public class Emoji {
     public static class SimpleEmojiDrawable extends EmojiDrawable {
         private DrawableInfo info;
         private static Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private static Rect rect = new Rect();
+        private static TLGen_Rect rect = new TLGen_Rect();
         private boolean invert;
 
         public SimpleEmojiDrawable(DrawableInfo i, boolean invert) {
@@ -305,8 +306,8 @@ public class Emoji {
             return info;
         }
 
-        public Rect getDrawRect() {
-            Rect original = getBounds();
+        public TLGen_Rect getDrawRect() {
+            TLGen_Rect original = getBounds();
             int cX = original.centerX(), cY = original.centerY();
             rect.left = cX - (fullSize ? bigImgSize : drawImgSize) / 2;
             rect.right = cX + (fullSize ? bigImgSize : drawImgSize) / 2;
@@ -320,12 +321,12 @@ public class Emoji {
             if (!isLoaded()) {
                 loadEmoji(info.page, info.page2);
                 placeholderPaint.setColor(placeholderColor);
-                Rect bounds = getBounds();
+                TLGen_Rect bounds = getBounds();
                 canvas.drawCircle(bounds.centerX(), bounds.centerY(), bounds.width() * .4f, placeholderPaint);
                 return;
             }
 
-            Rect b;
+            TLGen_Rect b;
             if (fullSize) {
                 b = getDrawRect();
             } else {
@@ -687,7 +688,7 @@ public class Emoji {
         }
 
         final int currentAccount = UserConfig.selectedAccount;
-        TLRPC.InputStickerSet inputStickerSet = new TLRPC.TL_inputStickerSetShortName();
+        TLGen_InputStickerSet inputStickerSet = new TLGen_InputStickerSet_inputStickerSetShortName();
         inputStickerSet.short_name = "RestrictedEmoji";
         TLRPC.TL_messages_stickerSet set = MediaDataController.getInstance(currentAccount).getStickerSet(inputStickerSet, 0, false, true, update == null ? null : s -> update.run());
 

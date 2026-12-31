@@ -158,6 +158,7 @@ import org.telegram.messenger.utils.DebugRecordingCanvas;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -327,7 +328,7 @@ public class AndroidUtilities {
     private static int altFocusableClassGuid = 0;
 
     public static final RectF rectTmp = new RectF();
-    public static final Rect rectTmp2 = new Rect();
+    public static final TLGen_Rect rectTmp2 = new TLGen_Rect();
     public static final int[] pointTmp2 = new int[2];
 
     public static Pattern WEB_URL = null;
@@ -504,7 +505,7 @@ public class AndroidUtilities {
                     }
                     sub = str.subSequence(charOf, str.length());
                 }
-                return SpannableStringBuilder.valueOf("...").append(sub);
+                return SpannableStringBuilder.valueOf("\u2026").append(sub);
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -944,7 +945,7 @@ public class AndroidUtilities {
                     String contactUri = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_URI");
                     String id = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_CHAT_ID");
                     long uid = Long.parseLong(id);
-                    TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(uid);
+                    TLGen_User user = MessagesController.getInstance(currentAccount).getUser(uid);
                     if (user == null) {
                         user = MessagesStorage.getInstance(currentAccount).getUserSync(uid);
                         if (user != null) {
@@ -2338,8 +2339,8 @@ public class AndroidUtilities {
         return new byte[0];
     }
 
-    public static ArrayList<TLRPC.User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
-        ArrayList<TLRPC.User> result = null;
+    public static ArrayList<TLGen_User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
+        ArrayList<TLGen_User> result = null;
         try {
             InputStream stream;
             if (asset) {
@@ -2501,12 +2502,12 @@ public class AndroidUtilities {
                             break;
                         }
                     }
-                    TLRPC.User user = new TLRPC.TL_userContact_old2();
+                    TLGen_User user = new TL_userContact_old2();
                     user.phone = phoneToUse;
                     user.first_name = vcardData.name;
                     user.last_name = "";
                     user.id = 0;
-                    TLRPC.RestrictionReason reason = new TLRPC.RestrictionReason();
+                    TLGen_RestrictionReason reason = new TLGen_RestrictionReason();
                     reason.text = vcardData.vcard.toString();
                     reason.platform = "";
                     reason.reason = "";
@@ -2640,6 +2641,7 @@ public class AndroidUtilities {
             waitingForSms = value;
             try {
                 if (waitingForSms) {
+                    SmsReceiver.onRetrieverStart();
                     SmsRetrieverClient client = SmsRetriever.getClient(ApplicationLoader.applicationContext);
                     Task<Void> task = client.startSmsRetriever();
                     task.addOnSuccessListener(aVoid -> {
@@ -2647,9 +2649,11 @@ public class AndroidUtilities {
                             FileLog.d("sms listener registered");
                         }
                     });
+                    task.addOnFailureListener(SmsReceiver::onRetrieverError);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
+                SmsReceiver.onRetrieverError(e);
             }
         }
     }
@@ -5179,8 +5183,8 @@ public class AndroidUtilities {
 
     public static String getWallPaperUrl(Object object) {
         String link;
-        if (object instanceof TLRPC.TL_wallPaper) {
-            TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) object;
+        if (object instanceof TLGen_WallPaper_wallPaper) {
+            TLGen_WallPaper_wallPaper wallPaper = (TLGen_WallPaper_wallPaper) object;
             link = "https://" + MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix + "/bg/" + wallPaper.slug;
             StringBuilder modes = new StringBuilder();
             if (wallPaper.settings != null) {
@@ -5318,7 +5322,7 @@ public class AndroidUtilities {
         return lerp(ab[0], ab[1], f);
     }
 
-    public static void lerp(Rect a, RectF b, float f, RectF to) {
+    public static void lerp(TLGen_Rect a, RectF b, float f, RectF to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5329,7 +5333,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void lerp(RectF a, Rect b, float f, RectF to) {
+    public static void lerp(RectF a, TLGen_Rect b, float f, RectF to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5351,7 +5355,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void lerp(Rect a, Rect b, float f, Rect to) {
+    public static void lerp(TLGen_Rect a, TLGen_Rect b, float f, TLGen_Rect to) {
         if (to != null) {
             to.set(
                 lerp(a.left, b.left, f),
@@ -5371,7 +5375,7 @@ public class AndroidUtilities {
         to.set(cx - hw, cy - hh, cx + hw, cy + hh);
     }
 
-    public static void lerpCentered(Rect a, Rect b, float f, Rect to) {
+    public static void lerpCentered(TLGen_Rect a, TLGen_Rect b, float f, TLGen_Rect to) {
         if (to == null) return;
         final float cx = lerp(a.centerX(), b.centerX(), f);
         final float cy = lerp(a.centerY(), b.centerY(), f);
@@ -5541,7 +5545,7 @@ public class AndroidUtilities {
         }
     }
 
-    public static void setLightStatusBar(Dialog dialog, boolean enable) {
+    public static void setLightStatusBar(TLGen_Dialog dialog, boolean enable) {
         if (dialog != null) {
             setLightStatusBar(dialog.getWindow(), enable);
         }
@@ -5569,7 +5573,7 @@ public class AndroidUtilities {
         return false;
     }
 
-    public static void setLightNavigationBar(Dialog dialog, boolean enable) {
+    public static void setLightNavigationBar(TLGen_Dialog dialog, boolean enable) {
         if (dialog != null) {
             setLightNavigationBar(dialog.getWindow(), enable);
         }
@@ -5617,15 +5621,15 @@ public class AndroidUtilities {
         public void run(int color);
     }
 
-    public static void setNavigationBarColor(Dialog dialog, int color) {
+    public static void setNavigationBarColor(TLGen_Dialog dialog, int color) {
          setNavigationBarColor(dialog, color, true);
     }
 
-    public static void setNavigationBarColor(Dialog dialog, int color, boolean animated) {
+    public static void setNavigationBarColor(TLGen_Dialog dialog, int color, boolean animated) {
         setNavigationBarColor(dialog, color, animated, null);
     }
 
-    public static void setNavigationBarColor(Dialog dialog, int color, boolean animated, IntColorCallback onUpdate) {
+    public static void setNavigationBarColor(TLGen_Dialog dialog, int color, boolean animated, IntColorCallback onUpdate) {
         if (dialog != null) {
             setNavigationBarColor(dialog.getWindow(), color, animated, onUpdate);
         }

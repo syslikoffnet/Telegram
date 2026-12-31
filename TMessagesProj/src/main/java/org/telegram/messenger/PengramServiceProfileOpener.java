@@ -41,21 +41,21 @@ public final class PengramServiceProfileOpener {
         if (messageObject == null || messageObject.messageOwner == null) {
             return false;
         }
-        final TLRPC.MessageAction action = messageObject.messageOwner.action;
-        if (action instanceof TLRPC.TL_messageActionChatAddUser
-                || action instanceof TLRPC.TL_messageActionChatJoinedByLink
-                || action instanceof TLRPC.TL_messageActionChatJoinedByRequest
-                || action instanceof TLRPC.TL_messageActionChatJoinedViaCommunity
-                || action instanceof TLRPC.TL_messageActionChatDeleteUser) {
+        final TLGen_MessageAction action = messageObject.messageOwner.action;
+        if (action instanceof TLGen_MessageAction_messageActionChatAddUser
+                || action instanceof TLGen_MessageAction_messageActionChatJoinedByLink
+                || action instanceof TLGen_MessageAction_messageActionChatJoinedByRequest
+                || action instanceof TLGen_MessageAction_messageActionChatJoinedViaCommunity
+                || action instanceof TLGen_MessageAction_messageActionChatDeleteUser) {
             return true;
         }
         if (messageObject.currentEvent != null && messageObject.currentEvent.action != null) {
-            final TLRPC.ChannelAdminLogEventAction ev = messageObject.currentEvent.action;
-            return ev instanceof TLRPC.TL_channelAdminLogEventActionParticipantJoin
-                    || ev instanceof TLRPC.TL_channelAdminLogEventActionParticipantJoinByInvite
-                    || ev instanceof TLRPC.TL_channelAdminLogEventActionParticipantJoinByRequest
-                    || ev instanceof TLRPC.TL_channelAdminLogEventActionParticipantLeave
-                    || ev instanceof TLRPC.TL_channelAdminLogEventActionParticipantInvite;
+            final TLGen_ChannelAdminLogEventAction ev = messageObject.currentEvent.action;
+            return ev instanceof TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantJoin
+                    || ev instanceof TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantJoinByInvite
+                    || ev instanceof TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantJoinByRequest
+                    || ev instanceof TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantLeave
+                    || ev instanceof TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantInvite;
         }
         return false;
     }
@@ -69,20 +69,20 @@ public final class PengramServiceProfileOpener {
             return 0;
         }
         final TLRPC.Message msg = messageObject.messageOwner;
-        final TLRPC.MessageAction action = msg.action;
-        long fromUid = msg.from_id instanceof TLRPC.TL_peerUser ? msg.from_id.user_id : 0;
+        final TLGen_MessageAction action = msg.action;
+        long fromUid = msg.from_id instanceof TLGen_Peer_peerUser ? msg.from_id.user_id : 0;
         if (fromUid == 0 && messageObject.currentEvent != null && messageObject.currentEvent.user_id > 0) {
             fromUid = messageObject.currentEvent.user_id;
         }
         if (action == null) {
             return fromUid;
         }
-        if (action instanceof TLRPC.TL_messageActionChatJoinedByLink
-                || action instanceof TLRPC.TL_messageActionChatJoinedByRequest
-                || action instanceof TLRPC.TL_messageActionChatJoinedViaCommunity) {
+        if (action instanceof TLGen_MessageAction_messageActionChatJoinedByLink
+                || action instanceof TLGen_MessageAction_messageActionChatJoinedByRequest
+                || action instanceof TLGen_MessageAction_messageActionChatJoinedViaCommunity) {
             return fromUid != 0 ? fromUid : action.user_id;
         }
-        if (action instanceof TLRPC.TL_messageActionChatDeleteUser) {
+        if (action instanceof TLGen_MessageAction_messageActionChatDeleteUser) {
             if (spanIndex > 0 && action.user_id != 0) {
                 return action.user_id;
             }
@@ -91,7 +91,7 @@ public final class PengramServiceProfileOpener {
             }
             return action.user_id;
         }
-        if (action instanceof TLRPC.TL_messageActionChatAddUser) {
+        if (action instanceof TLGen_MessageAction_messageActionChatAddUser) {
             long targetUid = action.user_id;
             if (targetUid == 0 && action.users != null && !action.users.isEmpty()) {
                 int idx = Math.max(0, Math.min(action.users.size() - 1, spanIndex > 0 ? spanIndex - 1 : 0));
@@ -117,8 +117,8 @@ public final class PengramServiceProfileOpener {
             return 0;
         }
         final TLRPC.Message msg = messageObject.messageOwner;
-        final TLRPC.MessageAction action = msg.action;
-        long fromUid = msg.from_id instanceof TLRPC.TL_peerUser ? msg.from_id.user_id : 0;
+        final TLGen_MessageAction action = msg.action;
+        long fromUid = msg.from_id instanceof TLGen_Peer_peerUser ? msg.from_id.user_id : 0;
         if (fromUid == 0 && messageObject.currentEvent != null && messageObject.currentEvent.user_id > 0) {
             fromUid = messageObject.currentEvent.user_id;
         }
@@ -165,19 +165,19 @@ public final class PengramServiceProfileOpener {
             return single;
         }
         final TLRPC.Message msg = messageObject.messageOwner;
-        final TLRPC.MessageAction action = msg.action;
+        final TLGen_MessageAction action = msg.action;
         final long selfUid = UserConfig.getInstance(messageObject.currentAccount).getClientUserId();
-        long fromUid = msg.from_id instanceof TLRPC.TL_peerUser ? msg.from_id.user_id : 0;
+        long fromUid = msg.from_id instanceof TLGen_Peer_peerUser ? msg.from_id.user_id : 0;
         if (fromUid == 0 && messageObject.currentEvent != null && messageObject.currentEvent.user_id > 0) {
             fromUid = messageObject.currentEvent.user_id;
         }
-        if (action instanceof TLRPC.TL_messageActionChatDeleteUser) {
+        if (action instanceof TLGen_MessageAction_messageActionChatDeleteUser) {
             if (action.user_id == selfUid && fromUid > 0) {
                 return fromUid;
             }
             return action.user_id > 0 ? action.user_id : fromUid;
         }
-        if (action instanceof TLRPC.TL_messageActionChatAddUser) {
+        if (action instanceof TLGen_MessageAction_messageActionChatAddUser) {
             long target = action.user_id;
             if (target == 0 && action.users != null && !action.users.isEmpty()) {
                 target = action.users.get(0);
@@ -193,7 +193,7 @@ public final class PengramServiceProfileOpener {
     private static final long REMOTE_TIMEOUT_MS = 8000L;
 
     /**
-     * Гарантирует наличие {@link TLRPC.User} в {@link MessagesController} перед вызовом {@code openAction}.
+     * Гарантирует наличие {@link User} в {@link MessagesController} перед вызовом {@code openAction}.
      */
     public static void ensureUserAndOpen(int currentAccount, long uid, MessageObject serviceMessage, Runnable openAction) {
         if (openAction == null) {
@@ -229,12 +229,12 @@ public final class PengramServiceProfileOpener {
 
         final MessagesStorage storage = MessagesStorage.getInstance(currentAccount);
         storage.getStorageQueue().postRunnable(() -> {
-            TLRPC.User dbUser = null;
+            TLGen_User dbUser = null;
             try {
                 dbUser = storage.getUser(uid);
             } catch (Throwable ignore) {
             }
-            final TLRPC.User foundLocal = dbUser;
+            final TLGen_User foundLocal = dbUser;
             AndroidUtilities.runOnUIThread(() -> {
                 if (actionRef.get() == null) {
                     return;
@@ -268,14 +268,14 @@ public final class PengramServiceProfileOpener {
         final int msgId = serviceMessage != null ? serviceMessage.getId() : 0;
 
         if (dialogId != 0 && msgId > 0) {
-            final TLRPC.InputPeer peer = controller.getInputPeer(dialogId);
-            if (peer != null && !(peer instanceof TLRPC.TL_inputPeerEmpty)) {
-                final TLRPC.TL_inputUserFromMessage inputUser = new TLRPC.TL_inputUserFromMessage();
+            final TLGen_InputPeer peer = controller.getInputPeer(dialogId);
+            if (peer != null && !(peer instanceof TLGen_InputPeer_inputPeerEmpty)) {
+                final TLGen_InputUser_inputUserFromMessage inputUser = new TLGen_InputUser_inputUserFromMessage();
                 inputUser.peer = peer;
                 inputUser.msg_id = msgId;
                 inputUser.user_id = uid;
 
-                final TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
+                final TLMethod_users_getUsers req = new TLMethod_users_getUsers();
                 req.id.add(inputUser);
 
                 final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -285,11 +285,11 @@ public final class PengramServiceProfileOpener {
                     }
                     if (response instanceof Vector) {
                         final Vector vector = (Vector) response;
-                        final ArrayList<TLRPC.User> fetched = new ArrayList<>(vector.objects.size());
+                        final ArrayList<TLGen_User> fetched = new ArrayList<>(vector.objects.size());
                         for (int i = 0; i < vector.objects.size(); i++) {
                             Object o = vector.objects.get(i);
-                            if (o instanceof TLRPC.User && !(o instanceof TLRPC.TL_userEmpty)) {
-                                fetched.add((TLRPC.User) o);
+                            if (o instanceof TLGen_User && !(o instanceof TLGen_User_userEmpty)) {
+                                fetched.add((TLGen_User) o);
                             }
                         }
                         if (!fetched.isEmpty()) {
@@ -327,16 +327,16 @@ public final class PengramServiceProfileOpener {
         final MessagesController controller = MessagesController.getInstance(currentAccount);
         if (dialogId < 0) {
             final long chatId = -dialogId;
-            final TLRPC.Chat chat = controller.getChat(chatId);
+            final TLGen_Chat chat = controller.getChat(chatId);
             if (chat != null && !ChatObject.isChannel(chat)) {
-                final TLRPC.TL_messages_getFullChat req = new TLRPC.TL_messages_getFullChat();
+                final TLMethod_messages_getFullChat req = new TLMethod_messages_getFullChat();
                 req.chat_id = chatId;
                 final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     activeReqId.set(0);
                     AndroidUtilities.cancelRunOnUIThread(timeoutWatchdog);
                     IN_FLIGHT.remove(flightKey);
-                    if (response instanceof TLRPC.TL_messages_chatFull) {
-                        final TLRPC.TL_messages_chatFull res = (TLRPC.TL_messages_chatFull) response;
+                    if (response instanceof TLGen_messages_ChatFull_chatFull) {
+                        final TLGen_messages_ChatFull_chatFull res = (TLGen_messages_ChatFull_chatFull) response;
                         controller.putUsers(res.users, false);
                         controller.putChats(res.chats, false);
                         MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);

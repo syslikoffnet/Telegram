@@ -35,7 +35,7 @@ public class PengramDeleteEffectView extends View {
     private final Random random = new Random();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Rect src = new Rect();
+    private final TLGen_Rect src = new TLGen_Rect();
     private final RectF dst = new RectF();
     /** огонь: путь и градиент готовятся один раз, в кадре ничего не создаётся */
     private final android.graphics.Path firePath = new android.graphics.Path();

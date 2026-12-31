@@ -749,7 +749,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     @Override
-    protected void onDialogDismiss(Dialog dialog) {
+    protected void onDialogDismiss(TLGen_Dialog dialog) {
         DownloadController.getInstance(currentAccount).checkAutodownloadSettings();
     }
 

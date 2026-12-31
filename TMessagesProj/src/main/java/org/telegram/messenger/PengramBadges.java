@@ -775,20 +775,20 @@ public final class PengramBadges {
             PengramConfig.setStringValue(STORAGE_CHANNEL_ID, String.valueOf(channelId));
         }
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.Chat chat = controller.getChat(channelId);
-        final TLRPC.InputPeer peer = chat != null ? controller.getInputPeer(-channelId) : null;
+        final TLGen_Chat chat = controller.getChat(channelId);
+        final TLGen_InputPeer peer = chat != null ? controller.getInputPeer(-channelId) : null;
         if (peer == null) {
             PengramConfig.setStringValue(STORAGE_CHANNEL_ID, "0");
             return false;
         }
-        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+        final TLMethod_messages_getHistory req = new TLMethod_messages_getHistory();
         req.peer = peer;
         req.limit = 24;
         final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
-        if (!(response instanceof TLRPC.messages_Messages)) {
+        if (!(response instanceof TLGen_messages_Messages)) {
             return false;
         }
-        final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+        final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
         if (res.messages.isEmpty()) {
             return false;
         }
@@ -896,13 +896,13 @@ public final class PengramBadges {
     }
 
     private static long resolveChannelId(int account, String username) throws Exception {
-        final TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        final TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = username;
         final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
-        if (!(response instanceof TLRPC.TL_contacts_resolvedPeer)) {
+        if (!(response instanceof TLGen_contacts_ResolvedPeer)) {
             return 0;
         }
-        final TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
+        final TLGen_contacts_ResolvedPeer res = (TLGen_contacts_ResolvedPeer) response;
         MessagesController.getInstance(account).putChats(res.chats, false);
         final long peerId = MessageObject.getPeerId(res.peer);
         return peerId < 0 ? -peerId : peerId;
@@ -1229,7 +1229,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final Rect bounds = getBounds();
+            final TLGen_Rect bounds = getBounds();
             final int w = bounds.width();
             final int h = bounds.height();
             if (w <= 0 || h <= 0) {
@@ -1404,7 +1404,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final Rect bounds = getBounds();
+            final TLGen_Rect bounds = getBounds();
             final int w = bounds.width();
             final int h = bounds.height();
             if (w <= 0 || h <= 0) {
@@ -1515,7 +1515,7 @@ public final class PengramBadges {
 
         @Override
         public void draw(Canvas canvas) {
-            final Rect bounds = getBounds();
+            final TLGen_Rect bounds = getBounds();
             final int totalW = getIntrinsicWidth();
             final int totalH = getIntrinsicHeight();
             if (totalW <= 0 || totalH <= 0) {

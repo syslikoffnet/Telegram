@@ -140,18 +140,18 @@ public class PengramChatExportService extends Service implements PengramChatExpo
         if (dialogId == 0) return false;
         MessagesController messagesController = MessagesController.getInstance(account);
         if (messagesController.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId)) != null) return false;
-        TLRPC.Chat chat = dialogId < 0 ? messagesController.getChat(-dialogId) : null;
+        TLGen_Chat chat = dialogId < 0 ? messagesController.getChat(-dialogId) : null;
         if (chat != null && chat.migrated_to != null) {
-            TLRPC.Chat migrated = messagesController.getChat(chat.migrated_to.channel_id);
+            TLGen_Chat migrated = messagesController.getChat(chat.migrated_to.channel_id);
             if (migrated != null) chat = migrated;
         }
         if (chat != null && chat.noforwards) return false;
         if (mergeDialogId < 0 && mergeDialogId != dialogId) {
-            TLRPC.Chat migratedHistory = messagesController.getChat(-mergeDialogId);
+            TLGen_Chat migratedHistory = messagesController.getChat(-mergeDialogId);
             if (migratedHistory != null && migratedHistory.noforwards) return false;
         }
         if (dialogId > 0) {
-            TLRPC.UserFull full = messagesController.getUserFull(dialogId);
+            TLGen_UserFull full = messagesController.getUserFull(dialogId);
             if (full != null && (full.noforwards_peer_enabled || full.noforwards_my_enabled)) return false;
         }
         return true;

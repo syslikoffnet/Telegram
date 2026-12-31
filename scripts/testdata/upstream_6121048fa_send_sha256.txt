@@ -1,0 +1,6 @@
+# sha256 от апстрим-мастера 6121048fa (13.5.0) для send-файлов без Pengram-дельты.
+# Паритет с мастером проверяем хэшем, а не git diff: коммит апстрима не является
+# предком форка, и в CI его объекта нет. Формат: <sha256>  <path>
+92a19443073a8acea2d7cb880af0cd8c241225a7ade48a7b0e5433bd4a53d542  TMessagesProj/src/main/java/org/telegram/ui/TextMessageEnterTransition.java
+0a0d8b9834855ce106b76ad360757bba5ac0bfd0cc3a92dad4f6b2cf117f9e25  TMessagesProj/src/main/java/org/telegram/ui/MessageEnterTransitionContainer.java
+91e73f56e5bc40371fe0e8f589d0aec8dfa75be78f95bb6313fbccfecd4e80f5  TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java

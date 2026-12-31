@@ -461,7 +461,7 @@ public final class PengramAIAutoReply implements NotificationCenter.Notification
                 && (message.messageOwner.reply_to == null || message.replyMessageObject != null)) return true;
         if (TextUtils.isEmpty(message.messageOwner.message)) return false;
         final long myId = UserConfig.getInstance(account).getClientUserId();
-        final TLRPC.User me = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User me = UserConfig.getInstance(account).getCurrentUser();
         if (me == null) return false;
         final java.util.regex.Matcher names = Pattern.compile("(?i)(?<![a-z0-9_])@([a-z0-9_]{5,32})(?![a-z0-9_])")
                 .matcher(message.messageOwner.message);
@@ -473,7 +473,7 @@ public final class PengramAIAutoReply implements NotificationCenter.Notification
             if (entity instanceof TLRPC.TL_messageEntityMentionName
                     && ((TLRPC.TL_messageEntityMentionName) entity).user_id == myId) return true;
             if (entity instanceof TLRPC.TL_inputMessageEntityMentionName
-                    && ((TLRPC.TL_inputMessageEntityMentionName) entity).user_id instanceof TLRPC.TL_inputUserSelf) return true;
+                    && ((TLRPC.TL_inputMessageEntityMentionName) entity).user_id instanceof TLGen_InputUser_inputUserSelf) return true;
             if (entity instanceof TLRPC.TL_messageEntityTextUrl) {
                 final String url = entity.url == null ? "" : entity.url;
                 if (url.equalsIgnoreCase("tg://user?id=" + myId)
@@ -608,13 +608,13 @@ public final class PengramAIAutoReply implements NotificationCenter.Notification
         if (did < 0 && !directedAtMe(message)) return;
         final MessagesController controller = MessagesController.getInstance(account);
         if (controller.isPeerNoForwards(did) || controller.getSendPaidMessagesStars(did) > 0) return;
-        final TLRPC.Chat chat = did < 0 ? controller.getChat(-did) : null;
+        final TLGen_Chat chat = did < 0 ? controller.getChat(-did) : null;
         if (did < 0 && (chat == null || ChatObject.isChannelAndNotMegaGroup(chat)
                 || !ChatObject.canSendPlain(chat))) return;
-        final TLRPC.User user = did > 0 ? controller.getUser(did) : null;
+        final TLGen_User user = did > 0 ? controller.getUser(did) : null;
         if (did > 0 && (user == null || user.bot)) return;
         final long senderId = message.getSenderId();
-        final TLRPC.User sender = senderId > 0 ? controller.getUser(senderId) : null;
+        final TLGen_User sender = senderId > 0 ? controller.getUser(senderId) : null;
         if (sender != null && sender.bot) return;
         // Ignore backlog after reconnect. The client is not an always-on bot.
         if (Math.abs(System.currentTimeMillis() / 1000 - message.messageOwner.date) > 180) return;
@@ -713,7 +713,7 @@ public final class PengramAIAutoReply implements NotificationCenter.Notification
                 final MessagesController controller = MessagesController.getInstance(account);
                 if (controller.getSendPaidMessagesStars(task.dialogId) > 0 || controller.isPeerNoForwards(task.dialogId)) return;
                 if (task.dialogId < 0) {
-                    final TLRPC.Chat chat = controller.getChat(-task.dialogId);
+                    final TLGen_Chat chat = controller.getChat(-task.dialogId);
                     if (chat == null || !ChatObject.canSendPlain(chat) || ChatObject.isChannelAndNotMegaGroup(chat)) return;
                 }
                 // Persist BEFORE sending: a synchronous notification or retry must

@@ -65,7 +65,7 @@ assert "clearPendingEdit(account, dialogId, messageId);\n                    ret
 copy_lookup = favorites.split("private static void findSavedCopies", 1)[1].split("private static boolean isSameTrack", 1)[0]
 assert "request.q = query;" in copy_lookup
 assert '"", true, 0, new ArrayList<>()' in copy_lookup
-assert "request.filter = new TLRPC.TL_inputMessagesFilterMusic();" in copy_lookup
+assert "request.filter = new TLGen_MessagesFilter_inputMessagesFilterMusic();" in copy_lookup
 assert "request.limit = 100;" in copy_lookup
 assert "!message.out" in copy_lookup
 assert "findSavedCopiesPage(account, track, targetDialogId, peer, excludeOriginalMessage" in copy_lookup

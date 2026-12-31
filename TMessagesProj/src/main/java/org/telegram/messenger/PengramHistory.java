@@ -1661,7 +1661,7 @@ public class PengramHistory extends SQLiteOpenHelper {
     private static boolean isBotDialog(int account, long dialogId) {
         if (dialogId <= 0) return false;
         try {
-            final TLRPC.User user = MessagesController.getInstance(account).getUser(dialogId);
+            final TLGen_User user = MessagesController.getInstance(account).getUser(dialogId);
             return user != null && user.bot;
         } catch (Throwable ignore) {
             return false;
@@ -2413,10 +2413,10 @@ public class PengramHistory extends SQLiteOpenHelper {
         try {
             final MessagesController mc = MessagesController.getInstance(account);
             if (peerId > 0) {
-                final TLRPC.User u = mc.getUser(peerId);
+                final TLGen_User u = mc.getUser(peerId);
                 return u != null ? UserObject.getUserName(u) : null;
             } else {
-                final TLRPC.Chat chat = mc.getChat(-peerId);
+                final TLGen_Chat chat = mc.getChat(-peerId);
                 return chat != null ? chat.title : null;
             }
         } catch (Throwable ignore) {
@@ -3993,10 +3993,10 @@ public class PengramHistory extends SQLiteOpenHelper {
         String chatName;
         try {
             if (dialogId > 0) {
-                TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
+                TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
                 chatName = user != null ? UserObject.getUserName(user) : String.valueOf(dialogId);
             } else {
-                TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
+                TLGen_Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
                 chatName = chat != null ? chat.title : String.valueOf(dialogId);
             }
         } catch (Throwable e) {

@@ -302,7 +302,7 @@ public class PengramHistoryActivity extends UniversalFragment {
         private String peerName(long peerId) {
             try {
                 if (peerId > 0) {
-                    TLRPC.User user = getMessagesController().getUser(peerId);
+                    TLGen_User user = getMessagesController().getUser(peerId);
                     if (user != null) {
                         return org.telegram.messenger.UserObject.getUserName(user);
                     }
@@ -310,7 +310,7 @@ public class PengramHistoryActivity extends UniversalFragment {
                         if (listView != null && listView.adapter != null) listView.adapter.update(false);
                     });
                 } else if (peerId < 0) {
-                    TLRPC.Chat chat = getMessagesController().getChat(-peerId);
+                    TLGen_Chat chat = getMessagesController().getChat(-peerId);
                     if (chat != null) {
                         return chat.title;
                     }

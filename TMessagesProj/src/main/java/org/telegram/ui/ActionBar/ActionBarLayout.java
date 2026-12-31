@@ -77,6 +77,7 @@ import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.BackButtonMenu;
 import org.telegram.ui.EmptyBaseFragment;
 import org.telegram.ui.MainTabsActivity;
+import org.telegram.ui.SecurityCodeChatHiddenActivity;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.AttachSheetDialog;
@@ -115,7 +116,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     public class LayoutContainer extends FrameLayout {
 
-        private Rect rect = new Rect();
+        private TLGen_Rect rect = new TLGen_Rect();
         private boolean isKeyboardVisible;
 
         private int fragmentPanTranslationOffset;
@@ -735,13 +736,24 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private void applyAnimatedThemeKeys(float value) {
         for (int i = 0; i < animatedThemeKeysCount; ++i) {
-            final int color = ColorUtils.blendARGB(animatedThemeKeysStart[i], animatedThemeKeysEnd[i], value);
+            final int color = blendThemeColor(animatedThemeKeysStart[i], animatedThemeKeysEnd[i], value);
             if (animatedThemeKeysProvider != null) {
                 animatedThemeKeysProvider.setAnimatedColor(animatedThemeKeys[i], color);
             } else {
                 Theme.setAnimatedColor(animatedThemeKeys[i], color);
             }
         }
+    }
+
+    // premultiplied: a translucent black must not darken on its way to an opaque light color
+    private static int blendThemeColor(int from, int to, float value) {
+        final int fromAlpha = Color.alpha(from), toAlpha = Color.alpha(to);
+        final float alpha = fromAlpha + (toAlpha - fromAlpha) * value;
+        if (fromAlpha == toAlpha || alpha <= 0) {
+            return ColorUtils.blendARGB(from, to, value);
+        }
+        final float w = toAlpha * value / alpha;
+        return ColorUtils.setAlphaComponent(ColorUtils.blendARGB(from, to, Utilities.clamp(w, 1f, 0f)), Utilities.clamp(Math.round(alpha), 255, 0));
     }
 
     private void clearAnimatedThemeKeys() {
@@ -785,7 +797,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private List<BaseFragment> fragmentsStack;
     private List<BackButtonMenu.PulledDialog> pulledDialogs;
-    private Rect rect = new Rect();
+    private TLGen_Rect rect = new TLGen_Rect();
     private boolean delayedAnimationResumed;
     private Runnable onFragmentStackChangedListener;
 
@@ -1366,7 +1378,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 final View child = v.getChildAt(0);
                 if (child != null) {
                     final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
-                    final Rect rect = new Rect();
+                    final TLGen_Rect rect = new TLGen_Rect();
                     child.getLocalVisibleRect(rect);
                     rect.offset(lp.leftMargin, lp.topMargin);
                     rect.top += AndroidUtilities.statusBarHeight - 1;
@@ -2073,6 +2085,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     public boolean presentFragment(NavigationParams params) {
+        params.fragment = SecurityCodeChatHiddenActivity.redirect(params.fragment);
         BaseFragment fragment = params.fragment;
         boolean removeLast = params.removeLast;
         boolean forceWithoutAnimation = params.noAnimation;
@@ -2088,7 +2101,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         final boolean drawNavigationBar = fragment.drawEdgeNavigationBar();
 
         BaseFragment lastFragment = getLastFragment();
-        Dialog dialog = lastFragment != null ? lastFragment.getVisibleDialog() : null;
+        TLGen_Dialog dialog = lastFragment != null ? lastFragment.getVisibleDialog() : null;
         if (dialog == null && LaunchActivity.instance != null && LaunchActivity.instance.getVisibleDialog() != null) {
             dialog = LaunchActivity.instance.getVisibleDialog();
         }
@@ -2437,7 +2450,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         return true;
     }
 
-    private boolean shouldOpenFragmentOverlay(Dialog visibleDialog) {
+    private boolean shouldOpenFragmentOverlay(TLGen_Dialog visibleDialog) {
         return (visibleDialog != null && visibleDialog.isShowing()) && (visibleDialog instanceof ChatAttachAlert || visibleDialog instanceof BotWebViewSheet);
     }
 
@@ -2461,6 +2474,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     public boolean addFragmentToStack(BaseFragment fragment, int position) {
+        fragment = SecurityCodeChatHiddenActivity.redirect(fragment);
         if (delegate != null && !delegate.needAddFragmentToStack(fragment, this) || !fragment.onFragmentCreate()) {
             return false;
         }
@@ -2995,23 +3009,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             ArrayList<ThemeDescription> descriptions = themeAnimatorDescriptions.get(j);
             int[] startColors = animateStartColors.get(j);
             int[] endColors = animateEndColors.get(j);
-            int rE, gE, bE, aE, rS, gS, bS, aS, a, r, g, b;
             for (int i = 0, N2 = descriptions.size(); i < N2; i++) {
-                rE = Color.red(endColors[i]);
-                gE = Color.green(endColors[i]);
-                bE = Color.blue(endColors[i]);
-                aE = Color.alpha(endColors[i]);
-
-                rS = Color.red(startColors[i]);
-                gS = Color.green(startColors[i]);
-                bS = Color.blue(startColors[i]);
-                aS = Color.alpha(startColors[i]);
-
-                a = Math.min(255, (int) (aS + (aE - aS) * value));
-                r = Math.min(255, (int) (rS + (rE - rS) * value));
-                g = Math.min(255, (int) (gS + (gE - gS) * value));
-                b = Math.min(255, (int) (bS + (bE - bS) * value));
-                int color = Color.argb(a, r, g, b);
+                final int color = blendThemeColor(startColors[i], endColors[i], value);
                 ThemeDescription description = descriptions.get(i);
                 description.setAnimatedColor(color);
                 description.setColor(color, false, false);

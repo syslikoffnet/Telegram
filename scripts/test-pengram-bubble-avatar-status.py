@@ -88,16 +88,16 @@ def check_service_join_leave_profile():
     assert 'KEY_SERVICE_JOIN_LEAVE_PROFILE = "serviceJoinLeaveProfile"' in cfg
     assert "getBool(KEY_SERVICE_JOIN_LEAVE_PROFILE, true)" in cfg, "Join/leave profile open must default to TRUE"
     for action_cls in (
-        "TL_messageActionChatAddUser",
-        "TL_messageActionChatJoinedByLink",
-        "TL_messageActionChatJoinedByRequest",
-        "TL_messageActionChatDeleteUser",
+        "TLGen_MessageAction_messageActionChatAddUser",
+        "TLGen_MessageAction_messageActionChatJoinedByLink",
+        "TLGen_MessageAction_messageActionChatJoinedByRequest",
+        "TLGen_MessageAction_messageActionChatDeleteUser",
     ):
         assert action_cls in opener, f"Missing action support: {action_cls}"
     assert "storage.getStorageQueue().postRunnable" in opener
     assert "storage.getUser(uid)" in opener
     assert "Sync(" not in opener, "Never block UI thread with *Sync storage queries"
-    assert "TL_inputUserFromMessage" in opener and "TL_users_getUsers" in opener
+    assert "TLGen_InputUser_inputUserFromMessage" in opener and "TLMethod_users_getUsers" in opener
     assert "PengramServiceProfileOpener.ensureUserAndOpen" in action_cell
     assert "resolveJoinLeaveTapUid" in action_cell
     assert "PengramServiceProfileOpener.ensureUserAndOpen" in chat_act

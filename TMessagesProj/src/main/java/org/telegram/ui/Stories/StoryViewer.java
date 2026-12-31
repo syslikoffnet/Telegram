@@ -73,6 +73,7 @@ import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.video.VideoPlayerHolderBase;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -169,7 +170,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     private float hideEnterViewProgress;
     public final TransitionViewHolder transitionViewHolder = new TransitionViewHolder();
     public PlaceProvider placeProvider;
-    Dialog currentDialog;
+    TLGen_Dialog currentDialog;
     BaseFragment.AttachedSheet currentSheet;
     private boolean allowTouchesByViewpager = false;
     boolean openedFromLightNavigationBar;
@@ -199,7 +200,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     boolean isSingleStory;
     StoriesController.StoriesList storiesList;
     public int dayStoryId;
-    TL_stories.PeerStories overrideUserStories;
+    TLGen_PeerStories overrideUserStories;
     boolean reversed;
 
     boolean singleStoryDeleted;
@@ -345,7 +346,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         open(context, null, peerIds, 0, storiesList, null, placeProvider, false);
     }
 
-    public void open(Context context, TL_stories.PeerStories userStories, PlaceProvider placeProvider) {
+    public void open(Context context, TLGen_PeerStories userStories, PlaceProvider placeProvider) {
         if (userStories == null || userStories.stories == null || userStories.stories.isEmpty()) {
             doOnAnimationReadyRunnables.clear();
             return;
@@ -365,7 +366,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     @SuppressLint("WrongConstant")
-    public void open(Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+    public void open(Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TLGen_PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
         open(UserConfig.selectedAccount, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
     }
     /* Pengram: «Предлагать призрака для сторис» */
@@ -409,7 +410,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         return true;
     }
 
-    public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+    public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TLGen_PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
         if (pengramWarnAboutStories(context, () -> open(account, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed))) {
             return;
         }
@@ -1386,7 +1387,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                 }
 
                 @Override
-                public void showDialog(Dialog dialog) {
+                public void showDialog(TLGen_Dialog dialog) {
                     StoryViewer.this.showDialog(dialog);
                 }
 
@@ -1426,9 +1427,9 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                 }
 
                 @Override
-                public void requestPlayer(TL_stories.StoryItem storyItem, long dialogId, int storyId, boolean rtmp_stream, TLRPC.InputGroupCall call, PeerStoriesView.VideoPlayerSharedScope scope) {
+                public void requestPlayer(TL_stories.StoryItem storyItem, long dialogId, int storyId, boolean rtmp_stream, TLGen_InputGroupCall call, PeerStoriesView.VideoPlayerSharedScope scope) {
                     switchToLive(true, true);
-//                    call = new TLRPC.TL_inputGroupCall();
+//                    call = new TLGen_InputGroupCall_inputGroupCall();
 //                    call.access_hash = -1333869356067995675L;
 //                    call.id = -226646545204766746L;
                     if (livePlayer == null || livePlayer.dialogId != dialogId || !livePlayer.equals(call)) {
@@ -1942,7 +1943,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     @Override
-    public boolean showDialog(Dialog dialog) {
+    public boolean showDialog(TLGen_Dialog dialog) {
         try {
             currentDialog = dialog;
             dialog.setOnDismissListener(dialog1 -> {
@@ -3011,11 +3012,11 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                     return;
                 }
                 StoriesController storiesController = MessagesController.getInstance(currentAccount).getStoriesController();
-                ArrayList<TL_stories.PeerStories> allStories = storiesListPlaceProvider.hiddedStories ? storiesController.getHiddenList() : storiesController.getDialogListStories();
+                ArrayList<TLGen_PeerStories> allStories = storiesListPlaceProvider.hiddedStories ? storiesController.getHiddenList() : storiesController.getDialogListStories();
                 boolean changed = false;
                 ArrayList<Long> dialogs = storiesViewPager.getDialogIds();
                 for (int i = 0; i < allStories.size(); i++) {
-                    TL_stories.PeerStories userStories = allStories.get(i);
+                    TLGen_PeerStories userStories = allStories.get(i);
                     long dialogId = DialogObject.getPeerDialogId(userStories.peer);
                     if (storiesListPlaceProvider.onlyUnreadStories && !storiesController.hasUnreadStories(dialogId)) {
                         continue;

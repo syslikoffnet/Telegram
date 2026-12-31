@@ -2385,12 +2385,12 @@ public class PengramConfig {
             case TITLE_MODE_CHATS:
                 try { return ApplicationLoader.applicationContext.getString(R.string.PengramTitleChats); } catch (Throwable ignore) { return "Chats"; }
             case TITLE_MODE_NAME: {
-                final org.telegram.tgnet.TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+                final org.telegram.tlgen.TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
                 final String name = user == null ? null : ContactsController.formatName(user.first_name, user.last_name);
                 return android.text.TextUtils.isEmpty(name) ? "Pengram" : name;
             }
             case TITLE_MODE_USERNAME: {
-                final org.telegram.tgnet.TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+                final org.telegram.tlgen.TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
                 final String username = user == null ? null : UserObject.getPublicUsername(user);
                 return android.text.TextUtils.isEmpty(username) ? "Pengram" : "@" + username;
             }

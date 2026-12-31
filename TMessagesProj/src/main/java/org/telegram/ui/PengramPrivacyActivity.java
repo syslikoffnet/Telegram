@@ -745,7 +745,7 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
         if (account < 0) {
             return getString(R.string.PengramSpyAllAccounts);
         }
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null) {
             return getString(R.string.PengramSpyAllAccounts);
         }
@@ -786,7 +786,7 @@ public class PengramPrivacyActivity extends PengramSectionActivity {
                 continue;
             }
             final int acc = account;
-            final TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
+            final TLGen_User user = UserConfig.getInstance(acc).getCurrentUser();
             if (user == null) {
                 continue;
             }

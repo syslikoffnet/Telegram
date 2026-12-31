@@ -88,7 +88,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
     public interface IslandDrawer {
-        void draw(Canvas canvas, Rect island);
+        void draw(Canvas canvas, TLGen_Rect island);
     }
 
     public IslandDrawer dictationDrawer; // [DICTATION]
@@ -284,7 +284,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private final Paint fallbackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Theme.ResourcesProvider fallbackResourcesProvider;
     private int inputBubbleAlpha = 255;
-    private final Rect tmpRect = new Rect();
+    private final TLGen_Rect tmpRect = new TLGen_Rect();
     private final RectF tmpRectF = new RectF();
 
     @Override

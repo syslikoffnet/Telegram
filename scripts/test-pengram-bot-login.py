@@ -26,7 +26,7 @@ order = [tl.index('stream.writeInt32(constructor);'),
          tl.index('stream.writeString(api_hash);'),
          tl.index('stream.writeString(bot_auth_token);')]
 assert order == sorted(order), 'serializeToStream field order changed'
-assert 'TLRPC.auth_Authorization.TLdeserialize(stream, constructor, exception)' in tl
+assert 'TLGen_auth_Authorization.TLdeserialize(stream, constructor, exception)' in tl
 # it must not be tucked into the generated TLRPC file, which is replaced wholesale
 assert 'class TL_auth_importBotAuthorization' not in (
     root / 'TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java').read_text()
@@ -53,8 +53,8 @@ assert 'request.bot_auth_token = token;' in flow
 assert 'request.flags = 0;' in flow
 # no account is authorized yet, so the request goes out without a login
 assert 'ConnectionsManager.RequestFlagWithoutLogin' in flow
-assert 'response instanceof TLRPC.TL_auth_authorization' in flow
-assert 'onAuthSuccess((TLRPC.TL_auth_authorization) response);' in flow
+assert 'response instanceof TLGen_auth_Authorization_authorization' in flow
+assert 'onAuthSuccess((TLGen_auth_Authorization_authorization) response);' in flow
 # a bot does not need the phone book
 assert 'syncContacts = false;' in flow
 # a token looks like 123456789:AA... and nothing else is accepted
@@ -89,7 +89,7 @@ assert 'postNotificationName(NotificationCenter.contactsDidLoad)' in load_server
 
 # the settings profile line shows @username instead of "+null"
 settings = (root / 'TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java').read_text()
-info = settings.split('public void setInfo(TLRPC.User user) {', 1)[1].split('versionView.setText(getVersionName());', 1)[0]
+info = settings.split('public void setInfo(TLGen_User user) {', 1)[1].split('versionView.setText(getVersionName());', 1)[0]
 assert 'final boolean bot = user != null && user.bot;' in info
 assert 'R.string.PengramBotAccount' in info
 assert 'if (username != null && !bot) {' in info

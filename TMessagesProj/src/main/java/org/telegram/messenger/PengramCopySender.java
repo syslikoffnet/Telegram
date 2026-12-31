@@ -237,11 +237,11 @@ public final class PengramCopySender {
     public static boolean isPeerRestricted(int account, long dialogId) {
         try {
             if (dialogId < 0) {
-                final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+                final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
                 return chat != null && chat.noforwards;
             }
             if (dialogId > 0) {
-                final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(dialogId);
+                final TLGen_UserFull full = MessagesController.getInstance(account).getUserFull(dialogId);
                 return full != null && (full.noforwards_my_enabled || full.noforwards_peer_enabled);
             }
         } catch (Throwable e) {
@@ -447,7 +447,7 @@ public final class PengramCopySender {
             }
             if (media instanceof TLRPC.TL_messageMediaContact) {
                 final TLRPC.TL_messageMediaContact contact = (TLRPC.TL_messageMediaContact) media;
-                final TLRPC.TL_user user = new TLRPC.TL_user();
+                final TLGen_User_user user = new TLGen_User_user();
                 user.id = contact.user_id;
                 user.phone = contact.phone_number;
                 user.first_name = contact.first_name;
@@ -1039,7 +1039,7 @@ public final class PengramCopySender {
                 from = message.getDialogId();   // в ЛС from_id может отсутствовать: автор — собеседник
             }
             if (from > 0) {
-                final TLRPC.User user = MessagesController.getInstance(account).getUser(from);
+                final TLGen_User user = MessagesController.getInstance(account).getUser(from);
                 if (user != null) {
                     final String name = ContactsController.formatName(user.first_name, user.last_name);
                     if (!TextUtils.isEmpty(name)) {
@@ -1051,7 +1051,7 @@ public final class PengramCopySender {
                     }
                 }
             } else if (from < 0) {
-                final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-from);
+                final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-from);
                 if (chat != null && !TextUtils.isEmpty(chat.title)) {
                     return chat.title;
                 }

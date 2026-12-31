@@ -138,28 +138,28 @@ public final class PengramPeerId {
         return abs >= 100;
     }
 
-    /** Пир уже лежит в памяти? Возвращает TLRPC.User или TLRPC.Chat, иначе null. */
+    /** Пир уже лежит в памяти? Возвращает User или Chat, иначе null. */
     public static TLObject cached(int account, long dialogId) {
         if (dialogId == 0) {
             return null;
         }
         final MessagesController controller = MessagesController.getInstance(account);
         if (dialogId > 0) {
-            final TLRPC.User user = controller.getUser(dialogId);
-            return user == null || user instanceof TLRPC.TL_userEmpty ? null : user;
+            final TLGen_User user = controller.getUser(dialogId);
+            return user == null || user instanceof TLGen_User_userEmpty ? null : user;
         }
         return controller.getChat(-dialogId);
     }
 
     private static boolean hasUsablePeerReference(TLObject peer, int account) {
-        if (peer instanceof TLRPC.User) {
-            final TLRPC.User user = (TLRPC.User) peer;
+        if (peer instanceof TLGen_User) {
+            final TLGen_User user = (TLGen_User) peer;
             return user.id == UserConfig.getInstance(account).getClientUserId()
                     || user.access_hash != 0
                     || user.fromMessageDialogId != 0 && user.fromMessageId != 0;
         }
-        if (peer instanceof TLRPC.Chat) {
-            final TLRPC.Chat chat = (TLRPC.Chat) peer;
+        if (peer instanceof TLGen_Chat) {
+            final TLGen_Chat chat = (TLGen_Chat) peer;
             return !ChatObject.isChannel(chat) || chat.access_hash != 0
                     || chat.fromMessageDialogId != 0 && chat.fromMessageId != 0;
         }
@@ -224,22 +224,22 @@ public final class PengramPeerId {
             TLObject storedPeer = null;
             try {
                 if (dialogId > 0) {
-                    final TLRPC.User user = MessagesStorage.getInstance(account).getUser(dialogId);
-                    if (user != null && !(user instanceof TLRPC.TL_userEmpty)) storedPeer = user;
+                    final TLGen_User user = MessagesStorage.getInstance(account).getUser(dialogId);
+                    if (user != null && !(user instanceof TLGen_User_userEmpty)) storedPeer = user;
                 } else {
-                    final TLRPC.Chat chat = MessagesStorage.getInstance(account).getChat(-dialogId);
-                    if (chat != null && !(chat instanceof TLRPC.TL_chatEmpty)) storedPeer = chat;
+                    final TLGen_Chat chat = MessagesStorage.getInstance(account).getChat(-dialogId);
+                    if (chat != null && !(chat instanceof TLGen_Chat_chatEmpty)) storedPeer = chat;
                 }
             } catch (Throwable error) {
                 FileLog.e(error);
             }
             final TLObject peerFromStorage = storedPeer;
             AndroidUtilities.runOnUIThread(() -> {
-                if (peerFromStorage instanceof TLRPC.User) {
-                    MessagesController.getInstance(account).putUser((TLRPC.User) peerFromStorage, true);
+                if (peerFromStorage instanceof TLGen_User) {
+                    MessagesController.getInstance(account).putUser((TLGen_User) peerFromStorage, true);
                     finish.run(peerFromStorage);
-                } else if (peerFromStorage instanceof TLRPC.Chat) {
-                    MessagesController.getInstance(account).putChat((TLRPC.Chat) peerFromStorage, true);
+                } else if (peerFromStorage instanceof TLGen_Chat) {
+                    MessagesController.getInstance(account).putChat((TLGen_Chat) peerFromStorage, true);
                     finish.run(peerFromStorage);
                 } else if (cachedPeer != null && !hasUsablePeerReference(cachedPeer, account)) {
                     // Сущность известна локально, но серверный access_hash получить неоткуда.
@@ -255,23 +255,23 @@ public final class PengramPeerId {
     }
 
     private static void requestUser(int account, long userId, Utilities.Callback<TLObject> done) {
-        final TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
-        TLRPC.InputUser inputUser = MessagesController.getInstance(account).getInputUser(userId);
-        if (inputUser == null || inputUser instanceof TLRPC.TL_inputUserEmpty) {
+        final TLMethod_users_getUsers req = new TLMethod_users_getUsers();
+        TLGen_InputUser inputUser = MessagesController.getInstance(account).getInputUser(userId);
+        if (inputUser == null || inputUser instanceof TLGen_InputUser_inputUserEmpty) {
             // хэша доступа нет — пробуем «голый» ID: для ботов и общих чатов сервер его принимает
-            final TLRPC.TL_inputUser bare = new TLRPC.TL_inputUser();
+            final TLGen_InputUser_inputUser bare = new TLGen_InputUser_inputUser();
             bare.user_id = userId;
             bare.access_hash = 0;
             inputUser = bare;
         }
         req.id.add(inputUser);
         ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
-            TLRPC.User found = null;
+            TLGen_User found = null;
             if (res instanceof Vector) {
                 final ArrayList<Object> objects = ((Vector) res).objects;
                 for (int a = 0; a < objects.size(); ++a) {
-                    if (objects.get(a) instanceof TLRPC.User && !(objects.get(a) instanceof TLRPC.TL_userEmpty)) {
-                        found = (TLRPC.User) objects.get(a);
+                    if (objects.get(a) instanceof TLGen_User && !(objects.get(a) instanceof TLGen_User_userEmpty)) {
+                        found = (TLGen_User) objects.get(a);
                         break;
                     }
                 }
@@ -280,9 +280,9 @@ public final class PengramPeerId {
                 done.run(null);
                 return;
             }
-            final ArrayList<TLRPC.User> users = new ArrayList<>();
+            final ArrayList<TLGen_User> users = new ArrayList<>();
             users.add(found);
-            final TLRPC.User result = found;
+            final TLGen_User result = found;
             AndroidUtilities.runOnUIThread(() -> {
                 MessagesController.getInstance(account).putUsers(users, false);
                 MessagesStorage.getInstance(account).putUsersAndChats(users, null, true, true);
@@ -292,22 +292,22 @@ public final class PengramPeerId {
     }
 
     private static void requestChat(int account, long chatId, Utilities.Callback<TLObject> done) {
-        final TLRPC.TL_channels_getChannels req = new TLRPC.TL_channels_getChannels();
-        final TLRPC.TL_inputChannel inputChannel = new TLRPC.TL_inputChannel();
+        final TLMethod_channels_getChannels req = new TLMethod_channels_getChannels();
+        final TLGen_InputChannel_inputChannel inputChannel = new TLGen_InputChannel_inputChannel();
         inputChannel.channel_id = chatId;
         inputChannel.access_hash = 0;
         req.id.add(inputChannel);
         ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
-            if (res instanceof TLRPC.messages_Chats && !((TLRPC.messages_Chats) res).chats.isEmpty()) {
-                deliverChat(account, ((TLRPC.messages_Chats) res).chats, done);
+            if (res instanceof TLGen_messages_Chats && !((TLGen_messages_Chats) res).chats.isEmpty()) {
+                deliverChat(account, ((TLGen_messages_Chats) res).chats, done);
                 return;
             }
             // не канал — вдруг это обычная группа
-            final TLRPC.TL_messages_getChats groupReq = new TLRPC.TL_messages_getChats();
+            final TLMethod_messages_getChats groupReq = new TLMethod_messages_getChats();
             groupReq.id.add(chatId);
             ConnectionsManager.getInstance(account).sendRequest(groupReq, (res2, err2) -> {
-                if (res2 instanceof TLRPC.messages_Chats && !((TLRPC.messages_Chats) res2).chats.isEmpty()) {
-                    deliverChat(account, ((TLRPC.messages_Chats) res2).chats, done);
+                if (res2 instanceof TLGen_messages_Chats && !((TLGen_messages_Chats) res2).chats.isEmpty()) {
+                    deliverChat(account, ((TLGen_messages_Chats) res2).chats, done);
                 } else {
                     done.run(null);
                 }
@@ -315,11 +315,11 @@ public final class PengramPeerId {
         });
     }
 
-    private static void deliverChat(int account, ArrayList<TLRPC.Chat> chats, Utilities.Callback<TLObject> done) {
-        TLRPC.Chat found = null;
+    private static void deliverChat(int account, ArrayList<TLGen_Chat> chats, Utilities.Callback<TLObject> done) {
+        TLGen_Chat found = null;
         for (int a = 0; a < chats.size(); ++a) {
-            final TLRPC.Chat chat = chats.get(a);
-            if (chat != null && !(chat instanceof TLRPC.TL_chatEmpty)) {
+            final TLGen_Chat chat = chats.get(a);
+            if (chat != null && !(chat instanceof TLGen_Chat_chatEmpty)) {
                 found = chat;
                 break;
             }
@@ -328,9 +328,9 @@ public final class PengramPeerId {
             done.run(null);
             return;
         }
-        final ArrayList<TLRPC.Chat> result = new ArrayList<>();
+        final ArrayList<TLGen_Chat> result = new ArrayList<>();
         result.add(found);
-        final TLRPC.Chat chat = found;
+        final TLGen_Chat chat = found;
         AndroidUtilities.runOnUIThread(() -> {
             MessagesController.getInstance(account).putChats(result, false);
             MessagesStorage.getInstance(account).putUsersAndChats(null, result, true, true);

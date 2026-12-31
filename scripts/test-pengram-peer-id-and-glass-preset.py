@@ -15,7 +15,7 @@ assert "getStorageQueue().postRunnable" in resolve
 assert "getUser(dialogId)" in resolve and "getChat(-dialogId)" in resolve
 assert "hasUsablePeerReference(cachedPeer, account)" in resolve
 assert "user.access_hash != 0" in peer_id and "chat.access_hash != 0" in peer_id
-assert resolve.index("peerFromStorage instanceof TLRPC.User") < resolve.index("requestUser(account, dialogId, finish)")
+assert resolve.index("peerFromStorage instanceof TLGen_User") < resolve.index("requestUser(account, dialogId, finish)")
 assert "pending.put(key, callbacks)" in resolve and "callbacks.add(whenDone)" in resolve
 assert '"user_id".equals(name)' in peer_id and 'final int idx = q.lastIndexOf("id=")' not in peer_id
 assert 'PengramPeerId.parseDialogId(q)' in settings

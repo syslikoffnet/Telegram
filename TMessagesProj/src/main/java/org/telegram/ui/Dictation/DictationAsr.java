@@ -162,9 +162,9 @@ public final class DictationAsr {
                 if (n.endsWith(".tzf")) local.add(codesOfName(n.substring(0, n.length() - 4)));
             }
         }
-        final ArrayList<TLRPC.TL_transcriptionModel> list = DictationModels.cachedList();
+        final ArrayList<TLGen_TranscriptionModel> list = DictationModels.cachedList();
         if (list != null) {
-            for (TLRPC.TL_transcriptionModel e : list) {
+            for (TLGen_TranscriptionModel e : list) {
                 if (!DictationModels.isModel(e)) continue;
                 final String[] tags = e.languages.toArray(new String[0]);
                 String[] name = tags; // a downloaded file with these codes keeps its name (order)
@@ -666,7 +666,7 @@ public final class DictationAsr {
      *  / auto-download): the settings show Update for it. */
     public static boolean hasUpdate(Model m) {
         if (m == null || !isDownloaded(m)) return false;
-        final ArrayList<TLRPC.TL_transcriptionModel> list = DictationModels.cachedList();
+        final ArrayList<TLGen_TranscriptionModel> list = DictationModels.cachedList();
         return DictationModels.hasUpdate(DictationModels.find(list, m.tags), new File(dir(), m.file()))
             || DictationModels.hasUpdate(DictationModels.find(list, DictationModels.VAD), new File(dir(), VAD_FILE))
             || isParagraphs() && DictationModels.hasUpdate(DictationModels.find(list, DictationModels.PAR), new File(dir(), PAR_FILE));
@@ -1059,7 +1059,7 @@ public final class DictationAsr {
         downloader.execute(() -> {
             boolean ok = true, changed = false;
             dir().mkdirs();
-            final ArrayList<TLRPC.TL_transcriptionModel> list = DictationModels.list();
+            final ArrayList<TLGen_TranscriptionModel> list = DictationModels.list();
             // user 11-14: the VAD and the model at the same time (one after the other, the small VAD alone took ~2.3 s —
             // mostly the server's first-reply wait); model downloads stay one at a time, so the VAD is never fetched twice
             final java.util.concurrent.Future<Integer> vadF = vadDownloader.submit(() -> downloadFile(VAD_FILE, DictationModels.find(list, DictationModels.VAD), null, update));
@@ -1094,7 +1094,7 @@ public final class DictationAsr {
     }
 
     /** @return 1 downloaded, 0 up to date, -1 failed. A model's progress goes to {@code m}. */
-    private static int downloadFile(String file, TLRPC.TL_transcriptionModel entry, Model m, boolean update) {
+    private static int downloadFile(String file, TLGen_TranscriptionModel entry, Model m, boolean update) {
         final File f = new File(dir(), file);
         if (entry == null && !f.exists()) FileLog.d("Dictation: tinyasr: " + file + " isn't on the server");
         final long[] lastNotify = {0};
@@ -1120,7 +1120,7 @@ public final class DictationAsr {
         if (!isParagraphs()) return;
         vadDownloader.execute(() -> {
             if (!isParagraphs()) return;
-            final TLRPC.TL_transcriptionModel entry = DictationModels.find(DictationModels.list(), DictationModels.PAR);
+            final TLGen_TranscriptionModel entry = DictationModels.find(DictationModels.list(), DictationModels.PAR);
             if (entry == null) return; // not on the server (an older tinyasr's list): no paragraphs
             dir().mkdirs();
             if (DictationModels.download(entry, new File(dir(), PAR_FILE), update, null) > 0) dropParagraphs();

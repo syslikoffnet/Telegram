@@ -54,9 +54,10 @@ v2_start = media.find("private void startRecordingV2(")
 v2_body = media[v2_start:media.find("private AudioRecorderV2Controller.Listener", v2_start)]
 check("PengramVoiceChanger.reset()" in v2_body, "MediaController: reset() на старте V2-записи")
 
-# 4. Legacy-путь не потерян (fallback/старые устройства).
-legacy_hook = media.find("processForSource(buffer, len, sampleRate, PengramVoiceChanger.SOURCE_VOICE)")
-check(legacy_hook > 0, "MediaController: legacy recordRunnable-хук на месте")
+# 4. Апстрим 13.5.0 удалил legacy-рекордер MediaController целиком: единственный
+# путь записи голоса — V2 (AudioCapture, секция 1). Legacy-хука больше нет и быть не должно.
+check(media.find("processForSource(buffer, len, sampleRate, PengramVoiceChanger.SOURCE_VOICE)") < 0,
+      "MediaController: legacy recordRunnable удалён апстримом 13.5.0 (покрыт AudioCapture)")
 
 # 5. Старый кружковый путь (InstantCameraView) цел.
 legacy_round = read("TMessagesProj/src/main/java/org/telegram/messenger/camera/CameraView.java")

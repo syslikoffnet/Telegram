@@ -51,7 +51,7 @@ public class MessageDrawable extends Drawable {
         return path;
     }
 
-    private Rect backupRect = new Rect();
+    private TLGen_Rect backupRect = new TLGen_Rect();
 
     private Theme.ResourcesProvider resourcesProvider;
     private final boolean isOut;
@@ -449,7 +449,7 @@ public class MessageDrawable extends Drawable {
                 setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
                 draw(canvas, shadowPaint);
 
-                backgroundDrawable[idx2][idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, color).array(), new Rect(), null);
+                backgroundDrawable[idx2][idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, color).array(), new TLGen_Rect(), null);
                 setBounds(backupRect);
             } catch (Throwable ignore) {
 
@@ -473,7 +473,7 @@ public class MessageDrawable extends Drawable {
             setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
             draw(canvas, shadowPaint);
 
-            transitionDrawable = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, Color.WHITE).array(), new Rect(), null);
+            transitionDrawable = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, Color.WHITE).array(), new TLGen_Rect(), null);
             setBounds(backupRect);
         }
         if (transitionDrawableColor != color) {
@@ -587,7 +587,7 @@ public class MessageDrawable extends Drawable {
                 setBounds(backupRect);
 
                 shadowDrawableBitmap[idx] = bitmap;
-                shadowDrawable[idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, centralColorHint).array(), new Rect(), null);
+                shadowDrawable[idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, centralColorHint).array(), new TLGen_Rect(), null);
                 forceSetColor = true;
             } catch (Throwable ignore) {
                 setBounds(backupRect);
@@ -660,7 +660,7 @@ public class MessageDrawable extends Drawable {
         if (!isOut && isCompact() && !renderingBackgroundCache) {
             return;
         }
-        Rect bounds = getBounds();
+        TLGen_Rect bounds = getBounds();
         final boolean studioCustom = currentType != TYPE_PREVIEW && org.telegram.messenger.PengramConfig.isBubbleStudioCustom();
         if (paintToUse == null && !studioCustom && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
@@ -740,7 +740,7 @@ public class MessageDrawable extends Drawable {
         }
     }
 
-    private void drawPengramGlassFill(Canvas canvas, Path path, Rect bounds, Paint basePaint) {
+    private void drawPengramGlassFill(Canvas canvas, Path path, TLGen_Rect bounds, Paint basePaint) {
         final float glassFrac = isSelected
                 ? Math.min(0.95f, org.telegram.messenger.PengramConfig.getBubbleGlassOpacity() / 100f + 0.12f)
                 : (org.telegram.messenger.PengramConfig.getBubbleGlassOpacity() / 100f);
@@ -798,7 +798,7 @@ public class MessageDrawable extends Drawable {
         pengramGlassFillShader.setLocalMatrix(pengramGlassFillMatrix);
     }
 
-    private void drawPengramRimLight(Canvas canvas, Path path, Rect bounds) {
+    private void drawPengramRimLight(Canvas canvas, Path path, TLGen_Rect bounds) {
         final int w = Math.max(1, bounds.width());
         final int h = Math.max(1, bounds.height());
         final float strength = (org.telegram.messenger.PengramConfig.getBubbleRimStrength() / 100f) * (alpha / 255f);
@@ -844,7 +844,7 @@ public class MessageDrawable extends Drawable {
     }
 
     public Path makePath(PathDrawParams pathDrawCacheParams) {
-        Rect bounds = getBounds();
+        TLGen_Rect bounds = getBounds();
         int padding = dp(2);
         int rad;
         int nearRad;
@@ -889,7 +889,7 @@ public class MessageDrawable extends Drawable {
         return path;
     }
 
-    private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
+    private void generatePath(Path path, TLGen_Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
         path.rewind();
         int heightHalf = (bounds.height() - padding) >> 1;
         if (rad > heightHalf) {
@@ -1080,16 +1080,16 @@ public class MessageDrawable extends Drawable {
 
     public static class PathDrawParams {
         Path path = new Path();
-        Rect lastRect = new Rect();
+        TLGen_Rect lastRect = new TLGen_Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
         int lastShapeKey;
 
-        public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
+        public boolean invalidatePath(TLGen_Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
             return invalidatePath(bounds, drawFullBottom, drawFullTop, 0);
         }
 
-        public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop, int shapeKey) {
+        public boolean invalidatePath(TLGen_Rect bounds, boolean drawFullBottom, boolean drawFullTop, int shapeKey) {
             boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || lastShapeKey != shapeKey || !drawFullTop || !drawFullBottom;
             lastDrawFullTop = drawFullTop;
             lastDrawFullBottom = drawFullBottom;

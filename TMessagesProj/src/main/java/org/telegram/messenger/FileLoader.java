@@ -15,6 +15,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
@@ -162,7 +163,7 @@ public class FileLoader extends BaseController {
     public interface FileLoaderDelegate {
         void fileUploadProgressChanged(FileUploadOperation operation, String location, long uploadedSize, long totalSize, boolean isEncrypted);
 
-        void fileDidUploaded(String location, TLRPC.InputFile inputFile, TLRPC.InputEncryptedFile inputEncryptedFile, byte[] key, byte[] iv, long totalFileSize);
+        void fileDidUploaded(String location, TLGen_InputFile inputFile, TLGen_InputEncryptedFile inputEncryptedFile, byte[] key, byte[] iv, long totalFileSize);
 
         void fileDidFailedUpload(String location, boolean isEncrypted);
 
@@ -436,7 +437,7 @@ public class FileLoader extends BaseController {
             }
             operation.setDelegate(new FileUploadOperation.FileUploadOperationDelegate() {
                 @Override
-                public void didFinishUploadingFile(final FileUploadOperation operation, final TLRPC.InputFile inputFile, final TLRPC.InputEncryptedFile inputEncryptedFile, final byte[] key, final byte[] iv) {
+                public void didFinishUploadingFile(final FileUploadOperation operation, final TLGen_InputFile inputFile, final TLGen_InputEncryptedFile inputEncryptedFile, final byte[] key, final byte[] iv) {
                     fileLoaderQueue.postRunnable(() -> {
                         if (encrypted) {
                             uploadOperationPathsEnc.remove(location);
@@ -712,14 +713,20 @@ public class FileLoader extends BaseController {
         return null;
     }
 
-    public boolean checkUploadCaughtPremiumFloodWait(final String filename) {
-        if (filename == null) return false;
+    public static final long PREMIUM_FLOOD_WAIT_FORCE_SIZE = 10L * 1024 * 1024;
+    public static final int PREMIUM_FLOOD_WAIT_NONE = 0, PREMIUM_FLOOD_WAIT_CAUGHT = 1, PREMIUM_FLOOD_WAIT_FORCED = 2;
+
+    /** PREMIUM_FLOOD_WAIT_FORCED: the first catch on a file of at least PREMIUM_FLOOD_WAIT_FORCE_SIZE, shown past the throttle. */
+    public int checkUploadCaughtPremiumFloodWait(final String filename) {
+        if (filename == null) return PREMIUM_FLOOD_WAIT_NONE;
         FileUploadOperation operation = uploadOperationPaths.get(filename);
-        if (operation != null && operation.caughtPremiumFloodWait) {
-            operation.caughtPremiumFloodWait = false;
-            return true;
+        if (operation == null || !operation.caughtPremiumFloodWait) return PREMIUM_FLOOD_WAIT_NONE;
+        operation.caughtPremiumFloodWait = false;
+        if (!operation.premiumFloodWaitForced && operation.getKnownSize() >= PREMIUM_FLOOD_WAIT_FORCE_SIZE) {
+            operation.premiumFloodWaitForced = true;
+            return PREMIUM_FLOOD_WAIT_FORCED;
         }
-        return false;
+        return PREMIUM_FLOOD_WAIT_CAUGHT;
     }
 
     public FileLoadOperation findLoadOperationByRequestToken(final int requestToken) {
@@ -731,14 +738,16 @@ public class FileLoader extends BaseController {
         return null;
     }
 
-    public boolean checkLoadCaughtPremiumFloodWait(final String filename) {
-        if (filename == null) return false;
+    public int checkLoadCaughtPremiumFloodWait(final String filename) {
+        if (filename == null) return PREMIUM_FLOOD_WAIT_NONE;
         FileLoadOperation operation = loadOperationPaths.get(filename);
-        if (operation != null && operation.caughtPremiumFloodWait) {
-            operation.caughtPremiumFloodWait = false;
-            return true;
+        if (operation == null || !operation.caughtPremiumFloodWait) return PREMIUM_FLOOD_WAIT_NONE;
+        operation.caughtPremiumFloodWait = false;
+        if (!operation.premiumFloodWaitForced && operation.totalBytesCount >= PREMIUM_FLOOD_WAIT_FORCE_SIZE) {
+            operation.premiumFloodWaitForced = true;
+            return PREMIUM_FLOOD_WAIT_FORCED;
         }
-        return false;
+        return PREMIUM_FLOOD_WAIT_CAUGHT;
     }
 
     public boolean isLoadingFile(final String fileName) {
@@ -1270,7 +1279,7 @@ public class FileLoader extends BaseController {
                     }
                 }
             } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaInvoice) {
-                TLRPC.WebDocument document = ((TLRPC.TL_messageMediaInvoice) MessageObject.getMedia(message)).webPhoto;
+                TLGen_WebDocument document = ((TLRPC.TL_messageMediaInvoice) MessageObject.getMedia(message)).webPhoto;
                 if (document != null) {
                     return Utilities.MD5(document.url) + "." + ImageLoader.getHttpUrlExtension(document.url, getMimeTypePart(document.mime_type));
                 }
@@ -1413,7 +1422,7 @@ public class FileLoader extends BaseController {
                     dcId = fileLocation.dc_id + (fileLocation.local_id << 16);
                     dir = getDirectory(type = MEDIA_DIR_IMAGE);
                 }
-            } else if (attach instanceof TLRPC.UserProfilePhoto || attach instanceof TLRPC.ChatPhoto) {
+            } else if (attach instanceof UserProfilePhoto || attach instanceof ChatPhoto) {
                 if (size == null) {
                     size = "s";
                 }
@@ -1433,7 +1442,7 @@ public class FileLoader extends BaseController {
                 } else {
                     dir = getDirectory(MEDIA_DIR_DOCUMENT);
                 }
-            } else if (attach instanceof TLRPC.TL_secureFile || attach instanceof SecureDocument) {
+            } else if (attach instanceof TLGen_SecureFile_secureFile || attach instanceof SecureDocument) {
                 dir = getDirectory(MEDIA_DIR_CACHE);
             }
         }
@@ -1689,8 +1698,8 @@ public class FileLoader extends BaseController {
         } else if (attach instanceof SecureDocument) {
             SecureDocument secureDocument = (SecureDocument) attach;
             return secureDocument.secureFile.dc_id + "_" + secureDocument.secureFile.id + ".jpg";
-        } else if (attach instanceof TLRPC.TL_secureFile) {
-            TLRPC.TL_secureFile secureFile = (TLRPC.TL_secureFile) attach;
+        } else if (attach instanceof TLGen_SecureFile_secureFile) {
+            TLGen_SecureFile_secureFile secureFile = (TLGen_SecureFile_secureFile) attach;
             return secureFile.dc_id + "_" + secureFile.id + ".jpg";
         } else if (attach instanceof WebFile) {
             WebFile document = (WebFile) attach;
@@ -1713,11 +1722,11 @@ public class FileLoader extends BaseController {
             }
             TLRPC.FileLocation location = (TLRPC.FileLocation) attach;
             return location.volume_id + "_" + location.local_id + "." + (ext != null ? ext : "jpg");
-        } else if (attach instanceof TLRPC.UserProfilePhoto) {
+        } else if (attach instanceof UserProfilePhoto) {
             if (size == null) {
                 size = "s";
             }
-            TLRPC.UserProfilePhoto location = (TLRPC.UserProfilePhoto) attach;
+            UserProfilePhoto location = (UserProfilePhoto) attach;
             if (location.photo_small != null) {
                 if ("s".equals(size)) {
                     return getAttachFileName(location.photo_small, ext);
@@ -1727,8 +1736,8 @@ public class FileLoader extends BaseController {
             } else {
                 return location.photo_id + "_" + size + "." + (ext != null ? ext : "jpg");
             }
-        } else if (attach instanceof TLRPC.ChatPhoto) {
-            TLRPC.ChatPhoto location = (TLRPC.ChatPhoto) attach;
+        } else if (attach instanceof ChatPhoto) {
+            ChatPhoto location = (ChatPhoto) attach;
             if (location.photo_small != null) {
                 if ("s".equals(size)) {
                     return getAttachFileName(location.photo_small, ext);
@@ -1828,13 +1837,13 @@ public class FileLoader extends BaseController {
         if (photo1.getClass() != photo2.getClass()) {
             return false;
         }
-        if (photo1 instanceof TLRPC.UserProfilePhoto) {
-            TLRPC.UserProfilePhoto p1 = (TLRPC.UserProfilePhoto) photo1;
-            TLRPC.UserProfilePhoto p2 = (TLRPC.UserProfilePhoto) photo2;
+        if (photo1 instanceof UserProfilePhoto) {
+            UserProfilePhoto p1 = (UserProfilePhoto) photo1;
+            UserProfilePhoto p2 = (UserProfilePhoto) photo2;
             return p1.photo_id == p2.photo_id;
-        } else if (photo1 instanceof TLRPC.ChatPhoto) {
-            TLRPC.ChatPhoto p1 = (TLRPC.ChatPhoto) photo1;
-            TLRPC.ChatPhoto p2 = (TLRPC.ChatPhoto) photo2;
+        } else if (photo1 instanceof ChatPhoto) {
+            ChatPhoto p1 = (ChatPhoto) photo1;
+            ChatPhoto p2 = (ChatPhoto) photo2;
             return p1.photo_id == p2.photo_id;
         }
         return false;
@@ -1859,10 +1868,10 @@ public class FileLoader extends BaseController {
     public static long getPhotoId(TLObject object) {
         if (object instanceof TLRPC.Photo) {
             return ((TLRPC.Photo) object).id;
-        } else if (object instanceof TLRPC.ChatPhoto) {
-            return ((TLRPC.ChatPhoto) object).photo_id;
-        } else if (object instanceof TLRPC.UserProfilePhoto) {
-            return ((TLRPC.UserProfilePhoto) object).photo_id;
+        } else if (object instanceof ChatPhoto) {
+            return ((ChatPhoto) object).photo_id;
+        } else if (object instanceof UserProfilePhoto) {
+            return ((UserProfilePhoto) object).photo_id;
         }
         return 0;
     }
@@ -1966,7 +1975,7 @@ public class FileLoader extends BaseController {
         fileLoaderQueue.postRunnable(dumpFilesQueueRunnable, 10000);
     }
 
-    public void uploadFile(final String path, Utilities.Callback<TLRPC.InputFile> done) {
+    public void uploadFile(final String path, Utilities.Callback<TLGen_InputFile> done) {
         NotificationCenter.NotificationCenterDelegate[] observer = new NotificationCenter.NotificationCenterDelegate[1];
         final Runnable unlisten = () -> {
             getNotificationCenter().removeObserver(observer[0], NotificationCenter.fileUploaded);
@@ -1975,7 +1984,7 @@ public class FileLoader extends BaseController {
         observer[0] = (id, account, args) -> {
             if (id == NotificationCenter.fileUploaded) {
                 if (args[0] == path) {
-                    done.run((TLRPC.InputFile) args[1]);
+                    done.run((TLGen_InputFile) args[1]);
                     unlisten.run();
                 }
             } else if (id == NotificationCenter.fileUploadFailed) {

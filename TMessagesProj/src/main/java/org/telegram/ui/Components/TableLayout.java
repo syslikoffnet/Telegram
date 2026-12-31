@@ -22,7 +22,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.PengramAntiCrash;
 import org.telegram.messenger.NotificationCenter;
-import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ArticleViewer;
 import org.telegram.ui.Cells.TextSelectionHelper;
 
@@ -114,7 +114,7 @@ public class TableLayout extends View {
     public class Child {
         private LayoutParams layoutParams;
         public CellText textLayout;
-        private TL_iv.pageTableCell cell;
+        private TLGen_PageTableCell cell;
         private int index;
 
         public int textWidth;
@@ -402,7 +402,7 @@ public class TableLayout extends View {
     }
 
     public interface TableLayoutDelegate {
-        CellText createTextLayout(TL_iv.pageTableCell cell, int maxWidth);
+        CellText createTextLayout(TLGen_PageTableCell cell, int maxWidth);
         Paint getLinePaint();
         Paint getHalfLinePaint();
         Paint getHeaderPaint();
@@ -435,7 +435,7 @@ public class TableLayout extends View {
         invalidateStructure();
     }
 
-    public void addChild(TL_iv.pageTableCell cell, int x, int y, int colspan) {
+    public void addChild(TLGen_PageTableCell cell, int x, int y, int colspan) {
         if (colspan == 0) {
             colspan = 1;
         }
@@ -633,7 +633,7 @@ public class TableLayout extends View {
 
     private class TableA11yHelper extends ExploreByTouchHelper {
 
-        private final Rect tmpRect = new Rect();
+        private final TLGen_Rect tmpRect = new TLGen_Rect();
 
         TableA11yHelper(@NonNull View host) {
             super(host);

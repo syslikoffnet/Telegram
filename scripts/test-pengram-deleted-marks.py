@@ -24,8 +24,8 @@ cell = (java / 'org/telegram/ui/Cells/ChatMessageCell.java').read_text()
 settings = (java / 'org/telegram/ui/PengramSettingsActivity.java').read_text()
 
 # --- 1. апдейт об удалении разбирается всегда --------------------------------
-assert 'TL_updateDeleteMessages' in controller
-assert 'TL_updateDeleteChannelMessages' in controller
+assert 'TLGen_Update_updateDeleteMessages' in controller
+assert 'TLGen_Update_updateDeleteChannelMessages' in controller
 assert 'PengramLocalKeep.keepDeletedMessages()' not in controller, \
     'локальная копия снова выключает разбор удалений'
 assert controller.count('deletedMessages.put(0, arrayList)') == 1

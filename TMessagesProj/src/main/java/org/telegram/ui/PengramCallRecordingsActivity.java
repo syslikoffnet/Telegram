@@ -912,7 +912,7 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
             return null;
         }
         final long chatPk = chatId < 0 ? -chatId : chatId;
-        final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(chatPk);
+        final TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(chatPk);
         return chat != null ? chat.title : null;
     }
 
@@ -933,7 +933,7 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
         }
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         if (peerId > 0) {
-            final TLRPC.User user = messagesController.getUser(peerId);
+            final TLGen_User user = messagesController.getUser(peerId);
             if (user != null) {
                 final String name = UserObject.getUserName(user);
                 if (!TextUtils.isEmpty(name)) {
@@ -941,7 +941,7 @@ public class PengramCallRecordingsActivity extends UniversalFragment {
                 }
             }
         } else {
-            final TLRPC.Chat chat = messagesController.getChat(-peerId);
+            final TLGen_Chat chat = messagesController.getChat(-peerId);
             if (chat != null && !TextUtils.isEmpty(chat.title)) {
                 return chat.title;
             }

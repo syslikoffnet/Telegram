@@ -37,7 +37,7 @@ assert 'loadDialogs(0, 0, 100, false);' in dialogs
 # the user's global auto-delete preference. Existing auto vaults are repaired on next use too.
 assert 'prepareAutoVault(account, existingVault, false);' in favorites
 assert 'MessagesController.getInstance(account).setDialogHistoryTTL(dialogId, 0);' in favorites
-assert 'TL_folders_editPeerFolders' in favorites
+assert 'TLMethod_folders_editPeerFolders' in favorites
 assert 'folderPeer.folder_id = 1;' in favorites
 assert 'archiveAutoVault(account, dialogId), 3500L' in favorites
 

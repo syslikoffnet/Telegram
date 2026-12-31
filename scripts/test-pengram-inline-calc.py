@@ -27,24 +27,24 @@ def check_join_leave_fix():
     admin_log = read("TMessagesProj/src/main/java/org/telegram/ui/ChannelAdminLogActivity.java")
 
     for cls in (
-        "TL_messageActionChatAddUser",
-        "TL_messageActionChatJoinedByLink",
-        "TL_messageActionChatJoinedByRequest",
-        "TL_messageActionChatJoinedViaCommunity",
-        "TL_messageActionChatDeleteUser",
-        "TL_channelAdminLogEventActionParticipantJoin",
-        "TL_channelAdminLogEventActionParticipantLeave",
-        "TL_messages_getFullChat",
+        "TLGen_MessageAction_messageActionChatAddUser",
+        "TLGen_MessageAction_messageActionChatJoinedByLink",
+        "TLGen_MessageAction_messageActionChatJoinedByRequest",
+        "TLGen_MessageAction_messageActionChatJoinedViaCommunity",
+        "TLGen_MessageAction_messageActionChatDeleteUser",
+        "TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantJoin",
+        "TLGen_ChannelAdminLogEventAction_channelAdminLogEventActionParticipantLeave",
+        "TLMethod_messages_getFullChat",
         "primaryParticipantUid",
     ):
         assert cls in opener, f"Missing {cls} in PengramServiceProfileOpener"
 
     # Must NEVER dereference nullable backgroundRect in join/leave touch block!
-    touch_tail = action_cell.split("isJoinOrLeaveAction(messageObject)", 1)[1].split("checkBotButtonMotionEvent", 1)[0]
+    touch_tail = action_cell.split("public boolean onTouchEvent(MotionEvent event)", 1)[1].split("private boolean isUserProfileSpan", 1)[0]
     assert "backgroundRect" not in touch_tail, "Nullable backgroundRect must not be used in join/leave touch handling!"
     assert "isInsideServicePill(x, y)" in touch_tail
     assert "resolveJoinLeaveTapUidInternal(x, y)" in touch_tail
-    assert "getActionSpannedText(messageObject)" in touch_tail
+    assert "getActionSpannedText(msg)" in touch_tail
 
     # Both ChatActivity and ChannelAdminLogActivity must handle ChatActionCell clicks in OnItemClickListener
     assert "actionCell.resolveJoinLeaveTapUid(x, y)" in chat_act

@@ -85,7 +85,7 @@ def main():
     check("userconfig: восстановление через TLdeserialize",
           "TLRPC.EmojiStatus.TLdeserialize(data, data.readInt32(false), false)" in uc)
     check("userconfig: apply наложит при включённой фиче и снимет только своё",
-          "public void pengramApplyLocalEmojiStatus(TLRPC.User user)" in uc
+          "public void pengramApplyLocalEmojiStatus(TLGen_User user)" in uc
           and "PengramConfig.isPremiumStatusLocal()" in uc
           and "Arrays.equals(a.toByteArray(), b.toByteArray())" in uc)
     check("userconfig: apply вызывается и из loadConfig",
@@ -95,11 +95,11 @@ def main():
           and "UPDATE_MASK_EMOJI_STATUS" in uc)
     check("messagescontroller: putUser перекрывает серверную заливку",
           "UserConfig.getInstance(currentAccount).pengramApplyLocalEmojiStatus(user);" in mc
-          and mc.find("pengramApplyLocalEmojiStatus(user)") < mc.find("public boolean putUser(TLRPC.User user, boolean fromCache, boolean force)") + 3000)
+          and mc.find("pengramApplyLocalEmojiStatus(user)") < mc.find("public boolean putUser(TLGen_User user, boolean fromCache, boolean force)") + 3000)
     check("messagescontroller: при локальной премии серверный запрос не шлётся",
           "if (PengramConfig.isPremiumStatusLocal() && !isPremiumUser(getUserConfig().getCurrentUser())) {" in mc
           and "UserConfig.pengramSaveLocalEmojiStatus(new_emoji_status);" in mc
-          and mc.split("Pengram: локальная премка", 1)[1].split("TL_account.updateEmojiStatus req", 1)[0].count("sendRequest") == 0)
+          and mc.split("Pengram: локальная премка", 1)[1].split("TLMethod_account_updateEmojiStatus req", 1)[0].count("sendRequest") == 0)
     check("messagescontroller: notify после локального выбора",
           "NotificationCenter.userEmojiStatusUpdated, me" in mc)
 

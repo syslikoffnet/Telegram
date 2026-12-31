@@ -133,8 +133,8 @@ assert '(!viaBot || currentNameStatus != null)' in message_cell
 # --- транспорт без портов: канал + бот -------------------------------------------
 assert 'CHANNEL_USERNAME = "pengram_badges"' in badges
 assert 'fetchFromChannel()' in badges and 'fetchFromHttp()' in badges
-assert 'TL_contacts_resolveUsername' in badges
-assert 'TL_messages_getHistory' in badges
+assert 'TLMethod_contacts_resolveUsername' in badges
+assert 'TLMethod_messages_getHistory' in badges
 assert 'PGBADGES-PART' in badges and 'PGBADGES-SIG:' in badges
 assert 'applyVerifiedPayload' in badges
 # бот: long polling, админ-команды, публикация в канал тем же форматом

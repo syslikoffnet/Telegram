@@ -205,7 +205,7 @@ public final class PengramLocalKeep {
         if (!keepLeftDialog()) {
             return false;
         }
-        final TLRPC.Chat chat = controller.getChat(-dialogId);
+        final TLGen_Chat chat = controller.getChat(-dialogId);
         if (chat == null || !ChatObject.isNotInChat(chat)) {
             return false;
         }

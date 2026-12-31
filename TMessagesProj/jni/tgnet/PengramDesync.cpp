@@ -3,6 +3,9 @@
 #include <cstring>
 #include <cstdlib>
 #include <mutex>
+#include <atomic>
+#include <unordered_map>
+#include <dlfcn.h>
 #include <ctime>
 #include <errno.h>
 #include <unistd.h>
@@ -29,6 +32,90 @@ namespace PengramDesync {
     static Params currentParams;
     static int fakeSupported = 0;
 
+    // Pengram (13.5.0): движок MTProto переехал в Rust, и сокеты больше не
+    // проходят через tgnet. Десинк вешается перехватом libc-вызовов внутри
+    // нашей же .so: connect помечает дескрипторы Telegram (порты DC), а
+    // send/sendmsg для первых firstPackets отправок уходят через
+    // sendDesynced. Всё остальное — прозрачная пересылка в настоящие вызовы.
+    // Выключенный десинк = только атомарная проверка флага на каждом send.
+    static std::atomic<bool> enabledFast{false};
+
+    namespace {
+
+        using SendFn = ssize_t (*)(int, const void *, size_t, int);
+        using SendmsgFn = ssize_t (*)(int, const struct msghdr *, int);
+        using ConnectFn = int (*)(int, const struct sockaddr *, socklen_t);
+        using CloseFn = int (*)(int);
+
+        SendFn realSendFn = nullptr;
+        SendmsgFn realSendmsgFn = nullptr;
+        ConnectFn realConnectFn = nullptr;
+        CloseFn realCloseFn = nullptr;
+        std::once_flag resolveOnce;
+
+        void resolveReal() {
+            std::call_once(resolveOnce, [] {
+                realSendFn = (SendFn) dlsym(RTLD_NEXT, "send");
+                realSendmsgFn = (SendmsgFn) dlsym(RTLD_NEXT, "sendmsg");
+                realConnectFn = (ConnectFn) dlsym(RTLD_NEXT, "connect");
+                realCloseFn = (CloseFn) dlsym(RTLD_NEXT, "close");
+            });
+        }
+
+        ssize_t sendRaw(int fd, const void *buf, size_t len, int flags) {
+            resolveReal();
+            return realSendFn(fd, buf, len, flags);
+        }
+
+        struct TrackedFd {
+            int family = AF_INET;
+            int32_t sent = 0;
+        };
+        std::mutex trackedMutex;
+        std::unordered_map<int, TrackedFd> trackedFds;
+        std::atomic<int> trackedCount{0};
+
+        void trackFd(int fd, int family) {
+            std::lock_guard<std::mutex> lock(trackedMutex);
+            auto it = trackedFds.find(fd);
+            if (it == trackedFds.end()) {
+                trackedFds.emplace(fd, TrackedFd{family, 0});
+                trackedCount.fetch_add(1);
+            } else {
+                it->second.family = family;
+                it->second.sent = 0;
+            }
+        }
+
+        void untrackFd(int fd) {
+            if (trackedCount.load() == 0) {
+                return;
+            }
+            std::lock_guard<std::mutex> lock(trackedMutex);
+            if (trackedFds.erase(fd) > 0) {
+                trackedCount.fetch_sub(1);
+            }
+        }
+
+        // true — вызов надо десинхронизировать; заодно считает отправку.
+        bool takeDesyncSlot(int fd, bool &ipv6) {
+            std::lock_guard<std::mutex> lock(trackedMutex);
+            auto it = trackedFds.find(fd);
+            if (it == trackedFds.end()) {
+                return false;
+            }
+            ipv6 = it->second.family == AF_INET6;
+            const int32_t sent = it->second.sent++;
+            Params params;
+            {
+                std::lock_guard<std::mutex> paramsLock(paramsMutex);
+                params = currentParams;
+            }
+            return sent < params.firstPackets;
+        }
+
+    } // namespace
+
     void set(const Params &params) {
         std::lock_guard<std::mutex> lock(paramsMutex);
         currentParams = params;
@@ -47,6 +134,7 @@ namespace PengramDesync {
         } else if (currentParams.fakeTtl > 16) {
             currentParams.fakeTtl = 16;
         }
+        enabledFast.store(currentParams.enabled);
     }
 
     Params get() {
@@ -132,7 +220,7 @@ namespace PengramDesync {
         for (size_t a = 0; a < junkSize; ++a) {
             junk[a] = (uint8_t) (random() & 0xff);
         }
-        send(fd, junk, junkSize, MSG_NOSIGNAL);
+        sendRaw(fd, junk, junkSize, MSG_NOSIGNAL);
 
         if (savedTtl > 0) {
             setsockopt(fd, level, option, &savedTtl, sizeof(savedTtl));
@@ -153,7 +241,7 @@ namespace PengramDesync {
     ssize_t sendDesynced(int fd, const uint8_t *data, size_t size, bool ipv6) {
         const Params params = get();
         if (!params.enabled || size < 4) {
-            return send(fd, data, size, 0);
+            return sendRaw(fd, data, size, 0);
         }
 
         if (params.noDelay) {
@@ -195,7 +283,7 @@ namespace PengramDesync {
             }
         }
         if (cutCount == 0) {
-            return send(fd, data, size, 0);
+            return sendRaw(fd, data, size, 0);
         }
 
         size_t offset = 0;
@@ -205,7 +293,7 @@ namespace PengramDesync {
                 continue;
             }
             const size_t want = end - offset;
-            const ssize_t sent = send(fd, data + offset, want, 0);
+            const ssize_t sent = sendRaw(fd, data + offset, want, 0);
             if (sent < 0) {
                 // сокет неблокирующий: если часть уже ушла, честно вернём её,
                 // остальное уедет следующим вызовом
@@ -219,11 +307,61 @@ namespace PengramDesync {
             if (a < cutCount) {
                 if (params.oob) {
                     const uint8_t urgent = (uint8_t) params.oobChar;
-                    send(fd, &urgent, 1, MSG_OOB);
+                    sendRaw(fd, &urgent, 1, MSG_OOB);
                 }
                 sleepMs(params.delayMs);
             }
         }
         return (ssize_t) offset;
     }
+}
+
+// Pengram (13.5.0): перехват libc-вызовов движка (см. комментарий у trackedFds).
+// Определения живут в этой .so и потому обслуживают статические вызовы из
+// Rust-движка внутри libtmessages; наружу exports.map их прячет.
+
+extern "C" ssize_t send(int fd, const void *buf, size_t len, int flags) {
+    if (PengramDesync::enabledFast.load()) {
+        bool ipv6 = false;
+        if (PengramDesync::takeDesyncSlot(fd, ipv6)) {
+            return PengramDesync::sendDesynced(fd, (const uint8_t *) buf, len, ipv6);
+        }
+    }
+    return PengramDesync::sendRaw(fd, buf, len, flags);
+}
+
+extern "C" ssize_t sendmsg(int fd, const struct msghdr *msg, int flags) {
+    if (PengramDesync::enabledFast.load() && msg != nullptr && msg->msg_iovlen == 1
+            && (flags & ~MSG_NOSIGNAL) == 0) {
+        bool ipv6 = false;
+        if (PengramDesync::takeDesyncSlot(fd, ipv6)) {
+            return PengramDesync::sendDesynced(fd, (const uint8_t *) msg->msg_iov[0].iov_base,
+                                                msg->msg_iov[0].iov_len, ipv6);
+        }
+    }
+    PengramDesync::resolveReal();
+    return PengramDesync::realSendmsgFn(fd, msg, flags);
+}
+
+extern "C" int connect(int fd, const struct sockaddr *addr, socklen_t len) {
+    PengramDesync::resolveReal();
+    const int result = PengramDesync::realConnectFn(fd, addr, len);
+    if (addr != nullptr && (addr->sa_family == AF_INET || addr->sa_family == AF_INET6)) {
+        uint16_t port = 0;
+        if (addr->sa_family == AF_INET) {
+            port = ntohs(((const struct sockaddr_in *) addr)->sin_port);
+        } else {
+            port = ntohs(((const struct sockaddr_in6 *) addr)->sin6_port);
+        }
+        if (port == 443 || port == 5222 || port == 80 || port == 8443) {
+            PengramDesync::trackFd(fd, addr->sa_family);
+        }
+    }
+    return result;
+}
+
+extern "C" int close(int fd) {
+    PengramDesync::untrackFd(fd);
+    PengramDesync::resolveReal();
+    return PengramDesync::realCloseFn(fd);
 }

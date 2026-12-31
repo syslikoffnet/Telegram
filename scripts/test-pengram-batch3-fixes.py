@@ -57,7 +57,7 @@ check("4 dialogs offset self-heal", "pengramHealedDialogOffset" in mc
       and "setDialogsLoadOffset(folderId, 0, 0, 0, 0, 0, 0)" in mc)
 
 chat = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
-check("1 burn channel resolution", "TLRPC.InputChannel burnChannel = null;" in chat
+check("1 burn channel resolution", "TLGen_InputChannel burnChannel = null;" in chat
       and "markMessageAsRead2(burnDialogId, id, burnChannel, 0, 0, false)" in chat)
 check("1 burn basic-group fallback", "req.id.add(id);" in chat and "pengramPreserveOnceMedia(messageObject.getDialogId()" in chat)
 check("1 burn local content read", "markMessagesContentAsRead(messageObject.getDialogId(), ids, 0, 0)" in chat)
