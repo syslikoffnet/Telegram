@@ -1862,10 +1862,9 @@ void ConnectionsManager::pengramSetPlatform(std::string langPack, bool desktopSp
         currentLangPack = langPack;
         pengramDesktopSpoof = desktopSpoof;
         // Следующий запрос должен уйти с новым initConnection, иначе сервер
-        // увидит старое значение до перезапуска приложения.
-        for (auto & datacenter : datacenters) {
-            datacenter.second->resetInitVersion();
-        }
+        // увидит старое значение до перезапуска приложения. В движковой
+        // архитектуре это делает engineApplyEnvironment (как setLangCode).
+        engineApplyEnvironment();
         saveConfig();
     });
 }
