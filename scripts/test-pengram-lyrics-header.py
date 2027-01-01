@@ -67,7 +67,7 @@ assert 'this.title.ellipsize(Math.max(0, textWidth - this.author.getWidth()));' 
 assert 'getContentWidth' in pill  # логика баланса теперь в их getContentWidth
 # позиционирование подписи не зависит от наличия onlineTextView[1]
 assert 'if (musicView == null || onlineTextView[1] == null) {' not in profile
-assert 'if (musicView == null || onlineTextView == null || actionBar == null) {' in profile
+assert 'if (musicView == null || actionBar == null) {' in profile
 # песня приезжает позже шапки: после её появления позицию пересчитываем сразу,
 # иначе alpha подписи остаётся нулевой до первого скролла
 assert 'musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);' in profile

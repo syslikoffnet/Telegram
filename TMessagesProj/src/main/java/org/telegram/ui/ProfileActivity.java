@@ -4335,10 +4335,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // the rows above the list's top go under the header's blur, with their cards
         listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
         // no background of its own: the screen's is drawn under it, see drawScreenBackground
-        // Тональная подложка больших экранов (md3Screens); иначе — штатный серый.
-        listView.setBackgroundColor(org.telegram.messenger.PengramMD3.screens()
-                ? org.telegram.messenger.PengramMD3.surface(resourcesProvider, 0.08f)
-                : 0xFF000000);
+        // Тональная подложка больших экранов (md3Screens). Иначе фон списку не
+        // ставим: экран сам рисует штатный серый под ним (drawScreenBackground),
+        // как в апстриме 13.5.0. Непрозрачный чёрный поверх убивал фон профиля.
+        if (org.telegram.messenger.PengramMD3.screens()) {
+            listView.setBackgroundColor(org.telegram.messenger.PengramMD3.surface(resourcesProvider, 0.08f));
+        }
         listView.setVerticalScrollBarEnabled(false);
         final IBlur3Capture listViewCapture = new ViewGroupPartRenderer(listView, (ViewGroup) fragmentView, (canvas, child, drawingTime) -> {
             if (child == sharedMediaLayout) {
@@ -12376,7 +12378,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // не повод вообще не позиционировать песню профиля: без этого вызова
         // alpha остаётся нулевой и подпись трека не рисуется. actionBar проверяем
         // отдельно: updateRowsIds может прийти раньше, чем шапка успела создаться.
-        if (musicView == null || onlineTextView == null || actionBar == null) {
+        if (musicView == null || actionBar == null) {
             return;
         }
         final int newTop = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
