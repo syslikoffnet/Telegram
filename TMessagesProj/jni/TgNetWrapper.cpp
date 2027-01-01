@@ -559,10 +559,6 @@ void init(JNIEnv *env, jclass c, jint instanceNum, jint version, jint layer, jin
     }
 }
 
-void setRustEngine(JNIEnv *env, jclass c, jint instanceNum, jboolean value) {
-    ConnectionsManager::getInstance(instanceNum).setRustEngineRequested(value);
-}
-
 static void onConnectionsManagerCreated(int32_t instanceNum) {
     ConnectionsManager::getInstance(instanceNum).setDelegate(new Delegate());
 }
