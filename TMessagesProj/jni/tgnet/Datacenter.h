@@ -33,6 +33,8 @@ public:
      * достаточно положить его на место — handshake не нужен.
      */
     void setPermanentAuthKey(const uint8_t *bytes, uint32_t length, int64_t keyId);
+    // Pengram: скопировать постоянный ключ (для экспорта сессии). false — ключа нет.
+    bool copyPermanentAuthKey(uint8_t *bytes, uint32_t length);
     bool hasPermanentAuthKey();
     int64_t getPermanentAuthKeyId();
     bool isExportingAuthorization();

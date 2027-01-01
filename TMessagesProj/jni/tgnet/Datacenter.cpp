@@ -247,6 +247,16 @@ int64_t Datacenter::getPermanentAuthKeyId() {
     return authKeyPermId;
 }
 
+bool Datacenter::copyPermanentAuthKey(uint8_t *bytes, uint32_t length) {
+    // Pengram: экспорт сессии читает ключ только отсюда — постоянного ключа
+    // в движке больше нет отдельных копий, authKeyPerm единственный источник.
+    if (authKeyPerm == nullptr || bytes == nullptr || length != (uint32_t) authKeyPerm->length) {
+        return false;
+    }
+    memcpy(bytes, authKeyPerm->bytes, length);
+    return true;
+}
+
 void Datacenter::setPermanentAuthKey(const uint8_t *bytes, uint32_t length, int64_t keyId) {
     // Pengram: ключ из файла сессии: 256 байт и id = младшие 64 бита SHA1.
     // Проверяем длину сами — иначе первый же запрос уйдёт с мусорным ключом.

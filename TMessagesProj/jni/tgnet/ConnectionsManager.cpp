@@ -1593,17 +1593,16 @@ void ConnectionsManager::pengramSelectHomeDatacenter(uint32_t datacenterId) {
         saveConfig();
         // На этом DC мог остаться ключ от прошлой, неудавшейся попытки входа:
         // для login-token он не годится, и запрос ушёл бы с мёртвым ключом.
-        if (datacenter->hasAuthKey(ConnectionTypeGeneric, 0)) {
-            datacenter->clearAuthKey(HandshakeTypeAll);
+        // Движок сам пересоздаст сессии этого DC при смене permanentKeyId.
+        if (datacenter->hasPermanentAuthKey()) {
+            datacenter->clearAuthKey();
         }
-        // Ключа на новом DC ещё нет — поднимаем рукопожатие сразу, чтобы
-        // поставленный в очередь importLoginToken ушёл без ожидания таймера.
-        if (!datacenter->hasAuthKey(ConnectionTypeGeneric, 0) && !datacenter->isHandshakingAny()) {
-            datacenter->clearServerSalts(false);
-            datacenter->clearServerSalts(true);
-            datacenter->beginHandshake(HandshakeTypeAll, true);
+        // Ключа на новом DC ещё нет — поднимаем создание ключа движком сразу,
+        // чтобы поставленный в очередь importLoginToken ушёл без ожидания таймера.
+        if (!datacenter->hasPermanentAuthKey()) {
+            engineMakeAuthKey(datacenter);
         }
-        processRequestQueue(0, 0);
+        processRequestQueue();
     });
 }
 
@@ -1621,9 +1620,9 @@ bool ConnectionsManager::pengramCopyAuthKey(std::string *key, uint32_t *datacent
     scheduleTask([this, state] {
         Datacenter *datacenter = getDatacenterWithId(DEFAULT_DATACENTER_ID);
         if (datacenter != nullptr) {
-            ByteArray *authKey = datacenter->getAuthKey(ConnectionTypeGeneric, true, nullptr, 0);
-            if (authKey != nullptr && authKey->length == 256) {
-                state->key.assign((const char *) authKey->bytes, (size_t) authKey->length);
+            char buf[256];
+            if (datacenter->copyPermanentAuthKey((uint8_t *) buf, 256)) {
+                state->key.assign(buf, 256);
                 state->datacenterId = datacenter->getDatacenterId();
             }
         }
