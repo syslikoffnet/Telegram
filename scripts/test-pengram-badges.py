@@ -196,7 +196,7 @@ for rel in ('Cells/DialogCell.java', 'Cells/ChatMessageCell.java', 'Cells/Profil
 for rel in ('Cells/UserCell.java', 'Components/ChatAvatarContainer.java'):
     assert 'installSimpleTextBadgeTap' not in (ui / rel).read_text(), rel
 assert 'getRightDrawable2Bounds' in profile_activity
-assert 'showBadgesInfoSheet(ProfileActivity.this, badgeId)' in profile_activity
+assert 'showBadgesInfoForTap(ProfileActivity.this, badgeId' in profile_activity
 # прежний баг: отдельный setOnTouchListener в updateProfileData затирал OriginalName.attach
 assert 'showBadgesInfoSheet(ProfileActivity.this, user.id)' not in profile_activity
 

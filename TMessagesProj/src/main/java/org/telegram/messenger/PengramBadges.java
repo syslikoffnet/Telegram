@@ -3,7 +3,11 @@ import org.telegram.tlgen.*;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.RectF;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -33,9 +37,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.Signature;
@@ -43,8 +51,10 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -72,6 +82,8 @@ public final class PengramBadges {
     // тоже заголовком, принимается только если реально проверяет payload.
     private static final String API_BASE = "http://31.76.79.216:18080";
     private static final String API_PROFILES = "/api/v1/profiles";
+    private static final String API_STICKERS = "/api/v1/stickers/";
+    private static final int MAX_STICKER_BYTES = 2 * 1024 * 1024;
     private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
     private static final String PUBKEY_HEADER = "X-Pengram-Badges-PublicKey";
 
@@ -96,22 +108,43 @@ public final class PengramBadges {
         public final String name;
         /** Описание для подробностей (может быть пустым). */
         public final String desc;
+        /** Имя файла стикера на сервере ("" — не стикер): картинка вместо глифа. */
+        public final String sticker;
+        /** SHA-256 файла стикера: качаем только байты с этим хешем (fail-closed). */
+        public final String stickerHash;
+        /** Что по тапу на бейдж: "sheet" — окно снизу (как раньше), "text" — просто текст. */
+        public final String tapMode;
+        /** Свой текст по тапу (режим "text"); пустой — клиент подставит базовый. */
+        public final String tapText;
         public final int color;
         public final int color2;
 
-        BadgeDef(String id, String icon, String type, String text, String name, String desc, int color, int color2) {
+        BadgeDef(String id, String icon, String type, String text, String name, String desc,
+                 String sticker, String stickerHash, String tapMode, String tapText, int color, int color2) {
             this.id = id;
             this.icon = icon;
             this.type = type;
             this.text = text;
             this.name = name;
             this.desc = desc;
+            this.sticker = sticker;
+            this.stickerHash = stickerHash;
+            this.tapMode = tapMode;
+            this.tapText = tapText;
             this.color = color;
             this.color2 = color2;
         }
 
         public boolean isText() {
             return "text".equals(type) && !TextUtils.isEmpty(text);
+        }
+
+        public boolean isSticker() {
+            return !TextUtils.isEmpty(sticker);
+        }
+
+        public boolean tapIsText() {
+            return "text".equals(tapMode);
         }
 
         public String displayName() {
@@ -125,18 +158,23 @@ public final class PengramBadges {
         final BadgeDef titleDef;
         final String title;
         final String about;
+        final String titleTapText;
 
-        ProfileExtra(boolean verified, BadgeDef titleDef, String about) {
+        ProfileExtra(boolean verified, BadgeDef titleDef, String about, String titleTapText) {
             this.verified = verified;
             this.titleDef = titleDef;
             this.title = titleDef != null ? titleDef.text : null;
             this.about = about;
+            this.titleTapText = titleTapText;
         }
     }
 
     private static volatile Map<Long, List<BadgeDef>> profilesMap = Collections.emptyMap();
     private static volatile Map<Long, ProfileExtra> profilesExtra = Collections.emptyMap();
     private static volatile Map<String, BadgeDef> catalogMap = Collections.emptyMap();
+    /** Скачанные картинки стикер-бейджей: имя файла -> bitmap (грузится по хешу). */
+    private static final Map<String, Bitmap> stickerCache = new HashMap<>();
+    private static final Set<String> stickerLoading = new HashSet<>();
     /** Менеджеры бейджей из payload (userId): им доступно управление в приложении. */
     private static volatile List<Long> managersList = Collections.emptyList();
     /** Username бота управления из payload (без @), "" если не задан. */
@@ -349,7 +387,7 @@ public final class PengramBadges {
             }
         }
         if (skipped > 0) {
-            final BadgeDef more = new BadgeDef("__more_" + skipped, "", "text", "+" + skipped, "", "", 0xFF64748B, 0xFF334155);
+            final BadgeDef more = new BadgeDef("__more_" + skipped, "", "text", "+" + skipped, "", "", "", "", "sheet", "", 0xFF64748B, 0xFF334155);
             out.add(createChip(more, heightPx));
         }
         if (seal != null) {
@@ -535,7 +573,8 @@ public final class PengramBadges {
             root.addView(about);
         }
         if (extra != null && extra.titleDef != null) {
-            root.addView(badgeRow(context, provider, extra.titleDef, extra.title, "Кастомный титул", true, false, () -> {}));
+            root.addView(badgeRow(context, provider, extra.titleDef, extra.title,
+                    !TextUtils.isEmpty(extra.titleTapText) ? extra.titleTapText : "Кастомный титул", true, false, () -> {}));
         }
         final ArrayList<BadgeDef> catalog = new ArrayList<>(catalogMap.values());
         catalog.sort((a, b) -> a.id.compareTo(b.id));
@@ -552,7 +591,8 @@ public final class PengramBadges {
             }
         } else {
             for (final BadgeDef def : ownBadges) {
-                root.addView(badgeRow(context, provider, def, def.displayName(), def.desc, true, false, () -> {}));
+                final String subtitle = def.tapIsText() && !TextUtils.isEmpty(def.tapText) ? def.tapText : def.desc;
+                root.addView(badgeRow(context, provider, def, def.displayName(), subtitle, true, false, () -> {}));
             }
             // Свой профиль с описанием (about) каталог целиком не перечисляем — он там не нужен
             if (own && !catalog.isEmpty() && !hasAbout) {
@@ -571,6 +611,86 @@ public final class PengramBadges {
         final BottomSheet sheet = builder.create();
         sheetHolder[0] = sheet;
         sheet.show();
+    }
+
+    /**
+     * Тап по ряду бейджей в профиле: по позиции x определяем, какой именно
+     * бейдж нажат (порядок ряда как в rowDrawables: титул -> бейджи ->
+     * verified). У бейджа с режимом "text" показываем просто текст,
+     * у остальных — полный лист. Менеджеру всегда лист управления.
+     */
+    public static void showBadgesInfoForTap(BaseFragment fragment, long targetUserId, int xInRowPx, int rowHeightPx) {
+        final long viewerId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        if (isBadgeManager(viewerId) && targetUserId != viewerId && !TextUtils.isEmpty(botUsername)) {
+            showBadgesInfoSheet(fragment, targetUserId);
+            return;
+        }
+        final ProfileExtra extra = profilesExtra.get(targetUserId);
+        final ArrayList<BadgeDef> items = new ArrayList<>();
+        if (extra != null && extra.titleDef != null) {
+            items.add(extra.titleDef);
+        }
+        items.addAll(getBadges(targetUserId));
+        final int h = rowHeightPx > 0 ? rowHeightPx : AndroidUtilities.dp(20);
+        final int gap = AndroidUtilities.dp(3);
+        int x = 0;
+        for (BadgeDef def : items) {
+            final int w = Math.max(0, createChip(def, h).getIntrinsicWidth());
+            if (xInRowPx >= x && xInRowPx < x + w) {
+                onBadgeTap(fragment.getContext(), fragment.getResourceProvider(), targetUserId, def);
+                return;
+            }
+            x += w + gap;
+        }
+        showBadgesInfoSheet(fragment, targetUserId);
+    }
+
+    private static void onBadgeTap(Context context, Theme.ResourcesProvider provider, long targetUserId, BadgeDef def) {
+        if (def == null || !def.tapIsText()) {
+            showBadgesInfoSheet(context, provider, targetUserId);
+            return;
+        }
+        String body = def.tapText;
+        if (TextUtils.isEmpty(body)) {
+            if (def.id.startsWith("__title_")) {
+                body = "Кастомный бейдж Pengram";
+            } else if (!TextUtils.isEmpty(def.desc)) {
+                body = def.desc;
+            } else {
+                body = "Бейдж Pengram";
+            }
+        }
+        showBadgeTextSheet(context, provider, def, body);
+    }
+
+    /** Компактное окно «просто текст» по тапу на бейдж с режимом text. */
+    private static void showBadgeTextSheet(Context context, Theme.ResourcesProvider provider, BadgeDef def, String body) {
+        final LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        final int pad = AndroidUtilities.dp(24);
+        root.setPadding(pad, AndroidUtilities.dp(22), pad, AndroidUtilities.dp(26));
+
+        final ImageView icon = new ImageView(context);
+        icon.setImageDrawable(createChip(def, AndroidUtilities.dp(38)));
+        final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(38));
+        iconParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(icon, iconParams);
+
+        final TextView name = sheetText(context, provider, def.displayName(), 17, Theme.key_windowBackgroundWhiteBlackText, true);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, AndroidUtilities.dp(10), 0, 0);
+        root.addView(name);
+
+        final TextView text = sheetText(context, provider, body, 14, Theme.key_windowBackgroundWhiteGrayText2, false);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(6), AndroidUtilities.dp(6), 0);
+        root.addView(text);
+
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, provider);
+        builder.setCustomView(root);
+        builder.create().show();
     }
 
     // Тап по бейджам открывает их лист ТОЛЬКО из профиля (ProfileActivity);
@@ -602,6 +722,166 @@ public final class PengramBadges {
                 fetching.set(false);
             }
         }, "PengramBadges");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // --- стикеры бейджей: картинки с того же VPS, проверка по SHA-256 ---------
+
+    private static String sanitizeStickerName(String name) {
+        if (TextUtils.isEmpty(name)) {
+            return "";
+        }
+        String clean = name.replace("..", "_");
+        clean = clean.replaceAll("[^A-Za-z0-9_.-]", "_");
+        return clean;
+    }
+
+    private static File stickerCacheDir() {
+        final File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "pengram_stickers");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    private static Bitmap stickerBitmap(String name) {
+        if (TextUtils.isEmpty(name)) {
+            return null;
+        }
+        synchronized (stickerCache) {
+            return stickerCache.get(name);
+        }
+    }
+
+    private static byte[] readAllBytesLimited(File file) throws Exception {
+        final FileInputStream in = new FileInputStream(file);
+        try {
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            final byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_STICKER_BYTES) {
+                    return null;
+                }
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        } finally {
+            in.close();
+        }
+    }
+
+    private static Bitmap loadStickerFromDisk(String name, String hash) {
+        try {
+            final File file = new File(stickerCacheDir(), sanitizeStickerName(name));
+            if (!file.isFile()) {
+                return null;
+            }
+            final byte[] bytes = readAllBytesLimited(file);
+            if (bytes == null) {
+                return null;
+            }
+            if (!TextUtils.isEmpty(hash) && !hash.equals(sha256Hex(bytes))) {
+                return null;
+            }
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static byte[] fetchStickerBytes(String name) {
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL(API_BASE + API_STICKERS + URLEncoder.encode(sanitizeStickerName(name), "UTF-8"));
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return null;
+            }
+            final InputStream in = connection.getInputStream();
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            final byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_STICKER_BYTES) {
+                    return null;
+                }
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        } catch (Exception e) {
+            FileLog.e(e);
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static void downloadSticker(String name, String hash) {
+        Bitmap bmp = loadStickerFromDisk(name, hash);
+        if (bmp == null) {
+            final byte[] bytes = fetchStickerBytes(name);
+            if (bytes == null) {
+                return;
+            }
+            if (!TextUtils.isEmpty(hash) && !hash.equals(sha256Hex(bytes))) {
+                FileLog.e("PengramBadges: sticker hash mismatch: " + name);
+                return;
+            }
+            bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null) {
+                return;
+            }
+            try {
+                final FileOutputStream out = new FileOutputStream(new File(stickerCacheDir(), sanitizeStickerName(name)));
+                out.write(bytes);
+                out.close();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        synchronized (stickerCache) {
+            stickerCache.put(name, bmp);
+        }
+        synchronized (chipCache) {
+            chipCache.clear();
+        }
+    }
+
+    private static void collectStickerDownloads(Map<String, BadgeDef> catalog) {
+        final ArrayList<String[]> todo = new ArrayList<>();
+        synchronized (stickerCache) {
+            for (BadgeDef def : catalog.values()) {
+                if (def.isSticker() && !stickerCache.containsKey(def.sticker) && stickerLoading.add(def.sticker)) {
+                    todo.add(new String[]{def.sticker, def.stickerHash});
+                }
+            }
+        }
+        if (todo.isEmpty()) {
+            return;
+        }
+        final Thread thread = new Thread(() -> {
+            for (String[] item : todo) {
+                try {
+                    downloadSticker(item[0], item[1]);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                } finally {
+                    synchronized (stickerCache) {
+                        stickerLoading.remove(item[0]);
+                    }
+                }
+            }
+        }, "PengramBadgesSticker");
         thread.setDaemon(true);
         thread.start();
     }
@@ -766,6 +1046,10 @@ public final class PengramBadges {
                             def.optString("text", ""),
                             def.optString("name", ""),
                             def.optString("desc", ""),
+                            def.optString("sticker", ""),
+                            def.optString("stickerHash", ""),
+                            def.optString("tap", "sheet"),
+                            def.optString("tapText", ""),
                             parseColor(def.optString("color", ""), icon, false),
                             parseColor(def.optString("color2", ""), icon, true)));
                 }
@@ -820,6 +1104,7 @@ public final class PengramBadges {
                     }
                     final String title = entry.optString("title", "");
                     final String about = entry.optString("about", "");
+                    final String titleTapText = entry.optString("titleTapText", "");
                     // [Pengram] verified-печать — только админам payload: престиж одного человека
                     final boolean verified = entry.optBoolean("verified", false) && mgrs.contains(userId);
                     if (!TextUtils.isEmpty(title) || verified || !TextUtils.isEmpty(about)) {
@@ -839,9 +1124,9 @@ public final class PengramBadges {
                                 c1 = 0xFF64748B;
                                 c2 = 0xFF334155;
                             }
-                            titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", c1, c2);
+                            titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", "", "", "text", titleTapText, c1, c2);
                         }
-                        final ProfileExtra extra = new ProfileExtra(verified, titleDef, about);
+                        final ProfileExtra extra = new ProfileExtra(verified, titleDef, about, titleTapText);
                         for (long key : peerKeys) {
                             extraMap.put(key, extra);
                         }
@@ -851,6 +1136,7 @@ public final class PengramBadges {
             profilesMap = Collections.unmodifiableMap(map);
             profilesExtra = Collections.unmodifiableMap(extraMap);
             catalogMap = Collections.unmodifiableMap(catalog);
+            collectStickerDownloads(catalog);
             if (payloadUpdatedAt > appliedUpdatedAt) {
                 appliedUpdatedAt = payloadUpdatedAt;
                 PengramConfig.setStringValue(STORAGE_UPDATED_AT, String.valueOf(payloadUpdatedAt));
@@ -1003,6 +1289,173 @@ public final class PengramBadges {
         }
     }
 
+    // --- слоистая отрисовка глифов: градиентная база + фасеты + блики --------
+    // Один белый силуэт читался плоской наклейкой: теперь база заливается
+    // градиентом по цветам определения, сверху — светлые/тёмные фасеты
+    // внутри силуэта, акцентные детали вглубь цвета и белые искорки.
+    // Всё в поле 24x24, пути кэшируются.
+
+    private static class GlyphArt {
+        Path base;
+        Path[] dark = new Path[0];
+        Path[] light = new Path[0];
+        Path[] accent = new Path[0];
+        Path[] white = new Path[0];
+        Path[] lines = new Path[0];
+        Path[] whiteLines = new Path[0];
+    }
+
+    private static final Map<String, GlyphArt> glyphArts = new HashMap<>();
+
+    private static Path polyPath(float... pts) {
+        final Path p = new Path();
+        p.moveTo(pts[0], pts[1]);
+        for (int i = 2; i + 1 < pts.length; i += 2) {
+            p.lineTo(pts[i], pts[i + 1]);
+        }
+        p.close();
+        return p;
+    }
+
+    private static Path circlePath(float cx, float cy, float r) {
+        final Path p = new Path();
+        p.addCircle(cx, cy, r, Path.Direction.CW);
+        return p;
+    }
+
+    private static Path sparklePath(float cx, float cy, float r) {
+        final Path p = new Path();
+        p.moveTo(cx, cy - r);
+        p.cubicTo(cx, cy, cx + r, cy, cx + r, cy);
+        p.cubicTo(cx + r, cy, cx, cy + r, cx, cy + r);
+        p.cubicTo(cx, cy + r, cx - r, cy, cx - r, cy);
+        p.cubicTo(cx - r, cy, cx - r, cy - r, cx, cy - r);
+        p.close();
+        return p;
+    }
+
+    private static Path scaledPath(Path src, float scale, float px, float py) {
+        final Path p = new Path(src);
+        final Matrix m = new Matrix();
+        m.postTranslate(-px, -py);
+        m.postScale(scale, scale);
+        m.postTranslate(px, py);
+        p.transform(m);
+        return p;
+    }
+
+    private static Path linePath(float x1, float y1, float x2, float y2) {
+        final Path p = new Path();
+        p.moveTo(x1, y1);
+        p.lineTo(x2, y2);
+        return p;
+    }
+
+    private static GlyphArt glyphArt(String icon) {
+        final String key = icon == null ? "" : icon;
+        synchronized (glyphArts) {
+            GlyphArt art = glyphArts.get(key);
+            if (art != null) {
+                return art;
+            }
+            art = new GlyphArt();
+            art.base = glyphPath(key);
+            switch (key) {
+                case "gem":
+                    art.light = new Path[]{
+                            polyPath(6.8f, 3f, 9.4f, 9.5f, 3f, 9.5f),
+                            polyPath(3f, 9.5f, 9.4f, 9.5f, 12f, 21f),
+                            polyPath(6.8f, 3f, 17.2f, 3f, 14.6f, 9.5f, 9.4f, 9.5f)};
+                    art.dark = new Path[]{
+                            polyPath(17.2f, 3f, 21f, 9.5f, 14.6f, 9.5f),
+                            polyPath(14.6f, 9.5f, 21f, 9.5f, 12f, 21f)};
+                    art.white = new Path[]{
+                            polyPath(9.4f, 9.5f, 14.6f, 9.5f, 12f, 21f),
+                            sparklePath(5.2f, 4.4f, 1.8f), circlePath(18.8f, 15.8f, 1.05f)};
+                    art.lines = new Path[]{
+                            linePath(3f, 9.5f, 21f, 9.5f), linePath(6.8f, 3f, 9.4f, 9.5f),
+                            linePath(17.2f, 3f, 14.6f, 9.5f), linePath(9.4f, 9.5f, 12f, 21f),
+                            linePath(14.6f, 9.5f, 12f, 21f)};
+                    break;
+                case "shield": {
+                    art.dark = new Path[]{scaledPath(art.base, 0.72f, 12f, 12f)};
+                    final Path check = new Path();
+                    check.moveTo(8f, 12f);
+                    check.lineTo(11f, 14.8f);
+                    check.lineTo(16.2f, 8.8f);
+                    art.whiteLines = new Path[]{check};
+                    art.light = new Path[]{circlePath(7.4f, 7f, 1.25f)};
+                    art.white = new Path[]{sparklePath(18.8f, 4.4f, 1.9f)};
+                    break;
+                }
+                case "crown": {
+                    art.dark = new Path[]{polyPath(12f, 4.8f, 14.6f, 12.6f, 18.8f, 7.4f, 20f, 17.8f, 12f, 17.8f)};
+                    final Path band = new Path();
+                    band.moveTo(4.4f, 19f);
+                    band.lineTo(19.6f, 19f);
+                    band.lineTo(19.6f, 21.2f);
+                    band.lineTo(4.4f, 21.2f);
+                    band.close();
+                    art.accent = new Path[]{band,
+                            circlePath(5.2f, 7.4f, 0.72f), circlePath(12f, 4.8f, 0.78f), circlePath(18.8f, 7.4f, 0.72f),
+                            polyPath(12f, 10.6f, 14.8f, 13.4f, 12f, 16.6f, 9.2f, 13.4f)};
+                    art.light = new Path[]{circlePath(7.6f, 20.1f, 0.85f), circlePath(12f, 20.1f, 0.85f),
+                            circlePath(16.4f, 20.1f, 0.85f), circlePath(12f, 13.4f, 0.8f)};
+                    art.white = new Path[]{sparklePath(19.6f, 3.2f, 1.7f)};
+                    break;
+                }
+                case "bolt":
+                    art.light = new Path[]{polyPath(13.4f, 1.6f, 4.2f, 13.8f, 10.9f, 13.8f)};
+                    art.dark = new Path[]{polyPath(13.4f, 1.6f, 20f, 9.7f, 13.1f, 9.7f),
+                            polyPath(13.1f, 9.7f, 20f, 9.7f, 9f, 22.4f, 10.9f, 13.8f)};
+                    art.white = new Path[]{sparklePath(19f, 4f, 1.9f), circlePath(5.4f, 17.8f, 1.05f)};
+                    break;
+                case "star":
+                    art.light = new Path[]{polyPath(12f, 12.6f, 9.1f, 9.1f, 12f, 2.6f, 14.9f, 9.1f)};
+                    art.dark = new Path[]{polyPath(12f, 12.6f, 12f, 17f, 5.9f, 20.7f, 7.6f, 14.1f),
+                            polyPath(12f, 12.6f, 18.1f, 20.7f, 12f, 17f, 16.4f, 14.1f)};
+                    art.accent = new Path[]{circlePath(12f, 12.6f, 2.15f)};
+                    art.white = new Path[]{circlePath(11.2f, 11.8f, 0.85f), sparklePath(19.6f, 3.8f, 1.8f)};
+                    break;
+                case "fire":
+                    art.white = new Path[]{scaledPath(art.base, 0.55f, 12f, 16.8f), sparklePath(19f, 6.2f, 1.7f)};
+                    art.light = new Path[]{circlePath(8.4f, 10.6f, 1.35f)};
+                    art.accent = new Path[]{circlePath(9.7f, 17.4f, 1.25f), circlePath(14.2f, 18.6f, 0.95f)};
+                    break;
+                case "heart": {
+                    final Path inner = scaledPath(art.base, 0.78f, 12f, 12.6f);
+                    inner.offset(0.8f, 1f);
+                    art.dark = new Path[]{inner};
+                    final Path gloss = new Path();
+                    gloss.addOval(new RectF(6.3f, 5.2f, 9.7f, 11.6f), Path.Direction.CW);
+                    art.light = new Path[]{gloss};
+                    art.white = new Path[]{sparklePath(19f, 4.6f, 1.9f)};
+                    break;
+                }
+                case "spark":
+                default: {
+                    final Path darkQ = new Path();
+                    darkQ.moveTo(12f, 12f);
+                    darkQ.lineTo(22.4f, 12f);
+                    darkQ.cubicTo(16.6f, 13.3f, 13.3f, 16.6f, 12f, 22.4f);
+                    darkQ.close();
+                    final Path lightQ = new Path();
+                    lightQ.moveTo(12f, 12f);
+                    lightQ.lineTo(1.6f, 12f);
+                    lightQ.cubicTo(7.4f, 10.7f, 10.7f, 7.4f, 12f, 1.6f);
+                    lightQ.close();
+                    art.dark = new Path[]{darkQ};
+                    art.light = new Path[]{lightQ};
+                    art.accent = new Path[]{polyPath(12f, 8.4f, 15.6f, 12f, 12f, 15.6f, 8.4f, 12f)};
+                    art.white = new Path[]{sparklePath(19f, 4.5f, 2f), circlePath(5f, 19f, 1.15f)};
+                    break;
+                }
+            }
+            glyphArts.put(key, art);
+            return art;
+        }
+    }
+
     private static int shiftColor(int color, float factor) {
         final int r = Math.min(255, Math.max(0, Math.round(((color >> 16) & 0xFF) * factor)));
         final int g = Math.min(255, Math.max(0, Math.round(((color >> 8) & 0xFF) * factor)));
@@ -1023,6 +1476,12 @@ public final class PengramBadges {
         private final Paint facetFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glyphGradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint hiFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint whiteFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint accentFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint accentStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final float textWidthPx;
         private final float textBaselineOffset;
         private LinearGradient gradient;
@@ -1044,11 +1503,27 @@ public final class PengramBadges {
             facetPaint.setStrokeWidth(1.25f);
             facetPaint.setColor(0x2E000000);
             facetFillPaint.setStyle(Paint.Style.FILL);
-            facetFillPaint.setColor(0x24000000);
+            facetFillPaint.setColor(0x33000000);
             // Тёмная рамка вместо белой: белая на светлых цветах чипа
             // (crown и т.п.) растворяется, тёмная держит силуэт везде.
             strokePaint.setStyle(Paint.Style.STROKE);
             strokePaint.setColor(0x2E000000);
+            // Слои глифа: своя градиентная заливка базы (светлее сверху),
+            // фасеты, акценты вглубь второго цвета, белые блики.
+            glyphGradientPaint.setStyle(Paint.Style.FILL);
+            glyphGradientPaint.setShader(new LinearGradient(0, 0, 24, 24,
+                    shiftColor(def.color, 1.28f), shiftColor(def.color2, 0.88f), Shader.TileMode.CLAMP));
+            hiFillPaint.setStyle(Paint.Style.FILL);
+            hiFillPaint.setColor(0x4DFFFFFF);
+            whiteFillPaint.setStyle(Paint.Style.FILL);
+            whiteFillPaint.setColor(0xE8FFFFFF);
+            accentFillPaint.setStyle(Paint.Style.FILL);
+            accentFillPaint.setColor(shiftColor(def.color2, 0.72f));
+            accentStrokePaint.setStyle(Paint.Style.STROKE);
+            accentStrokePaint.setStrokeWidth(2.3f);
+            accentStrokePaint.setStrokeCap(Paint.Cap.ROUND);
+            accentStrokePaint.setStrokeJoin(Paint.Join.ROUND);
+            accentStrokePaint.setColor(0xE8FFFFFF);
             if (def.isText()) {
                 textPaint.setTypeface(Typeface.DEFAULT_BOLD);
                 textPaint.setTextSize(heightPx * 0.44f);
@@ -1112,6 +1587,17 @@ public final class PengramBadges {
             final float inset = strokePaint.getStrokeWidth() / 2f;
             canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset, radius, radius, strokePaint);
 
+            if (def.isSticker()) {
+                final Bitmap sticker = stickerBitmap(def.sticker);
+                if (sticker != null) {
+                    final float pad = h * 0.06f;
+                    canvas.drawBitmap(sticker, null,
+                            new RectF(bounds.left + pad, bounds.top + pad, bounds.right - pad, bounds.bottom - pad),
+                            bitmapPaint);
+                    return;
+                }
+                // Картинка ещё не скачана — ниже нарисуется глиф-запасная иконка.
+            }
             if (def.isText()) {
                 canvas.drawText(def.text, bounds.left + w / 2f, bounds.top + h / 2f + textBaselineOffset, textPaint);
                 return;
@@ -1124,29 +1610,30 @@ public final class PengramBadges {
             canvas.save();
             canvas.translate(cx - 12f * scale, cy - 12f * scale);
             canvas.scale(scale, scale);
-            final Path glyph = glyphPath(def.icon);
-            // Тень глифа со сдвигом вниз: белый по светлому не тонет.
+            final GlyphArt art = glyphArt(def.icon);
+            // Тень силуэта со сдвигом вниз: градиентный глиф не тонет на чипе.
             canvas.save();
             canvas.translate(0f, 0.9f);
-            canvas.drawPath(glyph, glyphShadowPaint);
+            canvas.drawPath(art.base, glyphShadowPaint);
             canvas.restore();
-            canvas.drawPath(glyph, glyphPaint);
-            if ("gem".equals(def.icon)) {
-                canvas.drawLine(3f, 9.5f, 21f, 9.5f, facetPaint);
-                canvas.drawLine(6.8f, 3f, 9.4f, 9.5f, facetPaint);
-                canvas.drawLine(17.2f, 3f, 14.6f, 9.5f, facetPaint);
-                canvas.drawLine(9.4f, 9.5f, 12f, 21f, facetPaint);
-                canvas.drawLine(14.6f, 9.5f, 12f, 21f, facetPaint);
-            } else if ("shield".equals(def.icon)) {
-                // Вдавленный внутренний щит — объём вместо ромба-наклейки.
-                canvas.save();
-                canvas.translate(12f, 11.8f);
-                canvas.scale(0.58f, 0.58f);
-                canvas.translate(-12f, -11.8f);
-                canvas.drawPath(glyph, facetFillPaint);
-                canvas.restore();
-            } else if ("crown".equals(def.icon)) {
-                canvas.drawLine(4f, 17.8f, 20f, 17.8f, facetPaint);
+            canvas.drawPath(art.base, glyphGradientPaint);
+            for (Path layer : art.dark) {
+                canvas.drawPath(layer, facetFillPaint);
+            }
+            for (Path layer : art.light) {
+                canvas.drawPath(layer, hiFillPaint);
+            }
+            for (Path layer : art.accent) {
+                canvas.drawPath(layer, accentFillPaint);
+            }
+            for (Path layer : art.white) {
+                canvas.drawPath(layer, whiteFillPaint);
+            }
+            for (Path layer : art.lines) {
+                canvas.drawPath(layer, facetPaint);
+            }
+            for (Path layer : art.whiteLines) {
+                canvas.drawPath(layer, accentStrokePaint);
             }
             canvas.restore();
         }
@@ -1159,6 +1646,12 @@ public final class PengramBadges {
             shadePaint.setAlpha(alpha);
             shadowPaint.setAlpha(alpha);
             glyphPaint.setAlpha(alpha);
+            glyphGradientPaint.setAlpha(alpha);
+            hiFillPaint.setAlpha(alpha);
+            whiteFillPaint.setAlpha(alpha);
+            accentFillPaint.setAlpha(alpha);
+            accentStrokePaint.setAlpha(alpha);
+            bitmapPaint.setAlpha(alpha);
             glyphShadowPaint.setAlpha(alpha);
             facetPaint.setAlpha(alpha);
             facetFillPaint.setAlpha(alpha);
@@ -1173,6 +1666,12 @@ public final class PengramBadges {
             shadePaint.setColorFilter(colorFilter);
             shadowPaint.setColorFilter(colorFilter);
             glyphPaint.setColorFilter(colorFilter);
+            glyphGradientPaint.setColorFilter(colorFilter);
+            hiFillPaint.setColorFilter(colorFilter);
+            whiteFillPaint.setColorFilter(colorFilter);
+            accentFillPaint.setColorFilter(colorFilter);
+            accentStrokePaint.setColorFilter(colorFilter);
+            bitmapPaint.setColorFilter(colorFilter);
             glyphShadowPaint.setColorFilter(colorFilter);
             facetPaint.setColorFilter(colorFilter);
             facetFillPaint.setColorFilter(colorFilter);

@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(HERE, "data.json")
 SEED_FILE = os.path.join(HERE, "badges.seed.json")
 SIGNING_KEY_FILE = os.path.join(HERE, "signing-key.pem")
+STICKERS_DIR = os.path.join(HERE, "stickers")
 
 TOKEN_FILE = os.path.join(HERE, "bot.token")
 ADMINS_FILE = os.path.join(HERE, "bot.admins")
@@ -149,6 +150,8 @@ def public_payload(data):
             entry["verified"] = True
         if p.get("about"):
             entry["about"] = p["about"]
+        if p.get("title") and p.get("titleTapText"):
+            entry["titleTapText"] = p["titleTapText"]
         profiles.append(entry)
     return {
         "version": data.get("version", 1),
@@ -325,10 +328,32 @@ class BadgesHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def _serve_sticker(self, name):
+        # name — только имя файла из определения бейджа ("sticker"), без пути.
+        if not name or ".." in name or not re.fullmatch(r"[A-Za-z0-9_.\-]+", name):
+            self._send(404)
+            return
+        try:
+            with open(os.path.join(STICKERS_DIR, name), "rb") as fh:
+                body = fh.read()
+        except OSError:
+            self._send(404)
+            return
+        ctype = "image/webp" if name.endswith(".webp") else ("image/png" if name.endswith(".png") else "image/jpeg")
+        etag = etag_of(body)
+        if self.headers.get("If-None-Match") == etag:
+            self._send(304, b"", {"ETag": etag})
+            return
+        self._send(200, body, {"Content-Type": ctype, "ETag": etag,
+                               "Cache-Control": "public, max-age=3600"})
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
             self._send(200, b'{"ok": true}', {"Content-Type": "application/json"})
+            return
+        if path.startswith("/api/v1/stickers/"):
+            self._serve_sticker(path[len("/api/v1/stickers/"):])
             return
         if path != "/api/v1/profiles":
             self._send(404)
@@ -429,6 +454,8 @@ def remember_peer(uid, kind="", title=""):
 
 def badge_emoji(defn):
     defn = defn or {}
+    if defn.get("sticker"):
+        return "🖼"
     if defn.get("type") == "text":
         return "🏷️"
     return ICON_EMOJI.get(defn.get("icon", ""), "🎨")
@@ -537,6 +564,7 @@ def set_title(uid, text, c1="", c2=""):
             prof.pop("title", None)
             prof.pop("titleColor", None)
             prof.pop("titleColor2", None)
+            prof.pop("titleTapText", None)
             result = "OK: титул снят: %s" % peer_label(uid, prof)
         else:
             prof["title"] = text
@@ -598,6 +626,53 @@ def set_badge_colors(bid, c1, c2):
     return True, "OK: цвета '%s' обновлены" % bid
 
 
+def set_badge_tap(bid, mode):
+    with _lock:
+        data = load_data_locked()
+        defn = data.get("badges", {}).get(bid)
+        if defn is None:
+            return False, "Такого бейджа нет: %s" % bid
+        if mode == "text":
+            defn["tap"] = "text"
+        else:
+            defn.pop("tap", None)
+        save_data_locked(data)
+    return True, "👆 Тап по бейджу: %s" % ("просто текст" if mode == "text" else "окно снизу")
+
+
+def set_badge_tap_text(bid, text):
+    with _lock:
+        data = load_data_locked()
+        defn = data.get("badges", {}).get(bid)
+        if defn is None:
+            return False, "Такого бейджа нет: %s" % bid
+        if text in ("-", ""):
+            defn.pop("tapText", None)
+            result = "Свой текст по тапу убран: %s" % badge_label(bid, defn)
+        else:
+            defn["tapText"] = text[:200]
+            defn["tap"] = "text"
+            result = "Текст по тапу сохранён: %s" % badge_label(bid, defn)
+        save_data_locked(data)
+    return True, result
+
+
+def set_title_tap(uid, text):
+    with _lock:
+        data = load_data_locked()
+        prof = _ensure_profile(data, uid)
+        if text in ("-", ""):
+            prof.pop("titleTapText", None)
+            result = "Текст по тапу титула убран: %s" % peer_label(uid, prof)
+        else:
+            prof["titleTapText"] = text[:200]
+            result = "Текст по тапу титула сохранён: %s" % peer_label(uid, prof)
+        prof["updatedAt"] = now_ms()
+        _prune_profile(data, prof)
+        save_data_locked(data)
+    return result
+
+
 def drop_badge(bid):
     with _lock:
         data = load_data_locked()
@@ -635,6 +710,8 @@ def profile_text(uid):
             lines.append("🎨 Бейджи: —")
         if prof.get("title"):
             lines.append("🏷 Титул: %s" % prof["title"])
+            if prof.get("titleTapText"):
+                lines.append("💬 Текст по тапу титула: %s" % prof["titleTapText"])
         if prof.get("verified"):
             lines.append("✅ Verified: да")
         if prof.get("about"):
@@ -808,6 +885,8 @@ def profile_view(uid):
     if kind == "user":
         keyboard[0].append(btn("✅ Verified: %s" % ("вкл" if has_verified else "выкл"), "b:ver:%d" % uid))
     keyboard.append([btn("✏️ Титул", "b:title:%d" % uid), btn("📝 О себе", "b:about:%d" % uid)])
+    if prof and prof.get("title"):
+        keyboard.append([btn("💬 Текст по тапу титула", "b:titletap:%d" % uid)])
     keyboard.append([btn("🧹 Снять всё", "b:revoke:%d" % uid)])
     keyboard.append([btn("⬅️ Панель", "b:home")])
     return text, keyboard
@@ -845,6 +924,8 @@ def catalog_view():
         holders = sum(1 for p in profiles if bid in p.get("badges", []))
         if d.get("desc"):
             desc = d["desc"]
+        elif d.get("sticker"):
+            desc = "стикер 🖼"
         elif d.get("type") == "text":
             desc = "текст «%s»" % d.get("text", "?")
         else:
@@ -871,17 +952,29 @@ def def_view(bid):
         lines.append("Что это: %s" % defn["desc"])
     if defn.get("type") == "text":
         lines.append("Тип: текстовая плашка «%s»" % defn.get("text", "?"))
+    elif defn.get("sticker"):
+        lines.append("Тип: стикер 🖼 %s" % defn.get("sticker"))
     else:
         lines.append("Тип: иконка %s %s" % (badge_emoji(defn), defn.get("icon", "?")))
     lines.append("Цвета: %s / %s" % (defn.get("color", "?"), defn.get("color2", "?")))
     lines.append("Выдано: %d" % len(holders))
+    tap_mode = defn.get("tap") or "sheet"
+    if tap_mode == "text":
+        tap_line = "👆 По тапу: просто текст"
+        if defn.get("tapText"):
+            tap_line += " — «%s»" % defn["tapText"]
+        lines.append(tap_line)
+    else:
+        lines.append("👆 По тапу: окно снизу со всеми бейджами")
     if holders:
         names = ", ".join(peer_label(p["userId"], p) for p in holders[:6])
         if len(holders) > 6:
             names += " …и ещё %d" % (len(holders) - 6)
         lines.append("Носители: %s" % names)
     text = "\n".join(lines)
-    keyboard = preset_keyboard("b:defc:%s:" % bid)
+    keyboard = [[btn("👆 Тап: %s" % ("текст" if tap_mode == "text" else "окно снизу"), "b:deftap:%s" % bid),
+                 btn("💬 Текст по тапу", "b:deftaptext:%s" % bid)]]
+    keyboard += preset_keyboard("b:defc:%s:" % bid)
     keyboard.append([btn("🎨 Свой цвет (hex)", "b:defcustom:%s" % bid), btn("🗑 Удалить", "b:defdel:%s" % bid)])
     keyboard.append([btn("⬅️ Каталог", "b:cat")])
     return text, keyboard
@@ -1087,6 +1180,24 @@ def handle_callback(bot, cb):
             _changed, text = revoke_profile(uid)
             ptext, kb = profile_view(uid)
             show(ptext, kb, text)
+        elif action == "deftap" and len(parts) >= 3:
+            bid = ":".join(parts[2:])
+            with _lock:
+                defn = load_data_locked().get("badges", {}).get(bid, {})
+            mode = "sheet" if (defn.get("tap") or "sheet") == "text" else "text"
+            _ok, msg_text = set_badge_tap(bid, mode)
+            vtext, kb = def_view(bid)
+            show(vtext, kb, msg_text)
+        elif action == "deftaptext" and len(parts) >= 3:
+            bid = ":".join(parts[2:])
+            STATES[chat_id] = {"step": "def_taptext", "id": bid}
+            show("💬 Пришли текст, который покажется при тапе на этот бейдж\n(или «-», чтобы убрать свой текст):",
+                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
+        elif action == "titletap" and len(parts) >= 3:
+            uid = int(parts[2])
+            STATES[chat_id] = {"step": "title_taptext", "uid": uid}
+            show("💬 Пришли текст, который покажется при тапе на титул\n(или «-», чтобы убрать):",
+                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
         elif action == "cat":
             text, kb = catalog_view()
             show(text, kb)
@@ -1130,7 +1241,12 @@ def handle_callback(bot, cb):
             if not bid:
                 bot.answer(cb_id, "Сначала пришли id бейджа кнопкой «Новый бейдж».")
                 return
-            if icon == "text":
+            if icon == "sticker":
+                STATES[chat_id] = {"step": "def_sticker", "id": bid}
+                show("🖼 Перешли сюда статичный стикер (webp) — он станет картинкой бейджа.\n"
+                     "Анимированные/видео-стикеры пока не поддерживаются.",
+                     [[btn("✖️ Отмена", "b:home")]], "Жду стикер…")
+            elif icon == "text":
                 STATES[chat_id] = {"step": "def_label", "id": bid}
                 show("Пришли надпись бейджа (напр. VIP):",
                      [[btn("✖️ Отмена", "b:home")]], "Жду надпись…")
@@ -1165,7 +1281,10 @@ def finish_wizard(bot, chat_id, msg_id, cb_id, c1, c2):
         bot.answer(cb_id, "Мастер создания прерван.")
         return
     icon = state.get("icon", "spark")
-    if icon == "text":
+    if icon == "sticker":
+        defn = {"sticker": state.get("sticker", bid + ".webp"),
+                "stickerHash": state.get("stickerHash", ""), "color": c1, "color2": c2}
+    elif icon == "text":
         defn = {"type": "text", "text": state.get("label", bid.upper()), "color": c1, "color2": c2}
     else:
         defn = {"icon": icon, "color": c1, "color2": c2}
@@ -1185,7 +1304,7 @@ def icon_picker_view(bid):
     for i in range(0, len(ICON_ORDER), 4):
         row = [btn("%s %s" % (ICON_EMOJI[ic], ic), "b:icon:%s" % ic) for ic in ICON_ORDER[i:i + 4]]
         keyboard.append(row)
-    keyboard.append([btn("🔤 Текстовая надпись", "b:icon:text")])
+    keyboard.append([btn("🖼 Стикер", "b:icon:sticker"), btn("🔤 Текст", "b:icon:text")])
     keyboard.append([btn("✖️ Отмена", "b:home")])
     return text, keyboard
 
@@ -1285,6 +1404,48 @@ def route_state_message(bot, chat_id, user_id, message):
             kb.append([btn("✖️ Отмена", "b:home")])
             bot.send(chat_id, "➕ Новый бейдж · шаг 3 из 3\nБейдж '%s' (текст)\nВыбери цвет:" % state["id"], kb)
             return True
+        if step == "def_sticker":
+            st = message.get("sticker") or {}
+            if not st.get("file_id"):
+                bot.send(chat_id, "Это не стикер 🤔 Перешли именно стикер сообщением сюда. Отмена: /panel")
+                return True
+            if st.get("is_animated") or st.get("is_video"):
+                bot.send(chat_id, "Этот стикер анимированный или видео — пока поддерживаются только статичные (webp). Пришли другой стикер или /panel.")
+                return True
+            bid = state["id"]
+            try:
+                info = bot.api("getFile", {"file_id": st["file_id"]})
+                blob = fetch_bot_file(bot.token, info["file_path"])
+            except Exception as e:
+                log("sticker download failed:", e)
+                bot.send(chat_id, "Не смог скачать стикер 😕 Попробуй ещё раз или /panel.")
+                return True
+            os.makedirs(STICKERS_DIR, exist_ok=True)
+            fname = bid + ".webp"
+            with open(os.path.join(STICKERS_DIR, fname), "wb") as fh:
+                fh.write(blob)
+            state.update({"step": "def_pick", "icon": "sticker", "sticker": fname,
+                          "stickerHash": hashlib.sha256(blob).hexdigest()})
+            STATES[chat_id] = state
+            kb = preset_keyboard("b:preset:")
+            kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
+            kb.append([btn("✖️ Отмена", "b:home")])
+            bot.send(chat_id, "🖼 Стикер получен. Шаг 3 из 3\nБейдж '%s' (стикер)\nВыбери цвет подложки:" % bid, kb)
+            return True
+        if step == "def_taptext":
+            bid = state["id"]
+            _ok, msg_text = set_badge_tap_text(bid, text.strip())
+            STATES.pop(chat_id, None)
+            vtext, kb = def_view(bid)
+            bot.send(chat_id, msg_text, kb)
+            return True
+        if step == "title_taptext":
+            uid = state["uid"]
+            msg_text = set_title_tap(uid, text.strip())
+            STATES.pop(chat_id, None)
+            vtext, kb = profile_view(uid)
+            bot.send(chat_id, msg_text, kb)
+            return True
         if step == "def_color":
             colors = parse_colors(text)
             if colors is None:
@@ -1308,6 +1469,19 @@ def route_state_message(bot, chat_id, user_id, message):
         STATES.pop(chat_id, None)
         return True
     return False
+
+
+STICKER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def fetch_bot_file(token, file_path):
+    """Скачать файл Bot API (getFile -> file_path) байтами. Лимит — от дурака."""
+    url = "%s/file/bot%s/%s" % (TG_API, token, file_path)
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        data = resp.read(STICKER_MAX_BYTES + 1)
+    if len(data) > STICKER_MAX_BYTES:
+        raise ValueError("sticker too large")
+    return data
 
 
 def parse_colors(text):
@@ -1336,6 +1510,8 @@ HELP_TEXT = (
     "/list — каталог и все носители\n"
     "/def <badgeId> <icon> <#RRGGBB> [#RRGGBB] — новый бейдж-иконка\n"
     "/deftext <badgeId> <TEXT> <#RRGGBB> [#RRGGBB] — бейдж-надпись\n"
+    "🖼 Бейдж-стикер: /panel → Новый бейдж → Стикер → перешли статичный стикер\n"
+    "👆 Что по тапу на бейдж/титул (окно снизу или просто текст) — в карточке бейджа\n"
     "/title <кто> <текст|-> [#RRGGBB] [#RRGGBB] — титул у имени\n"
     "/verified <кто> on|off — verified-печать (только юзерам-админам)\n"
     "/dropdef <badgeId> — удалить бейдж из каталога\n"
@@ -1559,7 +1735,7 @@ def main():
                 continue
             try:
                 if not text and not (message.get("forward_from") or message.get("forward_from_chat")
-                                      or message.get("forward_origin")):
+                                      or message.get("forward_origin") or message.get("sticker")):
                     continue
                 if route_state_message(bot, chat_id, user_id, message):
                     continue

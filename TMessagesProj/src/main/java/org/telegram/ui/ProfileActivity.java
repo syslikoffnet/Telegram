@@ -5806,7 +5806,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (x < bounds.left - dp(6) || x > bounds.right + dp(6) || y < bounds.top - dp(6) || y > bounds.bottom + dp(6)) {
                 return false;
             }
-            org.telegram.messenger.PengramBadges.showBadgesInfoSheet(ProfileActivity.this, badgeId);
+            org.telegram.messenger.PengramBadges.showBadgesInfoForTap(ProfileActivity.this, badgeId, (int) (x - bounds.left), bounds.height());
             return true;
         });
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
