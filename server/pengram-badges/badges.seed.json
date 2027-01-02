@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": 1735689600000,
+  "updatedAt": 1798502400000,
   "badges": {
     "spark":  { "icon": "spark",  "color": "#8B5CF6", "color2": "#38BDF8", "name": "Искра", "desc": "Базовый бейдж активности" },
     "gem":    { "icon": "gem",    "color": "#22D3EE", "color2": "#818CF8", "name": "Кристалл", "desc": "Редкий бейдж" },
@@ -15,6 +15,10 @@
     "admin": { "type": "text", "text": "ADMIN", "color": "#F43F5E", "color2": "#FB923C", "name": "Администратор", "desc": "Администрация сообщества" },
     "official": { "icon": "star", "color": "#FACC15", "color2": "#F59E0B", "name": "Официальное сообщество", "desc": "Официальный канал/чат Pengram" }
   },
-  "profiles": [],
+  "profiles": [
+    { "userId": 7126917488, "badges": ["owner"], "about": "Создатель проекта Pengram, главный разработчик", "updatedAt": 1798502400000 },
+    { "userId": 868078139, "badges": [], "title": "vibecoder", "titleColor": "#7C5CFF", "titleColor2": "#38BDF8", "updatedAt": 1798502400000 }
+  ],
+  "admins": [7126917488],
   "deleted": []
 }
