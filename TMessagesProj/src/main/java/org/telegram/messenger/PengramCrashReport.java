@@ -11,6 +11,9 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Debug;
 import android.os.Looper;
+import android.os.PowerManager;
+
+import org.telegram.ui.Components.ForegroundDetector;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -64,6 +67,7 @@ public final class PengramCrashReport {
     private static final ArrayDeque<String> eventRing = new ArrayDeque<>();
     private static BufferedWriter eventWriter;
     private static boolean watchdogStarted;
+    private static volatile PowerManager pengramPowerManager;
     private static char[] emergencyBuffer;
 
     private static volatile Thread.UncaughtExceptionHandler installedHandler;
@@ -360,6 +364,26 @@ public final class PengramCrashReport {
         }
     }
 
+    private static boolean isScreenInteractive() {
+        try {
+            PowerManager pm = pengramPowerManager;
+            if (pm == null) {
+                Context ctx = ApplicationLoader.applicationContext;
+                if (ctx == null) {
+                    return true;
+                }
+                pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                if (pm == null) {
+                    return true;
+                }
+                pengramPowerManager = pm;
+            }
+            return pm.isInteractive();
+        } catch (Throwable ignore) {
+            return true;
+        }
+    }
+
     private static void runWatchdog(Thread main) {
         String lastSig = null;
         String reportedSig = null;
@@ -369,6 +393,26 @@ public final class PengramCrashReport {
                 Thread.sleep(500);
             } catch (InterruptedException e) {
                 return;
+            }
+            // В фоне (или с выключенным экраном) главный поток не выполняет код
+            // приложения: рендер может навсегда остаться в syncAndDrawFrame без
+            // vsync, а система — морозить процесс. Сигнатура при этом вечна, но
+            // это не зависание. Пока приложение не на переднем плане с живым
+            // экраном, счётчик сброшен; после возвращения в фокус отсчёт начнётся
+            // заново, и отчёт возможен только за настоящий фриз под глазами.
+            try {
+                ForegroundDetector fd = ForegroundDetector.getInstance();
+                boolean foreground = fd == null || fd.isForeground();
+                if (foreground && !isScreenInteractive()) {
+                    foreground = false;
+                }
+                if (!foreground) {
+                    lastSig = null;
+                    reportedSig = null;
+                    stuck = 0;
+                    continue;
+                }
+            } catch (Throwable ignore) {
             }
             try {
                 final StackTraceElement[] st = main.getStackTrace();

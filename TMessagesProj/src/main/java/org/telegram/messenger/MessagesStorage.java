@@ -10125,7 +10125,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    private void pengramInsertHole(SQLitePreparedStatement state, long dialogId, long threadMessageId, int start, int end) {
+    private void pengramInsertHole(SQLitePreparedStatement state, long dialogId, long threadMessageId, int start, int end) throws Exception {
         state.requery();
         int pointer = 1;
         state.bindLong(pointer++, dialogId);
