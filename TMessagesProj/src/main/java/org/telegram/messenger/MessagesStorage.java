@@ -10107,9 +10107,10 @@ public class MessagesStorage extends BaseController {
                         pengramInsertHole(stateHole, dialogId, threadMessageId, prev, end);
                     }
                 }
-                database.setTransactionSuccessful();
+                database.commitTransaction();
+            } catch (Exception e) {
+                checkSQLException(e);
             } finally {
-                database.endTransaction();
                 if (stateHole != null) {
                     stateHole.dispose();
                     stateHole = null;
