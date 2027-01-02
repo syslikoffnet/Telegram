@@ -536,15 +536,16 @@ def profile_text(uid):
         data = load_data_locked()
         prof = _profile(data, uid)
         if prof is None:
-            return "userId=%d: (пусто)" % uid
-        lines = ["userId=%d" % uid]
-        lines.append("Бейджи: %s" % (" ".join(prof.get("badges", [])) or "(нет)"))
+            return "👤 %d\n\n🎨 Бейджей пока нет" % uid
+        lines = ["👤 %d" % uid, ""]
+        badges = prof.get("badges", [])
+        lines.append("🎨 Бейджи: %s" % (" ".join(badges) if badges else "—"))
         if prof.get("title"):
-            lines.append("Титул: %s" % prof["title"])
+            lines.append("🏷 Титул: %s" % prof["title"])
         if prof.get("verified"):
-            lines.append("Verified: да")
+            lines.append("✅ Verified: да")
         if prof.get("about"):
-            lines.append("О себе: %s" % prof["about"])
+            lines.append("📝 О себе: %s" % prof["about"])
         return "\n".join(lines)
 
 
@@ -581,13 +582,6 @@ def load_admins():
     except OSError:
         pass
     return ids
-
-
-def public_api_url():
-    env = os.environ.get("BADGES_PUBLIC_URL", "").strip().rstrip("/")
-    if env:
-        return env + "/api/v1/profiles"
-    return "http://<IP_сервера>:%d/api/v1/profiles" % PORT
 
 
 # --- Telegram Bot API ---------------------------------------------------------
@@ -660,13 +654,25 @@ STATES = {}
 
 
 def panel_view():
-    text = ("👋 Панель бейджей Pengram\n\n"
-            "Выдача применяется сразу — клиенты читают её по HTTP с этого сервера:\n"
-            + public_api_url())
+    with _lock:
+        data = load_data_locked()
+        defs = len(data.get("badges", {}))
+        profiles = [p for p in data.get("profiles", [])
+                    if p.get("badges") or p.get("title") or p.get("verified") or p.get("about")]
+        recent = sorted(profiles, key=lambda p: p.get("updatedAt", 0), reverse=True)[:3]
+        key_ok = _load_signing_key() is not None
+    text = ("🎛 Панель бейджей\n\n"
+            "🎨 В каталоге: %d\n"
+            "👥 С бейджами: %d\n"
+            "🔑 Сервер: %s" % (defs, len(profiles),
+                               "🟢 работает" if key_ok else "🔴 НЕТ КЛЮЧА ПОДПИСИ!"))
     keyboard = [
         [btn("👤 Профиль", "b:uid"), btn("🎨 Каталог", "b:cat")],
-        [btn("➕ Новый бейдж", "b:new"), btn("📊 Статус", "b:status")],
+        [btn("➕ Новый бейдж", "b:new"), btn("🖥 Сервер", "b:status")],
     ]
+    for p in recent:
+        keyboard.append([btn("🕐 %d · %d бейдж(а)" % (p["userId"], len(p.get("badges", []))),
+                             "b:prof:%d" % p["userId"])])
     return text, keyboard
 
 
@@ -674,14 +680,13 @@ def status_text():
     with _lock:
         data = load_data_locked()
         profiles = [p for p in data.get("profiles", []) if p.get("badges") or p.get("title") or p.get("verified")]
-        return ("📊 Статус бейджей\n"
-                "API: %s\n"
-                "Публикаций: API всегда актуальный (HTTP)\n"
-                "Определений бейджей: %d\n"
-                "Профилей с бейджами: %d\n"
-                "Ключ подписи: %s" % (
-                    public_api_url(), len(data.get("badges", {})), len(profiles),
-                    "есть" if _load_signing_key() else "НЕТ (signing-key.pem!)"))
+        key_ok = _load_signing_key() is not None
+    return ("🖥 Сервер бейджей\n\n"
+            "🔑 Ключ подписи: %s\n"
+            "🎨 Бейджей в каталоге: %d\n"
+            "👥 Профилей с бейджами: %d" % (
+                "есть" if key_ok else "НЕТ — смотрите лог сервера",
+                len(data.get("badges", {})), len(profiles)))
 
 
 def profile_view(uid):
@@ -704,7 +709,8 @@ def picker_view(uid):
         data = load_data_locked()
         catalog = sorted(data.get("badges", {}).keys())
         have = set(profile_badges(data, uid))
-    text = "🎨 Бейджи пользователя %d\nНажимай, чтобы выдать/снять:" % uid
+    text = ("🎨 Бейджи · %d\nВыдано: %d из %d. Нажимай, чтобы выдать или снять:"
+            % (uid, len(have), MAX_BADGES_PER_USER))
     keyboard = []
     for i in range(0, len(catalog), 2):
         row = []
@@ -918,7 +924,7 @@ def handle_callback(bot, cb):
             show(vtext, kb, text)
         elif action == "new":
             STATES[chat_id] = {"step": "def_id"}
-            show("➕ Новый бейдж.\nПришли его id (латиница, без пробелов, напр. vip):",
+            show("➕ Новый бейдж · шаг 1 из 3\nПришли его id (латиница, без пробелов, напр. vip):",
                  [[btn("✖️ Отмена", "b:home")]], "Жду id…")
         elif action == "icon" and len(parts) >= 3:
             icon = parts[2]
@@ -937,7 +943,7 @@ def handle_callback(bot, cb):
                 kb = preset_keyboard("b:preset:")
                 kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
                 kb.append([btn("✖️ Отмена", "b:home")])
-                show("Бейдж '%s' (%s).\nВыбери цвет:" % (bid, icon), kb)
+                show("➕ Новый бейдж · шаг 3 из 3\nБейдж '%s' (%s)\nВыбери цвет:" % (bid, icon), kb)
         elif action == "preset" and len(parts) >= 3:
             idx = int(parts[2])
             _name, c1, c2, _emoji = COLOR_PRESETS[idx]
@@ -977,7 +983,7 @@ def finish_wizard(bot, chat_id, msg_id, cb_id, c1, c2):
 
 
 def icon_picker_view(bid):
-    text = "Бейдж '%s'.\nВыбери иконку:" % bid
+    text = "➕ Новый бейдж · шаг 2 из 3\nБейдж '%s'\nВыбери иконку:" % bid
     keyboard = []
     for i in range(0, len(ICON_ORDER), 4):
         row = [btn(ic, "b:icon:%s" % ic) for ic in ICON_ORDER[i:i + 4]]
@@ -1065,7 +1071,7 @@ def route_state_message(bot, chat_id, user_id, message):
             kb = preset_keyboard("b:preset:")
             kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
             kb.append([btn("✖️ Отмена", "b:home")])
-            bot.send(chat_id, "Бейдж '%s' (текст).\nВыбери цвет:" % state["id"], kb)
+            bot.send(chat_id, "➕ Новый бейдж · шаг 3 из 3\nБейдж '%s' (текст)\nВыбери цвет:" % state["id"], kb)
             return True
         if step == "def_color":
             colors = parse_colors(text)
