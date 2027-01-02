@@ -25752,8 +25752,24 @@ public class ChatActivity extends BaseFragment implements
             }
             loadingForward = false;
         } else {
+            boolean pengramServerRefetch = false;
             if (messArr.size() < count && load_type != 3 && load_type != 4) {
-                if (isCache) {
+                if (isCache && messArr.isEmpty() && !endReached[loadIndex] && load_type != 2 && loadIndex == 0 && chatMode == MODE_DEFAULT && currentEncryptedChat == null) {
+                    // Pengram: storage returned an empty cache segment below the
+                    // newest loaded message (a hole between segments, or all rows
+                    // in the segment unreachable). That is NOT the end of history:
+                    // skipping to the server refetches the range and closes the
+                    // hole. Guard: the empty segment starts exactly at the newest
+                    // loaded message — that is a genuine end, not a hole.
+                    int segmentMaxId = loaded_max_id;
+                    if (maxMessageId[loadIndex] != segmentMaxId) {
+                        pengramServerRefetch = true;
+                        waitingForLoad.add(lastLoadIndex);
+                        getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 20, segmentMaxId, 0, false, segmentMaxId, classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+                    } else if (load_type != 2) {
+                        cacheEndReached[loadIndex] = true;
+                    }
+                } else if (isCache) {
                     if (currentEncryptedChat != null || loadIndex == 1 && mergeDialogId != 0 && isEnd) {
                         endReached[loadIndex] = true;
                     }
@@ -25765,6 +25781,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             loading = false;
+            if (pengramServerRefetch) {
+                loading = true;
+            }
             if (onChatMessagesLoaded != null) {
                 onChatMessagesLoaded.run();
                 onChatMessagesLoaded = null;

@@ -10011,6 +10011,131 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    /**
+     * Pengram: hole-записи не должны покрывать присутствующие строки. Сегментные
+     * запросы ограничиваются границами holes (mid >= holeEnd и т.п.), поэтому
+     * строка внутри hole становится недостижимой навсегда: ни сегмент её не
+     * отдаёт, ни снимок-призрак не подмешивается (диапазон мерджа строится по
+     * выданному сегменту). Такое состояние реально возникает: putDialogsInternal
+     * создаёт hole (0, topId) поверх только что вставленных строк сегмента, а
+     * удержанные нами строки-призраки после канальной чистки/перезаливки
+     * оказываются внутри hole, пересозданного при загрузке сегмента. Сток это
+     * лечит только серверным перечитом диапазона — для офлайн-копий его нет.
+     * Восстанавливаем инвариант: разрезаем hole вокруг присутствующих строк.
+     */
+    private void pengramRepairHoles(long dialogId, long threadMessageId) {
+        SQLiteCursor cursor = null;
+        SQLitePreparedStatement stateHole = null;
+        try {
+            final String holesTable = threadMessageId != 0 ? "messages_holes_topics" : "messages_holes";
+            final String rowsTable = threadMessageId != 0 ? "messages_topics" : "messages_v2";
+            final String holeWhere = threadMessageId != 0
+                    ? String.format(Locale.US, "uid = %d AND topic_id = %d", dialogId, threadMessageId)
+                    : String.format(Locale.US, "uid = %d", dialogId);
+            final String rowsWhere = threadMessageId != 0
+                    ? String.format(Locale.US, "uid = %d AND topic_id = %d AND mid >= ", dialogId, threadMessageId)
+                    : String.format(Locale.US, "uid = %d AND mid >= ", dialogId);
+
+            final ArrayList<int[]> holes = new ArrayList<>();
+            cursor = database.queryFinalized("SELECT start, end FROM " + holesTable + " WHERE " + holeWhere);
+            while (cursor.next()) {
+                final int start = cursor.intValue(0);
+                final int end = cursor.intValue(1);
+                if (start == 1 && end == 1) {
+                    continue;
+                }
+                holes.add(new int[]{start, end});
+            }
+            cursor.dispose();
+            cursor = null;
+            if (holes.isEmpty()) {
+                return;
+            }
+
+            ArrayList<int[]> badHoles = null;
+            ArrayList<ArrayList<Integer>> badRows = null;
+            for (int[] hole : holes) {
+                cursor = database.queryFinalized(String.format(Locale.US,
+                        "SELECT mid FROM " + rowsTable + " WHERE " + rowsWhere + "%d AND mid <= %d ORDER BY mid ASC", hole[0], hole[1]));
+                ArrayList<Integer> mids = null;
+                while (cursor.next()) {
+                    if (mids == null) {
+                        mids = new ArrayList<>();
+                    }
+                    mids.add(cursor.intValue(0));
+                }
+                cursor.dispose();
+                cursor = null;
+                if (mids != null && mids.size() == 1 && (mids.get(0) == hole[0] || mids.get(0) == hole[1])) {
+                    // единственная строка на границе hole — штатное состояние (напр. (0, topId) после putDialogs), нарезка была бы тождественной
+                    mids = null;
+                }
+                if (mids != null) {
+                    if (badHoles == null) {
+                        badHoles = new ArrayList<>();
+                        badRows = new ArrayList<>();
+                    }
+                    badHoles.add(hole);
+                    badRows.add(mids);
+                }
+            }
+            if (badHoles == null) {
+                return;
+            }
+
+            database.beginTransaction();
+            try {
+                stateHole = database.executeFast(threadMessageId != 0
+                        ? "REPLACE INTO " + holesTable + " VALUES(?, ?, ?, ?)"
+                        : "REPLACE INTO " + holesTable + " VALUES(?, ?, ?)");
+                for (int i = 0; i < badHoles.size(); i++) {
+                    final int start = badHoles.get(i)[0];
+                    final int end = badHoles.get(i)[1];
+                    if (threadMessageId != 0) {
+                        database.executeFast(String.format(Locale.US, "DELETE FROM " + holesTable + " WHERE uid = %d AND topic_id = %d AND start = %d AND end = %d", dialogId, threadMessageId, start, end)).stepThis().dispose();
+                    } else {
+                        database.executeFast(String.format(Locale.US, "DELETE FROM " + holesTable + " WHERE uid = %d AND start = %d AND end = %d", dialogId, start, end)).stepThis().dispose();
+                    }
+                    int prev = start;
+                    for (int mid : badRows.get(i)) {
+                        if (mid > prev + 1) {
+                            pengramInsertHole(stateHole, dialogId, threadMessageId, prev, mid);
+                        }
+                        prev = mid;
+                    }
+                    if (end > prev + 1) {
+                        pengramInsertHole(stateHole, dialogId, threadMessageId, prev, end);
+                    }
+                }
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+                if (stateHole != null) {
+                    stateHole.dispose();
+                    stateHole = null;
+                }
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
+    private void pengramInsertHole(SQLitePreparedStatement state, long dialogId, long threadMessageId, int start, int end) {
+        state.requery();
+        int pointer = 1;
+        state.bindLong(pointer++, dialogId);
+        if (threadMessageId != 0) {
+            state.bindLong(pointer++, threadMessageId);
+        }
+        state.bindInteger(pointer++, start);
+        state.bindInteger(pointer++, end);
+        state.step();
+    }
+
     public Runnable getMessagesInternal(long dialogId, long mergeDialogId, int count, int max_id, int offset_date, int minDate, int classGuid, int load_type, int mode, long threadMessageId, int loadIndex, boolean processMessages, boolean isTopic, Timer loaderLogger) {
         TLGen_messages_Messages_messages res = new TLGen_messages_Messages_messages();
         long currentUserId = getUserConfig().clientUserId;
@@ -10037,6 +10162,9 @@ public class MessagesStorage extends BaseController {
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
         try {
+            if (!scheduled && !quickReplies && !welcomeMessages && !DialogObject.isEncryptedDialog(dialogId)) {
+                pengramRepairHoles(dialogId, threadMessageId);
+            }
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
             ArrayList<Long> animatedEmojiToLoad = new ArrayList<>();
