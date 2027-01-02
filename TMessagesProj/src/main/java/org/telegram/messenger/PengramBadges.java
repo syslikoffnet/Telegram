@@ -32,10 +32,6 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.Signature;
@@ -61,34 +57,21 @@ public final class PengramBadges {
 
     // Бейджи — встроенная функция без отключения: ключа настройки нет намеренно.
 
-    // Единственная точка, которую надо поменять под свой адрес сервера.
-    private static final String API_BASE = "http://95.163.84.18:18080";
-    private static final String API_PROFILES = "/api/v1/profiles";
-
-    // Публичный RSA-2048 ключ (SubjectPublicKeyInfo, base64 DER).
-    // Приватная пара лежит только в секрете GitHub Actions репозитория
-    // pengramapp/Pengram (BADGES_SIGNING_KEY): подделать подпись без неё
-    // нельзя, поэтому ни GitHub-, ни HTTP-транспорт не дают MITM-инъекций.
-    // Ключ из служебного канала (если бот на своём сервере сгенерировал
-    // свою пару) проверяется раньше этого — см. STORAGE_PUBLIC_KEY.
+    // Публичный RSA-2048 ключ (SubjectPublicKeyInfo, base64 DER) — якорь
+    // проверки подписи. Приватная пара живёт только на сервере бота
+    // (signing-key.pem): подделать payload без неё нельзя. Ключ из
+    // служебного канала (PGBADGES-PUBKEY; бот мог сгенерировать свою
+    // пару при установке) проверяется раньше этого — см. STORAGE_PUBLIC_KEY.
     private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA01QkRP7OR8Q+p0XMOuljkitS7xjPegn/yf4c4QYuKLtOmeHhyhRc3yuMT0JMHw82xTCnlq6msIC4jS/1xrdjOxFg5idrnJQvL35X+aWxh5NK5frTRZsLkzOrPjFbJ94qa4cPxaorkVVtQTfldLiKCOYmmHpMhu75XJL1YOitp6OpPnBwkL0+5KOwOJ29JaZuB6oTKEv7r47YNs0IuMkz3n1D4LHQ+sNjSp5agpV3E72/NH7UIl+YAuJZfCW2slufmhhKh0K612bHpSa1MRJ+1vjPWKt/GxhsM+GuvkmBk+45rIwtCm1IVayLJkvssIvTnjqIhPsUkkqLGdZEq/oQnwIDAQAB";
-    private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
-
-    // Основной транспорт: подписанный payload публикует бот в публичный канал.
-    // Работает без проброшенных портов на VPS — через обычное MTProto-соединение
-    // аккаунта; HTTP API выше остаётся запасным путём.
+    // Транспорт один: подписанный payload публикует бот в публичный канал,
+    // клиент читает его через обычное MTProto-соединение аккаунта.
+    // HTTP-сервера и открытых портов не нужно.
     private static final String CHANNEL_USERNAME = "pengram_badges";
 
-    // Бесплатный транспорт без сервера: подписанный payload лежит файлом
-    // в публичном репозитории pengramapp/Pengram (собирает GitHub Actions
-    // из badges/data.json при каждом изменении). Формат файла — как у
-    // канала: payload + "\nPGBADGES-SIG:<подпись>".
-    private static final String GITHUB_RAW_URL = "https://raw.githubusercontent.com/pengramapp/Pengram/main/badges/dist/badges-signed.json";
     private static final String STORAGE_CHANNEL_ID = "pengramBadgesChannelId";
     private static final String STORAGE_CHANNEL_LAST = "pengramBadgesChannelLast";
 
     private static final String STORAGE_JSON = "pengramBadgesJson";
-    private static final String STORAGE_ETAG = "pengramBadgesEtag";
     private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
     private static final String STORAGE_PUBLIC_KEY = "pengramBadgesPublicKey";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
@@ -190,7 +173,6 @@ public final class PengramBadges {
         if (!verifySignature(json.getBytes(StandardCharsets.UTF_8), signature)) {
             PengramConfig.setStringValue(STORAGE_JSON, "");
             PengramConfig.setStringValue(STORAGE_SIGNATURE, "");
-            PengramConfig.setStringValue(STORAGE_ETAG, "");
             return;
         }
         applyPayload(json);
@@ -585,12 +567,9 @@ public final class PengramBadges {
         }
         final Thread thread = new Thread(() -> {
             try {
-                // GitHub — живой транспорт, пробуем первым. Канал идёт только
-                // запасным: его старый payload (от бота) совпадает по lastKey
-                // и навсегда отвечает "актуально", блокируя свежий файл.
-                if (!fetchFromGitHub() && !fetchFromChannel()) {
-                    fetchFromHttp();
-                }
+                // Единственный транспорт — канал: бот переопубликовывает
+                // payload при каждом изменении данных.
+                fetchFromChannel();
             } catch (Exception e) {
                 FileLog.e(e);
             } finally {
@@ -599,93 +578,6 @@ public final class PengramBadges {
         }, "PengramBadges");
         thread.setDaemon(true);
         thread.start();
-    }
-
-    private static void fetchFromHttp() {
-        HttpURLConnection connection = null;
-        try {
-                final URL url = new URL(API_BASE + API_PROFILES);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(15000);
-                connection.setRequestProperty("User-Agent", "PengramBadges/1");
-                connection.setRequestProperty("Accept", "application/json");
-                final String etag = PengramConfig.getStringValue(STORAGE_ETAG, "");
-                if (!TextUtils.isEmpty(etag)) {
-                    connection.setRequestProperty("If-None-Match", etag);
-                }
-                final int code = connection.getResponseCode();
-                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
-                    PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
-                } else if (code == HttpURLConnection.HTTP_OK) {
-                    final byte[] bodyBytes = readBodyBytes(connection.getInputStream());
-                    final String signature = connection.getHeaderField(SIGNATURE_HEADER);
-                    // Fail-closed: без валидной подписи сервера payload не
-                    // применяется и не кэшируется.
-                    final String newEtag = connection.getHeaderField("ETag");
-                    if (!applyVerifiedPayload(bodyBytes, signature, newEtag)) {
-                        FileLog.e("PengramBadges: rejected unsigned payload");
-                    }
-                }
-        } catch (Exception e) {
-            FileLog.e(e);
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
-        }
-    }
-
-    /**
-     * Транспорт через GitHub: подписанный файл в публичном репозитории
-     * (raw.githubusercontent.com). Сервер и проброшенные порты не нужны;
-     * подпись сверяется тем же fail-closed путём, что и у канала/HTTP.
-     * Параметр ?t= пробивает CDN-кэш raw (до ~5 минут), чтобы правка
-     * data.json доезжала до клиентов быстро.
-     */
-    private static boolean fetchFromGitHub() {
-        HttpURLConnection connection = null;
-        try {
-            final URL url = new URL(GITHUB_RAW_URL + "?t=" + System.currentTimeMillis());
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(15000);
-            connection.setRequestProperty("User-Agent", "PengramBadges/1");
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                return false;
-            }
-            final String text = new String(readBodyBytes(connection.getInputStream()), StandardCharsets.UTF_8);
-            final String sigMarker = "PGBADGES-SIG:";
-            final int sigAt = text.lastIndexOf("\n" + sigMarker);
-            if (sigAt <= 0) {
-                return false;
-            }
-            final byte[] payloadBytes = text.substring(0, sigAt).getBytes(StandardCharsets.UTF_8);
-            final String signature = text.substring(sigAt + 1 + sigMarker.length()).trim();
-            return applyVerifiedPayload(payloadBytes, signature, "");
-        } catch (Exception e) {
-            FileLog.e(e);
-            return false;
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
-        }
-    }
-
-    private static byte[] readBodyBytes(InputStream in) throws Exception {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final byte[] buffer = new byte[8192];
-        int total = 0;
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-            total += read;
-            if (total > MAX_PAYLOAD) {
-                break;
-            }
-            out.write(buffer, 0, read);
-        }
-        return out.toByteArray();
     }
 
     private static boolean verifySignature(byte[] data, String signatureB64) {
@@ -731,13 +623,13 @@ public final class PengramBadges {
         }
     }
 
-    /** Проверка подписи + применение + кэш одним путём для канала и HTTP. */
-    private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature, String etag) {
+    /** Проверка подписи + применение + кэш (транспорт — канал). */
+    private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature) {
         if (bodyBytes == null || bodyBytes.length == 0 || !verifySignature(bodyBytes, signature)) {
             return false;
         }
         // Тот же payload, что уже применён: не переприменяем (иначе каждый
-        // цикл GitHub-фетча чистит chipCache и дёргает dialogsNeedReload).
+        // цикл фетча чистит chipCache и дёргает dialogsNeedReload).
         final String bodyHash = sha256Hex(bodyBytes);
         if (!TextUtils.isEmpty(bodyHash) && bodyHash.equals(lastAppliedHash)) {
             PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
@@ -750,7 +642,6 @@ public final class PengramBadges {
         lastAppliedHash = bodyHash;
         PengramConfig.setStringValue(STORAGE_JSON, body);
         PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
-        PengramConfig.setStringValue(STORAGE_ETAG, etag != null ? etag : "");
         PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
         synchronized (chipCache) {
             chipCache.clear();
@@ -880,7 +771,7 @@ public final class PengramBadges {
             PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
             return true;
         }
-        if (!applyVerifiedPayload(payloadBytes, foundSignature, "")) {
+        if (!applyVerifiedPayload(payloadBytes, foundSignature)) {
             // Сервер мог сгенерировать свою ключевую пару при установке:
             // публичный ключ публикуется ботом в тот же канал. Принимаем
             // его только если он реально проверил этот самый payload.
@@ -888,7 +779,7 @@ public final class PengramBadges {
                 return false;
             }
             PengramConfig.setStringValue(STORAGE_PUBLIC_KEY, channelPublicKey);
-            if (!applyVerifiedPayload(payloadBytes, foundSignature, "")) {
+            if (!applyVerifiedPayload(payloadBytes, foundSignature)) {
                 return false;
             }
         }

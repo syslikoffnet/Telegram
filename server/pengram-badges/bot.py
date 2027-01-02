@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Pengram Badges Bot — управление выдачей бейджей через Telegram-бота.
+Pengram Badges Bot — вся система бейджей в одном процессе.
 
-Зачем: у хостера может не быть проброса NAT-портов, а клиент должен
-откуда-то тянуть список бейджей. Решение без единого входящего порта:
-бот (long polling, VPS сам ходит в Telegram) публикует тот же самый
-подписанный RSA payload в публичный канал, а клиент читает его через
-уже существующее MTProto-соединение. Подпись не даёт подделать список
-даже при голом HTTP-канале Telegram — клиент сверяет её со встроенным
-публичным ключом.
+Выдача — только через этого бота (команды в личном чате + диплинки
+badge_grant_.../badge_revoke_... из приложения, как в exteraGram).
+Раздача клиентам — подписанный payload в публичном канале: бот VPS сам
+ходит в Telegram (long polling), входящих портов и HTTP-сервера нет.
+Клиент читает канал через своё MTProto-соединение и сверяет подпись
+fail-closed (PengramBadges.fetchFromChannel).
 
 Команды (только админы из bot.admins / BADGES_ADMIN_IDS):
   /grant <userId> <badgeId...>   добавить бейджи
@@ -18,41 +17,44 @@ Pengram Badges Bot — управление выдачей бейджей чер
   /show <userId>                 что у пользователя
   /list                          весь список
   /def <badgeId> <icon> <#c1> [#c2]   новое определение бейджа
+  /deftext <badgeId> <TEXT> <#c1> [#c2]  текстовый бейдж
+  /title <userId> <текст|-> [#c1] [#c2]  титул у имени
+  /verified <userId> on|off      verified-печать (только админам payload)
   /dropdef <badgeId>             удалить определение
-  /publish                       переопубликовать payload в канал
+  /publish                       переопубликовать в канал
   /channel                       показать канал публикации
+  /id                            ваш Telegram id
   /help                          справка
 
-Канал задаётся файлом bot.channel (имя без @) или BADGES_CHANNEL,
-по умолчанию "pengram_badges". Бот должен быть админом этого канала.
-Каждое изменение данных = перепубликация; старые сообщения бота
-(в пределах запуска) удаляются, чтобы канал оставался чистым.
+Каждое изменение мгновенно перепубликовывается: сначала сообщение
+PGBADGES-PUBKEY:<публичный ключ> (ротация: клиент принимает новый
+ключ, только если им реально проверяется текущий payload), затем
+подписанный payload — одним сообщением или частями "PGBADGES-PART i/N"
+(подпись в части 1). Старые сообщения текущего запуска удаляются,
+канал остаётся чистым.
 
-Формат публикаций (контракт с PengramBadges.java):
-  одно сообщение:  <payload>\nPGBADGES-SIG:<base64 подписи>
-  несколько:       "PGBADGES-PART i/N" [+ "PGBADGES-SIG:<sig>" в части 1]
-                   + "\n" + кусок payload
+Данные: data.json рядом (при первом запуске — из badges.seed.json),
+перезаписывается атомарно, админ может править файл вручную — бот
+перечитает при изменении mtime. Приватный ключ подписи:
+signing-key.pem (генерирует deploy.sh, в git не хранится).
+Формат payload и публикаций — контракт с PengramBadges.java.
 """
 
-import importlib.util
+import base64
+import hashlib
 import json
 import os
+import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def _load_server_module():
-    spec = importlib.util.spec_from_file_location("pengram_badges_server", os.path.join(HERE, "server.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-srv = _load_server_module()
+DATA_FILE = os.path.join(HERE, "data.json")
+SEED_FILE = os.path.join(HERE, "badges.seed.json")
+SIGNING_KEY_FILE = os.path.join(HERE, "signing-key.pem")
 
 TOKEN_FILE = os.path.join(HERE, "bot.token")
 ADMINS_FILE = os.path.join(HERE, "bot.admins")
@@ -61,11 +63,194 @@ API_BASE = "https://api.telegram.org"
 MAX_MESSAGE = 3500
 PART_SIZE = 3000
 
+ICONS = {"spark", "gem", "shield", "crown", "bolt", "star"}
+COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+MAX_BADGES_PER_USER = 8
+
+_lock = threading.Lock()
+_data = None
+_data_mtime = 0.0
+
 
 def log(*args):
     sys.stdout.write("[pengram-badges-bot] " + " ".join(str(a) for a in args) + "\n")
     sys.stdout.flush()
 
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+# --- данные -------------------------------------------------------------------
+
+def load_data_locked():
+    """Перечитать data.json, если он изменился на диске (админ мог поправить вручную)."""
+    global _data, _data_mtime
+    try:
+        mt = os.path.getmtime(DATA_FILE)
+    except OSError:
+        mt = 0.0
+    if _data is not None and mt == _data_mtime:
+        return _data
+    src = DATA_FILE if os.path.exists(DATA_FILE) else SEED_FILE
+    with open(src, "r", encoding="utf-8") as fh:
+        _data = json.load(fh)
+    _data.setdefault("version", 1)
+    _data.setdefault("updatedAt", now_ms())
+    _data.setdefault("badges", {})
+    _data.setdefault("profiles", [])
+    _data.setdefault("deleted", [])
+    _data_mtime = mt
+    return _data
+
+
+def save_data_locked(data):
+    global _data_mtime
+    data["updatedAt"] = now_ms()
+    tmp = DATA_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1, sort_keys=False)
+        fh.write("\n")
+    os.replace(tmp, DATA_FILE)
+    _data_mtime = os.path.getmtime(DATA_FILE)
+
+
+def public_payload(data):
+    # verified-печать — только админам payload (престиж одного человека)
+    admin_ids = {int(x) for x in data.get("admins", [])}
+    profiles = []
+    for p in data.get("profiles", []):
+        if not (p.get("badges") or p.get("title") or p.get("verified") or p.get("about")):
+            continue
+        entry = {"userId": p["userId"], "badges": list(p.get("badges", []))}
+        if p.get("title"):
+            entry["title"] = p["title"]
+            if p.get("titleColor"):
+                entry["titleColor"] = p["titleColor"]
+            if p.get("titleColor2"):
+                entry["titleColor2"] = p["titleColor2"]
+        if p.get("verified") and int(p.get("userId", 0)) in admin_ids:
+            entry["verified"] = True
+        if p.get("about"):
+            entry["about"] = p["about"]
+        profiles.append(entry)
+    return {
+        "version": data.get("version", 1),
+        "updatedAt": data.get("updatedAt", 0),
+        "badges": data.get("badges", {}),
+        "profiles": profiles,
+        "admins": [int(x) for x in data.get("admins", [])],
+        "bot": data.get("bot", "") or "",
+    }
+
+
+def payload_bytes(data):
+    return json.dumps(
+        public_payload(data), ensure_ascii=False, separators=(",", ":"), sort_keys=True
+    ).encode("utf-8")
+
+
+def etag_of(raw):
+    return '"' + hashlib.sha256(raw).hexdigest() + '"'
+
+
+def valid_color(v):
+    return isinstance(v, str) and COLOR_RE.match(v) is not None
+
+
+# --- RSA-подпись payload (SHA256withRSA, PKCS#1 v1.5, чистый stdlib) -------
+# Приватный ключ живёт только на сервере (signing-key.pem). Клиент вшит
+# публичным ключом и отклоняет payload без валидной подписи (fail-closed):
+# подделать публикацию без приватного ключа невозможно.
+
+_SHA256_DIGESTINFO = bytes.fromhex("3031300d060960864801650304020105000420")
+_signing_key = None            # (n, d, klen) или None, если ключа нет
+_signing_key_mtime = 0.0
+_signature_cache = {}          # etag -> подпись base64 (подпись дорогая — кэшируем)
+
+
+def _der_read_len(data, i):
+    first = data[i]
+    i += 1
+    if first < 0x80:
+        return first, i
+    count = first & 0x7F
+    value = 0
+    for _ in range(count):
+        value = (value << 8) | data[i]
+        i += 1
+    return value, i
+
+
+def _der_read_tlv(data, i):
+    tag = data[i]
+    length, j = _der_read_len(data, i + 1)
+    return tag, data[j:j + length], j + length
+
+
+def _der_children(data):
+    out = []
+    i = 0
+    while i < len(data):
+        tag, value, i = _der_read_tlv(data, i)
+        out.append((tag, value))
+    return out
+
+
+def _load_signing_key():
+    global _signing_key, _signing_key_mtime
+    try:
+        mt = os.path.getmtime(SIGNING_KEY_FILE)
+    except OSError:
+        if _signing_key is not None:
+            log("signing-key.pem пропал, подписи отключены")
+        _signing_key = None
+        return None
+    if _signing_key is not None and mt == _signing_key_mtime:
+        return _signing_key
+    with open(SIGNING_KEY_FILE, "r", encoding="utf-8") as fh:
+        pem = "".join(line.strip() for line in fh if "-----" not in line)
+    der = base64.b64decode(pem)
+    # PKCS#8: SEQUENCE { version, algId, privateKey OCTET STRING(PKCS#1) }
+    _tag, seq_bytes, _end = _der_read_tlv(der, 0)
+    octet = next(v for t, v in _der_children(seq_bytes) if t == 0x04)
+    _tag2, rsa_bytes, _end2 = _der_read_tlv(octet, 0)
+    ints = [int.from_bytes(v, "big") for t, v in _der_children(rsa_bytes) if t == 0x02]
+    n, d = ints[1], ints[3]
+    _signing_key = (n, d, (n.bit_length() + 7) // 8)
+    _signing_key_mtime = mt
+    _signature_cache.clear()
+    log("signing key loaded")
+    return _signing_key
+
+
+def sign_payload(raw):
+    """SHA256withRSA подпись по байтам payload, base64. None — нет ключа."""
+    key = _load_signing_key()
+    if key is None:
+        return None
+    n, d, klen = key
+    t = _SHA256_DIGESTINFO + hashlib.sha256(raw).digest()
+    em = b"\x00\x01" + b"\xff" * (klen - len(t) - 3) + b"\x00" + t
+    sig = pow(int.from_bytes(em, "big"), d, n).to_bytes(klen, "big")
+    return base64.b64encode(sig).decode("ascii")
+
+
+def signature_for(raw):
+    etag = etag_of(raw)
+    with _lock:
+        cached = _signature_cache.get(etag)
+    if cached is not None:
+        return cached
+    sig = sign_payload(raw)
+    if sig is not None:
+        with _lock:
+            _signature_cache.clear()
+            _signature_cache[etag] = sig
+    return sig
+
+
+# --- конфигурация бота ------------------------------------------------------
 
 def load_token():
     env = os.environ.get("BADGES_BOT_TOKEN", "").strip()
@@ -114,6 +299,8 @@ def load_channel():
     return "pengram_badges"
 
 
+# --- публичный ключ (DER-запись, для PGBADGES-PUBKEY) -------------------------
+
 def _der_len(length):
     if length < 128:
         return bytes([length])
@@ -133,20 +320,20 @@ def _der_int(value):
 
 
 def public_key_b64():
-    """SubjectPublicKeyInfo (DER) из signing-key.pem сервера, base64.
+    """SubjectPublicKeyInfo (DER) из signing-key.pem, base64.
 
     Ключ мог быть сгенерирован на сервере при установке (deploy.sh) —
     тогда его публичной части нет в сборке приложения, и бот публикует
     её в канал сообщением PGBADGES-PUBKEY:..., откуда клиент её берёт.
     """
     try:
-        with open(srv.SIGNING_KEY_FILE, "r", encoding="utf-8") as fh:
+        with open(SIGNING_KEY_FILE, "r", encoding="utf-8") as fh:
             pem = "".join(line.strip() for line in fh if "-----" not in line)
-        der = srv._b64.b64decode(pem)
-        _tag, seq_bytes, _end = srv._der_read_tlv(der, 0)
-        octet = next(v for t, v in srv._der_children(seq_bytes) if t == 0x04)
-        _tag2, rsa_bytes, _end2 = srv._der_read_tlv(octet, 0)
-        ints = [int.from_bytes(v, "big") for t, v in srv._der_children(rsa_bytes) if t == 0x02]
+        der = base64.b64decode(pem)
+        _tag, seq_bytes, _end = _der_read_tlv(der, 0)
+        octet = next(v for t, v in _der_children(seq_bytes) if t == 0x04)
+        _tag2, rsa_bytes, _end2 = _der_read_tlv(octet, 0)
+        ints = [int.from_bytes(v, "big") for t, v in _der_children(rsa_bytes) if t == 0x02]
         n, e = ints[1], ints[2]
     except Exception as exc:
         log("public_key_b64 failed:", exc)
@@ -154,7 +341,7 @@ def public_key_b64():
     rsa_pub = _der_tlv(0x30, _der_int(n) + _der_int(e))
     alg_id = _der_tlv(0x30, _der_tlv(0x06, bytes.fromhex("2a864886f70d010101")) + _der_tlv(0x05, b""))
     spki = _der_tlv(0x30, alg_id + _der_tlv(0x03, b"\x00" + rsa_pub))
-    return srv._b64.b64encode(spki).decode("ascii")
+    return base64.b64encode(spki).decode("ascii")
 
 
 class Bot:
@@ -185,15 +372,18 @@ class Bot:
                 log("send failed:", e)
 
     def publish(self):
-        """Переопубликовать подписанный payload в канал. True при успехе."""
-        with srv._lock:
-            data = srv.load_data_locked()
-            raw = srv.payload_bytes(data)
-        sig = srv.signature_for(raw)
+        """Публичный ключ + подписанный payload в канал. True при успехе."""
+        with _lock:
+            data = load_data_locked()
+            raw = payload_bytes(data)
+        sig = signature_for(raw)
         if sig is None:
             log("publish: нет ключа подписи (signing-key.pem), публиковать нечего")
             return False
         channel = load_channel()
+        # Сначала публичный ключ: клиент примет его только если им реально
+        # проверяется payload ниже (ротация ключа при потере старой пары).
+        self.publish_pubkey()
         messages = build_channel_messages(raw, sig)
         posted = []
         try:
@@ -274,7 +464,7 @@ def profile_badges(data, uid):
 
 
 def upsert_profile(data, uid, badges):
-    ts = srv.now_ms()
+    ts = now_ms()
     profiles = data.setdefault("profiles", [])
     for p in profiles:
         if p.get("userId") == uid:
@@ -294,6 +484,8 @@ HELP_TEXT = (
     "/list — весь список\n"
     "/def <badgeId> <icon> <#RRGGBB> [#RRGGBB] — определение бейджа\n"
     "/deftext <badgeId> <TEXT> <#RRGGBB> [#RRGGBB] — текстовый бейдж\n"
+    "/title <userId> <текст|-> [#RRGGBB] [#RRGGBB] — титул у имени\n"
+    "/verified <userId> on|off — verified-печать (только админам payload)\n"
     "/dropdef <badgeId> — удалить определение\n"
     "/publish — переопубликовать в канал\n"
     "/channel — канал публикации\n"
@@ -325,8 +517,8 @@ def handle_command(bot, chat_id, user_id, text):
                     return
                 badge_id = "_".join(parts[3:])
                 action = ""
-                with srv._lock:
-                    data = srv.load_data_locked()
+                with _lock:
+                    data = load_data_locked()
                     if badge_id not in data.get("badges", {}):
                         bot.send(chat_id, "Нет такого бейджа: %s" % badge_id)
                         return
@@ -334,24 +526,24 @@ def handle_command(bot, chat_id, user_id, text):
                     prof = next((p for p in profiles if p.get("userId") == target_uid), None)
                     if parts[1] == "grant":
                         if prof is None:
-                            prof = {"userId": target_uid, "badges": [], "updatedAt": srv.now_ms()}
+                            prof = {"userId": target_uid, "badges": [], "updatedAt": now_ms()}
                             profiles.append(prof)
-                        if badge_id not in prof.get("badges", []) and len(prof.get("badges", [])) < srv.MAX_BADGES_PER_USER:
+                        if badge_id not in prof.get("badges", []) and len(prof.get("badges", [])) < MAX_BADGES_PER_USER:
                             prof.setdefault("badges", []).append(badge_id)
-                        prof["updatedAt"] = srv.now_ms()
+                        prof["updatedAt"] = now_ms()
                         data["deleted"] = [d for d in data.get("deleted", []) if d.get("userId") != target_uid]
-                        srv.save_data_locked(data)
+                        save_data_locked(data)
                         action = "выдан"
                     else:
                         if prof is None:
                             bot.send(chat_id, "У userId=%d нет бейджей." % target_uid)
                             return
                         prof["badges"] = [b for b in prof.get("badges", []) if b != badge_id]
-                        prof["updatedAt"] = srv.now_ms()
+                        prof["updatedAt"] = now_ms()
                         if not prof["badges"] and not prof.get("title") and not prof.get("verified"):
                             profiles.remove(prof)
-                            data.setdefault("deleted", []).append({"userId": target_uid, "updatedAt": srv.now_ms()})
-                        srv.save_data_locked(data)
+                            data.setdefault("deleted", []).append({"userId": target_uid, "updatedAt": now_ms()})
+                        save_data_locked(data)
                         action = "снял"
                 published = bot.publish()
                 bot.send(chat_id, "OK: бейдж '%s' %s пользователю %d%s" % (badge_id, action, target_uid, "" if published else "\n(не опубликовано в канал!)"))
@@ -375,42 +567,42 @@ def handle_command(bot, chat_id, user_id, text):
             uid = int(args[0])
             badges = args[1:]
 
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 unknown = [b for b in badges if b not in data.get("badges", {})]
                 if unknown:
                     bot.send(chat_id, "Неизвестные бейджи: %s. Сначала создайте через /def." % ", ".join(unknown))
                     return
                 merged = profile_badges(data, uid)
                 for b in badges:
-                    if b not in merged and len(merged) < srv.MAX_BADGES_PER_USER:
+                    if b not in merged and len(merged) < MAX_BADGES_PER_USER:
                         merged.append(b)
                 upsert_profile(data, uid, merged)
-                srv.save_data_locked(data)
+                save_data_locked(data)
             published = bot.publish()
             bot.send(chat_id, "OK: userId=%d бейджи: %s%s" % (uid, " ".join(merged), "" if published else "\n(не опубликовано в канал!)"))
         elif cmd == "set" and len(args) >= 2:
             uid = int(args[0])
-            badges = args[1:srv.MAX_BADGES_PER_USER + 1]
-            with srv._lock:
-                data = srv.load_data_locked()
+            badges = args[1:MAX_BADGES_PER_USER + 1]
+            with _lock:
+                data = load_data_locked()
                 unknown = [b for b in badges if b not in data.get("badges", {})]
                 if unknown:
                     bot.send(chat_id, "Неизвестные бейджи: %s. Сначала создайте через /def." % ", ".join(unknown))
                     return
                 upsert_profile(data, uid, badges)
-                srv.save_data_locked(data)
+                save_data_locked(data)
             published = bot.publish()
             bot.send(chat_id, "OK: userId=%d бейджи: %s%s" % (uid, " ".join(badges), "" if published else "\n(не опубликовано в канал!)"))
         elif cmd == "revoke" and len(args) >= 1:
             uid = int(args[0])
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 before = len(data.get("profiles", []))
                 data["profiles"] = [p for p in data.get("profiles", []) if p.get("userId") != uid]
                 if len(data["profiles"]) != before:
-                    data.setdefault("deleted", []).append({"userId": uid, "updatedAt": srv.now_ms()})
-                    srv.save_data_locked(data)
+                    data.setdefault("deleted", []).append({"userId": uid, "updatedAt": now_ms()})
+                    save_data_locked(data)
                     changed = True
                 else:
                     changed = False
@@ -421,13 +613,13 @@ def handle_command(bot, chat_id, user_id, text):
                 bot.send(chat_id, "У userId=%d бейджей не было." % uid)
         elif cmd == "show" and len(args) >= 1:
             uid = int(args[0])
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 badges = profile_badges(data, uid)
             bot.send(chat_id, "userId=%d: %s" % (uid, " ".join(badges) if badges else "(пусто)"))
         elif cmd == "list":
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 catalog = data.get("badges", {})
                 lines = ["Бейджи (%d определений):" % len(catalog)]
                 for bid in sorted(catalog):
@@ -441,16 +633,16 @@ def handle_command(bot, chat_id, user_id, text):
         elif cmd == "def" and len(args) >= 3:
             bid, icon, color = args[0], args[1], args[2]
             color2 = args[3] if len(args) > 3 else color
-            if icon not in srv.ICONS:
-                bot.send(chat_id, "Неизвестная иконка '%s'. Доступны: %s" % (icon, ", ".join(sorted(srv.ICONS))))
+            if icon not in ICONS:
+                bot.send(chat_id, "Неизвестная иконка '%s'. Доступны: %s" % (icon, ", ".join(sorted(ICONS))))
                 return
-            if not srv.valid_color(color) or not srv.valid_color(color2):
+            if not valid_color(color) or not valid_color(color2):
                 bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
                 return
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 data.setdefault("badges", {})[bid] = {"icon": icon, "color": color, "color2": color2}
-                srv.save_data_locked(data)
+                save_data_locked(data)
             published = bot.publish()
             bot.send(chat_id, "OK: бейдж '%s' определён (%s %s/%s)%s" % (bid, icon, color, color2, "" if published else "\n(не опубликовано в канал!)"))
         elif cmd == "deftext" and len(args) >= 2:
@@ -460,35 +652,88 @@ def handle_command(bot, chat_id, user_id, text):
             if not (1 <= len(textlbl) <= 24):
                 bot.send(chat_id, "Подпись текстового бейджа: 1..24 символа.")
                 return
-            if not srv.valid_color(color) or not srv.valid_color(color2):
+            if not valid_color(color) or not valid_color(color2):
                 bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
                 return
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 data.setdefault("badges", {})[bid] = {"type": "text", "text": textlbl, "color": color, "color2": color2}
-                srv.save_data_locked(data)
+                save_data_locked(data)
             published = bot.publish()
             bot.send(chat_id, "OK: текстовый бейдж '%s' (%s %s/%s)%s" % (bid, textlbl, color, color2, "" if published else "\n(не опубликовано в канал!)"))
+        elif cmd == "title" and len(args) >= 2:
+            uid = int(args[0])
+            textlbl = args[1]
+            color = args[2] if len(args) > 2 else ""
+            color2 = args[3] if len(args) > 3 else color
+            if color and (not valid_color(color) or not valid_color(color2)):
+                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
+                return
+            with _lock:
+                data = load_data_locked()
+                profiles = data.setdefault("profiles", [])
+                prof = next((p for p in profiles if p.get("userId") == uid), None)
+                if prof is None:
+                    prof = {"userId": uid, "badges": [], "updatedAt": now_ms()}
+                    profiles.append(prof)
+                    data["deleted"] = [d for d in data.get("deleted", []) if d.get("userId") != uid]
+                if textlbl == "-":
+                    prof.pop("title", None)
+                    prof.pop("titleColor", None)
+                    prof.pop("titleColor2", None)
+                else:
+                    prof["title"] = textlbl
+                    if color:
+                        prof["titleColor"] = color
+                        prof["titleColor2"] = color2
+                prof["updatedAt"] = now_ms()
+                save_data_locked(data)
+            published = bot.publish()
+            bot.send(chat_id, "OK: титул userId=%d %s%s" % (uid, "снят" if textlbl == "-" else "установлен", "" if published else "\n(не опубликовано в канал!)"))
+        elif cmd == "verified" and len(args) >= 2:
+            uid = int(args[0])
+            state = args[1].lower()
+            if state not in ("on", "off"):
+                bot.send(chat_id, "Нужно on или off.")
+                return
+            with _lock:
+                data = load_data_locked()
+                profiles = data.setdefault("profiles", [])
+                prof = next((p for p in profiles if p.get("userId") == uid), None)
+                if prof is None:
+                    prof = {"userId": uid, "badges": [], "updatedAt": now_ms()}
+                    profiles.append(prof)
+                    data["deleted"] = [d for d in data.get("deleted", []) if d.get("userId") != uid]
+                if state == "on":
+                    prof["verified"] = True
+                else:
+                    prof.pop("verified", None)
+                prof["updatedAt"] = now_ms()
+                save_data_locked(data)
+            published = bot.publish()
+            bot.send(chat_id, "OK: verified userId=%d %s%s" % (uid, state, "" if published else "\n(не опубликовано в канал!)"))
         elif cmd == "dropdef" and len(args) >= 1:
             bid = args[0]
-            with srv._lock:
-                data = srv.load_data_locked()
+            with _lock:
+                data = load_data_locked()
                 existed = bid in data.get("badges", {})
                 data.get("badges", {}).pop(bid, None)
-                ts = srv.now_ms()
+                ts = now_ms()
                 for p in data.get("profiles", []):
                     if bid in p.get("badges", []):
                         p["badges"] = [b for b in p["badges"] if b != bid]
                         p["updatedAt"] = ts
-                srv.save_data_locked(data)
+                save_data_locked(data)
             if existed:
                 published = bot.publish()
                 bot.send(chat_id, "OK: определение '%s' удалено%s" % (bid, "" if published else "\n(не опубликовано в канал!)"))
             else:
                 bot.send(chat_id, "Такого бейджа нет: %s" % bid)
         elif cmd == "publish":
-            bot.publish_pubkey()
-            bot.send(chat_id, "Опубликовано в @%s." % load_channel() if bot.publish() else "Не удалось опубликовать — проверьте логи бота и ключ подписи.")
+            if bot.publish():
+                bot.send(chat_id, "Опубликовано в @%s." % load_channel())
+            else:
+                bot.send(chat_id, "Не удалось опубликовать — проверьте логи бота и ключ подписи.")
         elif cmd == "channel":
             bot.send(chat_id, "Канал публикации: @%s" % load_channel())
         else:
@@ -510,7 +755,6 @@ def main():
     log("started, channel=@%s admins=%s" % (load_channel(), sorted(load_admins()) or "(пусто)"))
     # Первая публикация при старте — канал сразу содержит актуальный payload
     try:
-        bot.publish_pubkey()
         bot.publish()
     except Exception as e:
         log("initial publish failed:", e)

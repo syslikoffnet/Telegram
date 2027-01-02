@@ -1,10 +1,7 @@
 # Живые данные и секреты — не в git
 data.json
-!github-setup/badges/data.json
 data.json.tmp
-admin.token
 signing-key.pem
-github-signing-key.pem
 bot.token
 bot.admins
 bot.channel
