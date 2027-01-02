@@ -1026,6 +1026,31 @@ def _looks_like_peer_ref(ref):
     return bool(re.fullmatch(r"-?\d{5,}", head))
 
 
+def _probe_chat_id(bot, uid):
+    """Число с клавиатуры -> авторитетный Bot API id через getChat.
+
+    Голое число канала (5776472835 с t.me/c/...) раньше хранилось как
+    позитивный «юзер» и клиент его никогда не находил (ищет по -chat.id).
+    Пробуем формы до первой рабочей: как есть, -100... (канал) или голую
+    минусовую (группа) — getChat сам говорит, что это за пир."""
+    cands = [uid]
+    if uid > 0:
+        cands.append(-int("100" + str(uid)))
+    else:
+        digits = str(-uid)
+        if digits.startswith("100") and len(digits) >= 11:
+            cands.append(-int(digits[3:]))
+        else:
+            cands.append(-int("100" + digits))
+    for cand in cands:
+        try:
+            chat = bot.api("getChat", {"chat_id": cand}, timeout=15)
+            return int(chat["id"]), _chat_kind(chat), _chat_title(chat)
+        except Exception:
+            continue
+    return None, "", ""
+
+
 def resolve_peer_ref(bot, ref):
     """@username / t.me-ссылка / число ID -> (uid, kind, title) или (None, '', '')."""
     ref = (ref or "").strip()
@@ -1042,9 +1067,13 @@ def resolve_peer_ref(bot, ref):
         head = ref.split()[0]
         try:
             uid = int(head)
-            return uid, peer_kind(uid), ""
         except ValueError:
-            pass
+            uid = None
+        if uid:
+            probed = _probe_chat_id(bot, uid)
+            if probed[0] is not None:
+                return probed
+            return uid, peer_kind(uid), ""
         if re.fullmatch(r"@?[A-Za-z_][A-Za-z0-9_]{3,31}", head):
             username = head.lstrip("@")
     if username:

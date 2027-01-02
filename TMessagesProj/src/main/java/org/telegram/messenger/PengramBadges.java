@@ -222,11 +222,39 @@ public final class PengramBadges {
         applyPayload(json);
     }
 
+    /** Список бейджей по любому виду id (регистрация дублирует ключи, но
+     *  чтение страхует формы, пришедшие в payload после смены схемы ключей). */
+    private static List<BadgeDef> badgesFor(long userId) {
+        List<BadgeDef> badges = profilesMap.get(userId);
+        if (badges == null && userId < 0) {
+            for (long alt : peerKeys(userId)) {
+                badges = profilesMap.get(alt);
+                if (badges != null) {
+                    break;
+                }
+            }
+        }
+        return badges;
+    }
+
+    private static ProfileExtra extraFor(long userId) {
+        ProfileExtra extra = profilesExtra.get(userId);
+        if (extra == null && userId < 0) {
+            for (long alt : peerKeys(userId)) {
+                extra = profilesExtra.get(alt);
+                if (extra != null) {
+                    break;
+                }
+            }
+        }
+        return extra;
+    }
+
     public static List<BadgeDef> getBadges(long userId) {
         if (userId == 0) {
             return Collections.emptyList();
         }
-        final List<BadgeDef> badges = profilesMap.get(userId);
+        final List<BadgeDef> badges = badgesFor(userId);
         return badges != null ? badges : Collections.emptyList();
     }
 
@@ -242,7 +270,9 @@ public final class PengramBadges {
         final long abs = -peerId;
         final String digits = Long.toString(abs);
         try {
-            if (abs >= 100_000_000_000L && digits.startsWith("100")) {
+            // Bot API форма — префикс 100 поверх bare id (от 8 цифр => 11+ всего);
+            // 11+ цифр у обычной группы быть не может, порог 1e11 терял старые каналы.
+            if (abs >= 10_000_000_000L && digits.startsWith("100")) {
                 return new long[]{peerId, -Long.parseLong(digits.substring(3))};
             }
             return new long[]{peerId, -Long.parseLong("100" + digits)};
@@ -254,7 +284,7 @@ public final class PengramBadges {
     /** Ряд после имени: титул → бейджи → verified-печать (порядок как в профилях экстры). */
     private static ArrayList<Drawable> rowDrawables(long userId, int heightPx) {
         final ArrayList<Drawable> out = new ArrayList<>(4);
-        final ProfileExtra extra = profilesExtra.get(userId);
+        final ProfileExtra extra = extraFor(userId);
         if (extra != null && extra.titleDef != null) {
             out.add(createChip(extra.titleDef, heightPx));
         }
@@ -268,7 +298,7 @@ public final class PengramBadges {
     }
 
     public static boolean hasBadges(long userId) {
-        return !getBadges(userId).isEmpty() || profilesExtra.containsKey(userId);
+        return !getBadges(userId).isEmpty() || extraFor(userId) != null;
     }
 
     /** Менеджер бейджей из payload ("admins"): ему доступно управление в приложении. */
@@ -1095,7 +1125,18 @@ public final class PengramBadges {
                             defs.add(single);
                         }
                     }
-                    final long[] peerKeys = peerKeys(userId);
+                    long[] peerKeys = peerKeys(userId);
+                    // Канал/группа, пришедшие голым позитивным числом (старая
+                    // выдача по числу): клиент ищет их по -chat.id, как в
+                    // exteraGram (там ключ — bare id объекта чата).
+                    final String peerType = entry.optString("peerType", "");
+                    if (userId > 0 && ("channel".equals(peerType) || "group".equals(peerType))) {
+                        final long[] neg = peerKeys(-userId);
+                        final long[] all = new long[peerKeys.length + neg.length];
+                        System.arraycopy(peerKeys, 0, all, 0, peerKeys.length);
+                        System.arraycopy(neg, 0, all, peerKeys.length, neg.length);
+                        peerKeys = all;
+                    }
                     if (!defs.isEmpty()) {
                         final List<BadgeDef> shared = Collections.unmodifiableList(defs);
                         for (long key : peerKeys) {
