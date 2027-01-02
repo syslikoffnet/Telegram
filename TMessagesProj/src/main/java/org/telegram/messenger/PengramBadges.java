@@ -192,6 +192,27 @@ public final class PengramBadges {
         return badges != null ? badges : Collections.emptyList();
     }
 
+    /** Все формы одного peer id, которыми его ищут разные места клиента:
+     *  бот хранит Bot API id (-100<channelId> для каналов/супергрупп), список
+     *  диалогов использует ту же форму, а ProfileActivity/ChatActivity и
+     *  отправители сообщений ищут по -chat.id. Регистрируем оба ключа,
+     *  чтобы бейджи чатов/каналов были видны везде, а не только в диалогах. */
+    private static long[] peerKeys(long peerId) {
+        if (peerId >= 0) {
+            return new long[]{peerId};
+        }
+        final long abs = -peerId;
+        final String digits = Long.toString(abs);
+        try {
+            if (abs >= 100_000_000_000L && digits.startsWith("100")) {
+                return new long[]{peerId, -Long.parseLong(digits.substring(3))};
+            }
+            return new long[]{peerId, -Long.parseLong("100" + digits)};
+        } catch (NumberFormatException e) {
+            return new long[]{peerId};
+        }
+    }
+
     /** Ряд после имени: титул → бейджи → verified-печать (порядок как в профилях экстры). */
     private static ArrayList<Drawable> rowDrawables(long userId, int heightPx) {
         final ArrayList<Drawable> out = new ArrayList<>(4);
@@ -790,8 +811,12 @@ public final class PengramBadges {
                             defs.add(single);
                         }
                     }
+                    final long[] peerKeys = peerKeys(userId);
                     if (!defs.isEmpty()) {
-                        map.put(userId, Collections.unmodifiableList(defs));
+                        final List<BadgeDef> shared = Collections.unmodifiableList(defs);
+                        for (long key : peerKeys) {
+                            map.put(key, shared);
+                        }
                     }
                     final String title = entry.optString("title", "");
                     final String about = entry.optString("about", "");
@@ -816,7 +841,10 @@ public final class PengramBadges {
                             }
                             titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", c1, c2);
                         }
-                        extraMap.put(userId, new ProfileExtra(verified, titleDef, about));
+                        final ProfileExtra extra = new ProfileExtra(verified, titleDef, about);
+                        for (long key : peerKeys) {
+                            extraMap.put(key, extra);
+                        }
                     }
                 }
             }
