@@ -5274,6 +5274,19 @@ public class MessagesController extends BaseController implements NotificationCe
                 loadFullChat(communityId, 0, false);
             }
         }
+        // [Pengram] персистентная метка «вышел/кикнули»: полный ресинк на
+        // холодном старте не знает левых чатов из RAM (chatsDict пуст) и
+        // сносил офлайн-копии вайпом resetDialogs/overwriteChannel.
+        if (chat.id > 0 && !chat.min && PengramLocalKeep.isEnabled()) {
+            final TLGen_Chat storedChat = chats.get(chat.id);
+            if (storedChat != null && !storedChat.min) {
+                if (ChatObject.isNotInChat(storedChat)) {
+                    PengramLocalKeep.markLeftDialog(currentAccount, -storedChat.id);
+                } else {
+                    PengramLocalKeep.clearLeftDialog(currentAccount, -storedChat.id);
+                }
+            }
+        }
     }
 
     public void putChats(ArrayList<TLGen_Chat> chats, boolean fromCache) {
@@ -8277,6 +8290,7 @@ public class MessagesController extends BaseController implements NotificationCe
         // [Pengram] ручное удаление диалога снимает и метку недоступной группы:
         // если чат позже вернётся в список, он не должен считаться офлайн-копией.
         PengramLocalKeep.clearUnavailable(currentAccount, did);
+        PengramLocalKeep.clearLeftDialog(currentAccount, did);
         deleteDialog(did, 1, onlyHistory, 0, revoke, null, 0);
     }
 

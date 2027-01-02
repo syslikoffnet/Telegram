@@ -5521,8 +5521,12 @@ public class MessagesStorage extends BaseController {
                 if (PengramLocalKeep.keepDialog()) {
                     // [Pengram] offline copies (kicked / unavailable dialogs kept by
                     // the local-keep toggles) are excluded from the full-resync wipe:
-                    // their rows and cached messages survive below.
-                    dids.removeIf(did -> did < 0 && PengramLocalKeep.isOfflineCopyDialog(currentAccount, did));
+                    // their rows and cached messages survive below. The persisted
+                    // predicate is essential: on a cold start the RAM chats cache
+                    // is empty and the wipe used to destroy exactly these dialogs
+                    // (the server never returns left groups, so they never came back).
+                    dids.removeIf(did -> did < 0 && (PengramLocalKeep.isOfflineCopyDialog(currentAccount, did)
+                            || PengramLocalKeep.isPersistedOfflineCopy(currentAccount, did)));
                 }
                 String ids = "(" + TextUtils.join(",", dids) + ")";
 
@@ -12542,6 +12546,17 @@ public class MessagesStorage extends BaseController {
                 cursor.dispose();
                 cursor = null;
 
+                if (PengramLocalKeep.isPersistedOfflineCopy(currentAccount, did)) {
+                    // [Pengram] офлайн-копия (вышли/кикнули/недоступна): сервер
+                    // историю не отдаст, а вайп ниже снёс бы единственную
+                    // локальную копию — диалог и сообщения пропали бы навсегда.
+                    // PTS контроллер уже продвинул из ответа difference.
+                    if (onDone != null) {
+                        onDone.run();
+                    }
+                    return;
+                }
+
                 database.executeFast("DELETE FROM chat_pinned_count WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
@@ -16964,6 +16979,11 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long channelId, int mid, boolean deleteFiles) {
+        if (PengramLocalKeep.isPersistedOfflineCopy(currentAccount, -channelId)) {
+            // [Pengram] офлайн-копия не чистится даже частично (tooLong-перезаливка):
+            // сервер историю этой группы нам больше не отдаст.
+            return new ArrayList<>();
+        }
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {

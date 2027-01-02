@@ -139,7 +139,16 @@ assert 'if (PengramLocalKeep.isOfflineCopyDialog(currentAccount, -channelId)) {'
 # полный ресинк с сервером не сносит удержанные диалоги — ни в памяти, ни в БД
 assert 'pengramKeptDialogs' in messages
 assert '!pengramKeptDialogs.contains(oldDialog.id)' in messages
-assert 'dids.removeIf(did -> did < 0 && PengramLocalKeep.isOfflineCopyDialog(currentAccount, did));' in storage
+assert 'PengramLocalKeep.isPersistedOfflineCopy(currentAccount, did)' in storage
+# холодный старт: RAM chatsDict пуст — вайпы обязаны опираться на персистентные сеты
+assert 'dids.removeIf(did -> did < 0 && (PengramLocalKeep.isOfflineCopyDialog(currentAccount, did)' in storage
+assert 'public static boolean isPersistedOfflineCopy(int account, long dialogId)' in keep
+assert 'public static void markLeftDialog(int account, long dialogId)' in keep
+assert 'public static void clearLeftDialog(int account, long dialogId)' in keep
+assert 'PengramLocalKeep.markLeftDialog(currentAccount, -storedChat.id);' in messages
+assert 'PengramLocalKeep.clearLeftDialog(currentAccount, did);' in messages
+assert storage.count('PengramLocalKeep.isPersistedOfflineCopy(currentAccount, did)') >= 2  # overwriteChannel
+assert 'PengramLocalKeep.isPersistedOfflineCopy(currentAccount, -channelId)' in storage  # markMessagesAsDeletedInternal
 # само-выход/само-кик тоже архивируются вместо deleteDialog
 assert messages.count('getMessagesStorage().pengramArchiveDialog(-chatId);') == 2
 assert 'PengramLocalKeep.clearUnavailable(currentAccount, did);' in messages

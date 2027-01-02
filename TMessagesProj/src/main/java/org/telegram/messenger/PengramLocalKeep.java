@@ -164,6 +164,115 @@ public final class PengramLocalKeep {
         }
     }
 
+    /**
+     * Диалоги, откуда мы вышли или нас выгнали (chat.left/kicked), — персистентно.
+     *
+     * Тот же класс защиты, что и unavailable-сет выше, но наполнение — из
+     * putChat: RAM chatsDict на холодном старте пуст, а полный ресинк
+     * (differenceTooLong -> resetDialogs / overwriteChannel) в этот момент
+     * сносил строку диалога и все сообщения офлайн-копии: сервер левую
+     * группу в список не отдаёт, восстановить взяться неоткуда. Персистентный
+     * сет не зависит от RAM и переживает рестарт процесса.
+     */
+    private static final String KEY_LEFT_PREFIX = "localKeepLeftDialogs_";
+    private static final java.util.Map<Integer, java.util.Set<Long>> leftDialogsCache = new java.util.HashMap<>();
+
+    private static String leftKey(int account) {
+        return KEY_LEFT_PREFIX + account;
+    }
+
+    private static java.util.Set<Long> leftDialogs(int account) {
+        synchronized (leftDialogsCache) {
+            java.util.Set<Long> set = leftDialogsCache.get(account);
+            if (set == null) {
+                set = new java.util.HashSet<>();
+                final String raw = PengramConfig.getStringValue(leftKey(account), "");
+                if (raw != null && !raw.isEmpty()) {
+                    for (String part : raw.split(",")) {
+                        try {
+                            final long did = Long.parseLong(part.trim());
+                            if (did < 0) {
+                                set.add(did);
+                            }
+                        } catch (NumberFormatException ignore) {
+                        }
+                    }
+                }
+                leftDialogsCache.put(account, set);
+            }
+            return set;
+        }
+    }
+
+    private static void persistLeft(int account) {
+        final StringBuilder sb = new StringBuilder();
+        synchronized (leftDialogsCache) {
+            final java.util.Set<Long> set = leftDialogsCache.get(account);
+            if (set != null) {
+                for (Long did : set) {
+                    if (sb.length() > 0) {
+                        sb.append(',');
+                    }
+                    sb.append(did.longValue());
+                }
+            }
+        }
+        PengramConfig.setStringValue(leftKey(account), sb.toString());
+    }
+
+    /** Чат помечен левым/кикнутым в putChat — запоминаем для защиты при ресинках. */
+    public static void markLeftDialog(int account, long dialogId) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId >= 0) {
+            return;
+        }
+        boolean changed;
+        synchronized (leftDialogsCache) {
+            changed = leftDialogs(account).add(dialogId);
+        }
+        if (changed) {
+            persistLeft(account);
+        }
+    }
+
+    /** Чат снова отвечает как участие (putChat с левым флагом снятым) — метку снимаем. */
+    public static void clearLeftDialog(int account, long dialogId) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId >= 0) {
+            return;
+        }
+        boolean changed;
+        synchronized (leftDialogsCache) {
+            changed = leftDialogs(account).remove(dialogId);
+        }
+        if (changed) {
+            persistLeft(account);
+        }
+    }
+
+    public static boolean isLeftDialog(int account, long dialogId) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId >= 0) {
+            return false;
+        }
+        synchronized (leftDialogsCache) {
+            return leftDialogs(account).contains(dialogId);
+        }
+    }
+
+    /**
+     * Офлайн-копия по персистентным сетам (без RAM chatsDict/dialogs_dict):
+     * единственная проверка, которой можно доверять на storage-потоке во
+     * время вайпов resetDialogs/overwriteChannel. Ту ошибся — диалог и его
+     * сообщения снесены навсегда: сервер их больше не отдаёт.
+     */
+    public static boolean isPersistedOfflineCopy(int account, long dialogId) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId >= 0) {
+            return false;
+        }
+        if (keepUnavailableDialog() && isUnavailableDialog(account, dialogId)) {
+            return true;
+        }
+        return keepLeftDialog() && isLeftDialog(account, dialogId);
+    }
+
     /** чат остаётся в списке, даже если сервер считает, что мы не участники (любой из двух тумблеров) */
     public static boolean keepDialog() {
         return keepLeftDialog() || keepUnavailableDialog();
@@ -201,13 +310,20 @@ public final class PengramLocalKeep {
         }
         final MessagesController controller = MessagesController.getInstance(account);
         if (keepUnavailableDialog() && isUnavailableDialog(account, dialogId)) {
-            return controller.getDialog(dialogId) != null;
+            // Персистентный сет самодостаточен: сет чистится при ручном
+            // удалении диалога и при успешной загрузке, RAM-строка в момент
+            // ресинка может отсутствовать — требовать её нельзя.
+            return true;
         }
         if (!keepLeftDialog()) {
             return false;
         }
         final TLGen_Chat chat = controller.getChat(-dialogId);
-        if (chat == null || !ChatObject.isNotInChat(chat)) {
+        if (chat == null) {
+            // Холодный RAM (ресинк после рестарта): опираемся на персистентный левый сет.
+            return isLeftDialog(account, dialogId) && controller.getDialog(dialogId) != null;
+        }
+        if (!ChatObject.isNotInChat(chat)) {
             return false;
         }
         return controller.getDialog(dialogId) != null;
