@@ -73,7 +73,8 @@ bash "$SRC/server/pengram-badges/deploy.sh"
 BOT_READY=0
 if [ -s "$DEST/bot.token" ]; then
   BOT_READY=1
-  systemctl enable --now pengram-badges-bot || true
+  systemctl enable pengram-badges-bot || true
+  systemctl restart pengram-badges-bot || true
 fi
 
 cat <<EOF

@@ -84,6 +84,15 @@ def now_ms():
     return int(time.time() * 1000)
 
 
+def code_stamp():
+    """Когда этот bot.py попал на сервер — в /status видно, что код свежий
+    (а не старый процесс, который deploy забыл перезапустить)."""
+    try:
+        return time.strftime("%d.%m %H:%M", time.localtime(os.path.getmtime(__file__)))
+    except OSError:
+        return "?"
+
+
 # --- данные -------------------------------------------------------------------
 
 def load_data_locked():
@@ -756,6 +765,7 @@ def panel_view():
     if kinds["group"] or kinds["channel"]:
         text += ("\n   👤 юзеры %d · 👥 чаты %d · 📢 каналы %d"
                  % (kinds["user"], kinds["group"], kinds["channel"]))
+    text += "\n💡 Чату/каналу бейдж: 👤 Профиль → перешли его сообщение"
     keyboard = [
         [btn("👤 Профиль", "b:uid"), btn("🎨 Каталог", "b:cat")],
         [btn("➕ Новый бейдж", "b:new"), btn("🖥 Сервер", "b:status")],
@@ -783,6 +793,7 @@ def status_text():
     if kinds["group"] or kinds["channel"]:
         text += ("\n   👤 юзеры %d · 👥 чаты %d · 📢 каналы %d"
                  % (kinds["user"], kinds["group"], kinds["channel"]))
+    text += "\n📦 Код бота обновлён: %s" % code_stamp()
     return text
 
 
@@ -852,6 +863,8 @@ def def_view(bid):
     if defn is None:
         return "Такого бейджа нет: %s" % bid, [[btn("⬅️ Каталог", "b:cat")]]
     lines = ["%s (%s)" % (badge_label(bid, defn), bid)]
+    if _looks_like_peer_ref(bid):
+        lines.append("⚠️ Похоже на ID/@username пира, а не на бейдж: запись создана случайно — удали её кнопкой ниже.")
     if defn.get("name"):
         lines.append("Название: %s" % defn["name"])
     if defn.get("desc"):
@@ -909,6 +922,15 @@ def _chat_title(chat):
     if username and ("@" + username) not in title:
         title = ("%s (@%s)" % (title, username)).strip()
     return title[:80]
+
+
+def _looks_like_peer_ref(ref):
+    """ID/@username/t.me-ссылка пира — чтобы не путать с id бейджа в мастерах."""
+    ref = (ref or "").strip()
+    if not ref or ref.startswith("@") or "t.me/" in ref:
+        return bool(ref)
+    head = ref.split()[0]
+    return bool(re.fullmatch(r"-?\d{5,}", head))
 
 
 def resolve_peer_ref(bot, ref):
@@ -1225,9 +1247,22 @@ def route_state_message(bot, chat_id, user_id, message):
             bot.send(chat_id, "Описание обновлено.", kb)
             return True
         if step == "def_id":
-            bid = text.strip().lower()
-            if not re.fullmatch(r"[a-z0-9_-]{1,32}", bid):
-                bot.send(chat_id, "Id — латиница/цифры/_/-, без пробелов. Попробуй ещё раз или /panel.")
+            raw = text.strip()
+            if _looks_like_peer_ref(raw):
+                puid, pkind, ptitle = resolve_peer_ref(bot, raw)
+                if puid is not None:
+                    remember_peer(puid, pkind, ptitle)
+                    with _lock:
+                        prof = _profile(load_data_locked(), puid)
+                    kb = [[btn("👤 Открыть профиль: %s" % peer_label(puid, prof)[:40], "b:prof:%d" % puid)],
+                          [btn("✖️ Отмена", "b:home")]]
+                    bot.send(chat_id, "🤔 «%s» — это ID/@username юзера, чата или канала, "
+                                      "а не название бейджа. Выдача бейджей — в профиле пира:" % raw, kb)
+                    STATES.pop(chat_id, None)
+                    return True
+            bid = raw.lower()
+            if not re.fullmatch(r"[a-z][a-z0-9_-]{1,31}", bid):
+                bot.send(chat_id, "Id бейджа: начинается с буквы, дальше латиница/цифры/_/-, без пробелов (напр. vip). Попробуй ещё раз или /panel.")
                 return True
             with _lock:
                 exists = bid in load_data_locked().get("badges", {})
@@ -1422,6 +1457,9 @@ def handle_command(bot, chat_id, user_id, text):
             bot.send(chat_id, "\n".join(lines))
         elif cmd == "def" and len(args) >= 3:
             bid, icon, color = args[0], args[1], args[2]
+            if _looks_like_peer_ref(bid) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{1,31}", bid):
+                bot.send(chat_id, "Похоже, «%s» — ID/@username пира, а не id бейджа. Выдача: /panel → Профиль или /grant <кто> <бейдж>." % bid)
+                return
             color2 = args[3] if len(args) > 3 else color
             if icon not in ICONS:
                 bot.send(chat_id, "Неизвестная иконка '%s'. Доступны: %s" % (icon, ", ".join("%s%s" % (ICON_EMOJI[i], i) for i in ICON_ORDER)))
@@ -1433,6 +1471,9 @@ def handle_command(bot, chat_id, user_id, text):
             bot.send(chat_id, "OK: бейдж '%s' определён (%s %s/%s)" % (bid, icon, color, color2))
         elif cmd == "deftext" and len(args) >= 2:
             bid, textlbl = args[0], args[1].upper()
+            if _looks_like_peer_ref(bid) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{1,31}", bid):
+                bot.send(chat_id, "Похоже, «%s» — ID/@username пира, а не id бейджа. Выдача: /panel → Профиль или /grant <кто> <бейдж>." % bid)
+                return
             color = args[2] if len(args) > 2 else "#7C5CFF"
             color2 = args[3] if len(args) > 3 else color
             if not (1 <= len(textlbl) <= 24):
@@ -1479,6 +1520,7 @@ def handle_command(bot, chat_id, user_id, text):
 def main():
     # HTTP раздаёт бейджи сразу (даже пока бот не настроен токеном)
     start_http()
+    log("bot started, code updated:", code_stamp())
     token = load_token()
     if not token:
         log("нет токена бота (%s или BADGES_BOT_TOKEN) — ожидание конфигурации" % TOKEN_FILE)

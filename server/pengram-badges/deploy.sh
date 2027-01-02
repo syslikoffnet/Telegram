@@ -54,8 +54,9 @@ if [ -f "$SRC_DIR/bot.token" ]; then
 fi
 if [ -f "$DEST/bot.token" ]; then
   chmod 600 "$DEST/bot.token" 2>/dev/null || true
-  systemctl enable --now pengram-badges-bot
-  echo "    pengram-badges-bot запущен"
+  systemctl enable pengram-badges-bot
+  systemctl restart pengram-badges-bot
+  echo "    pengram-badges-bot перезапущен (свежий код)"
 else
   echo "    Бот пока не настроен: создайте бота у @BotFather,"
   echo "    положите токен в $DEST/bot.token, затем:"
