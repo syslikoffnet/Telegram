@@ -56,6 +56,8 @@ ICONS = {"spark", "gem", "shield", "crown", "bolt", "star", "fire", "heart"}
 ICON_ORDER = ["spark", "gem", "shield", "crown", "bolt", "star", "fire", "heart"]
 ICON_EMOJI = {"spark": "✨", "gem": "💎", "shield": "🛡️", "crown": "👑",
               "bolt": "⚡", "star": "⭐", "fire": "🔥", "heart": "❤️"}
+ICON_RU = {"spark": "Искра", "gem": "Кристалл", "shield": "Щит", "crown": "Корона",
+           "bolt": "Молния", "star": "Звезда", "fire": "Огонь", "heart": "Сердце"}
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_BADGES_PER_USER = 8
 
@@ -470,6 +472,17 @@ def badge_emoji(defn):
     return ICON_EMOJI.get(defn.get("icon", ""), "🎨")
 
 
+def _plural(n, forms):
+    """forms = (1, 2–4, 5+): _plural(3, ("бейдж", "бейджа", "бейджей"))."""
+    if 11 <= n % 100 <= 14:
+        return forms[2]
+    if n % 10 == 1:
+        return forms[0]
+    if 2 <= n % 10 <= 4:
+        return forms[1]
+    return forms[2]
+
+
 def badge_label(bid, defn=None):
     """Человеческая подпись бейджа: эмодзи + имя (или надпись/id)."""
     defn = defn or {}
@@ -497,7 +510,7 @@ def grant_badges(uid, badges):
         data = load_data_locked()
         unknown = [b for b in badges if b not in data.get("badges", {})]
         if unknown:
-            return False, "Неизвестные бейджи: %s. Сначала создайте через /def." % ", ".join(unknown)
+            return False, "Нет в каталоге: %s. Сначала создай бейдж в каталоге." % ", ".join(unknown)
         prof = _ensure_profile(data, uid)
         merged = list(prof.get("badges", []))
         for b in badges:
@@ -508,7 +521,7 @@ def grant_badges(uid, badges):
         save_data_locked(data)
         labels = ", ".join(badge_label(b, data.get("badges", {}).get(b)) for b in merged)
         who = peer_label(uid, prof)
-    return True, "OK: %s\nБейджи: %s" % (who, labels or "(пусто)")
+    return True, "✅ %s\n🎨 %s" % (who, labels or "—")
 
 
 def set_badges(uid, badges):
@@ -517,14 +530,14 @@ def set_badges(uid, badges):
         data = load_data_locked()
         unknown = [b for b in badges if b not in data.get("badges", {})]
         if unknown:
-            return False, "Неизвестные бейджи: %s. Сначала создайте через /def." % ", ".join(unknown)
+            return False, "Нет в каталоге: %s. Сначала создай бейдж в каталоге." % ", ".join(unknown)
         prof = _ensure_profile(data, uid)
         prof["badges"] = list(badges)
         prof["updatedAt"] = now_ms()
         save_data_locked(data)
         labels = ", ".join(badge_label(b, data.get("badges", {}).get(b)) for b in badges)
         who = peer_label(uid, prof)
-    return True, "OK: %s\nБейджи: %s" % (who, labels or "(пусто)")
+    return True, "✅ %s\n🎨 %s" % (who, labels or "—")
 
 
 def toggle_badge(uid, bid):
@@ -532,7 +545,7 @@ def toggle_badge(uid, bid):
     with _lock:
         data = load_data_locked()
         if bid not in data.get("badges", {}):
-            return None, "Нет такого бейджа: %s" % bid
+            return None, "Бейджа «%s» нет в каталоге." % bid
         prof = _ensure_profile(data, uid)
         badges = list(prof.get("badges", []))
         if bid in badges:
@@ -543,7 +556,7 @@ def toggle_badge(uid, bid):
             save_data_locked(data)
             return False, None
         if len(badges) >= MAX_BADGES_PER_USER:
-            return None, "Лимит: максимум %d бейджей." % MAX_BADGES_PER_USER
+            return None, "У %s уже %d бейджей — это максимум." % (peer_label(uid, prof), MAX_BADGES_PER_USER)
         badges.append(bid)
         prof["badges"] = badges
         prof["updatedAt"] = now_ms()
@@ -557,11 +570,11 @@ def revoke_profile(uid):
         data = load_data_locked()
         prof = _profile(data, uid)
         if prof is None:
-            return False, "У %s бейджей не было." % peer_label(uid)
+            return False, "У %s ничего не было." % peer_label(uid)
         data["profiles"].remove(prof)
         data.setdefault("deleted", []).append({"userId": uid, "updatedAt": now_ms()})
         save_data_locked(data)
-    return True, "OK: бейджи сняты: %s" % peer_label(uid)
+    return True, "✅ У %s всё снято." % peer_label(uid)
 
 
 def set_title(uid, text, c1="", c2=""):
@@ -574,13 +587,13 @@ def set_title(uid, text, c1="", c2=""):
             prof.pop("titleColor", None)
             prof.pop("titleColor2", None)
             prof.pop("titleTapText", None)
-            result = "OK: титул снят: %s" % peer_label(uid, prof)
+            result = "🏷 Титул снят: %s" % peer_label(uid, prof)
         else:
             prof["title"] = text
             if c1:
                 prof["titleColor"] = c1
                 prof["titleColor2"] = c2 or c1
-            result = "OK: титул установлен: %s" % peer_label(uid, prof)
+            result = "🏷 Титул для %s: «%s»" % (peer_label(uid, prof), text)
         prof["updatedAt"] = now_ms()
         _prune_profile(data, prof)
         save_data_locked(data)
@@ -598,7 +611,7 @@ def set_verified(uid, on):
         prof["updatedAt"] = now_ms()
         _prune_profile(data, prof)
         save_data_locked(data)
-    return "OK: verified %s %s" % (peer_label(uid, prof), "on" if on else "off")
+    return ("✅ Галочка выдана: %s" if on else "Галочка снята: %s") % peer_label(uid, prof)
 
 
 def set_about(uid, text):
@@ -612,7 +625,7 @@ def set_about(uid, text):
         prof["updatedAt"] = now_ms()
         _prune_profile(data, prof)
         save_data_locked(data)
-    return "OK: описание обновлено: %s" % peer_label(uid, prof)
+    return ("📝 «О себе» убрано: %s" if text in ("-", "") else "📝 «О себе» обновлено: %s") % peer_label(uid, prof)
 
 
 def define_badge(bid, defn):
@@ -620,7 +633,7 @@ def define_badge(bid, defn):
         data = load_data_locked()
         data.setdefault("badges", {})[bid] = defn
         save_data_locked(data)
-    return "OK: бейдж '%s' определён" % bid
+    return "✅ Бейдж готов: %s" % badge_label(bid, defn)
 
 
 def set_badge_colors(bid, c1, c2):
@@ -628,11 +641,11 @@ def set_badge_colors(bid, c1, c2):
         data = load_data_locked()
         defn = data.get("badges", {}).get(bid)
         if defn is None:
-            return False, "Такого бейджа нет: %s" % bid
+            return False, "Бейджа «%s» нет в каталоге." % bid
         defn["color"] = c1
         defn["color2"] = c2
         save_data_locked(data)
-    return True, "OK: цвета '%s' обновлены" % bid
+    return True, "🎨 Цвета обновлены: %s" % badge_label(bid, defn)
 
 
 def set_badge_tap(bid, mode):
@@ -640,13 +653,13 @@ def set_badge_tap(bid, mode):
         data = load_data_locked()
         defn = data.get("badges", {}).get(bid)
         if defn is None:
-            return False, "Такого бейджа нет: %s" % bid
+            return False, "Бейджа «%s» нет в каталоге." % bid
         if mode == "text":
             defn["tap"] = "text"
         else:
             defn.pop("tap", None)
         save_data_locked(data)
-    return True, "👆 Тап по бейджу: %s" % ("просто текст" if mode == "text" else "окно снизу")
+    return True, "👆 %s: по тапу — %s" % (badge_label(bid, defn), "текст" if mode == "text" else "окно снизу")
 
 
 def set_badge_tap_text(bid, text):
@@ -654,14 +667,14 @@ def set_badge_tap_text(bid, text):
         data = load_data_locked()
         defn = data.get("badges", {}).get(bid)
         if defn is None:
-            return False, "Такого бейджа нет: %s" % bid
+            return False, "Бейджа «%s» нет в каталоге." % bid
         if text in ("-", ""):
             defn.pop("tapText", None)
-            result = "Свой текст по тапу убран: %s" % badge_label(bid, defn)
+            result = "💬 Свой текст по тапу убран: %s" % badge_label(bid, defn)
         else:
             defn["tapText"] = text[:200]
             defn["tap"] = "text"
-            result = "Текст по тапу сохранён: %s" % badge_label(bid, defn)
+            result = "💬 Текст по тапу сохранён: %s" % badge_label(bid, defn)
         save_data_locked(data)
     return True, result
 
@@ -672,10 +685,10 @@ def set_title_tap(uid, text):
         prof = _ensure_profile(data, uid)
         if text in ("-", ""):
             prof.pop("titleTapText", None)
-            result = "Текст по тапу титула убран: %s" % peer_label(uid, prof)
+            result = "💬 Текст по тапу титула убран: %s" % peer_label(uid, prof)
         else:
             prof["titleTapText"] = text[:200]
-            result = "Текст по тапу титула сохранён: %s" % peer_label(uid, prof)
+            result = "💬 Текст по тапу титула сохранён: %s" % peer_label(uid, prof)
         prof["updatedAt"] = now_ms()
         _prune_profile(data, prof)
         save_data_locked(data)
@@ -687,7 +700,8 @@ def drop_badge(bid):
         data = load_data_locked()
         existed = bid in data.get("badges", {})
         if not existed:
-            return False, "Такого бейджа нет: %s" % bid
+            return False, "Бейджа «%s» нет в каталоге." % bid
+        label = badge_label(bid, data.get("badges", {}).get(bid))
         data.get("badges", {}).pop(bid, None)
         ts = now_ms()
         for p in data.get("profiles", []):
@@ -695,7 +709,7 @@ def drop_badge(bid):
                 p["badges"] = [b for b in p["badges"] if b != bid]
                 p["updatedAt"] = ts
         save_data_locked(data)
-    return True, "OK: определение '%s' удалено" % bid
+    return True, "🗑 Бейдж удалён: %s" % label
 
 
 def profile_text(uid):
@@ -704,25 +718,20 @@ def profile_text(uid):
         prof = _profile(data, uid)
         defs = data.get("badges", {})
         if prof is None:
-            return ("%s %d\n🆔 %d\n\n🎨 Бейджей пока нет — нажми 📌 «Бейджи» ниже, чтобы выдать."
-                    % (PEER_ICONS[peer_kind(uid)], uid, uid))
-        lines = [peer_label(uid, prof), "🆔 %d" % uid, ""]
+            return ("%s %d\n\n🎨 Бейджей пока нет.\nНажми «Бейджи» ниже, чтобы выдать 👇"
+                    % (PEER_ICONS[peer_kind(uid)], uid))
+        lines = [peer_label(uid, prof), ""]
         badges = prof.get("badges", [])
         if badges:
-            parts = []
-            for b in badges:
-                d = defs.get(b, {})
-                lab = badge_label(b, d)
-                parts.append("%s · %s" % (lab, b) if d.get("name") else lab)
-            lines.append("🎨 Бейджи: %s" % ", ".join(parts))
+            lines.append("🎨 Бейджи: %s" % ", ".join(badge_label(b, defs.get(b, {})) for b in badges))
         else:
-            lines.append("🎨 Бейджи: —")
+            lines.append("🎨 Бейджи: пока нет")
         if prof.get("title"):
             lines.append("🏷 Титул: %s" % prof["title"])
             if prof.get("titleTapText"):
-                lines.append("💬 Текст по тапу титула: %s" % prof["titleTapText"])
+                lines.append("💬 По тапу на титул: %s" % prof["titleTapText"])
         if prof.get("verified"):
-            lines.append("✅ Verified: да")
+            lines.append("✅ Галочка verified")
         if prof.get("about"):
             lines.append("📝 О себе: %s" % prof["about"])
         return "\n".join(lines)
@@ -780,6 +789,7 @@ class Bot:
         return parsed.get("result")
 
     def send(self, chat_id, text, keyboard=None):
+        last_id = None
         for chunk in split_text(text, MAX_MESSAGE):
             payload = {
                 "chat_id": chat_id,
@@ -789,11 +799,15 @@ class Bot:
             if keyboard and chunk == text:
                 payload["reply_markup"] = {"inline_keyboard": keyboard}
             try:
-                self.api("sendMessage", payload, timeout=15)
+                res = self.api("sendMessage", payload, timeout=15)
+                if isinstance(res, dict):
+                    last_id = res.get("message_id")
             except Exception as e:
                 log("send failed:", e)
+        return last_id
 
     def edit(self, chat_id, message_id, text, keyboard=None):
+        """True — сообщение на экране (или было таким же), False — править нельзя."""
         payload = {
             "chat_id": chat_id,
             "message_id": message_id,
@@ -804,8 +818,18 @@ class Bot:
             payload["reply_markup"] = {"inline_keyboard": keyboard}
         try:
             self.api("editMessageText", payload, timeout=15)
+            return True
         except Exception as e:
+            if "not modified" in str(e):
+                return True
             log("edit failed:", e)
+            return False
+
+    def action(self, chat_id, what="typing"):
+        try:
+            self.api("sendChatAction", {"chat_id": chat_id, "action": what}, timeout=5)
+        except Exception:
+            pass
 
     def answer(self, callback_id, text=None):
         try:
@@ -839,25 +863,19 @@ def panel_view():
         profiles = [p for p in data.get("profiles", [])
                     if p.get("badges") or p.get("title") or p.get("verified") or p.get("about")]
         recent = sorted(profiles, key=lambda p: p.get("updatedAt", 0), reverse=True)[:3]
-        kinds = {"user": 0, "group": 0, "channel": 0}
-        for p in profiles:
-            kinds[(p.get("peerType") or peer_kind(p["userId"]))] += 1
         key_ok = _load_signing_key() is not None
-    text = ("🎛 Панель бейджей\n\n"
-            "🎨 В каталоге: %d\n"
-            "👥 С бейджами: %d\n"
-            "🔑 Сервер: %s" % (defs, len(profiles),
-                               "🟢 работает" if key_ok else "🔴 НЕТ КЛЮЧА ПОДПИСИ!"))
-    if kinds["group"] or kinds["channel"]:
-        text += ("\n   👤 юзеры %d · 👥 чаты %d · 📢 каналы %d"
-                 % (kinds["user"], kinds["group"], kinds["channel"]))
-    text += "\n💡 Чату/каналу бейдж: 👤 Профиль → перешли его сообщение"
+    text = ("🎛 Pengram Badges\n\n"
+            "🎨 В каталоге: %d %s\n"
+            "👥 Профилей: %d" % (defs, _plural(defs, ("бейдж", "бейджа", "бейджей")), len(profiles)))
+    if not key_ok:
+        text += "\n\n🔴 Бейджи не раздаются клиентам: нет ключа подписи. Подробности — кнопка «Сервер»."
     keyboard = [
         [btn("👤 Профиль", "b:uid"), btn("🎨 Каталог", "b:cat")],
         [btn("➕ Новый бейдж", "b:new"), btn("🖥 Сервер", "b:status")],
     ]
     for p in recent:
-        keyboard.append([btn("🕐 %s · %d 🎨" % (peer_label(p["userId"], p)[:36], len(p.get("badges", []))),
+        nb = len(p.get("badges", []))
+        keyboard.append([btn("%s · %d %s" % (peer_label(p["userId"], p)[:36], nb, _plural(nb, ("бейдж", "бейджа", "бейджей"))),
                              "b:prof:%d" % p["userId"])])
     return text, keyboard
 
@@ -865,21 +883,23 @@ def panel_view():
 def status_text():
     with _lock:
         data = load_data_locked()
-        profiles = [p for p in data.get("profiles", []) if p.get("badges") or p.get("title") or p.get("verified")]
+        profiles = [p for p in data.get("profiles", []) if p.get("badges") or p.get("title") or p.get("verified") or p.get("about")]
         kinds = {"user": 0, "group": 0, "channel": 0}
         for p in profiles:
             kinds[(p.get("peerType") or peer_kind(p["userId"]))] += 1
         key_ok = _load_signing_key() is not None
-    text = ("🖥 Сервер бейджей\n\n"
-            "🔑 Ключ подписи: %s\n"
-            "🎨 Бейджей в каталоге: %d\n"
-            "👥 Профилей с бейджами: %d" % (
-                "есть" if key_ok else "НЕТ — смотрите лог сервера",
-                len(data.get("badges", {})), len(profiles)))
+    ndefs = len(data.get("badges", {}))
+    text = ("🖥 Сервер Pengram Badges\n\n"
+            "%s\n"
+            "🎨 Бейджей в каталоге: %d %s\n"
+            "👥 Профилей: %d" % (
+                "🟢 Работает, бейджи раздаются клиентам" if key_ok
+                else "🔴 Не раздаёт бейджи: нет ключа подписи (signing-key.pem). Клиенты видят старые данные.",
+                ndefs, _plural(ndefs, ("бейдж", "бейджа", "бейджей")), len(profiles)))
     if kinds["group"] or kinds["channel"]:
-        text += ("\n   👤 юзеры %d · 👥 чаты %d · 📢 каналы %d"
+        text += ("\n👤 Юзеры: %d · 👥 Чаты: %d · 📢 Каналы: %d"
                  % (kinds["user"], kinds["group"], kinds["channel"]))
-    text += "\n📦 Код бота обновлён: %s" % code_stamp()
+    text += "\n🕐 Код бота обновлён: %s" % code_stamp()
     return text
 
 
@@ -892,10 +912,10 @@ def profile_view(uid):
     kind = (prof or {}).get("peerType") or peer_kind(uid)
     keyboard = [[btn("🎨 Бейджи", "b:pick:%d" % uid)]]
     if kind == "user":
-        keyboard[0].append(btn("✅ Verified: %s" % ("вкл" if has_verified else "выкл"), "b:ver:%d" % uid))
+        keyboard[0].append(btn("✅ Галочка" if has_verified else "➕ Галочка", "b:ver:%d" % uid))
     keyboard.append([btn("✏️ Титул", "b:title:%d" % uid), btn("📝 О себе", "b:about:%d" % uid)])
     if prof and prof.get("title"):
-        keyboard.append([btn("💬 Текст по тапу титула", "b:titletap:%d" % uid)])
+        keyboard.append([btn("💬 Текст по тапу", "b:titletap:%d" % uid)])
     keyboard.append([btn("🧹 Снять всё", "b:revoke:%d" % uid)])
     keyboard.append([btn("⬅️ Панель", "b:home")])
     return text, keyboard
@@ -908,8 +928,11 @@ def picker_view(uid):
         catalog = sorted(defs.keys())
         prof = _profile(data, uid)
         have = set(profile_badges(data, uid))
-    text = ("🎨 Бейджи · %s\nВыдано: %d из %d. Нажимай, чтобы выдать или снять:"
-            % (peer_label(uid, prof), len(have), MAX_BADGES_PER_USER))
+    if not catalog:
+        text = ("🎨 Бейджи · %s\n\nВ каталоге пока пусто.\nСоздай первый бейдж — кнопка ниже 👇" % peer_label(uid, prof))
+    else:
+        text = ("🎨 Бейджи · %s\nВыдано: %d из %d. Нажми, чтобы выдать или снять:"
+                % (peer_label(uid, prof), len(have), MAX_BADGES_PER_USER))
     keyboard = []
     for i in range(0, len(catalog), 2):
         row = []
@@ -917,6 +940,8 @@ def picker_view(uid):
             mark = "✅" if bid in have else "➕"
             row.append(btn("%s %s" % (mark, badge_label(bid, defs.get(bid))), "b:tg:%d:%s" % (uid, bid)))
         keyboard.append(row)
+    if not catalog:
+        keyboard.append([btn("➕ Создать бейдж", "b:new")])
     keyboard.append([btn("⬅️ К профилю", "b:prof:%d" % uid)])
     return text, keyboard
 
@@ -926,20 +951,22 @@ def catalog_view():
         data = load_data_locked()
         defs = data.get("badges", {})
         profiles = data.get("profiles", [])
-    lines = ["🎨 Каталог бейджей (%d):\nЧто это и у кого уже висит:" % len(defs)]
+    lines = ["🎨 Каталог — %d %s:" % (len(defs), _plural(len(defs), ("бейдж", "бейджа", "бейджей")))]
+    if not defs:
+        lines.append("Пока пусто. Нажми «➕ Новый бейдж» ниже.")
     keyboard = []
     for bid in sorted(defs):
         d = defs[bid]
         holders = sum(1 for p in profiles if bid in p.get("badges", []))
         if d.get("desc"):
-            desc = d["desc"]
+            desc = " — " + d["desc"]
         elif d.get("sticker"):
-            desc = "стикер 🖼"
+            desc = " · стикер"
         elif d.get("type") == "text":
-            desc = "текст «%s»" % d.get("text", "?")
+            desc = " · надпись «%s»" % d.get("text", "?")
         else:
-            desc = "иконка %s" % d.get("icon", "?")
-        lines.append("%s (%s) — %s · выдано: %d" % (badge_label(bid, d), bid, desc, holders))
+            desc = ""
+        lines.append("%s%s · выдано: %d" % (badge_label(bid, d), desc, holders))
         keyboard.append([btn("⚙️ %s" % badge_label(bid, d), "b:def:%s" % bid)])
     keyboard.append([btn("➕ Новый бейдж", "b:new"), btn("⬅️ Панель", "b:home")])
     return "\n".join(lines), keyboard
@@ -951,21 +978,17 @@ def def_view(bid):
         defn = data.get("badges", {}).get(bid)
         holders = badge_holders(data, bid) if defn else []
     if defn is None:
-        return "Такого бейджа нет: %s" % bid, [[btn("⬅️ Каталог", "b:cat")]]
-    lines = ["%s (%s)" % (badge_label(bid, defn), bid)]
+        return "Бейджа «%s» нет в каталоге." % bid, [[btn("⬅️ Каталог", "b:cat")]]
+    lines = [badge_label(bid, defn)]
     if _looks_like_peer_ref(bid):
-        lines.append("⚠️ Похоже на ID/@username пира, а не на бейдж: запись создана случайно — удали её кнопкой ниже.")
-    if defn.get("name"):
-        lines.append("Название: %s" % defn["name"])
+        lines.append("\n⚠️ Похоже, это запись про юзера/чат, а не бейдж. Если создал случайно — удали кнопкой ниже.")
     if defn.get("desc"):
         lines.append("Что это: %s" % defn["desc"])
     if defn.get("type") == "text":
-        lines.append("Тип: текстовая плашка «%s»" % defn.get("text", "?"))
+        lines.append("Надпись: «%s»" % defn.get("text", "?"))
     elif defn.get("sticker"):
-        lines.append("Тип: стикер 🖼 %s" % defn.get("sticker"))
-    else:
-        lines.append("Тип: иконка %s %s" % (badge_emoji(defn), defn.get("icon", "?")))
-    lines.append("Цвета: %s / %s" % (defn.get("color", "?"), defn.get("color2", "?")))
+        lines.append("Картинка: стикер 🖼")
+    lines.append("")
     lines.append("Выдано: %d" % len(holders))
     tap_mode = defn.get("tap") or "sheet"
     if tap_mode == "text":
@@ -974,7 +997,7 @@ def def_view(bid):
             tap_line += " — «%s»" % defn["tapText"]
         lines.append(tap_line)
     else:
-        lines.append("👆 По тапу: окно снизу со всеми бейджами")
+        lines.append("👆 По тапу: окно снизу")
     if holders:
         names = ", ".join(peer_label(p["userId"], p) for p in holders[:6])
         if len(holders) > 6:
@@ -984,7 +1007,10 @@ def def_view(bid):
     keyboard = [[btn("👆 Тап: %s" % ("текст" if tap_mode == "text" else "окно снизу"), "b:deftap:%s" % bid),
                  btn("💬 Текст по тапу", "b:deftaptext:%s" % bid)]]
     keyboard += preset_keyboard("b:defc:%s:" % bid)
-    keyboard.append([btn("🎨 Свой цвет (hex)", "b:defcustom:%s" % bid), btn("🗑 Удалить", "b:defdel:%s" % bid)])
+    m = re.fullmatch(r"(-?\d{5,})", bid or "")
+    if m:
+        keyboard.append([btn("👤 Открыть профиль", "b:prof:%s" % m.group(1))])
+    keyboard.append([btn("🎨 Свои цвета", "b:defcustom:%s" % bid), btn("🗑 Удалить", "b:defdel:%s" % bid)])
     keyboard.append([btn("⬅️ Каталог", "b:cat")])
     return text, keyboard
 
@@ -1003,9 +1029,9 @@ def preset_keyboard(prefix):
 def title_color_view(uid, title_text):
     with _lock:
         prof = _profile(load_data_locked(), uid)
-    text = "Титул «%s» для %s.\nВыбери цвет (или без своего — от первого бейджа):" % (title_text, peer_label(uid, prof))
+    text = "🏷 Титул «%s» для %s\nВыбери цвет:" % (title_text, peer_label(uid, prof))
     keyboard = preset_keyboard("b:titlec:%d:" % uid)
-    keyboard.append([btn("🎨 Свой цвет (hex)", "b:titlecustom:%d" % uid)])
+    keyboard.append([btn("🎨 Свои цвета", "b:titlecustom:%d" % uid)])
     keyboard.append([btn("Без цвета", "b:titlec:%d:-1" % uid)])
     keyboard.append([btn("⬅️ Профиль", "b:prof:%d" % uid)])
     return text, keyboard
@@ -1132,7 +1158,7 @@ def handle_callback(bot, cb):
         bot.answer(cb_id)
         return
     if user_id not in load_admins():
-        bot.answer(cb_id, "Нет доступа. Ваш id: %d" % user_id)
+        bot.answer(cb_id, "Нет доступа. Твой id: %d" % user_id)
         return
     parts = data.split(":")
     action = parts[1] if len(parts) > 1 else ""
@@ -1140,6 +1166,9 @@ def handle_callback(bot, cb):
     def show(text, keyboard, toast=None):
         bot.edit(chat_id, msg_id, text, keyboard)
         bot.answer(cb_id, toast)
+        st = STATES.get(chat_id)
+        if st is not None and msg_id:
+            st["prompt_id"] = msg_id
 
     try:
         if action == "home":
@@ -1150,10 +1179,10 @@ def handle_callback(bot, cb):
             show(status_text(), [[btn("⬅️ Панель", "b:home")]], "Статус")
         elif action == "uid":
             STATES[chat_id] = {"step": "uid"}
-            show("👤 Кому выдаём бейдж?\nПришли @username или ссылку t.me/...\n"
-                 "(юзер, чат или канал), число ID — или перешли сообщение:\n"
-                 "у чата/канала ID отрицательный, напр. -1001234567890",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду ID…")
+            show("👤 Кому выдаём бейдж?\n\n"
+                 "Пришли @username, ссылку t.me/… или ID числом —\n"
+                 "или просто перешли сюда сообщение этого юзера, чата или канала.",
+                 [[btn("✖️ Отмена", "b:home")]], "Жду…")
         elif action == "prof" and len(parts) >= 3:
             uid = int(parts[2])
             text, kb = profile_view(uid)
@@ -1178,12 +1207,12 @@ def handle_callback(bot, cb):
                 now_on = not (prof and prof.get("verified"))
             set_verified(uid, now_on)
             text, kb = profile_view(uid)
-            show(text, kb, "Verified %s" % ("on" if now_on else "off"))
+            show(text, kb, "Галочка %s" % ("включена" if now_on else "снята"))
         elif action == "title" and len(parts) >= 3:
             uid = int(parts[2])
             STATES[chat_id] = {"step": "title_text", "uid": uid}
-            show("✏️ Пришли текст титула (или «-», чтобы снять):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
+            show("✏️ Пришли текст титула.\n«-» — снять титул.",
+                 [[btn("✖️ Отмена", "b:prof:%d" % uid)]], "Жду текст…")
         elif action == "titlec" and len(parts) >= 4:
             uid = int(parts[2])
             idx = int(parts[3])
@@ -1201,18 +1230,18 @@ def handle_callback(bot, cb):
             uid = int(parts[2])
             state = STATES.get(chat_id, {})
             STATES[chat_id] = {"step": "title_color", "uid": uid, "text": state.get("text", "")}
-            show("Пришли цвета hex через пробел: #RRGGBB #RRGGBB (второй можно пропустить):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду цвета…")
+            show("🎨 Пришли цвета так: #7C5CFF #38BDF8\nВторой можно пропустить.",
+                 [[btn("✖️ Отмена", "b:prof:%d" % uid)]], "Жду цвета…")
         elif action == "about" and len(parts) >= 3:
             uid = int(parts[2])
             STATES[chat_id] = {"step": "about", "uid": uid}
-            show("📝 Пришли текст «о себе» (или «-», чтобы убрать):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
+            show("📝 Пришли текст «о себе».\n«-» — убрать.",
+                 [[btn("✖️ Отмена", "b:prof:%d" % uid)]], "Жду текст…")
         elif action == "revoke" and len(parts) >= 3:
             uid = int(parts[2])
-            kb = [[btn("🧹 Точно снять всё", "b:revokeyes:%d" % uid)],
-                  [btn("⬅️ Назад", "b:prof:%d" % uid)]]
-            show("Снять все бейджи, титул и о себе у %s?" % peer_label(uid), kb)
+            kb = [[btn("🧹 Да, снять всё", "b:revokeyes:%d" % uid)],
+                  [btn("⬅️ Оставить", "b:prof:%d" % uid)]]
+            show("Снять у %s бейджи, титул и «о себе»?" % peer_label(uid), kb)
         elif action == "revokeyes" and len(parts) >= 3:
             uid = int(parts[2])
             _changed, text = revoke_profile(uid)
@@ -1229,13 +1258,13 @@ def handle_callback(bot, cb):
         elif action == "deftaptext" and len(parts) >= 3:
             bid = ":".join(parts[2:])
             STATES[chat_id] = {"step": "def_taptext", "id": bid}
-            show("💬 Пришли текст, который покажется при тапе на этот бейдж\n(или «-», чтобы убрать свой текст):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
+            show("💬 Пришли текст, который покажется при тапе на бейдж.\n«-» — убрать свой текст.",
+                 [[btn("✖️ Отмена", "b:def:%s" % bid)]], "Жду текст…")
         elif action == "titletap" and len(parts) >= 3:
             uid = int(parts[2])
             STATES[chat_id] = {"step": "title_taptext", "uid": uid}
-            show("💬 Пришли текст, который покажется при тапе на титул\n(или «-», чтобы убрать):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду текст…")
+            show("💬 Пришли текст, который покажется при тапе на титул.\n«-» — убрать.",
+                 [[btn("✖️ Отмена", "b:prof:%d" % uid)]], "Жду текст…")
         elif action == "cat":
             text, kb = catalog_view()
             show(text, kb)
@@ -1256,13 +1285,13 @@ def handle_callback(bot, cb):
         elif action == "defcustom" and len(parts) >= 3:
             bid = ":".join(parts[2:])
             STATES[chat_id] = {"step": "def_color", "id": bid}
-            show("Пришли цвета hex через пробел: #RRGGBB #RRGGBB (второй можно пропустить):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду цвета…")
+            show("🎨 Пришли цвета так: #7C5CFF #38BDF8\nВторой можно пропустить.",
+                 [[btn("✖️ Отмена", "b:def:%s" % bid)]], "Жду цвета…")
         elif action == "defdel" and len(parts) >= 3:
             bid = ":".join(parts[2:])
-            kb = [[btn("🗑 Точно удалить", "b:defdelyes:%s" % bid)],
-                  [btn("⬅️ Назад", "b:def:%s" % bid)]]
-            show("Удалить определение '%s'? Бейдж снимется у всех носителей." % bid, kb)
+            kb = [[btn("🗑 Да, удалить", "b:defdelyes:%s" % bid)],
+                  [btn("⬅️ Оставить", "b:def:%s" % bid)]]
+            show("Удалить бейдж «%s»? Он снимется у всех носителей." % badge_label(bid, badge_def(bid)), kb)
         elif action == "defdelyes" and len(parts) >= 3:
             bid = ":".join(parts[2:])
             _ok, text = drop_badge(bid)
@@ -1270,30 +1299,30 @@ def handle_callback(bot, cb):
             show(vtext, kb, text)
         elif action == "new":
             STATES[chat_id] = {"step": "def_id"}
-            show("➕ Новый бейдж · шаг 1 из 3\nПришли его id (латиница, без пробелов, напр. vip):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду id…")
+            show("✨ Новый бейдж — шаг 1 из 3\n\nПридумай короткое имя латиницей, без пробелов (например: vip).",
+                 [[btn("✖️ Отмена", "b:cat")]], "Жду имя…")
         elif action == "icon" and len(parts) >= 3:
             icon = parts[2]
             state = STATES.get(chat_id, {})
             bid = state.get("id")
             if not bid:
-                bot.answer(cb_id, "Сначала пришли id бейджа кнопкой «Новый бейдж».")
+                bot.answer(cb_id, "Сначала нажми «Новый бейдж» и пришли имя бейджа.")
                 return
             if icon == "sticker":
                 STATES[chat_id] = {"step": "def_sticker", "id": bid}
-                show("🖼 Перешли сюда любой стикер — статичный (webp), анимированный (.tgs) или видео (.webm): он станет картинкой бейджа и будет анимироваться на нём.",
-                     [[btn("✖️ Отмена", "b:home")]], "Жду стикер…")
+                show("🖼 Пришли сюда стикер — картинку бейджа.\nПодойдёт статичный, анимированный (.tgs) или видео (.webm): он оживёт на бейдже ✨",
+                     [[btn("✖️ Отмена", "b:cat")]], "Жду стикер…")
             elif icon == "text":
                 STATES[chat_id] = {"step": "def_label", "id": bid}
-                show("Пришли надпись бейджа (напр. VIP):",
-                     [[btn("✖️ Отмена", "b:home")]], "Жду надпись…")
+                show("🔤 Пришли надпись бейджа (например: VIP).",
+                     [[btn("✖️ Отмена", "b:cat")]], "Жду надпись…")
             else:
                 state.update({"icon": icon})
                 STATES[chat_id] = state
                 kb = preset_keyboard("b:preset:")
-                kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
-                kb.append([btn("✖️ Отмена", "b:home")])
-                show("➕ Новый бейдж · шаг 3 из 3\nБейдж '%s' (%s %s)\nВыбери цвет:" % (bid, badge_emoji({"icon": icon}), icon), kb)
+                kb.append([btn("🎨 Свои цвета", "b:custom")])
+                kb.append([btn("✖️ Отмена", "b:cat")])
+                show("✨ Новый бейдж — шаг 3 из 3\n«%s» · %s %s\nВыбери цвет подложки:" % (bid, badge_emoji({"icon": icon}), ICON_RU.get(icon, icon)), kb)
         elif action == "preset" and len(parts) >= 3:
             idx = int(parts[2])
             _name, c1, c2, _emoji = COLOR_PRESETS[idx]
@@ -1302,20 +1331,20 @@ def handle_callback(bot, cb):
             state = STATES.get(chat_id, {})
             state["step"] = "def_color"
             STATES[chat_id] = state
-            show("Пришли цвета hex через пробел: #RRGGBB #RRGGBB (второй можно пропустить):",
-                 [[btn("✖️ Отмена", "b:home")]], "Жду цвета…")
+            show("🎨 Пришли цвета так: #7C5CFF #38BDF8\nВторой можно пропустить.",
+                 [[btn("✖️ Отмена", "b:cat")]], "Жду цвета…")
         else:
-            bot.answer(cb_id, "Не понял кнопку.")
+            bot.answer(cb_id, "Эта кнопка уже не работает. Открой /panel")
     except Exception as e:
         log("callback error:", e)
-        bot.answer(cb_id, "Ошибка, смотрите лог сервера.")
+        bot.answer(cb_id, "Что-то пошло не так. Напиши /panel — начнём заново.")
 
 
 def finish_wizard(bot, chat_id, msg_id, cb_id, c1, c2):
     state = STATES.pop(chat_id, {})
     bid = state.get("id")
     if not bid:
-        bot.answer(cb_id, "Мастер создания прерван.")
+        bot.answer(cb_id, "Создание уже отменено.")
         return
     icon = state.get("icon", "spark")
     if icon == "sticker":
@@ -1327,23 +1356,47 @@ def finish_wizard(bot, chat_id, msg_id, cb_id, c1, c2):
         defn = {"icon": icon, "color": c1, "color2": c2}
     define_badge(bid, defn)
     text, kb = def_view(bid)
+    done_text = "✨ Бейдж создан!\n\n" + text
+    edited = False
     if msg_id:
-        bot.edit(chat_id, msg_id, text, kb)
-    else:
-        bot.send(chat_id, "Бейдж %s создан." % badge_label(bid, defn), kb)
+        edited = bot.edit(chat_id, msg_id, done_text, kb)
+    if not edited and state.get("prompt_id"):
+        edited = bot.edit(chat_id, state["prompt_id"], done_text, kb)
+    if not edited:
+        bot.send(chat_id, done_text, kb)
     if cb_id:
-        bot.answer(cb_id, "Бейдж %s создан" % badge_label(bid, defn))
+        bot.answer(cb_id, "✨ Бейдж создан")
 
 
 def icon_picker_view(bid):
-    text = "➕ Новый бейдж · шаг 2 из 3\nБейдж '%s'\nВыбери иконку:" % bid
+    text = "✨ Новый бейдж — шаг 2 из 3\n«%s»\nВыбери, как бейдж выглядит:" % bid
     keyboard = []
     for i in range(0, len(ICON_ORDER), 4):
-        row = [btn("%s %s" % (ICON_EMOJI[ic], ic), "b:icon:%s" % ic) for ic in ICON_ORDER[i:i + 4]]
+        row = [btn("%s %s" % (ICON_EMOJI[ic], ICON_RU.get(ic, ic)), "b:icon:%s" % ic) for ic in ICON_ORDER[i:i + 4]]
         keyboard.append(row)
-    keyboard.append([btn("🖼 Стикер", "b:icon:sticker"), btn("🔤 Текст", "b:icon:text")])
-    keyboard.append([btn("✖️ Отмена", "b:home")])
+    keyboard.append([btn("🖼 Стикер", "b:icon:sticker"), btn("🔤 Надпись", "b:icon:text")])
+    keyboard.append([btn("✖️ Отмена", "b:cat")])
     return text, keyboard
+
+
+def _wizard_reply(bot, chat_id, state, text, keyboard=None):
+    """Ответ мастера: редактируем предыдущий промпт, а не плодим сообщения."""
+    pid = state.get("prompt_id") if state else None
+    if pid and bot.edit(chat_id, pid, text, keyboard):
+        return pid
+    mid = bot.send(chat_id, text, keyboard)
+    if state is not None and mid and STATES.get(chat_id) is state:
+        state["prompt_id"] = mid
+    return mid
+
+
+def _try_delete(bot, chat_id, message):
+    try:
+        mid = message.get("message_id")
+        if mid:
+            bot.api("deleteMessage", {"chat_id": chat_id, "message_id": mid}, timeout=10)
+    except Exception:
+        pass
 
 
 def route_state_message(bot, chat_id, user_id, message):
@@ -1358,17 +1411,23 @@ def route_state_message(bot, chat_id, user_id, message):
     if not state:
         return False
     step = state.get("step")
+    if step not in ("uid", "title_text", "title_color", "about", "def_id", "def_label",
+                    "def_sticker", "def_taptext", "title_taptext", "def_color"):
+        return False
+    _try_delete(bot, chat_id, message)
     try:
         if step == "uid":
+            bot.action(chat_id)
             uid, kind, title = resolve_peer(bot, message)
             if uid is None:
-                bot.send(chat_id, "Не смог понять, кто это 😕\nПришли @username (юзер, чат или канал), "
-                                  "ссылку t.me/..., число ID или перешли сообщение отсюда. Отмена: /panel")
+                _wizard_reply(bot, chat_id, state,
+                              "Не смог понять, кто это 😕\n\nПришли @username, ссылку t.me/… или ID числом — или перешли сюда сообщение нужного юзера, чата или канала.",
+                              [[btn("✖️ Отмена", "b:home")]])
                 return True
             remember_peer(uid, kind, title)
             STATES.pop(chat_id, None)
             vtext, kb = profile_view(uid)
-            bot.send(chat_id, vtext, kb)
+            _wizard_reply(bot, chat_id, state, vtext, kb)
             return True
         if step == "title_text":
             uid = state["uid"]
@@ -1377,74 +1436,78 @@ def route_state_message(bot, chat_id, user_id, message):
                 set_title(uid, "-")
                 STATES.pop(chat_id, None)
                 vtext, kb = profile_view(uid)
-                bot.send(chat_id, "Титул снят.", kb)
+                _wizard_reply(bot, chat_id, state, "🏷 Титул снят.\n\n" + vtext, kb)
                 return True
             state.update({"step": "title_pick", "text": value})
             STATES[chat_id] = state
             vtext, kb = title_color_view(uid, value)
-            bot.send(chat_id, vtext, kb)
+            _wizard_reply(bot, chat_id, state, vtext, kb)
             return True
         if step == "title_color":
             colors = parse_colors(text)
             if colors is None:
-                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB [#RRGGBB]. Попробуй ещё раз или /panel.")
+                _wizard_reply(bot, chat_id, state,
+                              "Не понял цвета 🤔\nНужно так: #7C5CFF #38BDF8 — второй можно пропустить.",
+                              [[btn("✖️ Отмена", "b:home")]])
                 return True
             uid = state["uid"]
             set_title(uid, state.get("text", ""), colors[0], colors[1])
             STATES.pop(chat_id, None)
             vtext, kb = profile_view(uid)
-            bot.send(chat_id, "Титул обновлён.", kb)
+            _wizard_reply(bot, chat_id, state, "🏷 Титул обновлён\n\n" + vtext, kb)
             return True
         if step == "about":
             uid = state["uid"]
             set_about(uid, text.strip())
             STATES.pop(chat_id, None)
             vtext, kb = profile_view(uid)
-            bot.send(chat_id, "Описание обновлено.", kb)
+            _wizard_reply(bot, chat_id, state, "📝 «О себе» обновлено\n\n" + vtext, kb)
             return True
         if step == "def_id":
             raw = text.strip()
             if _looks_like_peer_ref(raw):
+                bot.action(chat_id)
                 puid, pkind, ptitle = resolve_peer_ref(bot, raw)
                 if puid is not None:
                     remember_peer(puid, pkind, ptitle)
                     with _lock:
                         prof = _profile(load_data_locked(), puid)
-                    kb = [[btn("👤 Открыть профиль: %s" % peer_label(puid, prof)[:40], "b:prof:%d" % puid)],
-                          [btn("✖️ Отмена", "b:home")]]
-                    bot.send(chat_id, "🤔 «%s» — это ID/@username юзера, чата или канала, "
-                                      "а не название бейджа. Выдача бейджей — в профиле пира:" % raw, kb)
+                    kb = [[btn("👤 Открыть профиль", "b:prof:%d" % puid)],
+                          [btn("✖️ Отмена", "b:cat")]]
+                    _wizard_reply(bot, chat_id, state,
+                                  "🤔 «%s» похоже на юзера, чат или канал, а не на имя бейджа.\n\nБейджи выдаются в профиле:" % raw, kb)
                     STATES.pop(chat_id, None)
                     return True
             bid = raw.lower()
             if not re.fullmatch(r"[a-z][a-z0-9_-]{1,31}", bid):
-                bot.send(chat_id, "Id бейджа: начинается с буквы, дальше латиница/цифры/_/-, без пробелов (напр. vip). Попробуй ещё раз или /panel.")
+                _wizard_reply(bot, chat_id, state, "Имя бейджа — с буквы, дальше латиница, цифры, _ и -, без пробелов (например: vip). Ещё раз?", [[btn("✖️ Отмена", "b:cat")]])
                 return True
             with _lock:
                 exists = bid in load_data_locked().get("badges", {})
             if exists:
-                bot.send(chat_id, "Бейдж '%s' уже есть. Пришли другой id или /panel." % bid)
+                _wizard_reply(bot, chat_id, state, "Бейдж «%s» уже есть в каталоге. Придумай другое имя." % bid, [[btn("✖️ Отмена", "b:cat")]])
                 return True
-            STATES[chat_id] = {"step": "def_icon", "id": bid}
+            new_state = {"step": "def_icon", "id": bid, "prompt_id": state.get("prompt_id")}
+            STATES[chat_id] = new_state
             vtext, kb = icon_picker_view(bid)
-            bot.send(chat_id, vtext, kb)
+            _wizard_reply(bot, chat_id, new_state, vtext, kb)
             return True
         if step == "def_label":
             label = text.strip().upper()
             if not (1 <= len(label) <= 24):
-                bot.send(chat_id, "Надпись должна быть 1..24 символа. Попробуй ещё раз или /panel.")
+                _wizard_reply(bot, chat_id, state, "Надпись — от 1 до 24 символов. Ещё раз?", [[btn("✖️ Отмена", "b:cat")]])
                 return True
             state.update({"step": "def_pick", "label": label, "icon": "text"})
             STATES[chat_id] = state
             kb = preset_keyboard("b:preset:")
-            kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
-            kb.append([btn("✖️ Отмена", "b:home")])
-            bot.send(chat_id, "➕ Новый бейдж · шаг 3 из 3\nБейдж '%s' (текст)\nВыбери цвет:" % state["id"], kb)
+            kb.append([btn("🎨 Свои цвета", "b:custom")])
+            kb.append([btn("✖️ Отмена", "b:cat")])
+            _wizard_reply(bot, chat_id, state, "✨ Новый бейдж — шаг 3 из 3\n«%s» · надпись «%s»\nВыбери цвет подложки:" % (state["id"], label), kb)
             return True
         if step == "def_sticker":
             st = message.get("sticker") or {}
             if not st.get("file_id"):
-                bot.send(chat_id, "Это не стикер 🤔 Перешли именно стикер сообщением сюда. Отмена: /panel")
+                _wizard_reply(bot, chat_id, state, "Это не стикер 🤔\nПришли именно стикер сюда — или нажми «Отмена».", [[btn("✖️ Отмена", "b:cat")]])
                 return True
             # Анимированные (.tgs) и видео (.webm) стикеры поддерживаются:
             # клиент рендерит их стоковыми RLottie/AnimatedFile drawable.
@@ -1460,7 +1523,7 @@ def route_state_message(bot, chat_id, user_id, message):
                 blob = fetch_bot_file(bot.token, info["file_path"])
             except Exception as e:
                 log("sticker download failed:", e)
-                bot.send(chat_id, "Не смог скачать стикер 😕 Попробуй ещё раз или /panel.")
+                _wizard_reply(bot, chat_id, state, "Не смог скачать стикер 😕\nПопробуй прислать его ещё раз.", [[btn("✖️ Отмена", "b:cat")]])
                 return True
             os.makedirs(STICKERS_DIR, exist_ok=True)
             fname = bid + ext
@@ -1477,28 +1540,31 @@ def route_state_message(bot, chat_id, user_id, message):
                           "stickerHash": hashlib.sha256(blob).hexdigest()})
             STATES[chat_id] = state
             kb = preset_keyboard("b:preset:")
-            kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
-            kb.append([btn("✖️ Отмена", "b:home")])
-            bot.send(chat_id, "🖼 %s стикер получен. Шаг 3 из 3\nБейдж '%s' (стикер)\nВыбери цвет подложки:" % (kind.capitalize(), bid), kb)
+            kb.append([btn("🎨 Свои цвета", "b:custom")])
+            kb.append([btn("✖️ Отмена", "b:cat")])
+            _wizard_reply(bot, chat_id, state, "🖼 %s стикер получен!\n✨ Новый бейдж — шаг 3 из 3\n«%s» · стикер\nВыбери цвет подложки:" % (kind.capitalize(), bid), kb)
             return True
         if step == "def_taptext":
             bid = state["id"]
             _ok, msg_text = set_badge_tap_text(bid, text.strip())
             STATES.pop(chat_id, None)
             vtext, kb = def_view(bid)
-            bot.send(chat_id, msg_text, kb)
+            _wizard_reply(bot, chat_id, state, "%s\n\n%s" % (msg_text, vtext), kb)
             return True
         if step == "title_taptext":
             uid = state["uid"]
             msg_text = set_title_tap(uid, text.strip())
             STATES.pop(chat_id, None)
             vtext, kb = profile_view(uid)
-            bot.send(chat_id, msg_text, kb)
+            _wizard_reply(bot, chat_id, state, "%s\n\n%s" % (msg_text, vtext), kb)
             return True
         if step == "def_color":
             colors = parse_colors(text)
             if colors is None:
-                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB [#RRGGBB]. Попробуй ещё раз или /panel.")
+                cancel = "b:cat" if ("icon" in state or "label" in state) else "b:def:%s" % state.get("id", "")
+                _wizard_reply(bot, chat_id, state,
+                              "Не понял цвета 🤔\nНужно так: #7C5CFF #38BDF8 — второй можно пропустить.",
+                              [[btn("✖️ Отмена", cancel)]])
                 return True
             if state.get("step") == "def_color" and "id" in state and "icon" not in state and "label" not in state:
                 # кастомные цвета существующего бейджа из его карточки
@@ -1506,7 +1572,7 @@ def route_state_message(bot, chat_id, user_id, message):
                 ok, msg_text = set_badge_colors(bid, colors[0], colors[1])
                 STATES.pop(chat_id, None)
                 vtext, kb = def_view(bid)
-                bot.send(chat_id, msg_text, kb)
+                _wizard_reply(bot, chat_id, state, "%s\n\n%s" % (msg_text, vtext), kb)
                 return True
             # мастер создания нового бейджа
             STATES[chat_id] = state
@@ -1514,7 +1580,7 @@ def route_state_message(bot, chat_id, user_id, message):
             return True
     except Exception as e:
         log("state route error:", e)
-        bot.send(chat_id, "Ошибка, смотрите лог сервера. /panel — заново.")
+        bot.send(chat_id, "Что-то пошло не так 😕\nНапиши /panel — и заново.")
         STATES.pop(chat_id, None)
         return True
     return False
@@ -1545,28 +1611,27 @@ def parse_colors(text):
 
 
 HELP_TEXT = (
-    "🎛 Pengram Badges — управление бейджами\n\n"
-    "Проще всего кнопками: /panel\n\n"
-    "Кому выдаём («<кто>» во всех командах):\n"
-    "@username, ссылка t.me/... или число ID.\n"
-    "👤 юзер — ID плюс, 👥 чат и 📢 канал — минус (напр. -1001234567890).\n"
-    "В панели можно просто переслать сообщение от юзера/из чата/канала.\n\n"
-    "Команды:\n"
-    "/grant <кто> <badge...> — добавить бейджи\n"
-    "/set <кто> <badge...> — заменить список бейджей\n"
+    "✨ Pengram Badges\n\n"
+    "Всё делается кнопками — нажми /panel.\n\n"
+    "👤 Профиль — выдать/снять бейджи, титул, галочку, «о себе»\n"
+    "🎨 Каталог — создать и настроить бейджи\n"
+    "🖥 Сервер — состояние\n\n"
+    "Кому выдаём («<кто>» в командах):\n"
+    "@username, ссылка t.me/… или ID числом.\n"
+    "В панели проще всего переслать сообщение нужного юзера/чата/канала.\n\n"
+    "Команды — запасной путь:\n"
+    "/grant <кто> <бейдж…> — выдать бейджи\n"
+    "/set <кто> <бейдж…> — заменить набор бейджей\n"
     "/revoke <кто> — снять всё\n"
-    "/show <кто> — карточка: что выдано\n"
-    "/list — каталог и все носители\n"
-    "/def <badgeId> <icon> <#RRGGBB> [#RRGGBB] — новый бейдж-иконка\n"
-    "/deftext <badgeId> <TEXT> <#RRGGBB> [#RRGGBB] — бейдж-надпись\n"
-    "🖼 Бейдж-стикер: /panel → Новый бейдж → Стикер → перешли статичный стикер\n"
-    "👆 Что по тапу на бейдж/титул (окно снизу или просто текст) — в карточке бейджа\n"
-    "/title <кто> <текст|-> [#RRGGBB] [#RRGGBB] — титул у имени\n"
-    "/verified <кто> on|off — verified-печать (только юзерам-админам)\n"
-    "/dropdef <badgeId> — удалить бейдж из каталога\n"
-    "/status — состояние сервера\n"
-    "/id — ваш Telegram id\n\n"
-    "Иконки: ✨spark 💎gem 🛡️shield 👑crown ⚡bolt ⭐star 🔥fire ❤️heart"
+    "/show <кто> — карточка профиля\n"
+    "/list — каталог и носители текстом\n"
+    "/title <кто> <текст|-> — титул у имени\n"
+    "/verified <кто> on|off — галочка verified\n"
+    "/def <id> <иконка> <#RRGGBB> [#RRGGBB] — новый бейдж (иконки: spark, gem, shield, crown, bolt, star, fire, heart)\n"
+    "/deftext <id> <НАДПИСЬ> [#RRGGBB] [#RRGGBB] — бейдж-надпись\n"
+    "/dropdef <id> — удалить бейдж\n"
+    "/status — сервер\n"
+    "/id — твой Telegram id"
 )
 
 
@@ -1584,33 +1649,33 @@ def handle_command(bot, chat_id, user_id, text):
             dparts = args[0].split("_")
             if len(dparts) >= 4 and dparts[1] in ("grant", "revoke"):
                 if not is_admin:
-                    bot.send(chat_id, "Нет доступа. Ваш id: %d" % user_id)
+                    bot.send(chat_id, "Нет доступа. Твой id: %d" % user_id)
                     return
                 try:
                     target_uid = int(dparts[2])
                 except ValueError:
-                    bot.send(chat_id, "Битый userId в команде.")
+                    bot.send(chat_id, "Не понял ID в этой команде 😕\nПроще кнопками: /panel")
                     return
                 badge_id = "_".join(dparts[3:])
                 if dparts[1] == "grant":
                     ok, msg_text = grant_badges(target_uid, [badge_id])
                     if ok:
-                        msg_text = "OK: бейдж %s выдан: %s" % (badge_label(badge_id, badge_def(badge_id)), peer_label(target_uid))
+                        msg_text = "✅ Бейдж %s выдан: %s" % (badge_label(badge_id, badge_def(badge_id)), peer_label(target_uid))
                 else:
                     with _lock:
                         data = load_data_locked()
                         prof = _profile(data, target_uid)
                         if prof is None:
-                            bot.send(chat_id, "У %s бейджей не было." % peer_label(target_uid))
+                            bot.send(chat_id, "У %s этого бейджа не было." % peer_label(target_uid))
                             return
                         if badge_id not in data.get("badges", {}):
-                            bot.send(chat_id, "Нет такого бейджа: %s" % badge_id)
+                            bot.send(chat_id, "Бейджа «%s» нет в каталоге." % badge_id)
                             return
                         prof["badges"] = [b for b in prof.get("badges", []) if b != badge_id]
                         prof["updatedAt"] = now_ms()
                         _prune_profile(data, prof)
                         save_data_locked(data)
-                    msg_text = "OK: бейдж %s снят: %s" % (badge_label(badge_id, badge_def(badge_id)), peer_label(target_uid))
+                    msg_text = "✅ Бейдж %s снят: %s" % (badge_label(badge_id, badge_def(badge_id)), peer_label(target_uid))
                 bot.send(chat_id, msg_text)
                 return
         if is_admin:
@@ -1620,21 +1685,20 @@ def handle_command(bot, chat_id, user_id, text):
                 vtext, kb = panel_view()
                 bot.send(chat_id, vtext, kb)
         else:
-            bot.send(chat_id, "Ваш Telegram id: %d\n"
-                              "Передайте его владельцу Pengram Badges — он добавит вас в админы бота "
-                              "(файл bot.admins на сервере), и команды станут доступны." % user_id)
+            bot.send(chat_id, "Твой Telegram id: %d\n"
+                              "Отправь его владельцу Pengram — он добавит тебя в админы, и всё заработает." % user_id)
         return
     if cmd == "id":
-        bot.send(chat_id, "Ваш Telegram id: %d" % user_id)
+        bot.send(chat_id, "Твой Telegram id: %d" % user_id)
         return
     if not is_admin:
-        bot.send(chat_id, "Нет доступа. Ваш id: %d" % user_id)
+        bot.send(chat_id, "Нет доступа. Твой id: %d" % user_id)
         return
 
     def cmd_uid(ref):
         uid, kind, title = resolve_peer_ref(bot, ref)
         if uid is None:
-            bot.send(chat_id, "Не понял, кто это: «%s». Пришли @username, ссылку t.me/... или ID числом." % ref)
+            bot.send(chat_id, "Не понял, кто это: «%s» 🤔\nПришли @username, ссылку t.me/… или ID числом." % ref)
             return None
         remember_peer(uid, kind, title)
         return uid
@@ -1667,15 +1731,15 @@ def handle_command(bot, chat_id, user_id, text):
             with _lock:
                 data = load_data_locked()
                 catalog = data.get("badges", {})
-                lines = ["Бейджи (%d определений):" % len(catalog)]
+                lines = ["🎨 Бейджи (%d):" % len(catalog)]
                 for bid in sorted(catalog):
                     d = catalog[bid]
-                    line = "  %s (%s) %s/%s" % (badge_label(bid, d), bid, d.get("color", "?"), d.get("color2", "?"))
+                    line = "%s (%s)" % (badge_label(bid, d), bid)
                     if d.get("desc"):
                         line += " — " + d["desc"]
                     lines.append(line)
                 profiles = [p for p in data.get("profiles", []) if p.get("badges")]
-                lines.append("\nПрофили (%d):" % len(profiles))
+                lines.append("\n👥 Профили (%d):" % len(profiles))
                 for p in profiles:
                     lines.append("  %s: %s" % (peer_label(p["userId"], p),
                                                 ", ".join(badge_label(b, catalog.get(b)) for b in p.get("badges", []))))
@@ -1683,32 +1747,32 @@ def handle_command(bot, chat_id, user_id, text):
         elif cmd == "def" and len(args) >= 3:
             bid, icon, color = args[0], args[1], args[2]
             if _looks_like_peer_ref(bid) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{1,31}", bid):
-                bot.send(chat_id, "Похоже, «%s» — ID/@username пира, а не id бейджа. Выдача: /panel → Профиль или /grant <кто> <бейдж>." % bid)
+                bot.send(chat_id, "Похоже, «%s» — это юзер/чат/канал, а не имя бейджа.\nВыдача бейджей: /panel → Профиль." % bid)
                 return
             color2 = args[3] if len(args) > 3 else color
             if icon not in ICONS:
-                bot.send(chat_id, "Неизвестная иконка '%s'. Доступны: %s" % (icon, ", ".join("%s%s" % (ICON_EMOJI[i], i) for i in ICON_ORDER)))
+                bot.send(chat_id, "Неизвестная иконка «%s». Есть: %s" % (icon, ", ".join(ICON_RU[i] for i in ICON_ORDER)))
                 return
             if not valid_color(color) or not valid_color(color2):
-                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
+                bot.send(chat_id, "Цвета — так: #7C5CFF #38BDF8 (второй можно пропустить).")
                 return
             define_badge(bid, {"icon": icon, "color": color, "color2": color2})
-            bot.send(chat_id, "OK: бейдж '%s' определён (%s %s/%s)" % (bid, icon, color, color2))
+            bot.send(chat_id, "✅ Бейдж готов: %s" % badge_label(bid, {"icon": icon}))
         elif cmd == "deftext" and len(args) >= 2:
             bid, textlbl = args[0], args[1].upper()
             if _looks_like_peer_ref(bid) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{1,31}", bid):
-                bot.send(chat_id, "Похоже, «%s» — ID/@username пира, а не id бейджа. Выдача: /panel → Профиль или /grant <кто> <бейдж>." % bid)
+                bot.send(chat_id, "Похоже, «%s» — это юзер/чат/канал, а не имя бейджа.\nВыдача бейджей: /panel → Профиль." % bid)
                 return
             color = args[2] if len(args) > 2 else "#7C5CFF"
             color2 = args[3] if len(args) > 3 else color
             if not (1 <= len(textlbl) <= 24):
-                bot.send(chat_id, "Подпись текстового бейджа: 1..24 символа.")
+                bot.send(chat_id, "Надпись бейджа — от 1 до 24 символов.")
                 return
             if not valid_color(color) or not valid_color(color2):
-                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
+                bot.send(chat_id, "Цвета — так: #7C5CFF #38BDF8 (второй можно пропустить).")
                 return
             define_badge(bid, {"type": "text", "text": textlbl, "color": color, "color2": color2})
-            bot.send(chat_id, "OK: текстовый бейдж '%s' (%s %s/%s)" % (bid, textlbl, color, color2))
+            bot.send(chat_id, "✅ Бейдж-надпись готов: %s" % badge_label(bid, {"type": "text", "text": textlbl}))
         elif cmd == "title" and len(args) >= 2:
             uid = cmd_uid(args[0])
             if uid is None:
@@ -1716,7 +1780,7 @@ def handle_command(bot, chat_id, user_id, text):
             color = args[2] if len(args) > 2 else ""
             color2 = args[3] if len(args) > 3 else color
             if color and (not valid_color(color) or not valid_color(color2)):
-                bot.send(chat_id, "Цвета должны быть в формате #RRGGBB.")
+                bot.send(chat_id, "Цвета — так: #7C5CFF #38BDF8 (второй можно пропустить).")
                 return
             bot.send(chat_id, set_title(uid, args[1], color, color2))
         elif cmd == "verified" and len(args) >= 2:
@@ -1725,7 +1789,7 @@ def handle_command(bot, chat_id, user_id, text):
                 return
             state = args[1].lower()
             if state not in ("on", "off"):
-                bot.send(chat_id, "Нужно on или off.")
+                bot.send(chat_id, "Нужно on (включить) или off (выключить).")
                 return
             bot.send(chat_id, set_verified(uid, state == "on"))
         elif cmd == "dropdef" and len(args) >= 1:
@@ -1734,12 +1798,12 @@ def handle_command(bot, chat_id, user_id, text):
         elif cmd in ("status", "publish"):
             bot.send(chat_id, status_text())
         else:
-            bot.send(chat_id, HELP_TEXT if is_admin else "Нет доступа. Ваш id: %d" % user_id)
+            bot.send(chat_id, HELP_TEXT if is_admin else "Нет доступа. Твой id: %d" % user_id)
     except ValueError:
-        bot.send(chat_id, "Проверка аргументов: «кто» — @username, t.me-ссылка или число ID, бейджи — из списка /list.")
+        bot.send(chat_id, "Не понял команду 🤔\n«Кто» — @username, ссылка t.me/… или ID числом; бейджи — из /list. Или кнопками: /panel")
     except Exception as e:
         log("command error:", e)
-        bot.send(chat_id, "Ошибка выполнения, подробности в логе сервера.")
+        bot.send(chat_id, "Что-то пошло не так 😕\nПопробуй /panel — там всё кнопками.")
 
 
 def main():
