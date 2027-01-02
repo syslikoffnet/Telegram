@@ -3663,6 +3663,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionsBackgroundColorForDecoration() {
+        // [Pengram] MD3-экраны тонируют фон самого списка (setBackgroundColor):
+        // угловырезающие битмапы и непрозрачная подложка декорации обязаны
+        // совпадать с фактическим фоном, иначе у карточек секций видны
+        // квадратные пятна чужого цвета в углах (профиль, журнал звонков).
+        if (getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+            return ColorUtils.setAlphaComponent(((android.graphics.drawable.ColorDrawable) getBackground()).getColor(), 0xFF);
+        }
         return ColorUtils.setAlphaComponent(Theme.getColor(bitmapSectionsBackgroundColorKey, resourcesProvider), 0xFF);
     }
 
