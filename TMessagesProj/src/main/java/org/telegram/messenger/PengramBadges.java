@@ -33,6 +33,8 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.Components.AnimatedFileDrawable;
+import org.telegram.ui.Components.Bulletin;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.RLottieDrawable;
 
 import org.json.JSONArray;
@@ -698,7 +700,7 @@ public final class PengramBadges {
         for (BadgeDef def : items) {
             final int w = Math.max(0, createChip(def, h).getIntrinsicWidth());
             if (xInRowPx >= x && xInRowPx < x + w) {
-                onBadgeTap(fragment.getContext(), fragment.getResourceProvider(), targetUserId, def);
+                onBadgeTap(fragment, targetUserId, def);
                 return;
             }
             x += w + gap;
@@ -706,9 +708,11 @@ public final class PengramBadges {
         showBadgesInfoSheet(fragment, targetUserId);
     }
 
-    private static void onBadgeTap(Context context, Theme.ResourcesProvider provider, long targetUserId, BadgeDef def) {
+    private static void onBadgeTap(BaseFragment fragment, long targetUserId, BadgeDef def) {
         if (def == null || !def.tapIsText()) {
-            showBadgesInfoSheet(context, provider, targetUserId);
+            if (fragment != null) {
+                showBadgesInfoSheet(fragment.getContext(), fragment.getResourceProvider(), targetUserId);
+            }
             return;
         }
         String body = def.tapText;
@@ -721,7 +725,25 @@ public final class PengramBadges {
                 body = "Бейдж Pengram";
             }
         }
-        showBadgeTextSheet(context, provider, def, body);
+        // Текстовый режим — без плашки-листа: та же механика, что у даты
+        // регистрации по пингвину (showRegDateInfo): анимированная пилюля
+        // снизу экрана с иконкой бейджа, заголовком и текстом. Лист остался
+        // только запасным путём, когда фрагмента нет.
+        boolean shown = false;
+        if (fragment != null && fragment.getParentActivity() != null) {
+            try {
+                BulletinFactory.of(fragment)
+                        .createSimpleBulletin(createChip(def, AndroidUtilities.dp(36)), def.displayName(), body)
+                        .setDuration(Bulletin.DURATION_PROLONG)
+                        .show();
+                shown = true;
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        if (!shown && fragment != null) {
+            showBadgeTextSheet(fragment.getContext(), fragment.getResourceProvider(), def, body);
+        }
     }
 
     /** Компактное окно «просто текст» по тапу на бейдж с режимом text. */

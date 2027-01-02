@@ -472,6 +472,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             AndroidUtilities.runOnUIThread(this.onLongClick, ViewConfiguration.getLongPressTimeout());
             return true;
         } else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+            // [Pengram] тап по бейджам в шапке — информация о бейдже, а не
+            // переход в профиль (как в профиле у строки имени).
+            if (ev.getAction() == MotionEvent.ACTION_UP && pengramTryBadgeTap(ev)) {
+                pressed = false;
+                bounce.setPressed(false);
+                setPressed(false);
+                AndroidUtilities.cancelRunOnUIThread(this.onLongClick);
+                return true;
+            }
             if (pressed) {
                 bounce.setPressed(false);
                 pressed = false;
@@ -482,6 +491,27 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             }
         }
         return super.onTouchEvent(ev) || canSwipeName;
+    }
+
+    private boolean pengramTryBadgeTap(MotionEvent ev) {
+        if (parentFragment == null || titleTextView == null || pengramBadgeUserId == 0) {
+            return false;
+        }
+        final android.graphics.Rect bounds = titleTextView.getRightDrawable2Bounds();
+        if (bounds == null) {
+            return false;
+        }
+        final float x = ev.getX() - titleTextView.getLeft();
+        final float y = ev.getY() - titleTextView.getTop();
+        if (x < bounds.left - dp(6) || x > bounds.right + dp(6)
+                || y < bounds.top - dp(6) || y > bounds.bottom + dp(6)) {
+            return false;
+        }
+        if (!org.telegram.messenger.PengramBadges.shouldShowBadgesInfo(pengramBadgeUserId)) {
+            return false;
+        }
+        org.telegram.messenger.PengramBadges.showBadgesInfoForTap(parentFragment, pengramBadgeUserId, (int) (x - bounds.left), bounds.height());
+        return true;
     }
 
     @Override
