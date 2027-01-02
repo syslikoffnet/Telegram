@@ -17651,6 +17651,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (adminString != null) {
                 nameWidth -= dp(8);
             }
+            // [Pengram] бейджи резервируем до эллипсизации, как статус/topic у стока: иначе
+            // длинное имя занимает всю ширину пузыря, а бейджи после layout вылезают за
+            // его край (и налезают на topic-кнопку в форумах). Зазор dp(6) — как в отрисовке:
+            // без статуса 6dp после имени; со статусом слот стока 20dp + 6dp = 26dp до бейджей.
+            try {
+                final long pengramBadgeSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : messageObject.getSenderId();
+                if ((!viaBot || currentNameStatus != null) && pengramBadgeSenderId != 0) {
+                    final int pengramBadgeReservedWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(pengramBadgeSenderId, dp(16), dp(120));
+                    if (pengramBadgeReservedWidth > 0) {
+                        nameWidth -= pengramBadgeReservedWidth + dp(6);
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
             nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.chat_namePaint, nameWidth + additionalWidth - (viaBot ? viaWidth : 0), TextUtils.TruncateAt.END);
 
             if (viaGuestBot) {
@@ -17735,11 +17750,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 // senderId сообщения. Раньше при currentUser == null (юзер ещё не
                 // загружен) ширина бейджей не резервировалась, а отрисовка их
                 // рисовала — пузырь дёргался при появлении юзера.
+                // Ширина также вычитается до эллипсизации выше, поэтому итоговая
+                // nameWidth никогда не превышает максимальную: имя укорачивается
+                // ровно на бейджи, а не бейджи налезают на край пузыря/topic.
                 final long pengramMeasureSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : messageObject.getSenderId();
                 if ((!viaBot || currentNameStatus != null) && pengramMeasureSenderId != 0) {
                     final int pengramBadgeWidth = org.telegram.messenger.PengramBadges.getWidthPxCapped(pengramMeasureSenderId, dp(16), dp(120));
                     if (pengramBadgeWidth > 0) {
-                        nameWidth += pengramBadgeWidth + dp(4);
+                        nameWidth += pengramBadgeWidth + dp(6);
                     }
                 }
                 if (currentNameBotVerificationId != 0) {
@@ -20302,8 +20320,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (pengramSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null)) {
                 final int badgeHeight = dp(16);
                 if (org.telegram.messenger.PengramBadges.hasBadges(pengramSenderId)) {
-                    final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
-                    final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
+                    final float badgeX;
+                    if (viaNameWidth > 0) {
+                        // via-строка целиком («имя via @bot»): бейджи после неё, иначе налезают на суффикс
+                        badgeX = Math.abs(nx) + nameLayoutWidth + dp(6);
+                    } else {
+                        final float badgeBase = Math.abs(nx) + nameLayoutWidth;
+                        badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
+                    }
                     final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
                     final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, this, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
                 }
@@ -21161,10 +21185,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (nameLayoutSelectorColor != selectorColor) {
                     Theme.setSelectorDrawableColor(nameLayoutSelector, nameLayoutSelectorColor = selectorColor, true);
                 }
+                int pengramSelectorRight = (int) (nx + nameOffsetX + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth) + dp(4));
+                {
+                    // [Pengram] подсветка нажатия покрывает и бейджи, а не только имя
+                    final long pengramSelSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId();
+                    if (pengramSelSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null) && org.telegram.messenger.PengramBadges.hasBadges(pengramSelSenderId)) {
+                        final int pengramSelBadgeW = org.telegram.messenger.PengramBadges.getWidthPxCapped(pengramSelSenderId, dp(16), dp(120));
+                        if (pengramSelBadgeW > 0) {
+                            pengramSelectorRight = (int) ((viaNameWidth > 0 ? Math.abs(nx) + nameLayoutWidth + dp(6) : Math.abs(nx) + nameLayoutWidth + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6))) + pengramSelBadgeW + dp(4));
+                        }
+                    }
+                }
                 nameLayoutSelector.setBounds(
                     (int) (nx + nameOffsetX - dp(4)),
                     (int) (ny - dp(1.33f)),
-                    (int) (nx + nameOffsetX + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth) + dp(4)),
+                    pengramSelectorRight,
                     (int) (ny + nameLayout.getHeight() + dp(1.33f))
                 );
                 nameLayoutSelector.setAlpha((int) (0xFF * nameAlpha));
@@ -21206,8 +21241,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (pengramSenderId != 0 && (viaNameWidth <= 0 || currentNameStatusDrawable != null)
                     && org.telegram.messenger.PengramBadges.hasBadges(pengramSenderId)) {
                 final int badgeHeight = dp(16);
-                final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
-                final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
+                final float badgeX;
+                if (viaNameWidth > 0) {
+                    // via-строка целиком («имя via @bot»): бейджи после неё, иначе налезают на суффикс
+                    badgeX = Math.abs(nx) + nameLayoutWidth + dp(6);
+                } else {
+                    final float badgeBase = Math.abs(nx) + nameLayoutWidth;
+                    badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
+                }
                 final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
                 final boolean pengramBadgeLayer = nameAlpha < 1f;
                 if (pengramBadgeLayer) {
