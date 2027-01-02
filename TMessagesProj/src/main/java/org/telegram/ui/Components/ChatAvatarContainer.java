@@ -135,7 +135,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable pengramWrapTopBadge(Drawable drawable) {
-        return org.telegram.messenger.PengramBadges.createCompositeCapped(drawable, pengramBadgeUserId, AndroidUtilities.dp(18), AndroidUtilities.dp(180));
+        return org.telegram.messenger.PengramBadges.createCompositeCapped(drawable, pengramBadgeUserId, AndroidUtilities.dp(18), AndroidUtilities.dp(180), this);
     }
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerificationDrawable;
 

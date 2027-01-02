@@ -4771,7 +4771,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     } else {
                         badgeX = nameMuteLeft + dp(2);
                     }
-                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148));
+                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, this, currentDialogId, badgeX, badgeY, badgeHeight, dp(148));
                 }
             }
 

@@ -20305,7 +20305,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     final float badgeBase = Math.abs(nx) + (viaNameWidth > 0 ? viaNameWidth - dp(4 + 28) : nameLayoutWidth);
                     final float badgeX = badgeBase + (currentNameStatusDrawable != null ? dp(22) + dp(4) : dp(6));
                     final float badgeY = ny + nameLayout.getHeight() / 2f - badgeHeight / 2f;
-                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
+                    final int badgeWidth = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, this, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
                 }
             }
 
@@ -21213,7 +21213,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (pengramBadgeLayer) {
                     canvas.saveLayerAlpha(badgeX, badgeY - dp(2), badgeX + dp(120), badgeY + badgeHeight + dp(4), (int) (0xFF * nameAlpha), Canvas.ALL_SAVE_FLAG);
                 }
-                org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
+                org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, this, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120));
                 if (pengramBadgeLayer) {
                     canvas.restore();
                 }

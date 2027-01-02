@@ -715,7 +715,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         }
         // [Pengram] серверные бейджи профиля — второй правый слот после статуса
         nameTextView.setRightDrawable2(currentUser != null
-                ? org.telegram.messenger.PengramBadges.createCompositeCapped(null, currentUser.id, dp(16), dp(148))
+                ? org.telegram.messenger.PengramBadges.createCompositeCapped(null, currentUser.id, dp(16), dp(148), nameTextView)
                 : null);
         if (currentStatus != null) {
             statusTextView.setTextColor(statusColor);

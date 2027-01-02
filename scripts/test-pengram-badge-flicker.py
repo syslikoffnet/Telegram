@@ -46,8 +46,8 @@ check("methods located", outbounds_at >= 0 and names_at > outbounds_at, "")
 outbounds_body = cell[outbounds_at:names_at]
 names_end = cell.find("\n    public ", names_at + 10)
 names_body = cell[names_at:names_end if names_end > 0 else names_at + 20000]
-check("0a outbounds draws badges", "drawBadgesCapped(canvas, pengramSenderId" in outbounds_body)
-check("0b drawNamesLayout draws badges", "drawBadgesCapped(canvas, pengramSenderId" in names_body)
+check("0a outbounds draws badges", "drawBadgesCapped(canvas, this, pengramSenderId" in outbounds_body)
+check("0b drawNamesLayout draws badges", "drawBadgesCapped(canvas, this, pengramSenderId" in names_body)
 
 # --- 1. one sender identity resolution everywhere ----------------------------
 check("1a measure resolves senderId fallback with id guard",

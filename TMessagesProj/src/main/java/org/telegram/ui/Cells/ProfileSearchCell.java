@@ -1062,7 +1062,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                                 : (statusDrawable.isEmpty() ? 0 : statusDrawable.getIntrinsicWidth());
                         badgeX = x + slotWidth + dp(4);
                     }
-                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, user.id, badgeX, badgeY, badgeHeight, dp(120));
+                    final int drawnBadges = org.telegram.messenger.PengramBadges.drawBadgesCapped(canvas, this, user.id, badgeX, badgeY, badgeHeight, dp(120));
                 }
             }
         }

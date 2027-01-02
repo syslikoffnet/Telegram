@@ -32,6 +32,8 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.Components.AnimatedFileDrawable;
+import org.telegram.ui.Components.RLottieDrawable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -56,6 +58,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.WeakHashMap;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Серверные бейджи профиля Pengram (логика уровня exteraGram profiles API,
@@ -148,7 +152,17 @@ public final class PengramBadges {
         }
 
         public String displayName() {
-            return !TextUtils.isEmpty(name) ? name : id;
+            if (!TextUtils.isEmpty(name)) {
+                return name;
+            }
+            if (!TextUtils.isEmpty(text)) {
+                return text;
+            }
+            // Внутренние id ("__title_...") пользователю не показываем никогда.
+            if (!TextUtils.isEmpty(id) && !id.startsWith("__")) {
+                return id;
+            }
+            return "Бейдж Pengram";
         }
     }
 
@@ -175,6 +189,8 @@ public final class PengramBadges {
     /** Скачанные картинки стикер-бейджей: имя файла -> bitmap (грузится по хешу). */
     private static final Map<String, Bitmap> stickerCache = new HashMap<>();
     private static final Set<String> stickerLoading = new HashSet<>();
+    // Анимированные стикеры (.tgs/.webm): file готов после hash-проверки.
+    private static final Set<String> animatedStickerFiles = new HashSet<>();
     /** Менеджеры бейджей из payload (userId): им доступно управление в приложении. */
     private static volatile List<Long> managersList = Collections.emptyList();
     /** Username бота управления из payload (без @), "" если не задан. */
@@ -342,11 +358,15 @@ public final class PengramBadges {
      * только к базе: фирменные цвета бейджей не тонируются.
      */
     public static Drawable createComposite(Drawable base, long userId, int heightPx) {
+        return createComposite(base, userId, heightPx, null);
+    }
+
+    public static Drawable createComposite(Drawable base, long userId, int heightPx, View host) {
         final ArrayList<Drawable> chips = rowDrawables(userId, heightPx);
         if (chips.isEmpty()) {
             return base;
         }
-        return new CompositeDrawable(base, chips, AndroidUtilities.dp(3));
+        return new CompositeDrawable(base, chips, AndroidUtilities.dp(3), host);
     }
 
     /** Базовый drawable из композита (для instanceof-проверок вызывающего кода). */
@@ -441,15 +461,23 @@ public final class PengramBadges {
 
     /** Композит с базовым drawable и сжатым рядом бейджей (ники вне профиля). */
     public static Drawable createCompositeCapped(Drawable base, long userId, int heightPx, int maxWidthPx) {
+        return createCompositeCapped(base, userId, heightPx, maxWidthPx, null);
+    }
+
+    public static Drawable createCompositeCapped(Drawable base, long userId, int heightPx, int maxWidthPx, View host) {
         final ArrayList<Drawable> chips = rowDrawablesCapped(userId, heightPx, maxWidthPx);
         if (chips.isEmpty()) {
             return base;
         }
-        return new CompositeDrawable(base, chips, AndroidUtilities.dp(3));
+        return new CompositeDrawable(base, chips, AndroidUtilities.dp(3), host);
     }
 
     /** Рисует сжатый ряд бейджей; возвращает нарисованную ширину. */
     public static int drawBadgesCapped(Canvas canvas, long userId, float x, float y, int heightPx, int maxWidthPx) {
+        return drawBadgesCapped(canvas, null, userId, x, y, heightPx, maxWidthPx);
+    }
+
+    public static int drawBadgesCapped(Canvas canvas, View host, long userId, float x, float y, int heightPx, int maxWidthPx) {
         final ArrayList<Drawable> row = rowDrawablesCapped(userId, heightPx, maxWidthPx);
         int consumed = 0;
         for (int i = 0; i < row.size(); i++) {
@@ -460,6 +488,9 @@ public final class PengramBadges {
             final int chipW = Math.max(0, chip.getIntrinsicWidth());
             final int chipH = Math.max(0, chip.getIntrinsicHeight());
             chip.setBounds((int) (x + consumed), (int) y, (int) (x + consumed + chipW), (int) (y + chipH));
+            if (host != null && chip instanceof ChipDrawable) {
+                ((ChipDrawable) chip).addAnimatedHost(host);
+            }
             chip.draw(canvas);
             consumed += chipW;
         }
@@ -784,6 +815,45 @@ public final class PengramBadges {
         }
     }
 
+    /** Анимированный стикер (.tgs lottie / .webm видео) против статичного (webp/png). */
+    static boolean isAnimatedStickerName(String name) {
+        return name != null && (name.endsWith(".tgs") || name.endsWith(".webm"));
+    }
+
+    /** Проверенный файл анимированного стикера на диске; null — ещё не скачан. */
+    static File animatedStickerFile(String name) {
+        synchronized (stickerCache) {
+            if (!animatedStickerFiles.contains(name)) {
+                return null;
+            }
+        }
+        final File file = new File(stickerCacheDir(), sanitizeStickerName(name));
+        return file.exists() && file.length() > 0 ? file : null;
+    }
+
+    /** Распаковывает .tgs (gzip json) в строку — как ImageLoader для стоковых стикеров. */
+    private static String gunzipStickerJson(File file) {
+        try {
+            final GZIPInputStream in = new GZIPInputStream(new FileInputStream(file));
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            final byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > 4 * 1024 * 1024) {
+                    in.close();
+                    return null;
+                }
+                out.write(buf, 0, n);
+            }
+            in.close();
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static byte[] readAllBytesLimited(File file) throws Exception {
         final FileInputStream in = new FileInputStream(file);
         try {
@@ -817,7 +887,13 @@ public final class PengramBadges {
             if (!TextUtils.isEmpty(hash) && !hash.equals(sha256Hex(bytes))) {
                 return null;
             }
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null && isAnimatedStickerName(name)) {
+                synchronized (stickerCache) {
+                    animatedStickerFiles.add(name);
+                }
+            }
+            return bmp;
         } catch (Exception e) {
             return null;
         }
@@ -858,6 +934,14 @@ public final class PengramBadges {
 
     private static void downloadSticker(String name, String hash) {
         Bitmap bmp = loadStickerFromDisk(name, hash);
+        if (bmp == null && isAnimatedStickerName(name) && animatedStickerFile(name) != null) {
+            // Валидный анимированный файл уже на диске (loadStickerFromDisk
+            // его пометил) — сеть не дёргаем, только освежаем чипы.
+            synchronized (chipCache) {
+                chipCache.clear();
+            }
+            return;
+        }
         if (bmp == null) {
             final byte[] bytes = fetchStickerBytes(name);
             if (bytes == null) {
@@ -867,8 +951,10 @@ public final class PengramBadges {
                 FileLog.e("PengramBadges: sticker hash mismatch: " + name);
                 return;
             }
-            bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            if (bmp == null) {
+            // Анимированный (.tgs/.webm) BitmapFactory не декодирует: файл
+            // уже на диске после проверки хэша ниже — рендерит ChipDrawable.
+            bmp = isAnimatedStickerName(name) ? null : BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null && !isAnimatedStickerName(name)) {
                 return;
             }
             try {
@@ -878,9 +964,16 @@ public final class PengramBadges {
             } catch (Exception e) {
                 FileLog.e(e);
             }
+            if (isAnimatedStickerName(name)) {
+                synchronized (stickerCache) {
+                    animatedStickerFiles.add(name);
+                }
+            }
         }
-        synchronized (stickerCache) {
-            stickerCache.put(name, bmp);
+        if (bmp != null) {
+            synchronized (stickerCache) {
+                stickerCache.put(name, bmp);
+            }
         }
         synchronized (chipCache) {
             chipCache.clear();
@@ -891,7 +984,7 @@ public final class PengramBadges {
         final ArrayList<String[]> todo = new ArrayList<>();
         synchronized (stickerCache) {
             for (BadgeDef def : catalog.values()) {
-                if (def.isSticker() && !stickerCache.containsKey(def.sticker) && stickerLoading.add(def.sticker)) {
+                if (def.isSticker() && !stickerCache.containsKey(def.sticker) && !animatedStickerFiles.contains(def.sticker) && stickerLoading.add(def.sticker)) {
                     todo.add(new String[]{def.sticker, def.stickerHash});
                 }
             }
@@ -1165,7 +1258,7 @@ public final class PengramBadges {
                                 c1 = 0xFF64748B;
                                 c2 = 0xFF334155;
                             }
-                            titleDef = new BadgeDef("__title_" + userId, "", "text", title, "", "", "", "", "text", titleTapText, c1, c2);
+                            titleDef = new BadgeDef("__title_" + userId, "", "text", title, title, "", "", "", "text", titleTapText, c1, c2);
                         }
                         final ProfileExtra extra = new ProfileExtra(verified, titleDef, about, titleTapText);
                         for (long key : peerKeys) {
@@ -1532,6 +1625,11 @@ public final class PengramBadges {
         private int gradientW;
         private int gradientH;
         private int alpha = 255;
+        // Анимированный стикер (.tgs/.webm): стоковый ImageReceiver внутри
+        // чипа, как AnimatedEmojiDrawable. Кадры приходят через invalidate().
+        private ImageReceiver animatedReceiver;
+        private boolean animatedAttached;
+        private Set<View> animatedHosts;
 
         ChipDrawable(BadgeDef def, int heightPx) {
             this.def = def;
@@ -1578,6 +1676,101 @@ public final class PengramBadges {
             } else {
                 textWidthPx = 0f;
                 textBaselineOffset = 0f;
+            }
+            if (def.isSticker() && isAnimatedStickerName(def.sticker)) {
+                final File animFile = animatedStickerFile(def.sticker);
+                if (animFile != null) {
+                    try {
+                        initAnimatedSticker(animFile);
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        animatedReceiver = null;
+                    }
+                }
+            }
+        }
+
+        private void initAnimatedSticker(File file) {
+            final int size = Math.max(64, Math.min(256, heightPx * 2));
+            animatedReceiver = new ImageReceiver() {
+                @Override
+                public void invalidate() {
+                    pengramInvalidateAnimated();
+                    super.invalidate();
+                }
+            };
+            animatedReceiver.setCurrentAccount(UserConfig.selectedAccount);
+            animatedReceiver.setAllowLoadingOnAttachedOnly(true);
+            final Drawable drawable;
+            if (def.sticker.endsWith(".tgs")) {
+                drawable = new RLottieDrawable(file, gunzipStickerJson(file), size, size, null, false, null, 0, false);
+            } else {
+                drawable = new AnimatedFileDrawable(file, true, 0, 0, null, null, null, 0, UserConfig.selectedAccount, true, 512, 512, null);
+            }
+            animatedReceiver.setImageBitmap(drawable);
+        }
+
+        /** Регистрирует хост-вьюху: пока она прикреплена, анимация работает. */
+        void addAnimatedHost(View view) {
+            if (animatedReceiver == null || view == null) {
+                return;
+            }
+            if (animatedHosts == null) {
+                animatedHosts = Collections.newSetFromMap(new WeakHashMap<>());
+            }
+            if (animatedHosts.add(view)) {
+                view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override
+                    public void onViewAttachedToWindow(View v) {
+                        maybeAttachAnimated();
+                    }
+
+                    @Override
+                    public void onViewDetachedFromWindow(View v) {
+                        if (animatedHosts != null) {
+                            animatedHosts.remove(v);
+                        }
+                        maybeDetachAnimated();
+                    }
+                });
+            }
+            maybeAttachAnimated();
+        }
+
+        private void maybeAttachAnimated() {
+            if (animatedReceiver == null || animatedAttached || animatedHosts == null) {
+                return;
+            }
+            for (View host : animatedHosts) {
+                if (host.isAttachedToWindow()) {
+                    animatedAttached = true;
+                    animatedReceiver.onAttachedToWindow();
+                    return;
+                }
+            }
+        }
+
+        private void maybeDetachAnimated() {
+            if (animatedReceiver == null || !animatedAttached) {
+                return;
+            }
+            if (animatedHosts != null) {
+                for (View host : animatedHosts) {
+                    if (host.isAttachedToWindow()) {
+                        return;
+                    }
+                }
+            }
+            animatedAttached = false;
+            animatedReceiver.onDetachedFromWindow();
+        }
+
+        private void pengramInvalidateAnimated() {
+            invalidateSelf();
+            if (animatedHosts != null && !animatedHosts.isEmpty()) {
+                for (View host : new ArrayList<>(animatedHosts)) {
+                    host.invalidate();
+                }
             }
         }
 
@@ -1629,6 +1822,13 @@ public final class PengramBadges {
             canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset, radius, radius, strokePaint);
 
             if (def.isSticker()) {
+                if (animatedReceiver != null) {
+                    final float animPad = h * 0.06f;
+                    animatedReceiver.setImageCoords(bounds.left + animPad, bounds.top + animPad, w - animPad * 2, h - animPad * 2);
+                    animatedReceiver.setAlpha(alpha);
+                    animatedReceiver.draw(canvas);
+                    return;
+                }
                 final Bitmap sticker = stickerBitmap(def.sticker);
                 if (sticker != null) {
                     final float pad = h * 0.06f;
@@ -1842,7 +2042,7 @@ public final class PengramBadges {
         private final int gapPx;
         private int alpha = 255;
 
-        CompositeDrawable(Drawable base, List<Drawable> chips, int gapPx) {
+        CompositeDrawable(Drawable base, List<Drawable> chips, int gapPx, View host) {
             this.base = base;
             this.chips = chips;
             this.gapPx = gapPx;
@@ -1851,6 +2051,9 @@ public final class PengramBadges {
             }
             for (Drawable chip : chips) {
                 chip.setCallback(this);
+                if (host != null && chip instanceof ChipDrawable) {
+                    ((ChipDrawable) chip).addAnimatedHost(host);
+                }
             }
         }
 

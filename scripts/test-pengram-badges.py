@@ -58,10 +58,10 @@ assert 'org.telegram.messenger.PengramBadges.init();' in loader
 
 # --- клиент: шесть точек отрисовки -------------------------------------------
 assert 'PengramBadges.getWidthPxCapped(currentDialogId, dp(16), dp(148))' in dialog_cell
-assert 'PengramBadges.drawBadgesCapped(canvas, currentDialogId, badgeX, badgeY, badgeHeight, dp(148))' in dialog_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, this, currentDialogId, badgeX, badgeY, badgeHeight, dp(148))' in dialog_cell
 assert 'PengramBadges.getWidthPxCapped(pengramMeasureSenderId, dp(16), dp(120))' in message_cell
 assert 'pengramMeasureSenderId = currentUser != null && currentUser.id != 0 ? currentUser.id : messageObject.getSenderId()' in message_cell
-assert 'PengramBadges.drawBadgesCapped(canvas, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120))' in message_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, this, pengramSenderId, badgeX, badgeY, badgeHeight, dp(120))' in message_cell
 assert 'PengramBadges.hasBadges(currentUser != null && currentUser.id != 0 ? currentUser.id : currentMessageObject.getSenderId())' in message_cell
 assert 'PengramBadges.hasBadges(currentUser != null ? currentUser.id : 0)' not in message_cell
 assert 'pengramWrapTopBadge(verifiedDrawable)' in avatar_container
@@ -70,10 +70,10 @@ assert 'pengramWrapTopBadge(null)' in avatar_container
 assert 'PengramBadges.unwrapBase(titleTextView.getRightDrawable2())' in avatar_container
 assert 'public void pengramSetBadgeUserId(long userId)' in avatar_container
 assert chat_activity.count('avatarContainer.pengramSetBadgeUserId(') == 3
-assert 'PengramBadges.createCompositeCapped(null, currentUser.id, dp(16), dp(148))' in user_cell
+assert 'PengramBadges.createCompositeCapped(null, currentUser.id, dp(16), dp(148), nameTextView)' in user_cell
 assert 'nameTextView.setRightDrawable2(currentUser != null' in user_cell
 assert 'PengramBadges.getWidthPxCapped(user.id, dp(16), dp(120))' in search_cell
-assert 'PengramBadges.drawBadgesCapped(canvas, user.id, badgeX, badgeY, badgeHeight, dp(120))' in search_cell
+assert 'PengramBadges.drawBadgesCapped(canvas, this, user.id, badgeX, badgeY, badgeHeight, dp(120))' in search_cell
 assert profile_activity.count('PengramBadges.createComposite(') == 6
 
 # --- настройки и строки: тумблера нет в принципе --------------------------------
@@ -217,7 +217,7 @@ assert '"fire"' in bot_py and '"heart"' in bot_py
 assert '"star"' in bot_py and 'admin_ids' in bot_py
 dialog_cell = (root / 'TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java').read_text()
 assert 'pengramBadgeWidth = currentDialogId != 0 && currentDialogId != UserConfig' in dialog_cell
-assert 'createComposite(null, -chat.id, dp(20))' in profile_activity
+assert 'createComposite(null, -chat.id, dp(20), nameTextView)' in profile_activity
 assert '-currentChat.id' in chat_activity
 
 

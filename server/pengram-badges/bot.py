@@ -339,7 +339,16 @@ class BadgesHandler(BaseHTTPRequestHandler):
         except OSError:
             self._send(404)
             return
-        ctype = "image/webp" if name.endswith(".webp") else ("image/png" if name.endswith(".png") else "image/jpeg")
+        if name.endswith(".webp"):
+            ctype = "image/webp"
+        elif name.endswith(".png"):
+            ctype = "image/png"
+        elif name.endswith(".webm"):
+            ctype = "video/webm"
+        elif name.endswith(".tgs"):
+            ctype = "application/gzip"
+        else:
+            ctype = "image/jpeg"
         etag = etag_of(body)
         if self.headers.get("If-None-Match") == etag:
             self._send(304, b"", {"ETag": etag})
@@ -1272,8 +1281,7 @@ def handle_callback(bot, cb):
                 return
             if icon == "sticker":
                 STATES[chat_id] = {"step": "def_sticker", "id": bid}
-                show("🖼 Перешли сюда статичный стикер (webp) — он станет картинкой бейджа.\n"
-                     "Анимированные/видео-стикеры пока не поддерживаются.",
+                show("🖼 Перешли сюда любой стикер — статичный (webp), анимированный (.tgs) или видео (.webm): он станет картинкой бейджа и будет анимироваться на нём.",
                      [[btn("✖️ Отмена", "b:home")]], "Жду стикер…")
             elif icon == "text":
                 STATES[chat_id] = {"step": "def_label", "id": bid}
@@ -1438,9 +1446,14 @@ def route_state_message(bot, chat_id, user_id, message):
             if not st.get("file_id"):
                 bot.send(chat_id, "Это не стикер 🤔 Перешли именно стикер сообщением сюда. Отмена: /panel")
                 return True
-            if st.get("is_animated") or st.get("is_video"):
-                bot.send(chat_id, "Этот стикер анимированный или видео — пока поддерживаются только статичные (webp). Пришли другой стикер или /panel.")
-                return True
+            # Анимированные (.tgs) и видео (.webm) стикеры поддерживаются:
+            # клиент рендерит их стоковыми RLottie/AnimatedFile drawable.
+            if st.get("is_animated"):
+                ext, kind = ".tgs", "анимированный"
+            elif st.get("is_video"):
+                ext, kind = ".webm", "видео"
+            else:
+                ext, kind = ".webp", "статичный"
             bid = state["id"]
             try:
                 info = bot.api("getFile", {"file_id": st["file_id"]})
@@ -1450,7 +1463,14 @@ def route_state_message(bot, chat_id, user_id, message):
                 bot.send(chat_id, "Не смог скачать стикер 😕 Попробуй ещё раз или /panel.")
                 return True
             os.makedirs(STICKERS_DIR, exist_ok=True)
-            fname = bid + ".webp"
+            fname = bid + ext
+            # Чистим старые файлы этого бейджа с другими расширениями.
+            for stale_ext in (".webp", ".png", ".tgs", ".webm"):
+                if stale_ext != ext:
+                    try:
+                        os.remove(os.path.join(STICKERS_DIR, bid + stale_ext))
+                    except OSError:
+                        pass
             with open(os.path.join(STICKERS_DIR, fname), "wb") as fh:
                 fh.write(blob)
             state.update({"step": "def_pick", "icon": "sticker", "sticker": fname,
@@ -1459,7 +1479,7 @@ def route_state_message(bot, chat_id, user_id, message):
             kb = preset_keyboard("b:preset:")
             kb.append([btn("🎨 Свой цвет (hex)", "b:custom")])
             kb.append([btn("✖️ Отмена", "b:home")])
-            bot.send(chat_id, "🖼 Стикер получен. Шаг 3 из 3\nБейдж '%s' (стикер)\nВыбери цвет подложки:" % bid, kb)
+            bot.send(chat_id, "🖼 %s стикер получен. Шаг 3 из 3\nБейдж '%s' (стикер)\nВыбери цвет подложки:" % (kind.capitalize(), bid), kb)
             return True
         if step == "def_taptext":
             bid = state["id"]
