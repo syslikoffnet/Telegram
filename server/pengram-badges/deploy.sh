@@ -5,6 +5,7 @@
 set -euo pipefail
 
 SVC_USER="pengrambdg"
+PORT="${BADGES_PORT:-18080}"
 DEST="/opt/pengram-badges"
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
@@ -36,8 +37,8 @@ if [ ! -f "$DEST/signing-key.pem" ]; then
     echo "    signing-key.pem скопирован из папки деплоя"
   else
     echo "    signing-key.pem не найден — генерирую новую ключевую пару."
-    echo "    Публичную часть бот сам опубликует в канал"
-    echo "    (PGBADGES-PUBKEY), приложение подхватит её автоматически:"
+    echo "    Публичную часть бот отдаёт клиентам заголовком ротации"
+    echo "    (X-Pengram-Badges-PublicKey), приложение подхватит её автоматически:"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$DEST/signing-key.pem"
     echo "    Публичный ключ (base64 DER), для справки:"
     openssl rsa -in "$DEST/signing-key.pem" -pubout -outform DER 2>/dev/null | base64 -w0
@@ -63,13 +64,20 @@ fi
 
 chown -R "$SVC_USER:$SVC_USER" "$DEST"
 
+echo "==> Файрвол (если есть ufw): порт $PORT"
+if command -v ufw >/dev/null 2>&1; then
+  ufw allow "$PORT/tcp" comment "pengram-badges" >/dev/null || true
+fi
+
 echo "================================================================"
-echo " ГОТОВО. Бот бейджей Pengram установлен (без HTTP-сервера)."
+echo " ГОТОВО. Бот бейджей Pengram установлен."
+echo " API для приложения: http://<IP_сервера>:$PORT/api/v1/profiles"
 echo " Дальше вручную (1 раз):"
-echo "  1) публичный канал @pengram_badges, бот — админ канала"
-echo "     (если канал от прошлой установки есть — он переиспользуется);"
-echo "  2) токен бота: $DEST/bot.token (если ещё не положен);"
-echo "  3) ваш id: напишите боту /id -> echo ID > $DEST/bot.admins"
-echo "  4) /grant <userId> <badgeId...> — и бейдж появится в приложении."
+echo "  1) токен бота: $DEST/bot.token (если ещё не положен), затем:"
+echo "       systemctl enable --now pengram-badges-bot"
+echo "  2) ваш id: напишите боту /id -> echo ID > $DEST/bot.admins"
+echo "  3) в боте: /panel — выдача кнопками (профиль, бейджи, цвета)."
+echo " Из входящих портов нужен только $PORT (открыт выше через ufw,"
+echo " если есть); если VPS за NAT — пробросьте порт $PORT в панели хостера."
 echo " Логи: journalctl -u pengram-badges-bot -f"
 echo "================================================================"

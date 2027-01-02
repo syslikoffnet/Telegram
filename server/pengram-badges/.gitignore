@@ -4,5 +4,4 @@ data.json.tmp
 signing-key.pem
 bot.token
 bot.admins
-bot.channel
 __pycache__/

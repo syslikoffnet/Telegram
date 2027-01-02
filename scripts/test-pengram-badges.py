@@ -37,9 +37,10 @@ gitignore = (server_dir / '.gitignore').read_text()
 assert 'KEY_ENABLED' not in badges
 assert 'isEnabled' not in badges
 assert 'pengramBadgesEnabled' not in config          # и в бэкапе ей делать нечего
-assert 'API_PROFILES' not in badges
-assert 'If-None-Match' not in badges
-assert 'HTTP_NOT_MODIFIED' not in badges
+assert 'API_PROFILES = "/api/v1/profiles"' in badges
+assert '31.76.79.216' in badges
+assert 'If-None-Match' in badges                      # ETag/304 как в exteraGram sync
+assert 'HTTP_NOT_MODIFIED' in badges
 assert 'public static void init()' in badges
 assert 'public static void refreshAsync()' in badges
 assert 'public static Drawable createComposite(Drawable base, long userId, int heightPx)' in badges
@@ -86,7 +87,9 @@ assert not (server_dir / 'server.py').exists()
 assert not (server_dir / 'badge-tool.sh').exists()
 assert not (server_dir / 'pengram-badges.service').exists()
 assert 'X-Admin-Token' not in bot_py and '_admin_fails' not in bot_py
-assert '18080' not in readme and '18080' not in deploy
+assert 'ThreadingHTTPServer' in bot_py and '/api/v1/profiles' in bot_py
+assert 'BADGES_PORT' in bot_py and '18080' in readme
+assert 'build_channel_messages' not in bot_py and 'PGBADGES-PART' not in bot_py
 for icon in ('spark', 'gem', 'shield', 'crown', 'bolt'):
     assert '"%s"' % icon in seed, icon
 assert 'systemctl enable --now pengram-badges-bot' in deploy
@@ -107,10 +110,11 @@ assert 'org.telegram.messenger.PengramBadges.maybeRefresh();' in profile_activit
 assert 'SHA256withRSA' in badges
 assert 'PUBLIC_KEY_B64' in badges
 assert 'verifySignature' in badges
-assert 'X-Pengram-Badges-Signature' not in badges
-assert 'PGBADGES-SIG:' in badges
+assert 'X-Pengram-Badges-Signature' in badges
+assert 'PGBADGES-SIG' not in badges
+assert 'rejected unsigned payload' in badges
 # бот подписывает payload той же схемой (SHA256withRSA, ключ только на сервере)
-assert 'X-Pengram-Badges-Signature' not in bot_py
+assert 'SIGNATURE_HEADER' in bot_py and 'X-Pengram-Badges-Signature' in bot_py
 assert 'def sign_payload(raw)' in bot_py
 assert '_SHA256_DIGESTINFO' in bot_py
 assert 'SIGNING_KEY_FILE' in bot_py
@@ -123,18 +127,21 @@ assert 'def handle_command' in bot_py
 assert 'new LinearGradient(0, 0, w, h' in badges
 assert '(!viaBot || currentNameStatus != null)' in message_cell
 
-# --- транспорт без портов: канал + бот -------------------------------------------
-assert 'CHANNEL_USERNAME = "pengram_badges"' in badges
-assert 'fetchFromChannel()' in badges and 'fetchFromHttp' not in badges
-assert 'TLMethod_contacts_resolveUsername' in badges
-assert 'TLMethod_messages_getHistory' in badges
-assert 'PGBADGES-PART' in badges and 'PGBADGES-SIG:' in badges
+# --- транспорт прямой: HTTP с VPS бота, канал удалён -----------------------------
+assert 'CHANNEL_USERNAME' not in badges
+assert 'fetchFromHttp()' in badges and 'fetchFromChannel' not in badges
+assert 'TLMethod_contacts_resolveUsername' not in badges
+assert 'TLMethod_messages_getHistory' not in badges
+assert 'PGBADGES-PART' not in badges and 'PGBADGES-PUBKEY' not in badges
 assert 'applyVerifiedPayload' in badges
-# бот: long polling, админ-команды, публикация в канал тем же форматом
+# бот: long polling, админ-команды, панель кнопками, HTTP-раздача
 assert 'getUpdates' in bot_py
-assert 'def build_channel_messages(raw, signature)' in bot_py
-assert 'PGBADGES-PART %d/%d' in bot_py
-assert 'PGBADGES-SIG:' in bot_py
+assert 'build_channel_messages' not in bot_py
+assert 'callback_query' in bot_py and 'inline_keyboard' in bot_py
+assert 'answerCallbackQuery' in bot_py and 'def handle_callback' in bot_py
+assert 'COLOR_PRESETS' in bot_py and 'def grant_badges' in bot_py
+assert 'PGBADGES-PART' not in bot_py
+assert 'PGBADGES-SIG' not in bot_py
 for cmd in ('/grant', '/revoke', '/publish'):
     assert cmd in bot_py or cmd.strip('/') in bot_py, cmd
 assert 'bot.token' in bot_py and 'bot.admins' in bot_py
@@ -144,18 +151,19 @@ assert 'bot.token' in gitignore and 'bot.admins' in gitignore
 assert not (server_dir / 'bot.token').exists()
 assert 'Telegram-бота' in readme
 
-# --- установка одной командой + ключ подписи из канала ----------------------------
+# --- установка одной командой + ротация ключа заголовком --------------------------
 setup_sh = server_dir / 'setup.sh'
 assert setup_sh.exists()
 setup = setup_sh.read_text()
 assert 'git clone' in setup and 'deploy.sh' in setup
 assert 'BADGES_BOT_TOKEN' in setup and 'bot.admins' in setup
-assert 'PGBADGES-PUBKEY:' in bot_py and 'def publish_pubkey' in bot_py
-assert 'PGBADGES-PUBKEY:' in badges
+assert 'X-Pengram-Badges-PublicKey' in bot_py and 'PUBKEY_HEADER' in bot_py
+assert 'def publish_pubkey' not in bot_py
+assert 'X-Pengram-Badges-PublicKey' in badges
 assert 'STORAGE_PUBLIC_KEY' in badges and 'verifySignatureWithKey' in badges
 assert 'одной командой' in readme
 
-# --- GitHub-транспорта больше нет: канал — единственный источник -------------------
+# --- GitHub- и канал-транспортов больше нет: только прямой HTTP --------------------
 assert 'GITHUB_RAW_URL' not in badges and 'pengramapp/Pengram' not in badges
 assert 'fetchFromGitHub' not in badges
 assert not (server_dir / 'github-setup').exists()
@@ -193,8 +201,8 @@ assert 'showBadgesInfoSheet(ProfileActivity.this, badgeId)' in profile_activity
 assert 'showBadgesInfoSheet(ProfileActivity.this, user.id)' not in profile_activity
 
 
-# --- бейджи: единственный транспорт — канал, watchdog фетча ---
-assert 'fetchFromChannel();' in badges
+# --- бейджи: единственный транспорт — прямой HTTP, watchdog фетча ---
+assert 'fetchFromHttp();' in badges
 assert 'FETCH_STUCK_MS' in badges
 chat_activity = (root / 'TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text()
 assert 'PengramBadges.maybeRefresh()' in chat_activity
@@ -204,6 +212,8 @@ assert 'isLocalOnly(currentAccount) || org.telegram.messenger.PengramLocalKeep.i
 
 # --- бейджи чатов/каналов (отрицательный id), verified только админам, звезда ---
 assert 'case "star"' in badges and 'userId == 0' in badges
+assert 'case "fire"' in badges and 'case "heart"' in badges
+assert '"fire"' in bot_py and '"heart"' in bot_py
 assert '"star"' in bot_py and 'admin_ids' in bot_py
 dialog_cell = (root / 'TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java').read_text()
 assert 'pengramBadgeWidth = currentDialogId != 0 && currentDialogId != UserConfig' in dialog_cell
@@ -215,5 +225,5 @@ assert '-currentChat.id' in chat_activity
 assert 'Бейджей нет' not in badges
 assert 'extra.about' in badges and '"about"' in bot_py
 
-print('pengram badges: bot-only issuing + channel transport + client chips in '
+print('pengram badges: bot panel + direct HTTP + client chips in '
       'dialogs/messages/header/profile/members/search: OK')

@@ -32,6 +32,10 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.Signature;
@@ -60,19 +64,20 @@ public final class PengramBadges {
     // Публичный RSA-2048 ключ (SubjectPublicKeyInfo, base64 DER) — якорь
     // проверки подписи. Приватная пара живёт только на сервере бота
     // (signing-key.pem): подделать payload без неё нельзя. Ключ из
-    // служебного канала (PGBADGES-PUBKEY; бот мог сгенерировать свою
-    // пару при установке) проверяется раньше этого — см. STORAGE_PUBLIC_KEY.
+    // заголовка ротации (сервер мог сгенерировать свою пару при
+    // установке) проверяется раньше этого — см. STORAGE_PUBLIC_KEY.
     private static final String PUBLIC_KEY_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA01QkRP7OR8Q+p0XMOuljkitS7xjPegn/yf4c4QYuKLtOmeHhyhRc3yuMT0JMHw82xTCnlq6msIC4jS/1xrdjOxFg5idrnJQvL35X+aWxh5NK5frTRZsLkzOrPjFbJ94qa4cPxaorkVVtQTfldLiKCOYmmHpMhu75XJL1YOitp6OpPnBwkL0+5KOwOJ29JaZuB6oTKEv7r47YNs0IuMkz3n1D4LHQ+sNjSp5agpV3E72/NH7UIl+YAuJZfCW2slufmhhKh0K612bHpSa1MRJ+1vjPWKt/GxhsM+GuvkmBk+45rIwtCm1IVayLJkvssIvTnjqIhPsUkkqLGdZEq/oQnwIDAQAB";
-    // Транспорт один: подписанный payload публикует бот в публичный канал,
-    // клиент читает его через обычное MTProto-соединение аккаунта.
-    // HTTP-сервера и открытых портов не нужно.
-    private static final String CHANNEL_USERNAME = "pengram_badges";
-
-    private static final String STORAGE_CHANNEL_ID = "pengramBadgesChannelId";
-    private static final String STORAGE_CHANNEL_LAST = "pengramBadgesChannelLast";
+    // Транспорт прямой: бот на своём VPS отдаёт подписанный payload по HTTP.
+    // Подпись — заголовком (fail-closed); публичный ключ для ротации —
+    // тоже заголовком, принимается только если реально проверяет payload.
+    private static final String API_BASE = "http://31.76.79.216:18080";
+    private static final String API_PROFILES = "/api/v1/profiles";
+    private static final String SIGNATURE_HEADER = "X-Pengram-Badges-Signature";
+    private static final String PUBKEY_HEADER = "X-Pengram-Badges-PublicKey";
 
     private static final String STORAGE_JSON = "pengramBadgesJson";
     private static final String STORAGE_SIGNATURE = "pengramBadgesSignature";
+    private static final String STORAGE_ETAG = "pengramBadgesEtag";
     private static final String STORAGE_PUBLIC_KEY = "pengramBadgesPublicKey";
     private static final String STORAGE_FETCH_AT = "pengramBadgesFetchAt";
     private static final String STORAGE_UPDATED_AT = "pengramBadgesUpdatedAt";
@@ -173,6 +178,7 @@ public final class PengramBadges {
         if (!verifySignature(json.getBytes(StandardCharsets.UTF_8), signature)) {
             PengramConfig.setStringValue(STORAGE_JSON, "");
             PengramConfig.setStringValue(STORAGE_SIGNATURE, "");
+            PengramConfig.setStringValue(STORAGE_ETAG, "");
             return;
         }
         applyPayload(json);
@@ -567,9 +573,8 @@ public final class PengramBadges {
         }
         final Thread thread = new Thread(() -> {
             try {
-                // Единственный транспорт — канал: бот переопубликовывает
-                // payload при каждом изменении данных.
-                fetchFromChannel();
+                // Прямой HTTP с VPS бота: подпись заголовком, fail-closed.
+                fetchFromHttp();
             } catch (Exception e) {
                 FileLog.e(e);
             } finally {
@@ -578,6 +583,65 @@ public final class PengramBadges {
         }, "PengramBadges");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private static void fetchFromHttp() {
+        HttpURLConnection connection = null;
+        try {
+            final URL url = new URL(API_BASE + API_PROFILES);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("User-Agent", "PengramBadges/1");
+            connection.setRequestProperty("Accept", "application/json");
+            final String etag = PengramConfig.getStringValue(STORAGE_ETAG, "");
+            if (!TextUtils.isEmpty(etag)) {
+                connection.setRequestProperty("If-None-Match", etag);
+            }
+            final int code = connection.getResponseCode();
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
+            } else if (code == HttpURLConnection.HTTP_OK) {
+                final byte[] bodyBytes = readBodyBytes(connection.getInputStream());
+                final String signature = connection.getHeaderField(SIGNATURE_HEADER);
+                final String newEtag = connection.getHeaderField("ETag");
+                if (!applyVerifiedPayload(bodyBytes, signature, newEtag)) {
+                    // Ротация ключа: сервер мог сгенерировать свою пару при
+                    // установке. Публичный ключ приходит заголовком и
+                    // принимается только если реально проверил этот payload.
+                    final String candidateKey = connection.getHeaderField(PUBKEY_HEADER);
+                    boolean rotated = false;
+                    if (!TextUtils.isEmpty(candidateKey) && verifySignatureWithKey(bodyBytes, signature, candidateKey)) {
+                        PengramConfig.setStringValue(STORAGE_PUBLIC_KEY, candidateKey);
+                        rotated = applyVerifiedPayload(bodyBytes, signature, newEtag);
+                    }
+                    if (!rotated) {
+                        FileLog.e("PengramBadges: rejected unsigned payload");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static byte[] readBodyBytes(InputStream in) throws Exception {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final byte[] buffer = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            total += read;
+            if (total > MAX_PAYLOAD) {
+                break;
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     private static boolean verifySignature(byte[] data, String signatureB64) {
@@ -623,8 +687,8 @@ public final class PengramBadges {
         }
     }
 
-    /** Проверка подписи + применение + кэш (транспорт — канал). */
-    private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature) {
+    /** Проверка подписи + применение + кэш (транспорт — HTTP, подпись заголовком). */
+    private static boolean applyVerifiedPayload(byte[] bodyBytes, String signature, String etag) {
         if (bodyBytes == null || bodyBytes.length == 0 || !verifySignature(bodyBytes, signature)) {
             return false;
         }
@@ -642,183 +706,13 @@ public final class PengramBadges {
         lastAppliedHash = bodyHash;
         PengramConfig.setStringValue(STORAGE_JSON, body);
         PengramConfig.setStringValue(STORAGE_SIGNATURE, signature != null ? signature : "");
+        PengramConfig.setStringValue(STORAGE_ETAG, etag != null ? etag : "");
         PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
         synchronized (chipCache) {
             chipCache.clear();
         }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.dialogsNeedReload, true);
         return true;
-    }
-
-    /**
-     * Основной путь получения свежего списка: последнее сообщение канала
-     * (публикует бот при каждом изменении). Идёт через штатное
-     * MTProto-соединение выбранного аккаунта — проброшенные порты на VPS
-     * не нужны. true = канал ответил (применили новое или уже актуально).
-     */
-    private static boolean fetchFromChannel() throws Exception {
-        final int account = UserConfig.selectedAccount;
-        long channelId = parseLong(PengramConfig.getStringValue(STORAGE_CHANNEL_ID, "0"));
-        if (channelId <= 0) {
-            channelId = resolveChannelId(account, CHANNEL_USERNAME);
-            if (channelId <= 0) {
-                return false;
-            }
-            PengramConfig.setStringValue(STORAGE_CHANNEL_ID, String.valueOf(channelId));
-        }
-        final MessagesController controller = MessagesController.getInstance(account);
-        final TLGen_Chat chat = controller.getChat(channelId);
-        final TLGen_InputPeer peer = chat != null ? controller.getInputPeer(-channelId) : null;
-        if (peer == null) {
-            PengramConfig.setStringValue(STORAGE_CHANNEL_ID, "0");
-            return false;
-        }
-        final TLMethod_messages_getHistory req = new TLMethod_messages_getHistory();
-        req.peer = peer;
-        req.limit = 24;
-        final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
-        if (!(response instanceof TLGen_messages_Messages)) {
-            return false;
-        }
-        final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
-        if (res.messages.isEmpty()) {
-            return false;
-        }
-        // Сообщения идут от новых к старым; бот шлёт payload одним
-        // сообщением или частями "PGBADGES-PART i/N" (подпись — в части 1).
-        final String partMarker = "PGBADGES-PART ";
-        final String sigMarker = "PGBADGES-SIG:";
-        final String pubkeyMarker = "PGBADGES-PUBKEY:";
-        String channelPublicKey = null;
-        String singleBody = null;
-        String foundSignature = null;
-        int singleMsgId = 0;
-        final HashMap<Integer, String> parts = new HashMap<>();
-        int partsTotal = 0;
-        int newestPartMsgId = 0;
-        for (int i = 0; i < res.messages.size(); i++) {
-            final TLRPC.Message message = res.messages.get(i);
-            final String text = message.message;
-            if (TextUtils.isEmpty(text)) {
-                continue;
-            }
-            if (text.startsWith(pubkeyMarker) && channelPublicKey == null) {
-                final String rest = text.substring(pubkeyMarker.length()).trim();
-                final int sp = rest.indexOf('\n');
-                channelPublicKey = (sp >= 0 ? rest.substring(0, sp) : rest).trim();
-                continue;
-            }
-            if (text.startsWith(partMarker)) {
-                final int nl = text.indexOf('\n');
-                final String head = nl >= 0 ? text.substring(0, nl) : text;
-                final String[] nums = head.substring(partMarker.length()).trim().split("/");
-                if (nums.length != 2 || nl < 0) {
-                    continue;
-                }
-                final int index = parseInt(nums[0]);
-                final int total = parseInt(nums[1]);
-                if (index <= 0 || total <= 0 || index > total || parts.containsKey(index)) {
-                    continue;
-                }
-                String body = text.substring(nl + 1);
-                if (body.startsWith(sigMarker)) {
-                    final int nl2 = body.indexOf('\n');
-                    if (nl2 < 0) {
-                        continue;
-                    }
-                    foundSignature = body.substring(sigMarker.length(), nl2).trim();
-                    body = body.substring(nl2 + 1);
-                }
-                parts.put(index, body);
-                partsTotal = total;
-                newestPartMsgId = Math.max(newestPartMsgId, message.id);
-            } else if (text.startsWith("{")) {
-                final int sigAt = text.lastIndexOf("\n" + sigMarker);
-                if (sigAt > 0 && singleBody == null) {
-                    singleBody = text.substring(0, sigAt);
-                    foundSignature = text.substring(sigAt + 1 + sigMarker.length()).trim();
-                    singleMsgId = message.id;
-                }
-            }
-            if (singleBody != null && parts.size() >= Math.max(partsTotal, 1)) {
-                break;
-            }
-        }
-        final String lastKey;
-        final byte[] payloadBytes;
-        final boolean isParts = partsTotal > 0 && (singleBody == null || newestPartMsgId > singleMsgId);
-        if (isParts) {
-            if (parts.size() < partsTotal) {
-                return false; // публикация ещё не долетела целиком
-            }
-            final StringBuilder joined = new StringBuilder();
-            for (int i = 1; i <= partsTotal; i++) {
-                final String part = parts.get(i);
-                if (part == null) {
-                    return false;
-                }
-                joined.append(part);
-            }
-            payloadBytes = joined.toString().getBytes(StandardCharsets.UTF_8);
-            lastKey = newestPartMsgId + ":" + partsTotal;
-        } else if (singleBody != null) {
-            payloadBytes = singleBody.getBytes(StandardCharsets.UTF_8);
-            lastKey = String.valueOf(singleMsgId);
-        } else {
-            return false;
-        }
-        if (lastKey.equals(PengramConfig.getStringValue(STORAGE_CHANNEL_LAST, ""))) {
-            PengramConfig.setStringValue(STORAGE_FETCH_AT, String.valueOf(System.currentTimeMillis()));
-            return true;
-        }
-        if (!applyVerifiedPayload(payloadBytes, foundSignature)) {
-            // Сервер мог сгенерировать свою ключевую пару при установке:
-            // публичный ключ публикуется ботом в тот же канал. Принимаем
-            // его только если он реально проверил этот самый payload.
-            if (TextUtils.isEmpty(channelPublicKey) || !verifySignatureWithKey(payloadBytes, foundSignature, channelPublicKey)) {
-                return false;
-            }
-            PengramConfig.setStringValue(STORAGE_PUBLIC_KEY, channelPublicKey);
-            if (!applyVerifiedPayload(payloadBytes, foundSignature)) {
-                return false;
-            }
-        }
-        PengramConfig.setStringValue(STORAGE_CHANNEL_LAST, lastKey);
-        return true;
-    }
-
-    private static long resolveChannelId(int account, String username) throws Exception {
-        final TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
-        req.username = username;
-        final org.telegram.tgnet.TLObject response = awaitRequest(account, req);
-        if (!(response instanceof TLGen_contacts_ResolvedPeer)) {
-            return 0;
-        }
-        final TLGen_contacts_ResolvedPeer res = (TLGen_contacts_ResolvedPeer) response;
-        MessagesController.getInstance(account).putChats(res.chats, false);
-        final long peerId = MessageObject.getPeerId(res.peer);
-        return peerId < 0 ? -peerId : peerId;
-    }
-
-    private static org.telegram.tgnet.TLObject awaitRequest(int account, org.telegram.tgnet.TLMethod<?> req) throws Exception {
-        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        final org.telegram.tgnet.TLObject[] result = new org.telegram.tgnet.TLObject[1];
-        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-            result[0] = error == null ? response : null;
-            latch.countDown();
-        });
-        if (!latch.await(20, java.util.concurrent.TimeUnit.SECONDS)) {
-            return null;
-        }
-        return result[0];
-    }
-
-    private static int parseInt(String value) {
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (Exception e) {
-            return 0;
-        }
     }
 
     /** Парсит payload сервера в снапшот словарей; true при успехе. */
@@ -957,6 +851,10 @@ public final class PengramBadges {
                 return second ? 0xFFF59E0B : 0xFFFACC15;
             case "bolt":
                 return second ? 0xFFEF4444 : 0xFFFB923C;
+            case "fire":
+                return second ? 0xFFFF3D00 : 0xFFFF9800;
+            case "heart":
+                return second ? 0xFFFF2D55 : 0xFFFF5C8A;
             case "spark":
             default:
                 return second ? 0xFF38BDF8 : 0xFF7C5CFF;
@@ -1040,6 +938,26 @@ public final class PengramBadges {
                     path.lineTo(7.6f, 14.1f);
                     path.lineTo(2.3f, 9.6f);
                     path.lineTo(9.1f, 9.1f);
+                    path.close();
+                    break;
+                case "fire":
+                    path.moveTo(12f, 1.8f);
+                    path.cubicTo(13f, 6.2f, 18.6f, 9.4f, 18.6f, 14.6f);
+                    path.cubicTo(18.6f, 18.8f, 15.7f, 21.6f, 12f, 21.6f);
+                    path.cubicTo(8.3f, 21.6f, 5.4f, 18.8f, 5.4f, 14.8f);
+                    path.cubicTo(5.4f, 11.6f, 7.6f, 9.6f, 9.4f, 7.2f);
+                    path.cubicTo(10f, 9.2f, 10.9f, 10.4f, 12f, 11f);
+                    path.cubicTo(11.9f, 8f, 11.8f, 4.8f, 12f, 1.8f);
+                    path.close();
+                    break;
+                case "heart":
+                    path.moveTo(12f, 20.6f);
+                    path.cubicTo(6.4f, 16.4f, 3f, 13.2f, 3f, 9.3f);
+                    path.cubicTo(3f, 6f, 5.4f, 3.8f, 8.2f, 3.8f);
+                    path.cubicTo(9.8f, 3.8f, 11.2f, 4.6f, 12f, 6f);
+                    path.cubicTo(12.8f, 4.6f, 14.2f, 3.8f, 15.8f, 3.8f);
+                    path.cubicTo(18.6f, 3.8f, 21f, 6f, 21f, 9.3f);
+                    path.cubicTo(21f, 13.2f, 17.6f, 16.4f, 12f, 20.6f);
                     path.close();
                     break;
                 case "spark":
